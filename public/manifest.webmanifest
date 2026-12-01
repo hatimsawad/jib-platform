@@ -1,0 +1,11 @@
+{
+  "name": "JIB - جيب",
+  "short_name": "JIB",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f7f8f6",
+  "theme_color": "#d92332",
+  "lang": "ar",
+  "dir": "rtl",
+  "description": "كل شيء تحبه في مكان واحد"
+}
