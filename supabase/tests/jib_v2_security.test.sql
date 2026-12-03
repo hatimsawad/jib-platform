@@ -53,6 +53,20 @@ begin
      or has_table_privilege('authenticated','public.courier_profiles','DELETE') then
     raise exception 'Courier profile changes must go through the guarded KYC RPC';
   end if;
+
+  if has_column_privilege('authenticated','public.products','status','UPDATE')
+     or has_column_privilege('authenticated','public.products','store_id','UPDATE') then
+    raise exception 'Merchants must not directly approve products or move them between stores';
+  end if;
+  if has_column_privilege('authenticated','public.store_branches','status','UPDATE')
+     or has_column_privilege('authenticated','public.store_branches','store_id','UPDATE') then
+    raise exception 'Merchants must not directly approve branches or move them between stores';
+  end if;
+  if has_table_privilege('authenticated','public.store_members','INSERT')
+     or has_table_privilege('authenticated','public.store_members','UPDATE')
+     or has_table_privilege('authenticated','public.store_members','DELETE') then
+    raise exception 'Store memberships must not be self-assigned by clients';
+  end if;
   if not exists (
     select 1 from storage.buckets
     where id='jib-courier-kyc' and public=false and file_size_limit=5242880
