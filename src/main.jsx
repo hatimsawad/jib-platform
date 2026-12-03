@@ -195,7 +195,7 @@ function App() {
     if (screen !== "orders" || !session || !supabaseConfigured) return;
     let active=true;
     const load=async()=>{
-      const {data,error}=await supabase.from("orders").select("id,status,total_mad,created_at,delivery_address,store_id,branch_id,courier_fee_mad,payment_status,order_items(product_name_snapshot,quantity,line_total_mad)")
+      const {data,error}=await supabase.from("orders").select("id,status,subtotal_mad,delivery_fee_mad,total_mad,created_at,delivery_address,store_id,branch_id,courier_fee_mad,payment_status,order_items(product_name_snapshot,quantity,line_total_mad)")
         .eq("customer_id",session.user.id).order("created_at",{ascending:false}).limit(50);
       if (!active) return;
       if(error) toast(errorText(error)); else setOrders(data||[]);
@@ -757,7 +757,7 @@ function MerchantScreen({stores,selectedStoreId,setSelectedStoreId,orders,produc
     {!orders.length?<EmptyState title="لا توجد طلبات" body="ستظهر الطلبات الجديدة الخاصة بمتجرك هنا."/>:
       <div className="order-list">{orders.map(order=><article className="order-card" key={order.id}>
         <div className="row-between"><b>طلب #{order.id.slice(0,8).toUpperCase()}</b><span className={"status status-"+order.status}>{STATUS_LABEL[order.status]}</span></div>
-        <div className="order-details"><span>{new Date(order.created_at).toLocaleString("ar-MA")}</span><strong>{money(order.total_mad)}</strong></div>
+        <div className="order-details"><span>{new Date(order.created_at).toLocaleString("ar-MA")} · قيمة المنتجات {money(order.subtotal_mad)} · التوصيل {money(order.delivery_fee_mad)}</span><strong>إجمالي الزبون {money(order.total_mad)}</strong></div>
         <p>{order.delivery_address} · هاتف الزبون: {order.customer_phone||"—"}</p>
         <div className="item-snapshot">{(order.order_items||[]).map((item,i)=><span key={i}>{item.product_name_snapshot} × {item.quantity} — {money(item.line_total_mad)}</span>)}</div>
         {order.status==="placed"&&<button className="primary small-button" disabled={busy} onClick={()=>accept(order.id)}>قبول الطلب وإسناد مندوب تلقائياً</button>}
