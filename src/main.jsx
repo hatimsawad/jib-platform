@@ -364,7 +364,7 @@ function App() {
   }
 
   async function loadManager(){
-    const [s,p,b,c,settings]=await Promise.all([
+    const [s,p,b,c,settings,settlements]=await Promise.all([
       supabase.from("stores").select("id,name,category,city,status,created_at").order("created_at",{ascending:false}).limit(200),
       supabase.from("products").select("id,name,store_id,status,price_mad").order("created_at",{ascending:false}).limit(200),
       supabase.from("store_branches").select("id,name,store_id,status,is_open").order("created_at",{ascending:false}).limit(200),
