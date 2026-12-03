@@ -371,6 +371,22 @@ function App() {
     finally{setBusy(false);}
   }
 
+  async function setMerchantProductAvailable(productId,isAvailable){
+    if(!canManageStoreCatalog(merchantStores.find(store=>store.id===merchantStoreId)?.status)){
+      toast("لا يمكن تعديل المنتجات قبل اعتماد المتجر.");
+      return;
+    }
+    setBusy(true);
+    try{
+      const {error}=await supabase.from("products").update({is_available:isAvailable})
+        .eq("id",productId).eq("store_id",merchantStoreId);
+      if(error)throw error;
+      await loadMerchant();
+      toast(isAvailable?"تم تفعيل المنتج للبيع.":"تم إيقاف المنتج مؤقتاً.");
+    }catch(error){toast(errorText(error));}
+    finally{setBusy(false);}
+  }
+
   async function setMerchantBranchOpen(branchId,isOpen){
     setBusy(true);
     try{
@@ -609,7 +625,7 @@ function App() {
           role==="manager"&&!isAdmin?<EmptyState title="مساحة JIB Manager خاصة" body={session?"هذا الحساب لا يملك صلاحية إدارة JIB.":"سجّل الدخول بحساب المدير المعتمد للوصول إلى لوحة الإدارة."} action={!session?<button className="primary" onClick={()=>setAuthOpen(true)}>تسجيل الدخول</button>:null}/>:
           role==="manager"&&isAdmin?<ManagerScreen stores={managerStores} products={managerProducts} branches={pendingBranches} couriers={managerCouriers} settlements={managerSettlements} orders={managerOrders} createSettlement={createCourierSettlement} markSettlementPaid={markCourierSettlementPaid} reconcileCOD={reconcileCOD} review={reviewEntity} busy={busy} deliveryFee={deliveryFee} setDeliveryFee={setDeliveryFee} saveDeliverySettings={saveDeliverySettings} deliveryFeeEnabled={deliveryFeeEnabled}/>:
           role==="merchant"&&!merchantStores.length?<MerchantEntry session={session} auth={()=>setAuthOpen(true)} storeForm={newStore} setStoreForm={setNewStore} submitStore={requestStore} busy={busy}/>:
-          role==="merchant"&&merchantStores.length?<MerchantScreen stores={merchantStores} selectedStoreId={merchantStoreId} setSelectedStoreId={setMerchantStoreId} orders={merchantOrders} products={pendingProducts} branches={pendingBranches.filter((b)=>b.store_id===merchantStoreId)} setBranchOpen={setMerchantBranchOpen} addProduct={addProduct} addBranch={addBranch} product={newProduct} setProduct={setNewProduct} branch={newBranch} setBranch={setNewBranch} accept={acceptMerchantOrder} busy={busy}/>:
+          role==="merchant"&&merchantStores.length?<MerchantScreen stores={merchantStores} selectedStoreId={merchantStoreId} setSelectedStoreId={setMerchantStoreId} orders={merchantOrders} products={pendingProducts} branches={pendingBranches.filter((b)=>b.store_id===merchantStoreId)} setBranchOpen={setMerchantBranchOpen} setProductAvailable={setMerchantProductAvailable} addProduct={addProduct} addBranch={addBranch} product={newProduct} setProduct={setNewProduct} branch={newBranch} setBranch={setNewBranch} accept={acceptMerchantOrder} busy={busy}/>:
           role==="courier"&&courier&&!courier.is_approved&&courier.kyc_status==="rejected"?<CourierApply courier={courier} form={courierForm} setForm={setCourierForm} kycFile={kycFile} setKycFile={setKycFile} submit={applyCourier} busy={busy}/>:
           role==="courier"&&courier?<CourierScreen courier={courier} online={courierOnline} setOnline={setOnline} warning={locationWarning} jobs={courierJobs} ledger={ledger} walletSummary={walletSummary} step={courierStep} busy={busy}/>:
           role==="courier"&&!session?<EmptyState title="بوابة المندوب" body="سجّل الدخول أو أنشئ حساباً قبل تقديم طلب الانضمام كمندوب." action={<button className="primary" onClick={()=>setAuthOpen(true)}>تسجيل الدخول أو إنشاء حساب</button>}/>:
@@ -709,7 +725,7 @@ function OrdersScreen({orders,cancel}){
     {order.status==="placed"&&<button className="danger small-button" onClick={()=>cancel(order.id)}>إلغاء الطلب</button>}
   </article>)}</div></>;
 }
-function MerchantScreen({stores,selectedStoreId,setSelectedStoreId,orders,products,branches,setBranchOpen,addProduct,addBranch,product,setProduct,branch,setBranch,accept,busy}){
+function MerchantScreen({stores,selectedStoreId,setSelectedStoreId,orders,products,branches,setBranchOpen,setProductAvailable,addProduct,addBranch,product,setProduct,branch,setBranch,accept,busy}){
   const activeStore=stores.find(s=>s.id===selectedStoreId);
   return <>
     <div className="section-title"><div><h2>مساحة التاجر</h2><p>تحديث الكتالوج وإدارة الطلبات للمتاجر المرتبطة بحسابك</p></div></div>
@@ -734,7 +750,7 @@ function MerchantScreen({stores,selectedStoreId,setSelectedStoreId,orders,produc
       </form>
     </div>:<div className="notice-box"><b>اعتماد المتجر مطلوب</b><p>بعد اعتماد المتجر من JIB Manager، ستتمكن من إضافة الفروع والمنتجات وإرسالها للمراجعة.</p></div>}
     <div className="section-title"><div><h3>المنتجات</h3><p>حالة المراجعة لكل منتج</p></div></div>
-    <div className="simple-list">{products.map(item=><div className="list-row" key={item.id}><span>{item.name}</span><span>{money(item.price_mad)}</span><span className={"status status-"+item.status}>{STATUS_LABEL[item.status]}</span></div>)}</div>
+    <div className="simple-list">{products.map(item=><div className="list-row" key={item.id}><span>{item.name}</span><span>{money(item.price_mad)}</span><span className={"status status-"+item.status}>{STATUS_LABEL[item.status]}</span>{item.status==="approved"&&<button className={item.is_available?"danger":"secondary"} disabled={busy} onClick={()=>setProductAvailable(item.id,!item.is_available)}>{item.is_available?"إيقاف البيع":"تفعيل البيع"}</button>}</div>)}</div>
     <div className="section-title"><div><h3>الفروع</h3><p>الفروع المعتمدة والمقدمة</p></div></div>
     <div className="simple-list">{branches.map(item=><div className="list-row" key={item.id}><span>{item.name}</span><span className={"status status-"+item.status}>{STATUS_LABEL[item.status]}</span>{item.status==="approved"?<button className={item.is_open?"danger":"secondary"} disabled={busy} onClick={()=>setBranchOpen(item.id,!item.is_open)}>{item.is_open?"إغلاق الفرع":"فتح الفرع"}</button>:<span>مغلق حتى الاعتماد</span>}</div>)}</div>
     <div className="section-title"><div><h3>الطلبات</h3><p>يتم إسناد المندوب آلياً بعد قبول المتجر</p></div></div>
