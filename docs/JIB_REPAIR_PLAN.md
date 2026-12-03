@@ -106,6 +106,8 @@ Acceptance: real-device evidence and database checks are recorded. No KYC/GPS da
 - Performance warnings currently point to permissive policies and unindexed foreign keys in legacy_jib_v1; that preserved schema is out of scope and must not be altered.
 - Unused-index notices include new JIB indexes on tables with no live catalog/order/courier data yet. Do not remove indexes based only on this pre-launch usage snapshot.
 - Supabase Health checks returned no current issues.
+- The latest commit's Vercel check currently fails with `build-rate-limit`; Preview deployment is blocked by the existing free build quota. No deployment was attempted by this repair.
+- The live JIB catalog and operations tables currently contain zero stores, branches, products, orders, and courier applications. End-to-end order tests are therefore blocked until real, authorised merchant/courier onboarding exists; no fake data was inserted.
 
 ## Current verification record
 
