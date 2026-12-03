@@ -67,6 +67,15 @@ begin
      or has_table_privilege('authenticated','public.store_members','DELETE') then
     raise exception 'Store memberships must not be self-assigned by clients';
   end if;
+
+  if not exists (
+    select 1 from pg_trigger
+    where tgrelid='public.stores'::regclass
+      and tgname='stores_add_owner'
+      and not tgisinternal
+  ) then
+    raise exception 'New store requests must automatically create an owner membership';
+  end if;
   if not exists (
     select 1 from storage.buckets
     where id='jib-courier-kyc' and public=false and file_size_limit=5242880
@@ -254,6 +263,14 @@ begin
   exception when others then
     get stacked diagnostics v_error = message_text;
     if v_error not like '%COURIER_NOT_ONLINE%' then raise; end if;
+  end;
+
+  begin
+    perform public.courier_set_online(true,34.0,-6.8);
+    raise exception 'UNAPPROVED_COURIER_ONLINE_UNEXPECTEDLY_ALLOWED';
+  exception when others then
+    get stacked diagnostics v_error = message_text;
+    if v_error not like '%COURIER_NOT_APPROVED%' then raise; end if;
   end;
 
   begin
