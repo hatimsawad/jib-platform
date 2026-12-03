@@ -25,6 +25,10 @@ const errorText = (error) => {
     DELIVERY_PRICING_NOT_CONFIGURED:"لم يحدد المدير رسوم التوصيل بعد؛ لا يمكن تأكيد الطلب قبل ضبطها.",
     VALID_DELIVERY_LOCATION_REQUIRED:"نحتاج إلى موقع توصيل صالح لإرسال الطلب.",
     COURIER_NOT_APPROVED:"حساب المندوب ما زال ينتظر اعتماد الإدارة.",
+    COURIER_KYC_DOCUMENT_REQUIRED:"لا يمكن اعتماد المندوب قبل إرفاق وثيقة الهوية.",
+    KYC_DOCUMENT_NOT_UPLOADED:"لم يتم رفع وثيقة الهوية الخاصة بك بشكل صحيح.",
+    LEGAL_NAME_REQUIRED:"أدخل الاسم الكامل كما يظهر في الوثيقة.",
+    OWN_KYC_DOCUMENT_PATH_REQUIRED:"مسار وثيقة الهوية غير صالح.",
     COURIER_NOT_ONLINE:"فعّل حالة الاتصال قبل إرسال الموقع.",
     ORDER_NOT_AVAILABLE_TO_MERCHANT:"الطلب غير متاح أو سبق أن عالجه المتجر.",
     ORDER_NOT_ASSIGNED_TO_YOU:"هذا الطلب غير مسند إلى حسابك.",
@@ -76,7 +80,8 @@ function App() {
   const [newStore,setNewStore] = useState({name:"",category:"restaurant",city:"Rabat",phone:"",description:""});
   const [newProduct,setNewProduct] = useState({name:"",price:"",category:"",description:"",image_url:""});
   const [newBranch,setNewBranch] = useState({name:"",address:"",city:"Rabat",latitude:"",longitude:""});
-  const [courierForm,setCourierForm] = useState({city:"Rabat",vehicle_type:"motorcycle"});
+  const [courierForm,setCourierForm] = useState({legal_name:"",city:"Rabat",vehicle_type:"motorcycle"});
+  const [kycFile,setKycFile] = useState(null);
   const [merchantStoreId,setMerchantStoreId] = useState("");
   const lastSentAt = useRef(0);
   const lastLocationAtRef = useRef(null);
@@ -374,12 +379,19 @@ function App() {
       supabase.from("stores").select("id,name,category,city,status,created_at").order("created_at",{ascending:false}).limit(200),
       supabase.from("products").select("id,name,store_id,status,price_mad").order("created_at",{ascending:false}).limit(200),
       supabase.from("store_branches").select("id,name,store_id,status,is_open").order("created_at",{ascending:false}).limit(200),
-      supabase.from("courier_profiles").select("user_id,city,vehicle_type,is_approved,is_online,last_seen_at").order("created_at",{ascending:false}).limit(200),
+      supabase.from("courier_profiles").select("user_id,legal_name,identity_document_path,kyc_status,kyc_review_note,city,vehicle_type,is_approved,is_online,last_seen_at").order("created_at",{ascending:false}).limit(200),
       supabase.from("delivery_settings").select("customer_delivery_fee_mad,delivery_fee_enabled").eq("singleton",true).maybeSingle(),
       supabase.from("courier_settlements").select("id,courier_id,period_start,period_end,delivery_earnings_mad,status,created_at,paid_at").order("created_at",{ascending:false}).limit(100)
     ]);
     for(const e of [s.error,p.error,b.error,c.error,settings.error,settlements.error])if(e)toast(errorText(e));
-    setManagerStores(s.data||[]);setManagerProducts(p.data||[]);setManagerCouriers(c.data||[]);
+    setManagerStores(s.data||[]);setManagerProducts(p.data||[]);
+    const courierRows=await Promise.all((c.data||[]).map(async row=>{
+      if(!row.identity_document_path)return row;
+      const {data,error}=await supabase.storage.from("jib-courier-kyc").createSignedUrl(row.identity_document_path,300);
+      if(error)toast(errorText(error));
+      return {...row,identity_document_url:data?.signedUrl||null};
+    }));
+    setManagerCouriers(courierRows);
     setPendingBranches(b.data||[]);setManagerSettlements(settlements.data||[]);
     if(settings.data){setDeliveryFee(String(settings.data.customer_delivery_fee_mad));setDeliveryFeeEnabled(settings.data.delivery_fee_enabled);}
   }
@@ -387,7 +399,7 @@ function App() {
 
   async function reviewEntity(rpc,id,status){
     setBusy(true);
-    try{const {error}=await supabase.rpc(rpc,{[rpc==="admin_review_store"?"p_store_id":rpc==="admin_review_branch"?"p_branch_id":rpc==="admin_review_product"?"p_product_id":"p_courier_id"]:id,...(rpc==="admin_review_courier"?{p_approved:status==="approved"}:{p_status:status})});if(error)throw error;
+    try{const {error}=await supabase.rpc(rpc,{[rpc==="admin_review_store"?"p_store_id":rpc==="admin_review_branch"?"p_branch_id":rpc==="admin_review_product"?"p_product_id":"p_courier_id"]:id,...(rpc==="admin_review_courier"?{p_approved:status==="approved",p_review_note:status==="rejected"?"لم تستوفِ وثائق الهوية شروط المراجعة.":null}:{p_status:status})});if(error)throw error;
       await loadManager();await loadStores();toast("تم تحديث القرار الإداري.");
     }catch(error){toast(errorText(error));}
     finally{setBusy(false);}
@@ -430,13 +442,35 @@ function App() {
 
   async function applyCourier(event){
     event.preventDefault();if(!session)return;
+    if(!courierForm.legal_name.trim()){toast("أدخل اسمك القانوني كما في وثيقة الهوية.");return;}
+    if(!kycFile){toast("أرفق صورة أو PDF لوثيقة الهوية.");return;}
+    const allowedTypes=["image/jpeg","image/png","application/pdf"];
+    if(!allowedTypes.includes(kycFile.type)){toast("الصيغ المسموحة: JPG أو PNG أو PDF.");return;}
+    if(kycFile.size>5*1024*1024){toast("حجم الوثيقة يجب ألا يتجاوز 5 ميغابايت.");return;}
     setBusy(true);
+    let uploadedPath=null;
     try{
-      const {error}=await supabase.from("courier_profiles").insert({user_id:session.user.id,city:courierForm.city,vehicle_type:courierForm.vehicle_type});
+      const extension=kycFile.type==="image/jpeg"?"jpg":kycFile.type==="image/png"?"png":"pdf";
+      uploadedPath=session.user.id+"/"+crypto.randomUUID()+"."+extension;
+      const {error:uploadError}=await supabase.storage.from("jib-courier-kyc").upload(uploadedPath,kycFile,{
+        cacheControl:"3600",upsert:false,contentType:kycFile.type
+      });
+      if(uploadError)throw uploadError;
+      const {error}=await supabase.rpc("courier_resubmit_kyc",{
+        p_legal_name:courierForm.legal_name.trim(),p_document_path:uploadedPath,
+        p_city:courierForm.city,p_vehicle_type:courierForm.vehicle_type
+      });
       if(error)throw error;
-      await loadBootstrap(session.user);toast("أُرسل طلب الانضمام كمندوب إلى الإدارة.");
-    }catch(error){toast(errorText(error));}
-    finally{setBusy(false);}
+      if(courier?.identity_document_path){
+        await supabase.storage.from("jib-courier-kyc").remove([courier.identity_document_path]);
+      }
+      setKycFile(null);
+      await loadBootstrap(session.user);
+      toast("وصل طلب المندوب ووثيقة الهوية إلى الإدارة في مساحة تخزين خاصة.");
+    }catch(error){
+      if(uploadedPath)await supabase.storage.from("jib-courier-kyc").remove([uploadedPath]);
+      toast(errorText(error));
+    }finally{setBusy(false);}
   }
   async function setOnline(next){
     if(!courier?.is_approved){toast("حساب المندوب غير معتمد بعد.");return;}
@@ -512,7 +546,8 @@ function App() {
           role==="manager"&&isAdmin?<ManagerScreen stores={managerStores} products={managerProducts} branches={pendingBranches} couriers={managerCouriers} settlements={managerSettlements} createSettlement={createCourierSettlement} markSettlementPaid={markCourierSettlementPaid} review={reviewEntity} busy={busy} deliveryFee={deliveryFee} setDeliveryFee={setDeliveryFee} saveDeliverySettings={saveDeliverySettings} deliveryFeeEnabled={deliveryFeeEnabled}/>:
           role==="merchant"&&merchantStores.length?<MerchantScreen stores={merchantStores} selectedStoreId={merchantStoreId} setSelectedStoreId={setMerchantStoreId} orders={merchantOrders} products={pendingProducts} branches={pendingBranches.filter((b)=>b.store_id===merchantStoreId)} setBranchOpen={setMerchantBranchOpen} addProduct={addProduct} addBranch={addBranch} product={newProduct} setProduct={setNewProduct} branch={newBranch} setBranch={setNewBranch} accept={acceptMerchantOrder} busy={busy}/>:
           role==="courier"&&courier?<CourierScreen courier={courier} online={courierOnline} setOnline={setOnline} warning={locationWarning} jobs={courierJobs} ledger={ledger} walletSummary={walletSummary} step={courierStep} busy={busy}/>:
-          role==="courier"&&!courier?<CourierApply form={courierForm} setForm={setCourierForm} submit={applyCourier} busy={busy}/>:
+          role==="courier"&&courier&&!courier.is_approved&&courier.kyc_status==="rejected"?<CourierApply courier={courier} form={courierForm} setForm={setCourierForm} kycFile={kycFile} setKycFile={setKycFile} submit={applyCourier} busy={busy}/>:
+          role==="courier"&&!courier?<CourierApply form={courierForm} setForm={setCourierForm} kycFile={kycFile} setKycFile={setKycFile} submit={applyCourier} busy={busy}/>:
           screen==="store"&&selectedStore?<StoreScreen store={selectedStore} branches={branches} products={products} cart={cart} add={addToCart} remove={changeQuantity} address={deliveryAddress} setAddress={setDeliveryAddress} total={cartTotal} submit={placeOrder} busy={busy} back={()=>setScreen("home")}/>:
           screen==="orders"&&session?<OrdersScreen orders={orders} cancel={async(id)=>{const {error}=await supabase.rpc("customer_cancel_order",{p_order_id:id});if(error)toast(errorText(error));else toast("تم إلغاء الطلب.");}}/>:
           screen==="orders"&&!session?<EmptyState title="سجّل الدخول أولاً" body="تحتاج إلى حساب لمتابعة طلباتك." action={<button className="primary" onClick={()=>setAuthOpen(true)}>تسجيل الدخول</button>}/>:
@@ -639,12 +674,15 @@ function MerchantScreen({stores,selectedStoreId,setSelectedStoreId,orders,produc
       </article>)}</div>}
   </>;
 }
-function CourierApply({form,setForm,submit,busy}){
-  return <form className="form-card narrow-form" onSubmit={submit}><div className="section-title"><div><h2>طلب الانضمام كمندوب</h2><p>تحتاج الإدارة إلى مراجعة طلبك قبل تفعيل التوصيل.</p></div></div>
+function CourierApply({courier,form,setForm,kycFile,setKycFile,submit,busy}){
+  return <form className="form-card narrow-form" onSubmit={submit}><div className="section-title"><div><h2>{courier?"إعادة إرسال وثائق المندوب":"طلب الانضمام كمندوب"}</h2><p>{courier?.kyc_review_note||"تحتاج الإدارة إلى مراجعة وثيقة الهوية قبل اعتماد الحساب."}</p></div></div>
+    <label>الاسم الكامل كما في وثيقة الهوية<input required minLength="3" value={form.legal_name} onChange={e=>setForm({...form,legal_name:e.target.value})} placeholder="الاسم القانوني الكامل"/></label>
     <label>المدينة<input required value={form.city} onChange={e=>setForm({...form,city:e.target.value})}/></label>
     <label>وسيلة التنقل<select value={form.vehicle_type} onChange={e=>setForm({...form,vehicle_type:e.target.value})}><option value="motorcycle">دراجة نارية</option><option value="bicycle">دراجة هوائية</option><option value="car">سيارة</option><option value="walk">مشي</option><option value="other">أخرى</option></select></label>
-    <button className="primary" disabled={busy}>إرسال الطلب</button>
-    <p className="muted-note">لن يتم منح صلاحية المندوب أو تفعيل تتبع الموقع قبل اعتماد الإدارة.</p>
+    <label>وثيقة الهوية (JPG / PNG / PDF)<input required type="file" accept="image/jpeg,image/png,application/pdf" onChange={e=>setKycFile(e.target.files?.[0]||null)}/></label>
+    {kycFile&&<small className="muted-note">الملف: {kycFile.name} · {(kycFile.size/1024/1024).toFixed(2)} MB</small>}
+    <button className="primary" disabled={busy}>{busy?"جارٍ إرسال الوثائق…":"إرسال للمراجعة الإدارية"}</button>
+    <p className="muted-note">الوثيقة داخل مخزن خاص غير عام، بحد أقصى 5MB. يستطيع صاحب الحساب والمدير المعتمد فقط الوصول إليها. لن يبدأ تتبع الموقع أو توزيع الطلبات قبل الاعتماد.</p>
   </form>;
 }
 function CourierScreen({courier,online,setOnline,warning,jobs,ledger,walletSummary,step,busy}){
@@ -678,7 +716,7 @@ function ManagerScreen({stores,products,branches,couriers,settlements,createSett
     <ReviewList title="فروع تنتظر المراجعة" rows={branches} getName={x=>x.name} getExtra={x=>STATUS_LABEL[x.status]} review={(id,status)=>review("admin_review_branch",id,status)} busy={busy}/>
     <ReviewList title="منتجات تنتظر المراجعة" rows={products} getName={x=>x.name} getExtra={x=>money(x.price_mad)} review={(id,status)=>review("admin_review_product",id,status)} busy={busy}/>
     <div className="section-title"><div><h3>طلبات اعتماد المندوبين</h3><p>تتبع الموقع لا يبدأ إلا بعد الموافقة وبدء العمل.</p></div></div>
-    {!couriers.length?<EmptyState title="لا توجد طلبات مندوبين" body="ستظهر هنا طلبات الانضمام."/>:<div className="simple-list">{couriers.map(c=><div className="list-row" key={c.user_id}><span>{c.user_id.slice(0,8)} · {c.city} · {c.vehicle_type}</span><span className={"status "+(c.is_approved?"status-approved":"status-pending")}>{c.is_approved?"معتمد":"قيد المراجعة"}</span>{!c.is_approved&&<button className="secondary" disabled={busy} onClick={()=>review("admin_review_courier",c.user_id,"approved")}>اعتماد</button>}</div>)}</div>}
+    {!couriers.length?<EmptyState title="لا توجد طلبات مندوبين" body="ستظهر هنا طلبات الانضمام."/>:<div className="simple-list">{couriers.map(c=><div className="list-row" key={c.user_id}><div><b>{c.legal_name||"مقدم طلب جديد"}</b><small>{c.user_id.slice(0,8)} · {c.city} · {c.vehicle_type}</small>{c.identity_document_url&&<a href={c.identity_document_url} target="_blank" rel="noopener noreferrer">فتح وثيقة الهوية (رابط مؤقت)</a>}</div><span className={"status "+(c.is_approved?"status-approved":c.kyc_status==="rejected"?"status-rejected":"status-pending")}>{c.is_approved?"معتمد":c.kyc_status==="rejected"?"مرفوض":"قيد المراجعة"}</span>{!c.is_approved&&<div className="row-actions"><button className="secondary" disabled={busy||!c.identity_document_url} onClick={()=>review("admin_review_courier",c.user_id,"approved")}>اعتماد</button><button className="danger" disabled={busy} onClick={()=>review("admin_review_courier",c.user_id,"rejected")}>رفض</button></div>}</div>)}</div>}
     <div className="section-title"><div><h3>التسويات كل 15 يوماً</h3><p>أنشئ كشفاً لفترة 15 يوماً، ثم سجّل الدفع بعد تحويل المستحق فعلياً.</p></div></div>
     <div className="simple-list">{couriers.filter(c=>c.is_approved).map(c=><div className="list-row" key={c.user_id}><span>مندوب {c.user_id.slice(0,8)} · {c.city}</span><button className="secondary" disabled={busy} onClick={()=>createSettlement(c.user_id)}>إنشاء كشف آخر 15 يوماً</button></div>)}</div>
     <div className="simple-list settlement-list">{settlements.map(item=><div className="list-row" key={item.id}><div><b>مندوب {item.courier_id.slice(0,8)}</b><small>{item.period_start} — {item.period_end}</small></div><strong>{money(item.delivery_earnings_mad)}</strong><span className={"status "+(item.status==="paid"?"status-approved":"status-pending")}>{item.status==="paid"?"مدفوعة":"بانتظار الدفع"}</span>{item.status==="pending"&&<button className="primary" disabled={busy} onClick={()=>markSettlementPaid(item.id)}>سجّل الدفع</button>}</div>)}</div>
