@@ -54,7 +54,8 @@ create table public.store_branches (
   status text not null default 'pending' check (status in ('pending','approved','rejected','suspended')),
   is_open boolean not null default false,
   created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now()
+  updated_at timestamptz not null default now(),
+  constraint store_branches_id_store_id_uq unique (id,store_id)
 );
 
 create table public.products (
@@ -119,8 +120,6 @@ create table public.orders (
   constraint orders_branch_store_match foreign key (branch_id,store_id)
     references public.store_branches(id,store_id)
 );
-
-create unique index store_branches_id_store_id_uq on public.store_branches(id,store_id);
 
 create table public.order_items (
   id uuid primary key default gen_random_uuid(),
@@ -217,10 +216,11 @@ as $$
   );
 $$;
 
-revoke all on function private.is_admin() from public, anon;
-revoke all on function private.is_store_member(uuid) from public, anon;
-grant execute on function private.is_admin() to authenticated;
-grant execute on function private.is_store_member(uuid) to authenticated;
+grant usage on schema private to anon, authenticated;
+revoke all on function private.is_admin() from public;
+revoke all on function private.is_store_member(uuid) from public;
+grant execute on function private.is_admin() to anon, authenticated;
+grant execute on function private.is_store_member(uuid) to anon, authenticated;
 
 create or replace function private.add_store_owner()
 returns trigger language plpgsql security definer set search_path = ''
@@ -416,7 +416,8 @@ begin
      or jsonb_array_length(p_items) < 1 or jsonb_array_length(p_items) > 50 then
     raise exception 'INVALID_ORDER_ITEMS';
   end if;
-  select * into v_branch from public.store_branches b
+  select b.* into v_branch
+  from public.store_branches b
   join public.stores s on s.id = b.store_id
   where b.id = p_branch_id and b.status = 'approved' and b.is_open = true
     and s.status = 'approved'
@@ -640,6 +641,58 @@ end;
 $$;
 revoke all on function public.customer_cancel_order(uuid) from public, anon;
 grant execute on function public.customer_cancel_order(uuid) to authenticated;
+
+create or replace function public.admin_review_store(p_store_id uuid,p_status text)
+returns void language plpgsql security definer set search_path = ''
+as $
+begin
+  if not private.is_admin() then raise exception 'ADMIN_REQUIRED'; end if;
+  if p_status not in ('approved','rejected','suspended','pending') then raise exception 'INVALID_REVIEW_STATUS'; end if;
+  update public.stores set status=p_status where id=p_store_id;
+  if not found then raise exception 'STORE_NOT_FOUND'; end if;
+end;
+$;
+revoke all on function public.admin_review_store(uuid,text) from public, anon;
+grant execute on function public.admin_review_store(uuid,text) to authenticated;
+
+create or replace function public.admin_review_branch(p_branch_id uuid,p_status text)
+returns void language plpgsql security definer set search_path = ''
+as $
+begin
+  if not private.is_admin() then raise exception 'ADMIN_REQUIRED'; end if;
+  if p_status not in ('approved','rejected','suspended','pending') then raise exception 'INVALID_REVIEW_STATUS'; end if;
+  update public.store_branches set status=p_status where id=p_branch_id;
+  if not found then raise exception 'BRANCH_NOT_FOUND'; end if;
+end;
+$;
+revoke all on function public.admin_review_branch(uuid,text) from public, anon;
+grant execute on function public.admin_review_branch(uuid,text) to authenticated;
+
+create or replace function public.admin_review_product(p_product_id uuid,p_status text)
+returns void language plpgsql security definer set search_path = ''
+as $
+begin
+  if not private.is_admin() then raise exception 'ADMIN_REQUIRED'; end if;
+  if p_status not in ('approved','rejected','suspended','pending') then raise exception 'INVALID_REVIEW_STATUS'; end if;
+  update public.products set status=p_status where id=p_product_id;
+  if not found then raise exception 'PRODUCT_NOT_FOUND'; end if;
+end;
+$;
+revoke all on function public.admin_review_product(uuid,text) from public, anon;
+grant execute on function public.admin_review_product(uuid,text) to authenticated;
+
+create or replace function public.admin_review_courier(p_courier_id uuid,p_approved boolean)
+returns void language plpgsql security definer set search_path = ''
+as $
+begin
+  if not private.is_admin() then raise exception 'ADMIN_REQUIRED'; end if;
+  update public.courier_profiles set is_approved=p_approved,is_online=false,last_seen_at=null
+  where user_id=p_courier_id;
+  if not found then raise exception 'COURIER_NOT_FOUND'; end if;
+end;
+$;
+revoke all on function public.admin_review_courier(uuid,boolean) from public, anon;
+grant execute on function public.admin_review_courier(uuid,boolean) to authenticated;
 
 create or replace function private.purge_old_location_events()
 returns bigint language plpgsql security definer set search_path = ''
