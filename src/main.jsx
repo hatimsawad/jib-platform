@@ -71,6 +71,7 @@ function App() {
   const [courierOnline,setCourierOnline] = useState(false);
   const [courierJobs,setCourierJobs] = useState([]);
   const [ledger,setLedger] = useState([]);
+  const [walletSummary,setWalletSummary] = useState({delivery_balance_mad:0,cod_collected_mad:0});
   const [locationWarning,setLocationWarning] = useState("");
   const [newStore,setNewStore] = useState({name:"",category:"restaurant",city:"Rabat",phone:"",description:""});
   const [newProduct,setNewProduct] = useState({name:"",price:"",category:"",description:"",image_url:""});
@@ -458,12 +459,14 @@ function App() {
   }
   async function loadCourierWork(){
     if(!session)return;
-    const [jobs,wallet]=await Promise.all([
+    const [jobs,wallet,summary]=await Promise.all([
       supabase.from("orders").select("id,status,total_mad,courier_fee_mad,delivery_address,created_at,store_id").eq("courier_id",session.user.id).in("status",["assigned","picked_up"]).order("created_at"),
-      supabase.from("courier_wallet_ledger").select("id,order_id,entry_type,amount_mad,note,created_at").eq("courier_id",session.user.id).order("created_at",{ascending:false}).limit(100)
+      supabase.from("courier_wallet_ledger").select("id,order_id,entry_type,amount_mad,note,created_at").eq("courier_id",session.user.id).order("created_at",{ascending:false}).limit(100),
+      supabase.rpc("courier_wallet_summary")
     ]);
     if(jobs.error)toast(errorText(jobs.error));else setCourierJobs(jobs.data||[]);
     if(wallet.error)toast(errorText(wallet.error));else setLedger(wallet.data||[]);
+    if(summary.error)toast(errorText(summary.error));else setWalletSummary(summary.data?.[0]||{delivery_balance_mad:0,cod_collected_mad:0});
   }
   useEffect(()=>{if(role==="courier"&&session){loadCourierWork();const timer=setInterval(loadCourierWork,15000);return()=>clearInterval(timer);}},[role,session]);
 
@@ -508,7 +511,7 @@ function App() {
         {!supabaseConfigured?<SetupState/>:loading?<EmptyState title="جارٍ الاتصال" body="نجهز حسابك ونحمّل المتاجر الحقيقية المعتمدة."/>:
           role==="manager"&&isAdmin?<ManagerScreen stores={managerStores} products={managerProducts} branches={pendingBranches} couriers={managerCouriers} settlements={managerSettlements} createSettlement={createCourierSettlement} markSettlementPaid={markCourierSettlementPaid} review={reviewEntity} busy={busy} deliveryFee={deliveryFee} setDeliveryFee={setDeliveryFee} saveDeliverySettings={saveDeliverySettings} deliveryFeeEnabled={deliveryFeeEnabled}/>:
           role==="merchant"&&merchantStores.length?<MerchantScreen stores={merchantStores} selectedStoreId={merchantStoreId} setSelectedStoreId={setMerchantStoreId} orders={merchantOrders} products={pendingProducts} branches={pendingBranches.filter((b)=>b.store_id===merchantStoreId)} setBranchOpen={setMerchantBranchOpen} addProduct={addProduct} addBranch={addBranch} product={newProduct} setProduct={setNewProduct} branch={newBranch} setBranch={setNewBranch} accept={acceptMerchantOrder} busy={busy}/>:
-          role==="courier"&&courier?<CourierScreen courier={courier} online={courierOnline} setOnline={setOnline} warning={locationWarning} jobs={courierJobs} ledger={ledger} step={courierStep} busy={busy}/>:
+          role==="courier"&&courier?<CourierScreen courier={courier} online={courierOnline} setOnline={setOnline} warning={locationWarning} jobs={courierJobs} ledger={ledger} walletSummary={walletSummary} step={courierStep} busy={busy}/>:
           role==="courier"&&!courier?<CourierApply form={courierForm} setForm={setCourierForm} submit={applyCourier} busy={busy}/>:
           screen==="store"&&selectedStore?<StoreScreen store={selectedStore} branches={branches} products={products} cart={cart} add={addToCart} remove={changeQuantity} address={deliveryAddress} setAddress={setDeliveryAddress} total={cartTotal} submit={placeOrder} busy={busy} back={()=>setScreen("home")}/>:
           screen==="orders"&&session?<OrdersScreen orders={orders} cancel={async(id)=>{const {error}=await supabase.rpc("customer_cancel_order",{p_order_id:id});if(error)toast(errorText(error));else toast("تم إلغاء الطلب.");}}/>:
@@ -644,9 +647,9 @@ function CourierApply({form,setForm,submit,busy}){
     <p className="muted-note">لن يتم منح صلاحية المندوب أو تفعيل تتبع الموقع قبل اعتماد الإدارة.</p>
   </form>;
 }
-function CourierScreen({courier,online,setOnline,warning,jobs,ledger,step,busy}){
-  const earned=ledger.filter(x=>x.entry_type==="delivery_fee_earned"||x.entry_type==="settlement").reduce((sum,x)=>sum+Number(x.amount_mad),0);
-  const cod=ledger.filter(x=>x.entry_type==="cod_collected").reduce((sum,x)=>sum+Number(x.amount_mad),0);
+function CourierScreen({courier,online,setOnline,warning,jobs,ledger,walletSummary,step,busy}){
+  const earned=Number(walletSummary?.delivery_balance_mad||0);
+  const cod=Number(walletSummary?.cod_collected_mad||0);
   if(!courier.is_approved)return <EmptyState title="طلبك قيد المراجعة" body="لم تعتمد الإدارة حساب المندوب بعد. لن يمكنك الاتصال أو استقبال الطلبات قبل الموافقة."/>
   return <>
     <div className="section-title"><div><h2>مساحة المندوب</h2><p>الإسناد تلقائي؛ لا يوجد قبول أو رفض يدوي للطلبات المسندة.</p></div></div>
