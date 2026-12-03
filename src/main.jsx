@@ -153,6 +153,30 @@ function App() {
     await Promise.all([loadStores(),loadCustomerDeliverySettings()]);
   },[loadStores,loadCustomerDeliverySettings,toast]);
 
+  async function refreshWorkspaceStatus(){
+    if(!session||!supabaseConfigured)return;
+    if(role==="merchant"){
+      const {data:members,error}=await supabase.from("store_members").select("store_id").eq("user_id",session.user.id);
+      if(error)return;
+      const ids=(members||[]).map(row=>row.store_id);
+      if(!ids.length){setMerchantStores([]);return;}
+      const {data,error:storesError}=await supabase.from("stores").select("id,name,category,status,city").in("id",ids).order("name");
+      if(!storesError)setMerchantStores(data||[]);
+    }else if(role==="courier"){
+      const {data,error}=await supabase.from("courier_profiles")
+        .select("user_id,legal_name,identity_document_path,kyc_status,kyc_review_note,city,vehicle_type,is_approved,is_online,last_seen_at")
+        .eq("user_id",session.user.id).maybeSingle();
+      if(!error){setCourier(data||null);setCourierOnline(Boolean(data?.is_online));}
+    }
+  }
+
+  useEffect(()=>{
+    if(!session||(role!=="merchant"&&role!=="courier"))return;
+    refreshWorkspaceStatus();
+    const timer=setInterval(refreshWorkspaceStatus,15000);
+    return ()=>clearInterval(timer);
+  },[role,session]);
+
   useEffect(() => {
     if (!supabaseConfigured) { setLoading(false); return; }
     let active = true;
