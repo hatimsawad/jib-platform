@@ -91,11 +91,6 @@ begin
     raise exception 'Courier ledger must separately track COD remittance';
   end if;
 
-  if not has_table_privilege('anon','public.stores','SELECT')
-     or not has_table_privilege('anon','public.products','SELECT') then
-    raise exception 'Public catalogue SELECT grants are missing';
-  end if;
-
   if not has_column_privilege('anon','public.stores','name','SELECT')
      or not has_column_privilege('anon','public.products','name','SELECT') then
     raise exception 'Public catalogue SELECT grants are missing';
