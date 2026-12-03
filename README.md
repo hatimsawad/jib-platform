@@ -55,7 +55,7 @@ JIB متصل حالياً بمشروع Supabase الحالي:
 7. `20261203114358_jib_least_privilege_table_grants.sql` — صلاحيات Data API محدودة حسب الدور.
 8. `20261203144406_revoke_public_set_updated_at_execute.sql` — منع العملاء من تنفيذ دالة التوقيت مباشرة.
 9. `20261203152451_guard_courier_order_updates_and_rate_limit_gps.sql` — منع المندوب غير المعتمد من تحديث الطلبات، وتحديد معدل تسجيل نقاط GPS من جهة الخادم.
-10. `20261203163240_make_courier_online_transition_idempotent.sql` — منع تكرار طلب بدء العمل من تسجيل نقاط GPS بلا حدود.
+10. `20261203153129_make_courier_online_transition_idempotent.sql` — منع تكرار طلب بدء العمل من تسجيل نقاط GPS بلا حدود.
 
 لا تحذف مخطط `legacy_jib_v1` ولا تعِد تشغيل ترحيلات الحفظ على قاعدة أخرى. الترحيلات أعلاه طُبقت على مشروع JIB الحالي وتم التحقق من الجداول وسياسات RLS ومخزن KYC ومهمات cron.
 
