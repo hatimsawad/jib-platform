@@ -628,8 +628,7 @@ function MerchantEntry({session,auth,storeForm,setStoreForm,submitStore,busy}){
     <button className="primary" disabled={busy}>{busy?"جارٍ الإرسال…":"إرسال طلب إدراج المتجر"}</button>
   </form>;
 }
-function CustomerHome({stores,category,setCategory,search,setSearch,openStore,session,auth,requestStore,orders,cartCount,cartOpen,storeForm,setStoreForm,submitStore,busy}){
-  const [showStoreForm,setShowStoreForm]=useState(false);
+function CustomerHome({stores,category,setCategory,search,setSearch,openStore,session,auth,requestStore,orders,cartCount,cartOpen}){
   return <>
     <div className="customer-tools">
       <label className="searchbar"><span>⌕</span><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="ابحث عن متجر معتمد أو مدينة…" aria-label="البحث عن المتاجر"/></label>
@@ -643,16 +642,7 @@ function CustomerHome({stores,category,setCategory,search,setSearch,openStore,se
         <div className="store-art">{store.logo_url?<img src={store.logo_url} alt={store.name}/>:<span>{store.name.slice(0,1)}</span>}</div>
         <div className="store-meta"><strong>{store.name}</strong><small>{CATEGORY_LABEL[store.category]||store.category} · {store.city}</small><span>عرض المتجر ←</span></div>
       </button>)}</div>}
-    {session&&<div className="merchant-cta"><div><b>هل تملك متجراً؟</b><p>قدّم طلب إدراج المتجر وانتظر موافقة JIB Manager.</p></div><button className="primary" onClick={()=>setShowStoreForm(!showStoreForm)}>{showStoreForm?"إغلاق":"إضافة متجري"}</button></div>}
-    {showStoreForm&&<form className="form-grid" onSubmit={submitStore}>
-      <label>اسم المتجر<input required value={storeForm.name} onChange={e=>setStoreForm({...storeForm,name:e.target.value})}/></label>
-      <label>التصنيف<select value={storeForm.category} onChange={e=>setStoreForm({...storeForm,category:e.target.value})}>{CATEGORIES.filter(([id])=>id!=="all").map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label>
-      <label>المدينة<input required value={storeForm.city} onChange={e=>setStoreForm({...storeForm,city:e.target.value})}/></label>
-      <label>الهاتف<input value={storeForm.phone} onChange={e=>setStoreForm({...storeForm,phone:e.target.value})}/></label>
-      <label className="wide">وصف المتجر<textarea value={storeForm.description} onChange={e=>setStoreForm({...storeForm,description:e.target.value})}/></label>
-      <button className="primary" disabled={busy}>إرسال للمراجعة</button>
-      <p className="muted-note">الإرسال لا يعني الظهور في تطبيق الزبون؛ الاعتماد من المدير إلزامي.</p>
-    </form>}
+    {session&&<div className="merchant-cta"><div><b>هل تملك متجراً؟</b><p>بوابة التاجر مستقلة عن تطبيق الزبون.</p></div><button className="primary" onClick={requestStore}>بوابة التاجر</button></div>}
     {!session&&<button className="primary centered" onClick={auth}>إنشاء حساب / تسجيل الدخول</button>}
   </>;
 }
