@@ -238,7 +238,7 @@ function App() {
     setBusy(true);
     try {
       if(authMode==="signup"){
-        const {data,error}=await supabase.auth.signUp({email:email.trim(),password,options:{data:{full_name:fullName.trim()}}});
+        const {data,error}=await supabase.auth.signUp({email:email.trim(),password,options:{data:{full_name:fullName.trim(),phone:phone.trim()||null}}});
         if(error) throw error;
         if(data.session) toast("تم إنشاء الحساب وتسجيل الدخول.");
         else toast("تم استلام التسجيل. افتح رابط التأكيد الذي وصلك بالبريد.");
@@ -576,7 +576,7 @@ function App() {
       <form className="modal" onSubmit={submitAuth}>
         <button type="button" className="modal-close" onClick={()=>setAuthOpen(false)} aria-label="إغلاق">×</button>
         <span className="eyebrow">حساب JIB</span><h2>{authMode==="signup"?"إنشاء حساب جديد":"تسجيل الدخول"}</h2>
-        {authMode==="signup"&&<><label>الاسم الكامل</label><input autoComplete="name" required value={fullName} onChange={e=>setFullName(e.target.value)} placeholder="اسمك الكامل"/></>}
+        {authMode==="signup"&&<><label>الاسم الكامل</label><input autoComplete="name" required value={fullName} onChange={e=>setFullName(e.target.value)} placeholder="اسمك الكامل"/><label>رقم الهاتف (اختياري)</label><input type="tel" inputMode="tel" autoComplete="tel" value={phone} onChange={e=>setPhone(e.target.value)} placeholder="+212 6…"/></>}
         <label>البريد الإلكتروني</label><input type="email" autoComplete="email" required value={email} onChange={e=>setEmail(e.target.value)} placeholder="name@example.com"/>
         <label>كلمة المرور</label><input type="password" autoComplete={authMode==="signup"?"new-password":"current-password"} minLength="8" required value={password} onChange={e=>setPassword(e.target.value)} placeholder="8 أحرف على الأقل"/>
         <button className="primary full" disabled={busy}>{busy?"جارٍ التنفيذ…":authMode==="signup"?"إنشاء الحساب":"تسجيل الدخول"}</button>
