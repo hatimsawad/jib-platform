@@ -96,7 +96,7 @@ begin
     raise exception 'Public catalogue SELECT grants are missing';
   end if;
 
-  v_function := to_regprocedure('public.create_order(uuid,text,double precision,double precision,jsonb)');
+  v_function := to_regprocedure('public.create_order(uuid,text,double precision,double precision,numeric,jsonb)');
   if v_function is null or not has_function_privilege('authenticated',v_function,'EXECUTE') then
     raise exception 'Authenticated create_order RPC is missing';
   end if;
