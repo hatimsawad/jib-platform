@@ -112,7 +112,7 @@ function App() {
       supabase.from("profiles").select("id,full_name,phone,avatar_url").eq("id",user.id).maybeSingle(),
       supabase.from("admin_users").select("user_id").eq("user_id",user.id).maybeSingle(),
       supabase.from("store_members").select("store_id,member_role").eq("user_id",user.id),
-      supabase.from("courier_profiles").select("user_id,city,vehicle_type,is_approved,is_online,last_seen_at").eq("user_id",user.id).maybeSingle()
+      supabase.from("courier_profiles").select("user_id,legal_name,identity_document_path,kyc_status,kyc_review_note,city,vehicle_type,is_approved,is_online,last_seen_at").eq("user_id",user.id).maybeSingle()
     ]);
     if (p.error) toast(errorText(p.error));
     setProfile(p.data || null);
@@ -124,6 +124,12 @@ function App() {
       setMerchantStores(owned || []);
     } else setMerchantStores([]);
     setCourier(c.data || null);
+    if (c.data) setCourierForm(current=>({
+      ...current,
+      legal_name:c.data.legal_name || current.legal_name,
+      city:c.data.city || current.city,
+      vehicle_type:c.data.vehicle_type || current.vehicle_type
+    }));
     setCourierOnline(Boolean(c.data?.is_online));
     await loadStores();
   },[loadStores,toast]);
