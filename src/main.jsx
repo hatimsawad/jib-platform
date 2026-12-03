@@ -41,13 +41,15 @@ const errorText = (error) => {
   const key = Object.keys(known).find((candidate) => message.includes(candidate));
   return key ? known[key] : message.replace(/^.*?ERROR:\s*/,"");
 };
+const ROUTE_ROLE = ({"/manager":"manager","/merchant":"merchant","/courier":"courier"})[window.location.pathname.replace(/\\/+$/, "") || "/"] || "customer";
+
 function App() {
   const [session,setSession] = useState(null);
   const [profile,setProfile] = useState(null);
   const [isAdmin,setIsAdmin] = useState(false);
   const [merchantStores,setMerchantStores] = useState([]);
   const [courier,setCourier] = useState(null);
-  const [role,setRole] = useState("customer");
+  const [role,setRole] = useState(ROUTE_ROLE);
   const [loading,setLoading] = useState(true);
   const [busy,setBusy] = useState(false);
   const [notice,setNotice] = useState("");
@@ -265,6 +267,7 @@ function App() {
     if(error) toast(errorText(error));
     setScreen("home");setSelectedStore(null);setCart([]);setRole("customer");
     setCourierOnline(false);setSession(null);
+    if(window.location.pathname!=="/") window.location.assign("/");
   }
 
   async function openStore(store){
@@ -559,7 +562,7 @@ function App() {
 
   return <div className="app-shell">
     <header className="topbar">
-      <button className="brand" onClick={()=>{setScreen("home");setSelectedStore(null);setRole("customer");}} aria-label="العودة إلى الصفحة الرئيسية">
+      <button className="brand" onClick={()=>window.location.assign("/")} aria-label="العودة إلى تطبيق الزبون">
         <span className="brand-mark">J</span><span className="brand-name"><b>JIB</b><small>جيب</small></span>
       </button>
       <div className="top-slogan"><strong>Jib وتكايس على jib</strong><span>كل شيأ تحبه في مكان واحد</span></div>
@@ -578,13 +581,11 @@ function App() {
         <div className="hero-symbol" aria-hidden="true"><div className="hero-ring"></div><div className="hero-bag">J</div><span className="hero-star">✦</span></div>
       </section>
 
-      {session&&roles.length>1&&<nav className="role-switch" aria-label="مساحات الحساب">
-        {roles.map(item=><button key={item.id} className={role===item.id?"role active":"role"} onClick={()=>{setRole(item.id);setScreen("home");setSelectedStore(null);}}><span>{item.icon}</span>{item.label}</button>)}
-      </nav>}
-
       <section className="content">
         {!supabaseConfigured?<SetupState/>:loading?<EmptyState title="جارٍ الاتصال" body="نجهز حسابك ونحمّل المتاجر الحقيقية المعتمدة."/>:
+          role==="manager"&&!isAdmin?<EmptyState title="مساحة JIB Manager خاصة" body={session?"هذا الحساب لا يملك صلاحية إدارة JIB.":"سجّل الدخول بحساب المدير المعتمد للوصول إلى لوحة الإدارة."} action={!session?<button className="primary" onClick={()=>setAuthOpen(true)}>تسجيل الدخول</button>:null}/>:
           role==="manager"&&isAdmin?<ManagerScreen stores={managerStores} products={managerProducts} branches={pendingBranches} couriers={managerCouriers} settlements={managerSettlements} orders={managerOrders} createSettlement={createCourierSettlement} markSettlementPaid={markCourierSettlementPaid} reconcileCOD={reconcileCOD} review={reviewEntity} busy={busy} deliveryFee={deliveryFee} setDeliveryFee={setDeliveryFee} saveDeliverySettings={saveDeliverySettings} deliveryFeeEnabled={deliveryFeeEnabled}/>:
+          role==="merchant"&&!merchantStores.length?<MerchantEntry session={session} auth={()=>setAuthOpen(true)} storeForm={newStore} setStoreForm={setNewStore} submitStore={requestStore} busy={busy}/>:
           role==="merchant"&&merchantStores.length?<MerchantScreen stores={merchantStores} selectedStoreId={merchantStoreId} setSelectedStoreId={setMerchantStoreId} orders={merchantOrders} products={pendingProducts} branches={pendingBranches.filter((b)=>b.store_id===merchantStoreId)} setBranchOpen={setMerchantBranchOpen} addProduct={addProduct} addBranch={addBranch} product={newProduct} setProduct={setNewProduct} branch={newBranch} setBranch={setNewBranch} accept={acceptMerchantOrder} busy={busy}/>:
           role==="courier"&&courier&&!courier.is_approved&&courier.kyc_status==="rejected"?<CourierApply courier={courier} form={courierForm} setForm={setCourierForm} kycFile={kycFile} setKycFile={setKycFile} submit={applyCourier} busy={busy}/>:
           role==="courier"&&courier?<CourierScreen courier={courier} online={courierOnline} setOnline={setOnline} warning={locationWarning} jobs={courierJobs} ledger={ledger} walletSummary={walletSummary} step={courierStep} busy={busy}/>:
@@ -592,7 +593,7 @@ function App() {
           screen==="store"&&selectedStore?<StoreScreen store={selectedStore} branches={branches} products={products} cart={cart} add={addToCart} remove={changeQuantity} clearCart={()=>setCart([])} address={deliveryAddress} setAddress={setDeliveryAddress} total={cartTotal} deliverySettings={customerDeliverySettings} submit={placeOrder} busy={busy} back={()=>setScreen("home")}/>:
           screen==="orders"&&session?<OrdersScreen orders={orders} cancel={async(id)=>{const {error}=await supabase.rpc("customer_cancel_order",{p_order_id:id});if(error)toast(errorText(error));else toast("تم إلغاء الطلب.");}}/>:
           screen==="orders"&&!session?<EmptyState title="سجّل الدخول أولاً" body="تحتاج إلى حساب لمتابعة طلباتك." action={<button className="primary" onClick={()=>setAuthOpen(true)}>تسجيل الدخول</button>}/>:
-          <CustomerHome stores={visibleStores} category={category} setCategory={setCategory} search={search} setSearch={setSearch} openStore={openStore} session={session} auth={()=>setAuthOpen(true)} requestStore={()=>session?setRole("merchant-request"):setAuthOpen(true)} orders={()=>session?setScreen("orders"):setAuthOpen(true)} cartCount={cart.reduce((sum,item)=>sum+item.quantity,0)} cartOpen={()=>{if(selectedStore)setScreen("store");else toast("اختر متجراً أولاً لعرض السلة.");}} storeForm={newStore} setStoreForm={setNewStore} submitStore={requestStore} busy={busy}/>
+          <CustomerHome stores={visibleStores} category={category} setCategory={setCategory} search={search} setSearch={setSearch} openStore={openStore} session={session} auth={()=>setAuthOpen(true)} requestStore={()=>window.location.assign("/merchant")} orders={()=>session?setScreen("orders"):setAuthOpen(true)} cartCount={cart.reduce((sum,item)=>sum+item.quantity,0)} cartOpen={()=>{if(selectedStore)setScreen("store");else toast("اختر متجراً أولاً لعرض السلة.");}} storeForm={newStore} setStoreForm={setNewStore} submitStore={requestStore} busy={busy}/>
         }
       </section>
     </main>
@@ -615,6 +616,18 @@ function App() {
 
 function SetupState(){return <EmptyState title="ربط قاعدة البيانات مطلوب" body="لم توضع بعد مفاتيح قاعدة بيانات JIB V2 في بيئة النشر. لا يتم عرض بيانات تجريبية أو متاجر وهمية."/>;}
 function EmptyState({title,body,action}){return <div className="empty-state"><span className="empty-icon">⌖</span><h3>{title}</h3><p>{body}</p>{action}</div>;}
+function MerchantEntry({session,auth,storeForm,setStoreForm,submitStore,busy}){
+  if(!session)return <EmptyState title="بوابة التاجر" body="سجّل الدخول أو أنشئ حساباً، ثم قدّم بيانات متجرك لمراجعة JIB Manager." action={<button className="primary" onClick={auth}>تسجيل الدخول أو إنشاء حساب</button>}/>;
+  return <form className="form-card narrow-form" onSubmit={submitStore}>
+    <div className="section-title"><div><h2>بوابة التاجر</h2><p>قدّم متجرك للمراجعة. لن يظهر للزبائن قبل اعتماد الإدارة.</p></div></div>
+    <label>اسم المتجر<input required minLength="2" maxLength="100" value={storeForm.name} onChange={e=>setStoreForm({...storeForm,name:e.target.value})}/></label>
+    <label>التصنيف<select value={storeForm.category} onChange={e=>setStoreForm({...storeForm,category:e.target.value})}><option value="restaurant">مطعم</option><option value="cafe">مقهى</option><option value="grocery">بقالة</option><option value="bakery">مخبزة</option><option value="pharmacy">صيدلية</option><option value="retail">متجر</option><option value="other">أخرى</option></select></label>
+    <label>المدينة<input required value={storeForm.city} onChange={e=>setStoreForm({...storeForm,city:e.target.value})}/></label>
+    <label>رقم الهاتف<input required type="tel" value={storeForm.phone} onChange={e=>setStoreForm({...storeForm,phone:e.target.value})}/></label>
+    <label>وصف المتجر<textarea value={storeForm.description} onChange={e=>setStoreForm({...storeForm,description:e.target.value})}/></label>
+    <button className="primary" disabled={busy}>{busy?"جارٍ الإرسال…":"إرسال طلب إدراج المتجر"}</button>
+  </form>;
+}
 function CustomerHome({stores,category,setCategory,search,setSearch,openStore,session,auth,requestStore,orders,cartCount,cartOpen,storeForm,setStoreForm,submitStore,busy}){
   const [showStoreForm,setShowStoreForm]=useState(false);
   return <>
