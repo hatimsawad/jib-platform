@@ -351,7 +351,12 @@ function App() {
     if(branchesError)toast(errorText(branchesError));else setPendingBranches(branchesData||[]);
   }
   useEffect(()=>{if(role==="merchant"&&merchantStores.length){if(!merchantStoreId||!merchantStores.some(s=>s.id===merchantStoreId))setMerchantStoreId(merchantStores[0].id);}},[role,merchantStores,merchantStoreId]);
-  useEffect(()=>{if(role==="merchant"&&merchantStoreId)loadMerchant();},[role,merchantStoreId]);
+  useEffect(()=>{
+    if(role!=="merchant"||!merchantStoreId)return;
+    loadMerchant();
+    const timer=setInterval(loadMerchant,15000);
+    return ()=>clearInterval(timer);
+  },[role,merchantStoreId]);
 
   async function acceptMerchantOrder(orderId){
     setBusy(true);
@@ -640,14 +645,14 @@ function CourierApply({form,setForm,submit,busy}){
   </form>;
 }
 function CourierScreen({courier,online,setOnline,warning,jobs,ledger,step,busy}){
-  const earned=ledger.filter(x=>x.entry_type==="delivery_fee_earned").reduce((sum,x)=>sum+Number(x.amount_mad),0);
+  const earned=ledger.filter(x=>x.entry_type==="delivery_fee_earned"||x.entry_type==="settlement").reduce((sum,x)=>sum+Number(x.amount_mad),0);
   const cod=ledger.filter(x=>x.entry_type==="cod_collected").reduce((sum,x)=>sum+Number(x.amount_mad),0);
   if(!courier.is_approved)return <EmptyState title="طلبك قيد المراجعة" body="لم تعتمد الإدارة حساب المندوب بعد. لن يمكنك الاتصال أو استقبال الطلبات قبل الموافقة."/>
   return <>
     <div className="section-title"><div><h2>مساحة المندوب</h2><p>الإسناد تلقائي؛ لا يوجد قبول أو رفض يدوي للطلبات المسندة.</p></div></div>
     <div className="courier-status"><div><b>{online?"أنت متصل":"أنت غير متصل"}</b><p>{online?"يتم إرسال موقعك أثناء الاتصال فقط.":"لن يتم إرسال موقعك حتى تفعّل الاتصال."}</p></div><button className={online?"danger":"primary"} disabled={busy} onClick={()=>setOnline(!online)}>{online?"إيقاف الاتصال":"بدء العمل"}</button></div>
     {warning&&<div className="warning-box">{warning}</div>}
-    <div className="stats-grid"><div className="stat-card"><span>مستحقات التوصيل المسجلة</span><strong>{money(earned)}</strong></div><div className="stat-card"><span>COD المحصل — سجل مستقل</span><strong>{money(cod)}</strong></div><div className="stat-card"><span>الطلبات النشطة</span><strong>{jobs.length}</strong></div></div>
+    <div className="stats-grid"><div className="stat-card"><span>رصيد مستحقات التوصيل المتبقي</span><strong>{money(earned)}</strong></div><div className="stat-card"><span>COD المحصل — سجل مستقل</span><strong>{money(cod)}</strong></div><div className="stat-card"><span>الطلبات النشطة</span><strong>{jobs.length}</strong></div></div>
     <div className="section-title"><div><h3>الطلبات المسندة إليك</h3><p>تتحدث القائمة تلقائياً</p></div></div>
     {!jobs.length?<EmptyState title="لا توجد طلبات مسندة" body="عند قبول متجر لطلب، سيوزع النظام الطلب آلياً على مندوب مؤهل ومتصل."/>:
       <div className="order-list">{jobs.map(job=><article className="order-card" key={job.id}>
@@ -658,7 +663,7 @@ function CourierScreen({courier,online,setOnline,warning,jobs,ledger,step,busy})
       </article>)}</div>}
     <div className="notice-box"><b>الأجور والتحصيل</b><p>تُسجل مستحقات التوصيل مستقلة عن مبالغ COD، ولا يخصم مبلغ COD من أجرة المندوب. التسوية الدورية مستهدفة كل 15 يوماً، وتحتاج تفعيل إجراء مالي ومطابقة إدارية قبل التشغيل الفعلي.</p></div>
     <div className="section-title"><div><h3>سجل الحساب</h3><p>الأجرة والتحصيل النقدي في بندين منفصلين</p></div></div>
-    <div className="simple-list">{ledger.map(row=><div className="list-row" key={row.id}><span>{row.entry_type==="delivery_fee_earned"?"أجرة توصيل مستحقة":row.entry_type==="cod_collected"?"نقدية COD محصلة":row.entry_type}</span><b>{money(row.amount_mad)}</b><small>{new Date(row.created_at).toLocaleDateString("ar-MA")}</small></div>)}</div>
+    <div className="simple-list">{ledger.map(row=><div className="list-row" key={row.id}><span>{row.entry_type==="delivery_fee_earned"?"أجرة توصيل مستحقة":row.entry_type==="cod_collected"?"نقدية COD محصلة":row.entry_type==="settlement"?"تسوية مدفوعة":row.entry_type}</span><b>{money(row.amount_mad)}</b><small>{new Date(row.created_at).toLocaleDateString("ar-MA")}</small></div>)}</div>
   </>;
 }
 function ManagerScreen({stores,products,branches,couriers,settlements,createSettlement,markSettlementPaid,review,busy,deliveryFee,setDeliveryFee,saveDeliverySettings,deliveryFeeEnabled}){
