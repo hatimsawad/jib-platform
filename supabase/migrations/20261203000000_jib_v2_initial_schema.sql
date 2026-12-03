@@ -151,6 +151,22 @@ create table public.courier_wallet_ledger (
   created_at timestamptz not null default now()
 );
 
+create table public.courier_settlements (
+  id uuid primary key default gen_random_uuid(),
+  courier_id uuid not null references auth.users(id),
+  period_start date not null,
+  period_end date not null,
+  delivery_earnings_mad numeric(10,2) not null check (delivery_earnings_mad >= 0),
+  status text not null default 'pending' check (status in ('pending','paid')),
+  note text,
+  created_by uuid not null references auth.users(id),
+  created_at timestamptz not null default now(),
+  paid_by uuid references auth.users(id),
+  paid_at timestamptz,
+  constraint courier_settlement_period_valid check (period_end >= period_start and period_end - period_start <= 14),
+  constraint courier_settlement_unique_period unique (courier_id,period_start,period_end)
+);
+
 create index stores_status_category_idx on public.stores(status,category);
 create index store_branches_store_status_idx on public.store_branches(store_id,status);
 create index products_store_status_idx on public.products(store_id,status,is_available);
@@ -352,6 +368,10 @@ with check (
 );
 
 create policy courier_ledger_read_self_or_admin on public.courier_wallet_ledger
+for select to authenticated
+using (courier_id = (select auth.uid()) or (select private.is_admin()));
+
+create policy courier_settlements_read_self_or_admin on public.courier_settlements
 for select to authenticated
 using (courier_id = (select auth.uid()) or (select private.is_admin()));
 
@@ -694,6 +714,77 @@ $;
 revoke all on function public.admin_review_courier(uuid,boolean) from public, anon;
 grant execute on function public.admin_review_courier(uuid,boolean) to authenticated;
 
+create or replace function public.admin_create_courier_settlement(
+  p_courier_id uuid,
+  p_period_start date,
+  p_period_end date,
+  p_note text default null
+)
+returns uuid language plpgsql security definer set search_path = ''
+as $
+declare
+  v_amount numeric(10,2);
+  v_id uuid;
+begin
+  if not private.is_admin() then raise exception 'ADMIN_REQUIRED'; end if;
+  if p_period_start is null or p_period_end is null
+    or p_period_end < p_period_start
+    or p_period_end - p_period_start > 14
+    or p_period_end > current_date then
+    raise exception 'INVALID_SETTLEMENT_PERIOD';
+  end if;
+  if not exists (select 1 from public.courier_profiles cp where cp.user_id=p_courier_id and cp.is_approved=true) then
+    raise exception 'COURIER_NOT_APPROVED';
+  end if;
+  if exists (
+    select 1 from public.courier_settlements cs
+    where cs.courier_id=p_courier_id
+      and daterange(cs.period_start,cs.period_end,'[]') && daterange(p_period_start,p_period_end,'[]')
+  ) then raise exception 'SETTLEMENT_PERIOD_OVERLAPS_EXISTING'; end if;
+
+  select coalesce(sum(l.amount_mad),0) into v_amount
+  from public.courier_wallet_ledger l
+  where l.courier_id=p_courier_id
+    and l.entry_type='delivery_fee_earned'
+    and l.created_at >= p_period_start::timestamptz
+    and l.created_at < (p_period_end + 1)::timestamptz;
+  if v_amount <= 0 then raise exception 'NO_DELIVERY_EARNINGS_IN_PERIOD'; end if;
+
+  insert into public.courier_settlements(courier_id,period_start,period_end,delivery_earnings_mad,note,created_by)
+  values (p_courier_id,p_period_start,p_period_end,v_amount,nullif(trim(p_note),''),(select auth.uid()))
+  returning id into v_id;
+  return v_id;
+end;
+$;
+revoke all on function public.admin_create_courier_settlement(uuid,date,date,text) from public, anon;
+grant execute on function public.admin_create_courier_settlement(uuid,date,date,text) to authenticated;
+
+create or replace function public.admin_mark_courier_settlement_paid(p_settlement_id uuid,p_note text default null)
+returns void language plpgsql security definer set search_path = ''
+as $
+declare v_settlement public.courier_settlements%rowtype;
+begin
+  if not private.is_admin() then raise exception 'ADMIN_REQUIRED'; end if;
+  select * into v_settlement from public.courier_settlements
+  where id=p_settlement_id for update;
+  if not found then raise exception 'SETTLEMENT_NOT_FOUND'; end if;
+  if v_settlement.status <> 'pending' then raise exception 'SETTLEMENT_ALREADY_PROCESSED'; end if;
+
+  insert into public.courier_wallet_ledger(courier_id,entry_type,amount_mad,note)
+  values (
+    v_settlement.courier_id,'settlement',-v_settlement.delivery_earnings_mad,
+    concat('تسوية الفترة ',v_settlement.period_start,' إلى ',v_settlement.period_end,
+      case when nullif(trim(p_note),'') is null then '' else concat(' — ',trim(p_note)) end)
+  );
+  update public.courier_settlements
+  set status='paid',paid_by=(select auth.uid()),paid_at=now(),
+      note=coalesce(nullif(trim(p_note),''),note)
+  where id=p_settlement_id;
+end;
+$;
+revoke all on function public.admin_mark_courier_settlement_paid(uuid,text) from public, anon;
+grant execute on function public.admin_mark_courier_settlement_paid(uuid,text) to authenticated;
+
 create or replace function private.purge_old_location_events()
 returns bigint language plpgsql security definer set search_path = ''
 as $$
@@ -711,7 +802,8 @@ revoke all on function private.purge_old_location_events() from public, anon, au
 grant usage on schema public to anon, authenticated;
 grant select on public.stores,public.store_branches,public.products,public.delivery_settings to anon,authenticated;
 grant select on public.profiles,public.admin_users,public.store_members,public.courier_profiles,
-  public.orders,public.order_items,public.courier_location_events,public.courier_wallet_ledger to authenticated;
+  public.orders,public.order_items,public.courier_location_events,public.courier_wallet_ledger,
+  public.courier_settlements to authenticated;
 grant update (full_name,phone,avatar_url) on public.profiles to authenticated;
 grant insert (store_id,name,description,category,price_mad,image_url) on public.products to authenticated;
 grant update (name,description,category,price_mad,image_url,is_available) on public.products to authenticated;
@@ -720,7 +812,7 @@ grant update (name,address,city,latitude,longitude,is_open) on public.store_bran
 grant insert (user_id,city,vehicle_type) on public.courier_profiles to authenticated;
 grant update (customer_delivery_fee_mad,delivery_fee_enabled) on public.delivery_settings to authenticated;
 grant insert (courier_id,latitude,longitude,accuracy_m) on public.courier_location_events to authenticated;
-grant usage,select on all sequences in schema public to authenticated;
+grant usage,select on sequence public.courier_location_events_id_seq to authenticated;
 
 -- Never let clients directly mutate order prices, status, courier assignment, admin membership,
 -- store approval, product approval, courier approval, wallet balances, or role fields.
