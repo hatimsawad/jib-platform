@@ -162,6 +162,7 @@ function App() {
     }).catch((error)=>{if(active){toast(errorText(error));setLoading(false);}});
     const {data:{subscription}} = supabase.auth.onAuthStateChange((_event,nextSession) => {
       if (!active) return;
+      if(_event==="PASSWORD_RECOVERY"){setAuthMode("newpassword");setAuthOpen(true);}
       setSession(nextSession);
       queueMicrotask(()=>loadBootstrap(nextSession?.user));
     });
@@ -244,7 +245,17 @@ function App() {
     event.preventDefault(); if(!supabaseConfigured)return;
     setBusy(true);
     try {
-      if(authMode==="signup"){
+      if(authMode==="reset"){
+        const {error}=await supabase.auth.resetPasswordForEmail(email.trim(),{redirectTo:window.location.origin+"/"});
+        if(error) throw error;
+        toast("إذا كان البريد مسجلاً، فسيصلك رابط آمن لإعادة تعيين كلمة المرور.");
+        setAuthOpen(false);
+      } else if(authMode==="newpassword"){
+        const {error}=await supabase.auth.updateUser({password});
+        if(error) throw error;
+        toast("تم تحديث كلمة المرور بنجاح.");
+        setAuthOpen(false);setAuthMode("signin");
+      } else if(authMode==="signup"){
         const {data,error}=await supabase.auth.signUp({email:email.trim(),password,options:{data:{full_name:fullName.trim(),phone:phone.trim()||null}}});
         if(error) throw error;
         if(data.session) toast("تم إنشاء الحساب وتسجيل الدخول.");
@@ -604,12 +615,14 @@ function App() {
     {authOpen&&<div className="modal-backdrop" onMouseDown={(event)=>{if(event.target===event.currentTarget)setAuthOpen(false);}}>
       <form className="modal" onSubmit={submitAuth}>
         <button type="button" className="modal-close" onClick={()=>setAuthOpen(false)} aria-label="إغلاق">×</button>
-        <span className="eyebrow">حساب JIB</span><h2>{authMode==="signup"?"إنشاء حساب جديد":"تسجيل الدخول"}</h2>
+        <span className="eyebrow">حساب JIB</span><h2>{authMode==="signup"?"إنشاء حساب جديد":authMode==="reset"?"استعادة كلمة المرور":authMode==="newpassword"?"تعيين كلمة مرور جديدة":"تسجيل الدخول"}</h2>
         {authMode==="signup"&&<><label>الاسم الكامل</label><input autoComplete="name" required value={fullName} onChange={e=>setFullName(e.target.value)} placeholder="اسمك الكامل"/><label>رقم الهاتف</label><input type="tel" inputMode="tel" autoComplete="tel" required minLength="8" value={phone} onChange={e=>setPhone(e.target.value)} placeholder="+212 6…"/></>}
         <label>البريد الإلكتروني</label><input type="email" autoComplete="email" required value={email} onChange={e=>setEmail(e.target.value)} placeholder="name@example.com"/>
-        <label>كلمة المرور</label><input type="password" autoComplete={authMode==="signup"?"new-password":"current-password"} minLength="8" required value={password} onChange={e=>setPassword(e.target.value)} placeholder="8 أحرف على الأقل"/>
-        <button className="primary full" disabled={busy}>{busy?"جارٍ التنفيذ…":authMode==="signup"?"إنشاء الحساب":"تسجيل الدخول"}</button>
-        <button type="button" className="text-button full" onClick={()=>setAuthMode(authMode==="signup"?"signin":"signup")}>{authMode==="signup"?"لديك حساب؟ سجّل الدخول":"ليس لديك حساب؟ أنشئ حساباً"}</button>
+        {authMode!=="reset"&&<><label>{authMode==="newpassword"?"كلمة المرور الجديدة":"كلمة المرور"}</label><input type="password" autoComplete={authMode==="signup"||authMode==="newpassword"?"new-password":"current-password"} minLength="8" required value={password} onChange={e=>setPassword(e.target.value)} placeholder="8 أحرف على الأقل"/></>}
+        <button className="primary full" disabled={busy}>{busy?"جارٍ التنفيذ…":authMode==="signup"?"إنشاء الحساب":authMode==="reset"?"إرسال رابط الاستعادة":authMode==="newpassword"?"تحديث كلمة المرور":"تسجيل الدخول"}</button>
+        {(authMode==="signin"||authMode==="signup")&&<button type="button" className="text-button full" onClick={()=>setAuthMode(authMode==="signup"?"signin":"signup")}>{authMode==="signup"?"لديك حساب؟ سجّل الدخول":"ليس لديك حساب؟ أنشئ حساباً"}</button>}
+        {authMode==="signin"&&<button type="button" className="text-button full" onClick={()=>setAuthMode("reset")}>نسيت كلمة المرور؟</button>}
+        {(authMode==="reset"||authMode==="newpassword")&&<button type="button" className="text-button full" onClick={()=>setAuthMode("signin")}>العودة إلى تسجيل الدخول</button>}
       </form>
     </div>}
     {notice&&<div className="toast" role="status" aria-live="polite">{notice}</div>}
