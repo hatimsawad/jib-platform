@@ -57,11 +57,14 @@ Acceptance: separate real test accounts prove allowed access and cross-role/cros
 
 ## Phase 3 — Merchant onboarding and approved catalogue
 
-- [ ] Verify store request → manager review → branch review → product review.
+- [x] Improve manager review queues to display store phone/description and branch address/city plus the related store/product context.
+- [ ] Verify store request → manager review → branch review → product review end-to-end with a real merchant account.
 - [ ] Verify pending/rejected stores, branches, and products never appear in customer queries.
 - [x] Verify column grants prevent merchants from changing product/branch approval status or store ownership; store membership writes are not granted to clients. The expanded SQL assertion script passed.
 - [x] Verify new store requests invoke the `stores_add_owner` trigger so the requesting merchant appears in their own merchant workspace.
 - [x] Require the parent store to be approved before merchant product/branch inserts or edits; enforced by RLS and mirrored in the merchant UI. Migration `20261203180000` is applied and the live policies were queried.
+- [x] Add merchant controls to pause/resume approved products; server-side update policy requires an approved parent store.
+- [x] Refresh merchant store approval and courier KYC approval state every 15 seconds so manager decisions appear without a manual sign-out.
 - [ ] Verify merchant product/branch edits remain limited to the intended fields and own store membership with separate real merchant accounts.
 - [ ] Verify only genuine, authorised merchant information is published.
 
@@ -130,5 +133,6 @@ Acceptance: real-device evidence and database checks are recorded. No KYC/GPS da
 | Live schema/RLS/function assertions | Passed, including simulated non-manager denial, merchant self-approval grant assertions, store-owner trigger, courier approval/status guard, GPS throttle, idempotent shift transition, and approved-store gating for merchant catalogue writes; separate real-account tests pending |
 | Merchant catalogue approval gate | Migration `20261203180000` applied; live INSERT/UPDATE policies confirmed; full SQL security test script re-ran without SQL errors; UI gate added and a unit test added |
 | Customer phone completion | Self-service form added for accounts with missing/invalid phone; helper and tests added; awaiting latest CI confirmation |
+| Merchant catalogue operations | Add-product/branch forms gated until store approval; product pause/resume control added; approval state refreshes automatically; manager review queues now include merchant verification context |
 | End-to-end order and COD | Pending; no approved couriers or live catalog data to exercise the flow |
 | Preview deployment | Pending; do not use the older Preview as evidence for these commits |
