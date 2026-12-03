@@ -35,6 +35,7 @@ Acceptance:
 - Initial categories: restaurants, cafes, groceries, bakeries, pharmacies, retail, and other permitted stores.
 - Search, category filters, store details, product details, single-store cart, quantity controls, address, phone, checkout, order history and status tracking.
 - Require customer login and valid phone for placing an order.
+- Provide secure password recovery and password reset through Supabase Auth; recovery redirects must be allowlisted in Supabase and tested on the deployed customer and manager URLs.
 - Require a valid delivery location and a detailed address.
 - Show product subtotal, configured customer delivery fee, and total before order confirmation.
 - COD is the first payment method. Do not show electronic payment as available until implemented and tested.
@@ -106,7 +107,15 @@ Acceptance:
 - Test positive and negative RLS cases for anon, customer, unrelated customer, merchant member/non-member, courier and manager.
 - Backups and restore procedure must be tested before launch.
 
-## 10. Technical and cost constraints
+## 10. JIB AI Manager (planned, admin-only)
+
+- A future JIB Manager assistant may help administrators draft catalog descriptions, suggest categories and product data, and generate illustrative product imagery from merchant-supplied ingredient/product descriptions.
+- Generated images must not misrepresent an actual merchant's product; merchant/manager review is required before publication, and generated/illustrative images must be identified appropriately.
+- A future communication assistant may prepare Arabic/French customer or courier messages and call scripts. Sending messages or placing calls requires explicit operational approval, lawful consent, provider verification and delivery logs.
+- These are future integrations, not active launch capabilities. Use free/open-source options only unless the user explicitly approves a paid provider. Do not reintroduce the previously rejected low-quality image generation workflow without quality checks.
+- The external engineering agents/team are development helpers and must not be embedded into the customer, merchant or courier apps. JIB AI Manager is a separate, optional admin-only product capability.
+
+## 11. Technical and cost constraints
 
 - Preserve the existing JIB repository, Vercel project and Supabase project. No extra repository, branch, Vercel project or Supabase project without explicit approval.
 - Free-tier-first. Do not enable paid plans, paid services, paid APIs, or upgrades without explicit approval.
@@ -117,11 +126,12 @@ Acceptance:
 - AI image generation, automated email/SMS/WhatsApp/calls are not assumed launch features. They remain later integrations requiring provider selection, consent, cost review and explicit approval.
 - Current release has no verified push/SMS/WhatsApp notifications, electronic payment, turn-by-turn navigation, native Android app, automated bank transfer, or full dispute/support workflow.
 
-## 11. Release acceptance gates
+## 12. Release acceptance gates
 
 Do not call JIB commercially ready until all relevant gates pass and evidence is recorded:
 1. Separate customer, merchant, courier and manager entry surfaces work on mobile.
 2. Each role is tested with separate real accounts; cross-role and cross-user access is denied.
+3. Password recovery email, allowlisted redirect, recovery callback and new-password update are tested end-to-end.
 3. Merchant request -> manager approval -> branch approval -> product approval -> customer discovery works.
 4. Customer checkout -> merchant acceptance -> automatic assignment -> courier pickup -> delivery works end-to-end.
 5. COD collection/remittance and courier earnings reconcile exactly; settlement period and payment audit are verified.
@@ -133,7 +143,7 @@ Do not call JIB commercially ready until all relevant gates pass and evidence is
 11. Production deployment uses the current approved branch and environment variables; preview and production are separately verified.
 12. APK/native features are only claimed after building, installing and testing the actual artifact.
 
-## 12. Explicit exclusions / do-not-do list
+## 13. Explicit exclusions / do-not-do list
 
 - Do not mix JIB with FILOVO, BLACKNESS/ZAYRO, or BLAD.
 - Do not delete V1 schema or its preserved data.
