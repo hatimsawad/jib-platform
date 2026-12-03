@@ -697,8 +697,8 @@ function MerchantScreen({stores,selectedStoreId,setSelectedStoreId,orders,produc
   return <>
     <div className="section-title"><div><h2>مساحة التاجر</h2><p>تحديث الكتالوج وإدارة الطلبات للمتاجر المرتبطة بحسابك</p></div></div>
     {stores.length>1&&<select className="branch-select" value={selectedStoreId} onChange={e=>setSelectedStoreId(e.target.value)}>{stores.map(s=><option value={s.id} key={s.id}>{s.name} — {STATUS_LABEL[s.status]}</option>)}</select>}
-    {activeStore&&<div className="status-banner"><b>{activeStore.name}</b><span className={"status status-"+activeStore.status}>{STATUS_LABEL[activeStore.status]}</span><p>لن يظهر المتجر للزبائن قبل موافقة JIB Manager.</p></div>}
-    <div className="merchant-columns">
+    {activeStore&&<div className="status-banner"><b>{activeStore.name}</b><span className={"status status-"+activeStore.status}>{STATUS_LABEL[activeStore.status]}</span><p>{activeStore.status==="approved"?"المتجر معتمد. يمكنك إضافة الفروع والمنتجات لإرسالها للمراجعة.":"لن يظهر المتجر للزبائن قبل موافقة JIB Manager."}</p></div>}
+    {activeStore?.status==="approved"?<div className="merchant-columns">
       <form className="form-card" onSubmit={addProduct}><h3>إضافة منتج</h3>
         <label>اسم المنتج<input required value={product.name} onChange={e=>setProduct({...product,name:e.target.value})}/></label>
         <label>السعر بالدرهم<input required type="number" min="0.01" step="0.01" value={product.price} onChange={e=>setProduct({...product,price:e.target.value})}/></label>
@@ -715,7 +715,7 @@ function MerchantScreen({stores,selectedStoreId,setSelectedStoreId,orders,produc
         <div className="split-fields"><label>خط العرض<input required type="number" step="any" value={branch.latitude} onChange={e=>setBranch({...branch,latitude:e.target.value})}/></label><label>خط الطول<input required type="number" step="any" value={branch.longitude} onChange={e=>setBranch({...branch,longitude:e.target.value})}/></label></div>
         <button className="primary" disabled={busy}>إرسال الفرع للمراجعة</button>
       </form>
-    </div>
+    </div>:<div className="notice-box"><b>اعتماد المتجر مطلوب</b><p>بعد اعتماد المتجر من JIB Manager، ستتمكن من إضافة الفروع والمنتجات وإرسالها للمراجعة.</p></div>}
     <div className="section-title"><div><h3>المنتجات</h3><p>حالة المراجعة لكل منتج</p></div></div>
     <div className="simple-list">{products.map(item=><div className="list-row" key={item.id}><span>{item.name}</span><span>{money(item.price_mad)}</span><span className={"status status-"+item.status}>{STATUS_LABEL[item.status]}</span></div>)}</div>
     <div className="section-title"><div><h3>الفروع</h3><p>الفروع المعتمدة والمقدمة</p></div></div>
