@@ -81,7 +81,7 @@ on conflict (user_id) do nothing;
 - `VITE_SUPABASE_URL`: عنوان مشروع Supabase الخاص بـ JIB.
 - `VITE_SUPABASE_PUBLISHABLE_KEY`: مفتاح Publishable الخاص بمشروع V2.
 
-اضبط أيضاً قائمة Redirect URLs في Supabase Auth لتشمل نطاق JIB المنشور ونطاقات المعاينة التي تستخدمها؛ تدفق استعادة كلمة المرور يعيد المستخدم إلى أصل النطاق الحالي (`/`). لا تضف نطاقاً غير موثوق.
+اضبط قائمة Redirect URLs في Supabase Auth لتشمل المسارات الدقيقة `/`, `/manager`, `/merchant`, `/courier` على نطاق JIB المنشور وعلى نطاق Preview الموثوق المستخدم للاختبار. يعيد رابط استعادة كلمة المرور المستخدم إلى المساحة نفسها التي طلب منها الاستعادة. لا تضف نطاقاً غير موثوق.
 
 استخدم Publishable Key فقط. لا تستخدم `service_role` ولا `sb_secret_` في متغير يبدأ بـ `VITE_`.
 
