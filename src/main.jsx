@@ -241,7 +241,8 @@ function App() {
     setBusy(true);
     try {
       if(authMode==="reset"){
-        const {error}=await supabase.auth.resetPasswordForEmail(email.trim(),{redirectTo:window.location.origin+"/"});
+        const recoveryPath={manager:"/manager",merchant:"/merchant",courier:"/courier",customer:"/"}[role]||"/";
+        const {error}=await supabase.auth.resetPasswordForEmail(email.trim(),{redirectTo:window.location.origin+recoveryPath});
         if(error) throw error;
         toast("إذا كان البريد مسجلاً، فسيصلك رابط آمن لإعادة تعيين كلمة المرور.");
         setAuthOpen(false);
