@@ -1,11 +1,6 @@
 {
-  "name": "JIB - جيب",
-  "short_name": "JIB",
-  "start_url": "/",
-  "display": "standalone",
-  "background_color": "#f7f8f6",
-  "theme_color": "#d92332",
-  "lang": "ar",
-  "dir": "rtl",
-  "description": "كل شيء تحبه في مكان واحد"
+  "name":"JIB — جيب وتكايس","short_name":"JIB","description":"منصة التوصيل المغربية",
+  "lang":"ar","dir":"rtl","start_url":"/","scope":"/","display":"standalone",
+  "background_color":"#f6f8f6","theme_color":"#df2535",
+  "icons":[{"src":"/jib-mark.svg","sizes":"any","type":"image/svg+xml","purpose":"any maskable"}]
 }
