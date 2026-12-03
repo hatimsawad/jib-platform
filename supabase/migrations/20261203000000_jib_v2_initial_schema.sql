@@ -336,8 +336,11 @@ for update to authenticated
 using ((select private.is_store_member(store_id)) or (select private.is_admin()))
 with check ((select private.is_store_member(store_id)) or (select private.is_admin()));
 
--- Create the private bucket in Supabase Dashboard > Storage before applying this migration.
--- Bucket ID: jib-courier-kyc; public: off; max size: 5MB; MIME: JPEG, PNG, PDF.
+-- Create the private KYC bucket with restrictive upload limits as part of this migration.
+insert into storage.buckets(id,name,public,file_size_limit,allowed_mime_types)
+values ('jib-courier-kyc','jib-courier-kyc',false,5242880,array['image/jpeg','image/png','application/pdf'])
+on conflict (id) do update
+set public=false,file_size_limit=excluded.file_size_limit,allowed_mime_types=excluded.allowed_mime_types;
 
 create policy couriers_read_self_or_admin on public.courier_profiles
 for select to authenticated
@@ -389,17 +392,6 @@ using (exists (
 create policy courier_location_read_self_or_admin on public.courier_location_events
 for select to authenticated
 using (courier_id = (select auth.uid()) or (select private.is_admin()));
-create policy courier_location_insert_online_self on public.courier_location_events
-for insert to authenticated
-with check (
-  courier_id = (select auth.uid())
-  and exists (
-    select 1 from public.courier_profiles cp
-    where cp.user_id = (select auth.uid())
-      and cp.is_approved = true and cp.is_online = true
-  )
-);
-
 create policy courier_ledger_read_self_or_admin on public.courier_wallet_ledger
 for select to authenticated
 using (courier_id = (select auth.uid()) or (select private.is_admin()));
@@ -770,7 +762,7 @@ begin
       and cp.identity_document_path like p_courier_id::text || '/%'
   ) then raise exception 'COURIER_KYC_DOCUMENT_REQUIRED'; end if;
   update public.courier_profiles
-  set is_approved=p_approved,is_online=false,last_seen_at=null,
+  set is_approved=p_approved,is_online=false,current_latitude=null,current_longitude=null,last_seen_at=null,
       kyc_status=case when p_approved then 'approved' else 'rejected' end,
       kyc_review_note=nullif(trim(p_review_note),''),
       kyc_reviewed_at=now()
@@ -974,18 +966,33 @@ revoke all on function private.expire_stale_couriers() from public, anon, authen
 
 -- Least-privilege Data API grants. RLS is enabled before any client-facing grants.
 grant usage on schema public to anon, authenticated;
-grant select on public.stores,public.store_branches,public.products,public.delivery_settings to anon,authenticated;
+-- Restrict catalogue reads to fields required by the client; never expose owner IDs or branch GPS.
+revoke select on public.stores,public.store_branches,public.products,public.delivery_settings from anon,authenticated;
+grant select (id,name,category,description,phone,city,logo_url,status,created_at,updated_at)
+  on public.stores to anon,authenticated;
+grant select (id,store_id,name,address,city,status,is_open,created_at,updated_at)
+  on public.store_branches to anon,authenticated;
+grant select (id,store_id,name,description,category,price_mad,image_url,status,is_available,created_at,updated_at)
+  on public.products to anon,authenticated;
+grant select (singleton,delivery_fee_enabled,customer_delivery_fee_mad,updated_at)
+  on public.delivery_settings to anon,authenticated;
+
 grant select on public.profiles,public.admin_users,public.store_members,public.courier_profiles,
   public.orders,public.order_items,public.courier_location_events,public.courier_wallet_ledger,
   public.courier_settlements to authenticated;
+-- Precise customer coordinates are used only inside trusted database functions.
+revoke select on public.orders from authenticated;
+grant select (
+  id,customer_id,customer_phone,store_id,branch_id,courier_id,status,payment_method,payment_status,
+  delivery_address,estimated_distance_km,subtotal_mad,delivery_fee_mad,total_mad,courier_fee_mad,
+  merchant_accepted_at,courier_assigned_at,picked_up_at,delivered_at,cancelled_at,created_at,updated_at
+) on public.orders to authenticated;
 grant update (full_name,phone,avatar_url) on public.profiles to authenticated;
 grant insert (store_id,name,description,category,price_mad,image_url) on public.products to authenticated;
 grant update (name,description,category,price_mad,image_url,is_available) on public.products to authenticated;
 grant insert (store_id,name,address,city,latitude,longitude) on public.store_branches to authenticated;
 grant update (name,address,city,latitude,longitude,is_open) on public.store_branches to authenticated;
 grant update (customer_delivery_fee_mad,delivery_fee_enabled) on public.delivery_settings to authenticated;
-grant insert (courier_id,latitude,longitude,accuracy_m) on public.courier_location_events to authenticated;
-grant usage,select on sequence public.courier_location_events_id_seq to authenticated;
 
 -- Never let clients directly mutate order prices, status, courier assignment, admin membership,
 -- store approval, product approval, courier approval, wallet balances, or role fields.
@@ -995,6 +1002,7 @@ revoke insert,update,delete on public.admin_users from anon,authenticated;
 revoke insert,update,delete on public.store_members from anon,authenticated;
 revoke insert,update,delete on public.courier_wallet_ledger from anon,authenticated;
 revoke insert,update,delete on public.courier_profiles from anon,authenticated;
-revoke delete on public.courier_location_events from anon,authenticated;
+revoke insert,update,delete on public.courier_location_events from anon,authenticated;
+revoke usage,select on sequence public.courier_location_events_id_seq from anon,authenticated;
 revoke update on public.stores from anon,authenticated;
 revoke insert,update,delete on public.profiles from anon;
