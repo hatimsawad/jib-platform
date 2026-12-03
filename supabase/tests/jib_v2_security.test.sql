@@ -1,0 +1,89 @@
+-- JIB V2 database security and schema assertions.
+-- Run with: supabase test db --linked (after the V2 migration is applied).
+begin;
+
+do $$
+declare
+  v_table text;
+  v_missing text[] := array[]::text[];
+  v_rls_missing text[] := array[]::text[];
+  v_function regprocedure;
+begin
+  foreach v_table in array array[
+    'profiles','admin_users','stores','store_members','store_branches','products',
+    'courier_profiles','delivery_settings','orders','order_items',
+    'courier_location_events','courier_wallet_ledger','courier_settlements'
+  ] loop
+    if to_regclass(format('public.%I',v_table)) is null then
+      v_missing := array_append(v_missing,v_table);
+    elsif not exists (
+      select 1 from pg_class c
+      join pg_namespace n on n.oid=c.relnamespace
+      where n.nspname='public' and c.relname=v_table and c.relrowsecurity=true
+    ) then
+      v_rls_missing := array_append(v_rls_missing,v_table);
+    end if;
+  end loop;
+
+  if cardinality(v_missing)>0 then
+    raise exception 'Missing JIB V2 tables: %', array_to_string(v_missing,',');
+  end if;
+  if cardinality(v_rls_missing)>0 then
+    raise exception 'RLS disabled on: %', array_to_string(v_rls_missing,',');
+  end if;
+
+  if has_table_privilege('authenticated','public.orders','INSERT')
+     or has_table_privilege('authenticated','public.orders','UPDATE')
+     or has_table_privilege('authenticated','public.orders','DELETE') then
+    raise exception 'Authenticated clients must not directly mutate orders';
+  end if;
+  if has_table_privilege('authenticated','public.order_items','INSERT')
+     or has_table_privilege('authenticated','public.order_items','UPDATE')
+     or has_table_privilege('authenticated','public.order_items','DELETE') then
+    raise exception 'Authenticated clients must not directly mutate order_items';
+  end if;
+  if has_table_privilege('anon','public.courier_settlements','SELECT') then
+    raise exception 'Anonymous users must not read courier settlements';
+  end if;
+  if not has_table_privilege('authenticated','public.courier_settlements','SELECT') then
+    raise exception 'Authenticated role must have SELECT grant; RLS will scope each courier';
+  end if;
+  if has_column_privilege('authenticated','public.profiles','full_name','UPDATE') is false then
+    raise exception 'Profile self-update grant missing';
+  end if;
+  if exists (
+    select 1 from information_schema.columns
+    where table_schema='public' and table_name='profiles' and column_name='role'
+  ) then
+    raise exception 'Profiles must not expose a client-editable role column';
+  end if;
+
+  if not has_table_privilege('anon','public.stores','SELECT')
+     or not has_table_privilege('anon','public.products','SELECT') then
+    raise exception 'Public catalogue SELECT grants are missing';
+  end if;
+
+  v_function := to_regprocedure('public.create_order(uuid,text,double precision,double precision,jsonb)');
+  if v_function is null or not has_function_privilege('authenticated',v_function,'EXECUTE') then
+    raise exception 'Authenticated create_order RPC is missing';
+  end if;
+  if has_function_privilege('anon',v_function,'EXECUTE') then
+    raise exception 'Anonymous users must not create orders';
+  end if;
+
+  v_function := to_regprocedure('public.admin_mark_courier_settlement_paid(uuid,text)');
+  if v_function is null or not has_function_privilege('authenticated',v_function,'EXECUTE') then
+    raise exception 'Admin settlement RPC missing for authenticated role';
+  end if;
+  if has_function_privilege('anon',v_function,'EXECUTE') then
+    raise exception 'Anonymous users must not call settlement RPC';
+  end if;
+
+  v_function := to_regprocedure('private.auto_dispatch_city(text)');
+  if v_function is null or has_function_privilege('authenticated',v_function,'EXECUTE') then
+    raise exception 'Internal auto-dispatch function must not be directly executable by clients';
+  end if;
+end;
+$$;
+
+rollback;
