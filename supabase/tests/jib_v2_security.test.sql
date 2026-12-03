@@ -1,5 +1,6 @@
 -- JIB V2 database security and schema assertions.
--- Run with: supabase test db --linked (after the V2 migration is applied).
+-- Run the full script in Supabase SQL Editor after applying the JIB migrations.
+-- The test transaction is rolled back; no production business rows are created.
 begin;
 
 do $jib$
