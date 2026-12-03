@@ -331,14 +331,8 @@ for update to authenticated
 using ((select private.is_store_member(store_id)) or (select private.is_admin()))
 with check ((select private.is_store_member(store_id)) or (select private.is_admin()));
 
-insert into storage.buckets(id,name,public,file_size_limit,allowed_mime_types)
-values (
-  'jib-courier-kyc','jib-courier-kyc',false,5242880,
-  array['image/jpeg','image/png','application/pdf']
-)
-on conflict (id) do update set
-  public=false,file_size_limit=5242880,
-  allowed_mime_types=array['image/jpeg','image/png','application/pdf'];
+-- Create the private bucket in Supabase Dashboard > Storage before applying this migration.
+-- Bucket ID: jib-courier-kyc; public: off; max size: 5MB; MIME: JPEG, PNG, PDF.
 
 create policy couriers_read_self_or_admin on public.courier_profiles
 for select to authenticated
