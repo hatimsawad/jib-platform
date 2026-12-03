@@ -176,7 +176,7 @@ function App() {
     if (!courierOnline || !session || !supabaseConfigured) return;
     if (!("geolocation" in navigator)) { setLocationWarning("هذا الجهاز لا يتيح تحديد الموقع."); return; }
     setLocationWarning("");
-    watchRef.current=navigator.geolocation.watchPosition(async(position)=>{
+    const reportLocation = async (position) => {
       const now=Date.now();
       lastLocationAtRef.current=now;
       if (now-lastSentAt.current<20000) return;
@@ -185,15 +185,21 @@ function App() {
       const {error}=await supabase.rpc("courier_heartbeat",{p_latitude:latitude,p_longitude:longitude,p_accuracy_m:accuracy ?? null});
       if(error) setLocationWarning(errorText(error));
       else setLocationWarning("");
-    },(error)=>{
+    };
+    const locationError = (error) => {
       setLocationWarning(error.code===1?"لم تسمح بإذن الموقع؛ أوقفنا التتبع.": "تعذر تحديث موقع المندوب.");
-    },{enableHighAccuracy:true,maximumAge:10000,timeout:20000});
-    const timer=setInterval(()=>{
+    };
+    navigator.geolocation.getCurrentPosition(reportLocation,locationError,{enableHighAccuracy:true,maximumAge:0,timeout:20000});
+    watchRef.current=navigator.geolocation.watchPosition(reportLocation,locationError,{enableHighAccuracy:true,maximumAge:10000,timeout:20000});
+    const heartbeatTimer=setInterval(()=>{
+      navigator.geolocation.getCurrentPosition(reportLocation,locationError,{enableHighAccuracy:true,maximumAge:0,timeout:15000});
+    },25000);
+    const staleTimer=setInterval(()=>{
       if(lastLocationAtRef.current && Date.now()-lastLocationAtRef.current>60000) setLocationWarning("لم يصل تحديث موقع منذ أكثر من 60 ثانية. تحقق من GPS والاتصال.");
     },10000);
     return ()=>{
       if(watchRef.current!==null) navigator.geolocation.clearWatch(watchRef.current);
-      watchRef.current=null; clearInterval(timer);
+      watchRef.current=null; clearInterval(heartbeatTimer);clearInterval(staleTimer);
     };
   },[courierOnline,session]);
 
@@ -303,6 +309,16 @@ function App() {
       if(error)throw error;
       setNewProduct({name:"",price:"",category:"",description:"",image_url:""});
       toast("أُرسل المنتج للمراجعة. لن يظهر قبل اعتماده.");
+    }catch(error){toast(errorText(error));}
+    finally{setBusy(false);}
+  }
+
+  async function setMerchantBranchOpen(branchId,isOpen){
+    setBusy(true);
+    try{
+      const {error}=await supabase.from("store_branches").update({is_open:isOpen}).eq("id",branchId);
+      if(error)throw error;
+      await loadMerchant();toast(isOpen?"تم فتح الفرع المعتمد.":"تم إغلاق الفرع.");
     }catch(error){toast(errorText(error));}
     finally{setBusy(false);}
   }
@@ -458,7 +474,7 @@ function App() {
       <section className="content">
         {!supabaseConfigured?<SetupState/>:loading?<EmptyState title="جارٍ الاتصال" body="نجهز حسابك ونحمّل المتاجر الحقيقية المعتمدة."/>:
           role==="manager"&&isAdmin?<ManagerScreen stores={managerStores} products={managerProducts} branches={pendingBranches} couriers={managerCouriers} review={reviewEntity} busy={busy} deliveryFee={deliveryFee} setDeliveryFee={setDeliveryFee} saveDeliverySettings={saveDeliverySettings} deliveryFeeEnabled={deliveryFeeEnabled}/>:
-          role==="merchant"&&merchantStores.length?<MerchantScreen stores={merchantStores} selectedStoreId={merchantStoreId} setSelectedStoreId={setMerchantStoreId} orders={merchantOrders} products={pendingProducts} branches={pendingBranches.filter((b)=>b.store_id===merchantStoreId)} addProduct={addProduct} addBranch={addBranch} product={newProduct} setProduct={setNewProduct} branch={newBranch} setBranch={setNewBranch} accept={acceptMerchantOrder} busy={busy}/>:
+          role==="merchant"&&merchantStores.length?<MerchantScreen stores={merchantStores} selectedStoreId={merchantStoreId} setSelectedStoreId={setMerchantStoreId} orders={merchantOrders} products={pendingProducts} branches={pendingBranches.filter((b)=>b.store_id===merchantStoreId)} setBranchOpen={setMerchantBranchOpen} addProduct={addProduct} addBranch={addBranch} product={newProduct} setProduct={setNewProduct} branch={newBranch} setBranch={setNewBranch} accept={acceptMerchantOrder} busy={busy}/>:
           role==="courier"&&courier?<CourierScreen courier={courier} online={courierOnline} setOnline={setOnline} warning={locationWarning} jobs={courierJobs} ledger={ledger} step={courierStep} busy={busy}/>:
           role==="courier"&&!courier?<CourierApply form={courierForm} setForm={setCourierForm} submit={applyCourier} busy={busy}/>:
           screen==="store"&&selectedStore?<StoreScreen store={selectedStore} branches={branches} products={products} cart={cart} add={addToCart} remove={changeQuantity} address={deliveryAddress} setAddress={setDeliveryAddress} total={cartTotal} submit={placeOrder} busy={busy} back={()=>setScreen("home")}/>:
@@ -549,7 +565,7 @@ function OrdersScreen({orders,cancel}){
     {order.status==="placed"&&<button className="danger small-button" onClick={()=>cancel(order.id)}>إلغاء الطلب</button>}
   </article>)}</div></>;
 }
-function MerchantScreen({stores,selectedStoreId,setSelectedStoreId,orders,products,branches,addProduct,addBranch,product,setProduct,branch,setBranch,accept,busy}){
+function MerchantScreen({stores,selectedStoreId,setSelectedStoreId,orders,products,branches,setBranchOpen,addProduct,addBranch,product,setProduct,branch,setBranch,accept,busy}){
   const activeStore=stores.find(s=>s.id===selectedStoreId);
   return <>
     <div className="section-title"><div><h2>مساحة التاجر</h2><p>تحديث الكتالوج وإدارة الطلبات للمتاجر المرتبطة بحسابك</p></div></div>
@@ -576,7 +592,7 @@ function MerchantScreen({stores,selectedStoreId,setSelectedStoreId,orders,produc
     <div className="section-title"><div><h3>المنتجات</h3><p>حالة المراجعة لكل منتج</p></div></div>
     <div className="simple-list">{products.map(item=><div className="list-row" key={item.id}><span>{item.name}</span><span>{money(item.price_mad)}</span><span className={"status status-"+item.status}>{STATUS_LABEL[item.status]}</span></div>)}</div>
     <div className="section-title"><div><h3>الفروع</h3><p>الفروع المعتمدة والمقدمة</p></div></div>
-    <div className="simple-list">{branches.map(item=><div className="list-row" key={item.id}><span>{item.name}</span><span className={"status status-"+item.status}>{STATUS_LABEL[item.status]}</span><span>{item.is_open?"مفتوح":"مغلق"}</span></div>)}</div>
+    <div className="simple-list">{branches.map(item=><div className="list-row" key={item.id}><span>{item.name}</span><span className={"status status-"+item.status}>{STATUS_LABEL[item.status]}</span>{item.status==="approved"?<button className={item.is_open?"danger":"secondary"} disabled={busy} onClick={()=>setBranchOpen(item.id,!item.is_open)}>{item.is_open?"إغلاق الفرع":"فتح الفرع"}</button>:<span>مغلق حتى الاعتماد</span>}</div>)}</div>
     <div className="section-title"><div><h3>الطلبات</h3><p>يتم إسناد المندوب آلياً بعد قبول المتجر</p></div></div>
     {!orders.length?<EmptyState title="لا توجد طلبات" body="ستظهر الطلبات الجديدة الخاصة بمتجرك هنا."/>:
       <div className="order-list">{orders.map(order=><article className="order-card" key={order.id}>
