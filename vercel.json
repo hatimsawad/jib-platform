@@ -1,0 +1,29 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "rewrites": [
+    {
+      "source": "/manager",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/manager/:path*",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/merchant",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/merchant/:path*",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/courier",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/courier/:path*",
+      "destination": "/index.html"
+    }
+  ]
+}
