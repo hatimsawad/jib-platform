@@ -65,6 +65,7 @@ function App() {
   const [managerCouriers,setManagerCouriers] = useState([]);
   const [managerStores,setManagerStores] = useState([]);
   const [managerProducts,setManagerProducts] = useState([]);
+  const [managerSettlements,setManagerSettlements] = useState([]);
   const [deliveryFee,setDeliveryFee] = useState("0");
   const [deliveryFeeEnabled,setDeliveryFeeEnabled] = useState(false);
   const [courierOnline,setCourierOnline] = useState(false);
@@ -368,11 +369,12 @@ function App() {
       supabase.from("products").select("id,name,store_id,status,price_mad").order("created_at",{ascending:false}).limit(200),
       supabase.from("store_branches").select("id,name,store_id,status,is_open").order("created_at",{ascending:false}).limit(200),
       supabase.from("courier_profiles").select("user_id,city,vehicle_type,is_approved,is_online,last_seen_at").order("created_at",{ascending:false}).limit(200),
-      supabase.from("delivery_settings").select("customer_delivery_fee_mad,delivery_fee_enabled").eq("singleton",true).maybeSingle()
+      supabase.from("delivery_settings").select("customer_delivery_fee_mad,delivery_fee_enabled").eq("singleton",true).maybeSingle(),
+      supabase.from("courier_settlements").select("id,courier_id,period_start,period_end,delivery_earnings_mad,status,created_at,paid_at").order("created_at",{ascending:false}).limit(100)
     ]);
-    for(const e of [s.error,p.error,b.error,c.error,settings.error])if(e)toast(errorText(e));
+    for(const e of [s.error,p.error,b.error,c.error,settings.error,settlements.error])if(e)toast(errorText(e));
     setManagerStores(s.data||[]);setManagerProducts(p.data||[]);setManagerCouriers(c.data||[]);
-    setPendingBranches(b.data||[]);
+    setPendingBranches(b.data||[]);setManagerSettlements(settlements.data||[]);
     if(settings.data){setDeliveryFee(String(settings.data.customer_delivery_fee_mad));setDeliveryFeeEnabled(settings.data.delivery_fee_enabled);}
   }
   useEffect(()=>{if(role==="manager"&&isAdmin){loadManager();}},[role,isAdmin]);
@@ -384,6 +386,32 @@ function App() {
     }catch(error){toast(errorText(error));}
     finally{setBusy(false);}
   }
+  function dateOnly(date){
+    return [date.getFullYear(),String(date.getMonth()+1).padStart(2,"0"),String(date.getDate()).padStart(2,"0")].join("-");
+  }
+  async function createCourierSettlement(courierId){
+    const end=new Date(); const start=new Date(end); start.setDate(end.getDate()-14);
+    setBusy(true);
+    try{
+      const {error}=await supabase.rpc("admin_create_courier_settlement",{
+        p_courier_id:courierId,p_period_start:dateOnly(start),p_period_end:dateOnly(end),
+        p_note:"كشف مستحقات 15 يوماً — لا يشمل مبالغ COD"
+      });
+      if(error)throw error;
+      await loadManager();toast("أُنشئ كشف التسوية للمراجعة. لا تعتبر المبالغ مدفوعة حتى تسجل الإدارة الدفع الفعلي.");
+    }catch(error){toast(errorText(error));}
+    finally{setBusy(false);}
+  }
+  async function markCourierSettlementPaid(settlementId){
+    setBusy(true);
+    try{
+      const {error}=await supabase.rpc("admin_mark_courier_settlement_paid",{p_settlement_id:settlementId,p_note:"تم تأكيد الدفع اليدوي من الإدارة"});
+      if(error)throw error;
+      await loadManager();toast("تم تسجيل التسوية كمدفوعة وإضافة قيد منفصل لسجل المندوب.");
+    }catch(error){toast(errorText(error));}
+    finally{setBusy(false);}
+  }
+
   async function saveDeliverySettings(event){
     event.preventDefault();setBusy(true);
     try{
@@ -473,7 +501,7 @@ function App() {
 
       <section className="content">
         {!supabaseConfigured?<SetupState/>:loading?<EmptyState title="جارٍ الاتصال" body="نجهز حسابك ونحمّل المتاجر الحقيقية المعتمدة."/>:
-          role==="manager"&&isAdmin?<ManagerScreen stores={managerStores} products={managerProducts} branches={pendingBranches} couriers={managerCouriers} review={reviewEntity} busy={busy} deliveryFee={deliveryFee} setDeliveryFee={setDeliveryFee} saveDeliverySettings={saveDeliverySettings} deliveryFeeEnabled={deliveryFeeEnabled}/>:
+          role==="manager"&&isAdmin?<ManagerScreen stores={managerStores} products={managerProducts} branches={pendingBranches} couriers={managerCouriers} settlements={managerSettlements} createSettlement={createCourierSettlement} markSettlementPaid={markCourierSettlementPaid} review={reviewEntity} busy={busy} deliveryFee={deliveryFee} setDeliveryFee={setDeliveryFee} saveDeliverySettings={saveDeliverySettings} deliveryFeeEnabled={deliveryFeeEnabled}/>:
           role==="merchant"&&merchantStores.length?<MerchantScreen stores={merchantStores} selectedStoreId={merchantStoreId} setSelectedStoreId={setMerchantStoreId} orders={merchantOrders} products={pendingProducts} branches={pendingBranches.filter((b)=>b.store_id===merchantStoreId)} setBranchOpen={setMerchantBranchOpen} addProduct={addProduct} addBranch={addBranch} product={newProduct} setProduct={setNewProduct} branch={newBranch} setBranch={setNewBranch} accept={acceptMerchantOrder} busy={busy}/>:
           role==="courier"&&courier?<CourierScreen courier={courier} online={courierOnline} setOnline={setOnline} warning={locationWarning} jobs={courierJobs} ledger={ledger} step={courierStep} busy={busy}/>:
           role==="courier"&&!courier?<CourierApply form={courierForm} setForm={setCourierForm} submit={applyCourier} busy={busy}/>:
@@ -633,7 +661,7 @@ function CourierScreen({courier,online,setOnline,warning,jobs,ledger,step,busy})
     <div className="simple-list">{ledger.map(row=><div className="list-row" key={row.id}><span>{row.entry_type==="delivery_fee_earned"?"أجرة توصيل مستحقة":row.entry_type==="cod_collected"?"نقدية COD محصلة":row.entry_type}</span><b>{money(row.amount_mad)}</b><small>{new Date(row.created_at).toLocaleDateString("ar-MA")}</small></div>)}</div>
   </>;
 }
-function ManagerScreen({stores,products,branches,couriers,review,busy,deliveryFee,setDeliveryFee,saveDeliverySettings,deliveryFeeEnabled}){
+function ManagerScreen({stores,products,branches,couriers,settlements,createSettlement,markSettlementPaid,review,busy,deliveryFee,setDeliveryFee,saveDeliverySettings,deliveryFeeEnabled}){
   return <>
     <div className="section-title"><div><h2>JIB Manager</h2><p>لوحة المدير المعتمد — موافقة المتاجر والفروع والمنتجات والمندوبين.</p></div></div>
     <div className="stats-grid"><div className="stat-card"><span>المتاجر</span><strong>{stores.length}</strong></div><div className="stat-card"><span>المنتجات</span><strong>{products.length}</strong></div><div className="stat-card"><span>المندوبون</span><strong>{couriers.length}</strong></div></div>
@@ -643,6 +671,10 @@ function ManagerScreen({stores,products,branches,couriers,review,busy,deliveryFe
     <ReviewList title="منتجات تنتظر المراجعة" rows={products} getName={x=>x.name} getExtra={x=>money(x.price_mad)} review={(id,status)=>review("admin_review_product",id,status)} busy={busy}/>
     <div className="section-title"><div><h3>طلبات اعتماد المندوبين</h3><p>تتبع الموقع لا يبدأ إلا بعد الموافقة وبدء العمل.</p></div></div>
     {!couriers.length?<EmptyState title="لا توجد طلبات مندوبين" body="ستظهر هنا طلبات الانضمام."/>:<div className="simple-list">{couriers.map(c=><div className="list-row" key={c.user_id}><span>{c.user_id.slice(0,8)} · {c.city} · {c.vehicle_type}</span><span className={"status "+(c.is_approved?"status-approved":"status-pending")}>{c.is_approved?"معتمد":"قيد المراجعة"}</span>{!c.is_approved&&<button className="secondary" disabled={busy} onClick={()=>review("admin_review_courier",c.user_id,"approved")}>اعتماد</button>}</div>)}</div>}
+    <div className="section-title"><div><h3>التسويات كل 15 يوماً</h3><p>أنشئ كشفاً لفترة 15 يوماً، ثم سجّل الدفع بعد تحويل المستحق فعلياً.</p></div></div>
+    <div className="simple-list">{couriers.filter(c=>c.is_approved).map(c=><div className="list-row" key={c.user_id}><span>مندوب {c.user_id.slice(0,8)} · {c.city}</span><button className="secondary" disabled={busy} onClick={()=>createSettlement(c.user_id)}>إنشاء كشف آخر 15 يوماً</button></div>)}</div>
+    <div className="simple-list settlement-list">{settlements.map(item=><div className="list-row" key={item.id}><div><b>مندوب {item.courier_id.slice(0,8)}</b><small>{item.period_start} — {item.period_end}</small></div><strong>{money(item.delivery_earnings_mad)}</strong><span className={"status "+(item.status==="paid"?"status-approved":"status-pending")}>{item.status==="paid"?"مدفوعة":"بانتظار الدفع"}</span>{item.status==="pending"&&<button className="primary" disabled={busy} onClick={()=>markSettlementPaid(item.id)}>سجّل الدفع</button>}</div>)}</div>
+    <p className="muted-note">كشف التسوية يحتسب أجور التوصيل المسجلة في الفترة فقط. مبالغ COD تظهر في بند مستقل ولا تخصم من أجرة المندوب. زر «سجّل الدفع» يجب استخدامه بعد الدفع الفعلي فقط.</p>
     <div className="notice-box"><b>حساب المدير لا يُنشأ من شاشة التسجيل</b><p>إضافة أول مدير تتم يدوياً من SQL بعد التسجيل، ولا يستطيع المستخدم منح نفسه دور الإدارة أو التاجر أو المندوب.</p></div>
   </>;
 }
