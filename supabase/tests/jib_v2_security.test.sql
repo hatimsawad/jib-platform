@@ -42,6 +42,24 @@ begin
      or has_table_privilege('authenticated','public.order_items','DELETE') then
     raise exception 'Authenticated clients must not directly mutate order_items';
   end if;
+  if has_table_privilege('authenticated','public.courier_profiles','INSERT')
+     or has_table_privilege('authenticated','public.courier_profiles','UPDATE')
+     or has_table_privilege('authenticated','public.courier_profiles','DELETE') then
+    raise exception 'Courier profile changes must go through the guarded KYC RPC';
+  end if;
+  if not exists (
+    select 1 from storage.buckets
+    where id='jib-courier-kyc' and public=false and file_size_limit=5242880
+  ) then
+    raise exception 'Private KYC bucket or 5MB size limit missing';
+  end if;
+  if not exists (
+    select 1 from pg_policies
+    where schemaname='storage' and tablename='objects'
+      and policyname='courier_kyc_storage_owner_or_admin_read'
+  ) then
+    raise exception 'Private KYC read policy missing';
+  end if;
   if has_table_privilege('anon','public.courier_settlements','SELECT') then
     raise exception 'Anonymous users must not read courier settlements';
   end if;
@@ -69,6 +87,30 @@ begin
   end if;
   if has_function_privilege('anon',v_function,'EXECUTE') then
     raise exception 'Anonymous users must not create orders';
+  end if;
+
+  v_function := to_regprocedure('public.courier_resubmit_kyc(text,text,text,text)');
+  if v_function is null or not has_function_privilege('authenticated',v_function,'EXECUTE') then
+    raise exception 'Courier KYC RPC missing';
+  end if;
+  if has_function_privilege('anon',v_function,'EXECUTE') then
+    raise exception 'Anonymous users must not submit courier KYC';
+  end if;
+
+  v_function := to_regprocedure('public.admin_review_courier(uuid,boolean,text)');
+  if v_function is null or not has_function_privilege('authenticated',v_function,'EXECUTE') then
+    raise exception 'Courier KYC admin review RPC missing';
+  end if;
+  if has_function_privilege('anon',v_function,'EXECUTE') then
+    raise exception 'Anonymous users must not review couriers';
+  end if;
+
+  v_function := to_regprocedure('public.courier_wallet_summary()');
+  if v_function is null or not has_function_privilege('authenticated',v_function,'EXECUTE') then
+    raise exception 'Courier wallet summary RPC missing';
+  end if;
+  if has_function_privilege('anon',v_function,'EXECUTE') then
+    raise exception 'Anonymous users must not read courier wallet summaries';
   end if;
 
   v_function := to_regprocedure('public.admin_mark_courier_settlement_paid(uuid,text)');
