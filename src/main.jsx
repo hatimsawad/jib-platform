@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { supabase, supabaseConfigured } from "./lib/supabase.js";
+import { resolveWorkspace } from "./lib/workspaces.js";
 import "./styles.css";
 
 const CATEGORIES = [
@@ -41,7 +42,7 @@ const errorText = (error) => {
   const key = Object.keys(known).find((candidate) => message.includes(candidate));
   return key ? known[key] : message.replace(/^.*?ERROR:\s*/,"");
 };
-const ROUTE_ROLE = ({"/manager":"manager","/merchant":"merchant","/courier":"courier"})[window.location.pathname.replace(/\/+$/, "") || "/"] || "customer";
+const ROUTE_ROLE = resolveWorkspace(window.location.pathname);
 
 function App() {
   const [session,setSession] = useState(null);
