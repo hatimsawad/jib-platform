@@ -23,7 +23,7 @@ This plan is an execution checklist. A requirement is not considered complete me
 
 ## Phase 1 — Separate the four application entry surfaces
 
-Status: implementation committed; automated test/build result pending.
+Status: route implementation and CI checks passed; direct deployed Preview verification pending.
 
 - [x] Fix workspace identity from the URL, not mutable UI role state.
 - [x] Remove obsolete role-list state and role-switch styling.
@@ -38,12 +38,15 @@ Acceptance: the customer surface at \`/\` contains no manager/merchant/courier s
 
 ## Phase 2 — Authentication and authorization boundaries
 
-- [ ] Confirm manager data loaders run only after the authenticated user is verified as a provisioned manager.
-- [ ] Verify every manager RPC and table operation rejects customer, merchant, courier, and anonymous users.
+- [x] Confirm manager data loaders run only after the authenticated user is verified as a provisioned manager (`role === manager` and `isAdmin` gate).
+- [ ] Verify every manager RPC and table operation rejects customer, merchant, courier, and anonymous users with separate real accounts.
 - [ ] Verify merchant access is limited to the merchant's own store memberships and orders.
-- [ ] Verify courier wallet, KYC, GPS, and assigned orders are scoped to the signed-in courier.
+- [x] Confirm RLS scopes courier wallet, KYC profile, GPS history, and assigned orders to the courier or manager.
+- [x] Add server-side approval guard to courier order transitions and a 15-second GPS event-log throttle; migration `20261203152451` is applied and its function definitions/grants were queried.
+- [x] Execute `supabase/tests/jib_v2_security.test.sql` against the live JIB database; it completed without SQL errors.
+- [ ] Enable Supabase leaked-password protection; the current Security Advisor still reports it disabled.
 - [ ] Test customer order history and cancellation against a second customer's records.
-- [ ] Add/complete repeatable SQL negative authorization tests; do not rely on hidden buttons.
+- [ ] Complete repeatable negative authorization tests with separate customer, merchant, courier, and manager identities; current SQL test validates schema, grants, and function guards but does not simulate all four identities.
 - [ ] Verify password recovery redirect allowlist and the full email-to-password-reset flow on Preview.
 
 Acceptance: separate real test accounts prove allowed access and cross-role/cross-user denial. No test account is to be promoted or populated with fabricated commercial data.
@@ -100,11 +103,11 @@ Acceptance: real-device evidence and database checks are recorded. No KYC/GPS da
 |---|---|
 | Existing repository/branch only | Confirmed |
 | Existing Supabase/Vercel project preserved | No changes made in this repair |
-| Four route identities fixed by URL | Implemented |
+| Four route identities fixed by URL | Implemented and covered by 4 passing tests |
 | Obsolete role-switch state/styles removed | Implemented |
 | Merchant onboarding redirects to merchant URL | Implemented |
-| Workspace route unit tests added | Added; execution pending |
-| Production build | Pending CI |
-| Live RLS negative tests | Pending |
-| End-to-end order and COD | Pending |
+| Workspace route unit tests added | 4 passed in GitHub Actions |
+| Production build | Passed in GitHub Actions |
+| Live schema/RLS/function assertions | Passed; full per-role negative tests pending |
+| End-to-end order and COD | Pending; no approved couriers or live catalog data to exercise the flow |
 | Preview deployment | Pending; do not use the older Preview as evidence for these commits |
