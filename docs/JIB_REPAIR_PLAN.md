@@ -85,7 +85,8 @@ Acceptance: a complete real test order reaches delivery and the financial ledger
 
 ## Phase 5 — Courier GPS, KYC, and privacy
 
-- [ ] Verify private KYC upload, 5 MB limit, allowed file types, signed access, and owner/admin authorization.
+- [x] Verify the KYC bucket is private, capped at 5 MB, and restricted to JPG/PNG/PDF; storage policies scope upload/delete to the owner and reads to the owner or manager. Live configuration was queried and the SQL assertion now checks MIME restrictions.
+- [ ] Verify live upload/read/reject flows with separate real courier and manager accounts, including signed-link expiry.
 - [x] Verify server-side shift transitions are locked/idempotent and GPS heartbeat is approved/online-only and throttled.
 - [ ] Verify shift start/stop and GPS heartbeat behavior on a real Android device.
 - [ ] Verify stale/offline handling after 60 seconds and recovery after reconnection.
