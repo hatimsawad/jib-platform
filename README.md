@@ -38,11 +38,10 @@
 قبل التطبيق:
 1. أنشئ مشروع Supabase مستقلاً اسمه مثلاً `jib-v2` داخل منظمة JIB. تكلفة عرض الإنشاء التي جرى التحقق منها كانت 0 دولار شهرياً في وقت إعداد هذا المستودع؛ أعد التحقق من لوحة Supabase قبل الإنشاء لأن الخطط قد تتغير.
 2. انتظر حتى تصبح الحالة `ACTIVE_HEALTHY`.
-3. من لوحة Supabase افتح Storage → New bucket، وأنشئ Bucket بالاسم `jib-courier-kyc` مع إيقاف Public، وحد 5MB، وأنواع الملفات `image/jpeg`, `image/png`, `application/pdf`. إدارة إعدادات Storage تتم من لوحة Storage أو API وليس بكتابة metadata مباشرة في الجداول الداخلية.
-4. افتح SQL Editor في مشروع V2 الجديد وشغّل ملف `20261203000000_jib_v2_initial_schema.sql`.
-5. فعّل امتداد `pg_cron` من Database → Extensions إذا لم يكن مفعلاً، ثم شغّل ملف `20261203000001_jib_v2_cron_maintenance.sql`.
-6. تحقق من الجداول وسياسات RLS والدوال، ومن ظهور المهمتين في Cron Jobs، ومن بقاء Bucket خاصاً، قبل إضافة مفاتيح الواجهة.
-7. لا تستخدم مطلقاً `service_role` أو Secret Key في الواجهة.
+3. افتح SQL Editor في مشروع V2 الجديد وشغّل ملف `20261203000000_jib_v2_initial_schema.sql`. ينشئ الترحيل تلقائياً مخزن وثائق KYC خاصاً باسم `jib-courier-kyc` مع حد 5MB وأنواع JPEG/PNG/PDF.
+4. فعّل امتداد `pg_cron` من Database → Extensions إذا لم يكن مفعلاً، ثم شغّل ملف `20261203000001_jib_v2_cron_maintenance.sql`.
+5. تحقق من الجداول وسياسات RLS والدوال، ومن ظهور المهمتين في Cron Jobs، ومن بقاء Bucket خاصاً، قبل إضافة مفاتيح الواجهة.
+6. لا تستخدم مطلقاً `service_role` أو Secret Key في الواجهة.
 
 لا تستخدم مشروع `eqktaqqkyubsiikelagl` الموجود لنسخة V1 مع هذا الترحيل.
 
