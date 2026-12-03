@@ -162,7 +162,7 @@ function App() {
     }).catch((error)=>{if(active){toast(errorText(error));setLoading(false);}});
     const {data:{subscription}} = supabase.auth.onAuthStateChange((_event,nextSession) => {
       if (!active) return;
-      if(_event==="PASSWORD_RECOVERY"){setAuthMode("newpassword");setAuthOpen(true);}
+      if(_event==="PASSWORD_RECOVERY"){setAuthMode("newpassword");setEmail(nextSession?.user?.email||"");setPassword("");setAuthOpen(true);}
       setSession(nextSession);
       queueMicrotask(()=>loadBootstrap(nextSession?.user));
     });
