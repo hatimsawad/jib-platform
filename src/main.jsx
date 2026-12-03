@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { supabase, supabaseConfigured } from "./lib/supabase.js";
-import { resolveWorkspace } from "./lib/workspaces.js";
+import { getWorkspaceRecoveryPath, resolveWorkspace } from "./lib/workspaces.js";
 import "./styles.css";
 
 const CATEGORIES = [
@@ -241,7 +241,7 @@ function App() {
     setBusy(true);
     try {
       if(authMode==="reset"){
-        const recoveryPath={manager:"/manager",merchant:"/merchant",courier:"/courier",customer:"/"}[role]||"/";
+        const recoveryPath=getWorkspaceRecoveryPath(role);
         const {error}=await supabase.auth.resetPasswordForEmail(email.trim(),{redirectTo:window.location.origin+recoveryPath});
         if(error) throw error;
         toast("إذا كان البريد مسجلاً، فسيصلك رابط آمن لإعادة تعيين كلمة المرور.");
