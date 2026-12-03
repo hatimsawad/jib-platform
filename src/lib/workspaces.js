@@ -6,6 +6,6 @@ const WORKSPACE_BY_PATH = Object.freeze({
 });
 
 export function resolveWorkspace(pathname = "/") {
-  const normalized = String(pathname || "/").replace(/\\/+$/, "") || "/";
+  const normalized = String(pathname || "/").replace(/\/+$/, "") || "/";
   return WORKSPACE_BY_PATH[normalized] || "customer";
 }
