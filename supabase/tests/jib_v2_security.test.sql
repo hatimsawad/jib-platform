@@ -63,8 +63,11 @@ begin
   if has_table_privilege('anon','public.courier_settlements','SELECT') then
     raise exception 'Anonymous users must not read courier settlements';
   end if;
-  if not has_table_privilege('authenticated','public.courier_settlements','SELECT') then
-    raise exception 'Authenticated role must have SELECT grant; RLS will scope each courier';
+  if not has_column_privilege('authenticated','public.courier_settlements','id','SELECT') then
+    raise exception 'Authenticated role must have scoped settlement column reads; RLS will scope each courier';
+  end if;
+  if has_column_privilege('anon','public.courier_settlements','id','SELECT') then
+    raise exception 'Anonymous users must not read settlement columns';
   end if;
   if has_column_privilege('authenticated','public.profiles','full_name','UPDATE') is false then
     raise exception 'Profile self-update grant missing';
