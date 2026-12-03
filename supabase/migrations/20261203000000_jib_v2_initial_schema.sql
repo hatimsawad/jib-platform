@@ -739,8 +739,15 @@ as $
 begin
   if not private.is_admin() then raise exception 'ADMIN_REQUIRED'; end if;
   if p_approved and not exists (
-    select 1 from public.courier_profiles cp
-    where cp.user_id=p_courier_id and cp.legal_name is not null and cp.identity_document_path is not null
+    select 1
+    from public.courier_profiles cp
+    join storage.objects so
+      on so.bucket_id='jib-courier-kyc'
+      and so.name=cp.identity_document_path
+      and so.owner_id=p_courier_id::text
+    where cp.user_id=p_courier_id
+      and length(trim(cp.legal_name))>=3
+      and cp.identity_document_path like p_courier_id::text || '/%'
   ) then raise exception 'COURIER_KYC_DOCUMENT_REQUIRED'; end if;
   update public.courier_profiles
   set is_approved=p_approved,is_online=false,last_seen_at=null,
