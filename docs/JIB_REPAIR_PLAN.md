@@ -64,6 +64,7 @@ Acceptance: separate real test accounts prove allowed access and cross-role/cros
 - [x] Verify new store requests invoke the `stores_add_owner` trigger so the requesting merchant appears in their own merchant workspace.
 - [x] Require the parent store to be approved before merchant product/branch inserts or edits; enforced by RLS and mirrored in the merchant UI. Migration `20261203180000` is applied and the live policies were queried.
 - [x] Add merchant controls to pause/resume approved products; server-side update policy requires an approved parent store.
+- [x] Validate merchant product names/prices and branch names/addresses/cities/coordinates in the UI before sending; database constraints remain authoritative.
 - [x] Refresh merchant store approval and courier KYC approval state every 15 seconds so manager decisions appear without a manual sign-out.
 - [ ] Verify merchant product/branch edits remain limited to the intended fields and own store membership with separate real merchant accounts.
 - [ ] Verify only genuine, authorised merchant information is published.
