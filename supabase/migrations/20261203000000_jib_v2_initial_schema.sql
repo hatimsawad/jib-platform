@@ -440,6 +440,7 @@ create or replace function public.create_order(
   p_delivery_address text,
   p_customer_latitude double precision,
   p_customer_longitude double precision,
+  p_expected_delivery_fee numeric,
   p_items jsonb
 )
 returns uuid language plpgsql security definer set search_path = ''
@@ -488,6 +489,9 @@ begin
   from public.delivery_settings
   where singleton = true and delivery_fee_enabled = true;
   if not found then raise exception 'DELIVERY_PRICING_NOT_CONFIGURED'; end if;
+  if p_expected_delivery_fee is null or p_expected_delivery_fee<>v_delivery_fee then
+    raise exception 'DELIVERY_FEE_CHANGED';
+  end if;
 
   v_distance := round((
     6371 * 2 * asin(least(1, sqrt(
@@ -518,6 +522,10 @@ begin
       and p.status = 'approved' and p.is_available = true
     for share;
     if not found then raise exception 'PRODUCT_NOT_AVAILABLE'; end if;
+    if v_item->>'expected_price_mad' is null
+      or (v_item->>'expected_price_mad')::numeric<>v_product.price_mad then
+      raise exception 'PRICE_CHANGED';
+    end if;
     insert into public.order_items(order_id,product_id,product_name_snapshot,unit_price_mad,quantity,line_total_mad)
     values (v_order_id,v_product.id,v_product.name,v_product.price_mad,v_qty,v_product.price_mad*v_qty);
     v_subtotal := v_subtotal + (v_product.price_mad*v_qty);
@@ -528,8 +536,8 @@ begin
   return v_order_id;
 end;
 $$;
-revoke all on function public.create_order(uuid,text,double precision,double precision,jsonb) from public, anon;
-grant execute on function public.create_order(uuid,text,double precision,double precision,jsonb) to authenticated;
+revoke all on function public.create_order(uuid,text,double precision,double precision,numeric,jsonb) from public, anon;
+grant execute on function public.create_order(uuid,text,double precision,double precision,numeric,jsonb) to authenticated;
 
 -- Internal dispatcher: auto-assigns an online, approved courier, never asks for accept/reject.
 create or replace function private.auto_dispatch_city(p_city text)
