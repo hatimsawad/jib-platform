@@ -701,40 +701,40 @@ grant execute on function public.customer_cancel_order(uuid) to authenticated;
 
 create or replace function public.admin_review_store(p_store_id uuid,p_status text)
 returns void language plpgsql security definer set search_path = ''
-as $
+as $$
 begin
   if not private.is_admin() then raise exception 'ADMIN_REQUIRED'; end if;
   if p_status not in ('approved','rejected','suspended','pending') then raise exception 'INVALID_REVIEW_STATUS'; end if;
   update public.stores set status=p_status where id=p_store_id;
   if not found then raise exception 'STORE_NOT_FOUND'; end if;
 end;
-$;
+$$;
 revoke all on function public.admin_review_store(uuid,text) from public, anon;
 grant execute on function public.admin_review_store(uuid,text) to authenticated;
 
 create or replace function public.admin_review_branch(p_branch_id uuid,p_status text)
 returns void language plpgsql security definer set search_path = ''
-as $
+as $$
 begin
   if not private.is_admin() then raise exception 'ADMIN_REQUIRED'; end if;
   if p_status not in ('approved','rejected','suspended','pending') then raise exception 'INVALID_REVIEW_STATUS'; end if;
   update public.store_branches set status=p_status where id=p_branch_id;
   if not found then raise exception 'BRANCH_NOT_FOUND'; end if;
 end;
-$;
+$$;
 revoke all on function public.admin_review_branch(uuid,text) from public, anon;
 grant execute on function public.admin_review_branch(uuid,text) to authenticated;
 
 create or replace function public.admin_review_product(p_product_id uuid,p_status text)
 returns void language plpgsql security definer set search_path = ''
-as $
+as $$
 begin
   if not private.is_admin() then raise exception 'ADMIN_REQUIRED'; end if;
   if p_status not in ('approved','rejected','suspended','pending') then raise exception 'INVALID_REVIEW_STATUS'; end if;
   update public.products set status=p_status where id=p_product_id;
   if not found then raise exception 'PRODUCT_NOT_FOUND'; end if;
 end;
-$;
+$$;
 revoke all on function public.admin_review_product(uuid,text) from public, anon;
 grant execute on function public.admin_review_product(uuid,text) to authenticated;
 
@@ -744,7 +744,7 @@ create or replace function public.admin_review_courier(
   p_review_note text default null
 )
 returns void language plpgsql security definer set search_path = ''
-as $
+as $$
 begin
   if not private.is_admin() then raise exception 'ADMIN_REQUIRED'; end if;
   if p_approved and not exists (
@@ -766,7 +766,7 @@ begin
   where user_id=p_courier_id;
   if not found then raise exception 'COURIER_NOT_FOUND'; end if;
 end;
-$;
+$$;
 revoke all on function public.admin_review_courier(uuid,boolean,text) from public, anon;
 grant execute on function public.admin_review_courier(uuid,boolean,text) to authenticated;
 
@@ -777,7 +777,7 @@ create or replace function public.courier_resubmit_kyc(
   p_vehicle_type text
 )
 returns void language plpgsql security definer set search_path = ''
-as $
+as $$
 declare v_user uuid := (select auth.uid());
 begin
   if v_user is null then raise exception 'AUTH_REQUIRED'; end if;
@@ -810,7 +810,7 @@ begin
     kyc_status='pending',kyc_review_note=null,kyc_reviewed_at=null,
     city=excluded.city,vehicle_type=excluded.vehicle_type,is_online=false,last_seen_at=null;
 end;
-$;
+$$;
 revoke all on function public.courier_resubmit_kyc(text,text,text,text) from public, anon;
 grant execute on function public.courier_resubmit_kyc(text,text,text,text) to authenticated;
 
@@ -822,7 +822,7 @@ returns table (
   cod_held_mad numeric
 )
 language plpgsql stable security definer set search_path = ''
-as $
+as $$
 begin
   if (select auth.uid()) is null then raise exception 'AUTH_REQUIRED'; end if;
   return query
@@ -834,13 +834,13 @@ begin
   from public.courier_wallet_ledger l
   where l.courier_id=(select auth.uid());
 end;
-$;
+$$;
 revoke all on function public.courier_wallet_summary() from public, anon;
 grant execute on function public.courier_wallet_summary() to authenticated;
 
 create or replace function public.admin_reconcile_cod(p_order_id uuid,p_note text default null)
 returns void language plpgsql security definer set search_path = ''
-as $
+as $$
 declare v_order public.orders%rowtype;
 begin
   if not private.is_admin() then raise exception 'ADMIN_REQUIRED'; end if;
@@ -858,7 +858,7 @@ begin
   );
   update public.orders set payment_status='reconciled' where id=p_order_id;
 end;
-$;
+$$;
 revoke all on function public.admin_reconcile_cod(uuid,text) from public, anon;
 grant execute on function public.admin_reconcile_cod(uuid,text) to authenticated;
 
@@ -869,7 +869,7 @@ create or replace function public.admin_create_courier_settlement(
   p_note text default null
 )
 returns uuid language plpgsql security definer set search_path = ''
-as $
+as $$
 declare
   v_amount numeric(10,2);
   v_id uuid;
@@ -903,13 +903,13 @@ begin
   returning id into v_id;
   return v_id;
 end;
-$;
+$$;
 revoke all on function public.admin_create_courier_settlement(uuid,date,date,text) from public, anon;
 grant execute on function public.admin_create_courier_settlement(uuid,date,date,text) to authenticated;
 
 create or replace function public.admin_mark_courier_settlement_paid(p_settlement_id uuid,p_note text default null)
 returns void language plpgsql security definer set search_path = ''
-as $
+as $$
 declare v_settlement public.courier_settlements%rowtype;
 begin
   if not private.is_admin() then raise exception 'ADMIN_REQUIRED'; end if;
@@ -929,13 +929,13 @@ begin
       note=coalesce(nullif(trim(p_note),''),note)
   where id=p_settlement_id;
 end;
-$;
+$$;
 revoke all on function public.admin_mark_courier_settlement_paid(uuid,text) from public, anon;
 grant execute on function public.admin_mark_courier_settlement_paid(uuid,text) to authenticated;
 
 create or replace function private.purge_old_location_events()
 returns bigint language plpgsql security definer set search_path = ''
-as $
+as $$
 declare v_deleted bigint;
 begin
   delete from public.courier_location_events
@@ -943,12 +943,12 @@ begin
   get diagnostics v_deleted = row_count;
   return v_deleted;
 end;
-$;
+$$;
 revoke all on function private.purge_old_location_events() from public, anon, authenticated;
 
 create or replace function private.expire_stale_couriers()
 returns bigint language plpgsql security definer set search_path = ''
-as $
+as $$
 declare v_expired bigint;
 begin
   update public.courier_profiles
@@ -958,7 +958,7 @@ begin
   get diagnostics v_expired = row_count;
   return v_expired;
 end;
-$;
+$$;
 revoke all on function private.expire_stale_couriers() from public, anon, authenticated;
 
 -- Least-privilege Data API grants. RLS is enabled before any client-facing grants.
