@@ -209,8 +209,12 @@ create or replace function private.handle_new_user()
 returns trigger language plpgsql security definer set search_path = ''
 as $$
 begin
-  insert into public.profiles(id,full_name)
-  values (new.id,coalesce(nullif(trim(new.raw_user_meta_data->>'full_name'),''),''))
+  insert into public.profiles(id,full_name,phone)
+  values (
+    new.id,
+    coalesce(nullif(trim(new.raw_user_meta_data->>'full_name'),''),''),
+    nullif(trim(coalesce(new.raw_user_meta_data->>'phone','')),'')
+  )
   on conflict (id) do nothing;
   return new;
 end;
