@@ -77,6 +77,41 @@ begin
     raise exception 'New store requests must automatically create an owner membership';
   end if;
   if not exists (
+    select 1 from pg_policies
+    where schemaname='public' and tablename='products'
+      and policyname='products_insert_member_pending'
+      and with_check like '%status = ''approved''%'
+  ) then
+    raise exception 'Merchants must not add products until their store is approved';
+  end if;
+  if not exists (
+    select 1 from pg_policies
+    where schemaname='public' and tablename='store_branches'
+      and policyname='branches_insert_member'
+      and with_check like '%status = ''approved''%'
+  ) then
+    raise exception 'Merchants must not add branches until their store is approved';
+  end if;
+  if not exists (
+    select 1 from pg_policies
+    where schemaname='public' and tablename='products'
+      and policyname='products_update_member_or_admin'
+      and qual like '%status = ''approved''%'
+      and with_check like '%status = ''approved''%'
+  ) then
+    raise exception 'Merchant product edits must require an approved store';
+  end if;
+  if not exists (
+    select 1 from pg_policies
+    where schemaname='public' and tablename='store_branches'
+      and policyname='branches_update_member_or_admin'
+      and qual like '%status = ''approved''%'
+      and with_check like '%status = ''approved''%'
+  ) then
+    raise exception 'Merchant branch edits must require an approved store';
+  end if;
+
+  if not exists (
     select 1 from storage.buckets
     where id='jib-courier-kyc' and public=false and file_size_limit=5242880
   ) then
