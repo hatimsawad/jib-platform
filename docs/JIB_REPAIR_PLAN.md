@@ -47,7 +47,8 @@ Acceptance: the customer surface at \`/\` contains no manager/merchant/courier s
 - [ ] Enable Supabase leaked-password protection; the current Security Advisor still reports it disabled.
 - [ ] Test customer order history and cancellation against a second customer's records.
 - [ ] Complete repeatable negative authorization tests with separate customer, merchant, courier, and manager identities; current SQL test validates schema, grants, and function guards but does not simulate all four identities.
-- [ ] Verify password recovery redirect allowlist and the full email-to-password-reset flow on Preview.
+- [x] Route password-recovery links back to the originating workspace (`/`, `/manager`, `/merchant`, or `/courier`) and document the exact Supabase Redirect URL paths.
+- [ ] Verify the Supabase Auth Redirect URL allowlist and the full email-to-password-reset flow on Preview.
 
 Acceptance: separate real test accounts prove allowed access and cross-role/cross-user denial. No test account is to be promoted or populated with fabricated commercial data.
 
@@ -106,7 +107,7 @@ Acceptance: real-device evidence and database checks are recorded. No KYC/GPS da
 | Four route identities fixed by URL | Implemented and covered by 4 passing tests |
 | Obsolete role-switch state/styles removed | Implemented |
 | Merchant onboarding redirects to merchant URL | Implemented |
-| Workspace route unit tests added | 4 passed in GitHub Actions |
+| Workspace route and recovery-route tests | 5 tests defined; latest CI run pending |
 | Production build | Passed in GitHub Actions |
 | Live schema/RLS/function assertions | Passed; full per-role negative tests pending |
 | End-to-end order and COD | Pending; no approved couriers or live catalog data to exercise the flow |
