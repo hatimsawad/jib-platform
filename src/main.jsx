@@ -22,6 +22,8 @@ const errorText = (error) => {
     INVALID_STORE_CATEGORY:"اختر تصنيفاً صحيحاً.",
     BRANCH_NOT_AVAILABLE:"هذا الفرع غير متاح للطلب حالياً.",
     PRODUCT_NOT_AVAILABLE:"أحد المنتجات لم يعد متاحاً أو تغيّر اعتماده. حدّث السلة.",
+    PRICE_CHANGED:"تغير سعر أحد المنتجات منذ فتح السلة. حدّث الصفحة وراجع الإجمالي الجديد.",
+    DELIVERY_FEE_CHANGED:"تغيرت رسوم التوصيل. حدّث الصفحة لمراجعة المبلغ الجديد.",
     DELIVERY_PRICING_NOT_CONFIGURED:"لم يحدد المدير رسوم التوصيل بعد؛ لا يمكن تأكيد الطلب قبل ضبطها.",
     VALID_DELIVERY_LOCATION_REQUIRED:"نحتاج إلى موقع توصيل صالح لإرسال الطلب.",
     CUSTOMER_PHONE_REQUIRED:"أدخل رقم هاتف صالحاً في حسابك قبل الطلب.",
@@ -304,7 +306,8 @@ function App() {
         p_delivery_address:deliveryAddress.trim(),
         p_customer_latitude:latitude,
         p_customer_longitude:longitude,
-        p_items:cart.map((item)=>({product_id:item.id,quantity:item.quantity}))
+        p_expected_delivery_fee:Number(customerDeliverySettings.customer_delivery_fee_mad),
+        p_items:cart.map((item)=>({product_id:item.id,quantity:item.quantity,expected_price_mad:Number(item.price_mad)}))
       });
       if(error) throw error;
       setCart([]);setDeliveryAddress("");setScreen("orders");
