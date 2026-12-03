@@ -264,6 +264,7 @@ alter table public.orders enable row level security;
 alter table public.order_items enable row level security;
 alter table public.courier_location_events enable row level security;
 alter table public.courier_wallet_ledger enable row level security;
+alter table public.courier_settlements enable row level security;
 
 create policy profiles_read_self_or_admin on public.profiles
 for select to authenticated using (id = (select auth.uid()) or (select private.is_admin()));
