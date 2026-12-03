@@ -203,6 +203,14 @@ begin
      or position('is_online = true' in pg_get_functiondef(v_function)) = 0 then
     raise exception 'GPS heartbeat must be approved/online-only and server-throttled';
   end if;
+
+  v_function := to_regprocedure('public.courier_set_online(boolean,double precision,double precision)');
+  if v_function is null
+     or position('COURIER_ALREADY_ONLINE' in pg_get_functiondef(v_function)) = 0
+     or position('for update' in lower(pg_get_functiondef(v_function))) = 0
+     or has_function_privilege('anon',v_function,'EXECUTE') then
+    raise exception 'Courier online transition must be locked, idempotent, and authenticated-only';
+  end if;
 end;
 $jib$;
 
