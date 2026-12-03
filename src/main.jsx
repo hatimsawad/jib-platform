@@ -174,7 +174,7 @@ function App() {
     if (!selectedStore || !supabaseConfigured) { setBranches([]); setProducts([]); return; }
     let active = true;
     Promise.all([
-      supabase.from("store_branches").select("id,name,address,city,latitude,longitude,is_open,status").eq("store_id",selectedStore.id).eq("status","approved").order("name"),
+      supabase.from("store_branches").select("id,name,address,city,is_open,status").eq("store_id",selectedStore.id).eq("status","approved").order("name"),
       supabase.from("products").select("id,name,description,category,price_mad,image_url,is_available").eq("store_id",selectedStore.id).eq("status","approved").eq("is_available",true).order("name")
     ]).then(([b,p])=>{
       if (!active) return;
