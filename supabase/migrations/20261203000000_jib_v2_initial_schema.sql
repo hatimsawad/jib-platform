@@ -101,6 +101,7 @@ insert into public.delivery_settings(singleton) values (true) on conflict do not
 create table public.orders (
   id uuid primary key default gen_random_uuid(),
   customer_id uuid not null references auth.users(id),
+  customer_phone text not null check (length(trim(customer_phone))>=8),
   store_id uuid not null references public.stores(id),
   branch_id uuid not null references public.store_branches(id),
   courier_id uuid references auth.users(id),
@@ -150,7 +151,7 @@ create table public.courier_wallet_ledger (
   id uuid primary key default gen_random_uuid(),
   courier_id uuid not null references auth.users(id) on delete cascade,
   order_id uuid references public.orders(id),
-  entry_type text not null check (entry_type in ('delivery_fee_earned','cod_collected','settlement','adjustment')),
+  entry_type text not null check (entry_type in ('delivery_fee_earned','cod_collected','cod_remitted','settlement','adjustment')),
   amount_mad numeric(10,2) not null,
   note text,
   created_at timestamptz not null default now()
@@ -445,6 +446,7 @@ returns uuid language plpgsql security definer set search_path = ''
 as $$
 declare
   v_user uuid := (select auth.uid());
+  v_customer_phone text;
   v_branch public.store_branches%rowtype;
   v_product public.products%rowtype;
   v_item jsonb;
@@ -458,6 +460,9 @@ declare
   v_order_id uuid;
 begin
   if v_user is null then raise exception 'AUTH_REQUIRED'; end if;
+  select nullif(trim(p.phone),'') into v_customer_phone
+  from public.profiles p where p.id=v_user;
+  if v_customer_phone is null or length(v_customer_phone)<8 then raise exception 'CUSTOMER_PHONE_REQUIRED'; end if;
   if length(trim(coalesce(p_delivery_address,''))) < 8 then raise exception 'DELIVERY_ADDRESS_REQUIRED'; end if;
   if p_customer_latitude is null or p_customer_longitude is null
      or p_customer_latitude not between -90 and 90
@@ -491,11 +496,11 @@ begin
   v_courier_fee := case when v_distance <= 5 then 10 when v_distance <= 13 then 20 else 25 end;
 
   insert into public.orders(
-    customer_id,store_id,branch_id,status,payment_method,payment_status,
+    customer_id,customer_phone,store_id,branch_id,status,payment_method,payment_status,
     delivery_address,customer_latitude,customer_longitude,estimated_distance_km,
     subtotal_mad,delivery_fee_mad,total_mad,courier_fee_mad
   ) values (
-    v_user,v_branch.store_id,v_branch.id,'placed','cash_on_delivery','pending',
+    v_user,v_customer_phone,v_branch.store_id,v_branch.id,'placed','cash_on_delivery','pending',
     trim(p_delivery_address),p_customer_latitude,p_customer_longitude,v_distance,
     0,v_delivery_fee,0,v_courier_fee
   ) returning id into v_order_id;
@@ -814,7 +819,7 @@ returns table (
   total_delivery_earned_mad numeric,
   total_settled_mad numeric,
   delivery_balance_mad numeric,
-  cod_collected_mad numeric
+  cod_held_mad numeric
 )
 language plpgsql stable security definer set search_path = ''
 as $
@@ -825,13 +830,37 @@ begin
     coalesce(sum(l.amount_mad) filter (where l.entry_type='delivery_fee_earned'),0),
     coalesce(-sum(l.amount_mad) filter (where l.entry_type='settlement'),0),
     coalesce(sum(l.amount_mad) filter (where l.entry_type in ('delivery_fee_earned','settlement')),0),
-    coalesce(sum(l.amount_mad) filter (where l.entry_type='cod_collected'),0)
+    coalesce(sum(l.amount_mad) filter (where l.entry_type in ('cod_collected','cod_remitted')),0)
   from public.courier_wallet_ledger l
   where l.courier_id=(select auth.uid());
 end;
 $;
 revoke all on function public.courier_wallet_summary() from public, anon;
 grant execute on function public.courier_wallet_summary() to authenticated;
+
+create or replace function public.admin_reconcile_cod(p_order_id uuid,p_note text default null)
+returns void language plpgsql security definer set search_path = ''
+as $
+declare v_order public.orders%rowtype;
+begin
+  if not private.is_admin() then raise exception 'ADMIN_REQUIRED'; end if;
+  select * into v_order from public.orders
+  where id=p_order_id for update;
+  if not found then raise exception 'ORDER_NOT_FOUND'; end if;
+  if v_order.status<>'delivered' or v_order.payment_status<>'collected' or v_order.courier_id is null then
+    raise exception 'COD_NOT_READY_FOR_RECONCILIATION';
+  end if;
+
+  insert into public.courier_wallet_ledger(courier_id,order_id,entry_type,amount_mad,note)
+  values (
+    v_order.courier_id,p_order_id,'cod_remitted',-v_order.total_mad,
+    coalesce(nullif(trim(p_note),''),'تم استلام قيمة COD نقداً من المندوب بواسطة JIB Manager')
+  );
+  update public.orders set payment_status='reconciled' where id=p_order_id;
+end;
+$;
+revoke all on function public.admin_reconcile_cod(uuid,text) from public, anon;
+grant execute on function public.admin_reconcile_cod(uuid,text) to authenticated;
 
 create or replace function public.admin_create_courier_settlement(
   p_courier_id uuid,
