@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { getWorkspaceRecoveryPath, resolveWorkspace } from "./workspaces.js";
+import { canManageStoreCatalog, getWorkspaceRecoveryPath, resolveWorkspace } from "./workspaces.js";
 
 test("customer workspace is the root route", () => {
   assert.equal(resolveWorkspace("/"), "customer");
@@ -29,7 +29,6 @@ test("password recovery returns to the originating workspace", () => {
   assert.equal(getWorkspaceRecoveryPath("courier"), "/courier");
 });
 
-import { canManageStoreCatalog } from "./workspaces.js";
 
 test("merchant catalogue editing requires an approved store", () => {
   assert.equal(canManageStoreCatalog("approved"), true);
