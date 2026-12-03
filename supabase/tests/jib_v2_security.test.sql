@@ -2,7 +2,7 @@
 -- Run with: supabase test db --linked (after the V2 migration is applied).
 begin;
 
-do $$
+do $jib$
 declare
   v_table text;
   v_missing text[] := array[]::text[];
@@ -189,7 +189,7 @@ begin
     raise exception 'GPS heartbeat must be approved/online-only and server-throttled';
   end if;
 end;
-$;
+$jib$;
 
 -- Simulate an authenticated non-manager identity without creating a user or
 -- writing production data. All calls below must fail before any mutation.
@@ -197,7 +197,7 @@ set local role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',true);
 select set_config('request.jwt.claim.role','authenticated',true);
 
-do $
+do $jibtest$
 declare
   v_error text;
 begin
@@ -249,7 +249,7 @@ begin
     if v_error not like '%ORDER_NOT_CANCELLABLE%' then raise; end if;
   end;
 end;
-$;
+$jibtest$;
 
 reset role;
 rollback;
