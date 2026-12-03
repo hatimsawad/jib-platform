@@ -266,6 +266,10 @@ function App() {
   }
 
   async function openStore(store){
+    if(cart.length && cart[0].store_id!==store.id){
+      toast("سلتك تحتوي طلباً من متجر آخر. أفرغ السلة أولاً قبل الانتقال.");
+      return;
+    }
     setSelectedStore(store);setScreen("store");
   }
 
@@ -577,7 +581,7 @@ function App() {
           role==="courier"&&courier?<CourierScreen courier={courier} online={courierOnline} setOnline={setOnline} warning={locationWarning} jobs={courierJobs} ledger={ledger} walletSummary={walletSummary} step={courierStep} busy={busy}/>:
           role==="courier"&&courier&&!courier.is_approved&&courier.kyc_status==="rejected"?<CourierApply courier={courier} form={courierForm} setForm={setCourierForm} kycFile={kycFile} setKycFile={setKycFile} submit={applyCourier} busy={busy}/>:
           role==="courier"&&!courier?<CourierApply form={courierForm} setForm={setCourierForm} kycFile={kycFile} setKycFile={setKycFile} submit={applyCourier} busy={busy}/>:
-          screen==="store"&&selectedStore?<StoreScreen store={selectedStore} branches={branches} products={products} cart={cart} add={addToCart} remove={changeQuantity} address={deliveryAddress} setAddress={setDeliveryAddress} total={cartTotal} deliverySettings={customerDeliverySettings} submit={placeOrder} busy={busy} back={()=>setScreen("home")}/>:
+          screen==="store"&&selectedStore?<StoreScreen store={selectedStore} branches={branches} products={products} cart={cart} add={addToCart} remove={changeQuantity} clearCart={()=>setCart([])} address={deliveryAddress} setAddress={setDeliveryAddress} total={cartTotal} deliverySettings={customerDeliverySettings} submit={placeOrder} busy={busy} back={()=>setScreen("home")}/>:
           screen==="orders"&&session?<OrdersScreen orders={orders} cancel={async(id)=>{const {error}=await supabase.rpc("customer_cancel_order",{p_order_id:id});if(error)toast(errorText(error));else toast("تم إلغاء الطلب.");}}/>:
           screen==="orders"&&!session?<EmptyState title="سجّل الدخول أولاً" body="تحتاج إلى حساب لمتابعة طلباتك." action={<button className="primary" onClick={()=>setAuthOpen(true)}>تسجيل الدخول</button>}/>:
           <CustomerHome stores={visibleStores} category={category} setCategory={setCategory} search={search} setSearch={setSearch} openStore={openStore} session={session} auth={()=>setAuthOpen(true)} requestStore={()=>session?setRole("merchant-request"):setAuthOpen(true)} orders={()=>session?setScreen("orders"):setAuthOpen(true)} cartCount={cart.reduce((sum,item)=>sum+item.quantity,0)} cartOpen={()=>{if(selectedStore)setScreen("store");else toast("اختر متجراً أولاً لعرض السلة.");}} storeForm={newStore} setStoreForm={setNewStore} submitStore={requestStore} busy={busy}/>
@@ -631,7 +635,7 @@ function CustomerHome({stores,category,setCategory,search,setSearch,openStore,se
     {!session&&<button className="primary centered" onClick={auth}>إنشاء حساب / تسجيل الدخول</button>}
   </>;
 }
-function StoreScreen({store,branches,products,cart,add,remove,address,setAddress,total,deliverySettings,submit,busy,back}){
+function StoreScreen({store,branches,products,cart,add,remove,clearCart,address,setAddress,total,deliverySettings,submit,busy,back}){
   const [branchId,setBranchId]=useState("");
   const openBranches=branches.filter(b=>b.is_open);
   const activeBranch=openBranches.find(b=>b.id===branchId)||openBranches[0];
@@ -648,7 +652,7 @@ function StoreScreen({store,branches,products,cart,add,remove,address,setAddress
         <div className="product-info"><b>{product.name}</b><small>{product.description||product.category||"منتج من المتجر"}</small><strong>{money(product.price_mad)}</strong><button className="secondary" onClick={()=>add(product)}>أضف للسلة +</button></div>
       </div>)}</div>}
     <div className="cart-panel"><div className="section-title compact"><div><h3>سلتك</h3><p>طلب واحد من هذا المتجر</p></div></div>
-      {cart.length===0?<p className="muted-note">لم تضف منتجات بعد.</p>:cart.map(item=><div className="cart-line" key={item.id}><span>{item.name}</span><div><button onClick={()=>remove(item.id,-1)} aria-label="نقص الكمية">−</button><b>{item.quantity}</b><button onClick={()=>remove(item.id,1)} aria-label="زيادة الكمية">+</button></div><strong>{money(item.price_mad*item.quantity)}</strong></div>)}
+      {cart.length===0?<p className="muted-note">لم تضف منتجات بعد.</p>:<><div className="cart-actions"><button className="danger" onClick={clearCart}>إفراغ السلة</button></div>{cart.map(item=><div className="cart-line" key={item.id}><span>{item.name}</span><div><button onClick={()=>remove(item.id,-1)} aria-label="نقص الكمية">−</button><b>{item.quantity}</b><button onClick={()=>remove(item.id,1)} aria-label="زيادة الكمية">+</button></div><strong>{money(item.price_mad*item.quantity)}</strong></div>)}</>}
       <div className="cart-total"><span>مجموع المنتجات</span><b>{money(total)}</b></div>
       <div className="cart-total"><span>رسوم التوصيل</span><b>{deliverySettings?.delivery_fee_enabled?money(deliverySettings.customer_delivery_fee_mad):"لم يحددها المدير بعد"}</b></div>
       <div className="cart-total total-due"><span>المبلغ المتوقع عند الاستلام</span><b>{deliverySettings?.delivery_fee_enabled?money(total+Number(deliverySettings.customer_delivery_fee_mad)):"غير متاح قبل تحديد الرسوم"}</b></div>
