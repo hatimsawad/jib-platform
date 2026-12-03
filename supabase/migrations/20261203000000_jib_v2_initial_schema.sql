@@ -343,14 +343,6 @@ on conflict (id) do update set
 create policy couriers_read_self_or_admin on public.courier_profiles
 for select to authenticated
 using (user_id = (select auth.uid()) or (select private.is_admin()));
-create policy couriers_insert_self_pending on public.courier_profiles
-for insert to authenticated
-with check (
-  user_id = (select auth.uid())
-  and is_approved = false and is_online = false
-  and identity_document_path like (select auth.uid())::text || '/%'
-);
-
 create policy courier_kyc_storage_owner_upload on storage.objects
 for insert to authenticated
 with check (
@@ -780,6 +772,12 @@ begin
   if p_document_path is null or p_document_path not like v_user::text || '/%' then
     raise exception 'OWN_KYC_DOCUMENT_PATH_REQUIRED';
   end if;
+  if not exists (
+    select 1 from storage.objects so
+    where so.bucket_id='jib-courier-kyc'
+      and so.name=p_document_path
+      and so.owner_id=v_user::text
+  ) then raise exception 'KYC_DOCUMENT_NOT_UPLOADED'; end if;
   if p_vehicle_type not in ('bicycle','motorcycle','car','walk','other') then
     raise exception 'INVALID_VEHICLE_TYPE';
   end if;
@@ -937,7 +935,6 @@ grant insert (store_id,name,description,category,price_mad,image_url) on public.
 grant update (name,description,category,price_mad,image_url,is_available) on public.products to authenticated;
 grant insert (store_id,name,address,city,latitude,longitude) on public.store_branches to authenticated;
 grant update (name,address,city,latitude,longitude,is_open) on public.store_branches to authenticated;
-grant insert (user_id,legal_name,identity_document_path,city,vehicle_type) on public.courier_profiles to authenticated;
 grant update (customer_delivery_fee_mad,delivery_fee_enabled) on public.delivery_settings to authenticated;
 grant insert (courier_id,latitude,longitude,accuracy_m) on public.courier_location_events to authenticated;
 grant usage,select on sequence public.courier_location_events_id_seq to authenticated;
@@ -949,6 +946,7 @@ revoke insert,update,delete on public.order_items from anon,authenticated;
 revoke insert,update,delete on public.admin_users from anon,authenticated;
 revoke insert,update,delete on public.store_members from anon,authenticated;
 revoke insert,update,delete on public.courier_wallet_ledger from anon,authenticated;
+revoke insert,update,delete on public.courier_profiles from anon,authenticated;
 revoke delete on public.courier_location_events from anon,authenticated;
 revoke update on public.stores from anon,authenticated;
 revoke insert,update,delete on public.profiles from anon;
