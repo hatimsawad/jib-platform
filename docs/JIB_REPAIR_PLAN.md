@@ -69,7 +69,8 @@ Acceptance: one genuinely authorised test merchant can complete the full approva
 
 ## Phase 4 — Customer checkout, dispatch, and COD
 
-- [ ] Verify customer phone, detailed address, GPS location, open approved branch, and explicit delivery fee are required.
+- [x] Add a customer self-service phone completion form for existing accounts missing a valid contact number; phone validation is unit-tested. The order RPC continues to enforce the required phone server-side.
+- [ ] Verify customer phone, detailed address, GPS location, open approved branch, and explicit delivery fee are required end-to-end.
 - [ ] Verify server-side order creation recalculates prices and totals atomically.
 - [ ] Verify merchant acceptance triggers AUTO ASSIGN and couriers have no accept/reject control.
 - [ ] Verify one courier cannot receive conflicting active assignments.
@@ -124,9 +125,10 @@ Acceptance: real-device evidence and database checks are recorded. No KYC/GPS da
 | Four route identities fixed by URL | Implemented and covered by 4 passing tests |
 | Obsolete role-switch state/styles removed | Implemented |
 | Merchant onboarding redirects to merchant URL | Implemented |
-| Workspace route, recovery-route, and merchant approval-gate tests | 6/6 passed in GitHub Actions run #58 (commit `c773048762c21bf987bc76978675c0161d0b24a1`) |
+| Workspace route, recovery-route, merchant approval-gate, and contact-phone validation tests | 6/6 passed in GitHub Actions run #58 (commit `c773048762c21bf987bc76978675c0161d0b24a1`); phone validation test added after that run and awaiting CI confirmation |
 | Production build | Passed in GitHub Actions run #58 (Vite build completed) |
 | Live schema/RLS/function assertions | Passed, including simulated non-manager denial, merchant self-approval grant assertions, store-owner trigger, courier approval/status guard, GPS throttle, idempotent shift transition, and approved-store gating for merchant catalogue writes; separate real-account tests pending |
 | Merchant catalogue approval gate | Migration `20261203180000` applied; live INSERT/UPDATE policies confirmed; full SQL security test script re-ran without SQL errors; UI gate added and a unit test added |
+| Customer phone completion | Self-service form added for accounts with missing/invalid phone; helper and tests added; awaiting latest CI confirmation |
 | End-to-end order and COD | Pending; no approved couriers or live catalog data to exercise the flow |
 | Preview deployment | Pending; do not use the older Preview as evidence for these commits |
