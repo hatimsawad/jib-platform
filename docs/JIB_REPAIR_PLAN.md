@@ -44,6 +44,7 @@ Acceptance: the customer surface at \`/\` contains no manager/merchant/courier s
 - [ ] Verify merchant access is limited to the merchant's own store memberships and orders.
 - [x] Confirm RLS scopes courier wallet, KYC profile, GPS history, and assigned orders to the courier or manager.
 - [x] Add server-side approval guard to courier order transitions and a 15-second GPS event-log throttle; migration `20261203152451` is applied and its function definitions/grants were queried.
+- [x] Make courier online/offline transitions row-locked and idempotent; repeated online calls now fail rather than flooding the GPS event log. Migration `20261203163240` is applied.
 - [x] Execute `supabase/tests/jib_v2_security.test.sql` against the live JIB database; it completed without SQL errors.
 - [ ] Enable Supabase leaked-password protection; the current Security Advisor still reports it disabled.
 - [ ] Test customer order history and cancellation against a second customer's records.
@@ -78,6 +79,7 @@ Acceptance: a complete real test order reaches delivery and the financial ledger
 ## Phase 5 — Courier GPS, KYC, and privacy
 
 - [ ] Verify private KYC upload, 5 MB limit, allowed file types, signed access, and owner/admin authorization.
+- [x] Verify server-side shift transitions are locked/idempotent and GPS heartbeat is approved/online-only and throttled.
 - [ ] Verify shift start/stop and GPS heartbeat behavior on a real Android device.
 - [ ] Verify stale/offline handling after 60 seconds and recovery after reconnection.
 - [ ] Verify 90-day GPS retention and automatic purge.
@@ -108,7 +110,7 @@ Acceptance: real-device evidence and database checks are recorded. No KYC/GPS da
 - Performance warnings currently point to permissive policies and unindexed foreign keys in legacy_jib_v1; that preserved schema is out of scope and must not be altered.
 - Unused-index notices include new JIB indexes on tables with no live catalog/order/courier data yet. Do not remove indexes based only on this pre-launch usage snapshot.
 - Supabase Health checks returned no current issues.
-- The latest commit's Vercel check currently fails with `build-rate-limit`; Preview deployment is blocked by the existing free build quota. No deployment was attempted by this repair.
+- The latest known Vercel check failed with `build-rate-limit`; Preview deployment is blocked by the existing free build quota. No deployment was attempted by this repair.
 - The live JIB catalog and operations tables currently contain zero stores, branches, products, orders, and courier applications. End-to-end order tests are therefore blocked until real, authorised merchant/courier onboarding exists; no fake data was inserted.
 
 ## Current verification record
@@ -122,6 +124,6 @@ Acceptance: real-device evidence and database checks are recorded. No KYC/GPS da
 | Merchant onboarding redirects to merchant URL | Implemented |
 | Workspace route and recovery-route tests | 5/5 passed locally; earlier CI run passed 4/4; latest CI confirmation pending |
 | Production build | Passed in GitHub Actions run #24 |
-| Live schema/RLS/function assertions | Passed, including simulated non-manager denial and merchant self-approval grant assertions; separate real-account tests pending |
+| Live schema/RLS/function assertions | Passed, including simulated non-manager denial, merchant self-approval grant assertions, courier approval/status guard, GPS throttle, and idempotent shift transition; separate real-account tests pending |
 | End-to-end order and COD | Pending; no approved couriers or live catalog data to exercise the flow |
 | Preview deployment | Pending; do not use the older Preview as evidence for these commits |
