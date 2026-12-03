@@ -521,7 +521,7 @@ function App() {
   async function loadCourierWork(){
     if(!session)return;
     const [jobs,wallet,summary]=await Promise.all([
-      supabase.from("orders").select("id,status,total_mad,courier_fee_mad,delivery_address,customer_phone,created_at,store_id,store:stores(name,phone),branch:store_branches(name,address,city),order_items(product_name_snapshot,quantity,line_total_mad)").eq("courier_id",session.user.id).in("status",["assigned","picked_up"]).order("created_at"),
+      supabase.from("orders").select("id,status,total_mad,courier_fee_mad,delivery_address,customer_phone,created_at,store_id,store:stores(name,phone),branch:store_branches!orders_branch_store_match(name,address,city),order_items(product_name_snapshot,quantity,line_total_mad)").eq("courier_id",session.user.id).in("status",["assigned","picked_up"]).order("created_at"),
       supabase.from("courier_wallet_ledger").select("id,order_id,entry_type,amount_mad,note,created_at").eq("courier_id",session.user.id).order("created_at",{ascending:false}).limit(100),
       supabase.rpc("courier_wallet_summary")
     ]);
@@ -717,7 +717,7 @@ function CourierApply({courier,form,setForm,kycFile,setKycFile,submit,busy}){
 }
 function CourierScreen({courier,online,setOnline,warning,jobs,ledger,walletSummary,step,busy}){
   const earned=Number(walletSummary?.delivery_balance_mad||0);
-  const cod=Number(walletSummary?.cod_collected_mad||0);
+  const cod=Number(walletSummary?.cod_held_mad||0);
   if(!courier.is_approved)return <EmptyState title="طلبك قيد المراجعة" body="لم تعتمد الإدارة حساب المندوب بعد. لن يمكنك الاتصال أو استقبال الطلبات قبل الموافقة."/>
   return <>
     <div className="section-title"><div><h2>مساحة المندوب</h2><p>الإسناد تلقائي؛ لا يوجد قبول أو رفض يدوي للطلبات المسندة.</p></div></div>
