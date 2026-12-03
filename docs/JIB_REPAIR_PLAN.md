@@ -116,8 +116,8 @@ Acceptance: real-device evidence and database checks are recorded. No KYC/GPS da
 | Four route identities fixed by URL | Implemented and covered by 4 passing tests |
 | Obsolete role-switch state/styles removed | Implemented |
 | Merchant onboarding redirects to merchant URL | Implemented |
-| Workspace route and recovery-route tests | 5 tests defined; latest CI run pending |
-| Production build | Passed in GitHub Actions |
+| Workspace route and recovery-route tests | 5/5 passed locally; earlier CI run passed 4/4; latest CI confirmation pending |
+| Production build | Passed in earlier GitHub Actions run; latest source revision build pending |
 | Live schema/RLS/function assertions | Passed, including simulated non-manager denial tests; separate real-account tests pending |
 | End-to-end order and COD | Pending; no approved couriers or live catalog data to exercise the flow |
 | Preview deployment | Pending; do not use the older Preview as evidence for these commits |
