@@ -81,7 +81,7 @@ Acceptance: one genuinely authorised test merchant can complete the full approva
 - [ ] Verify pickup → delivery transitions and customer order tracking.
 - [ ] Reconcile COD separately from courier earnings; verify the 10/20/25 MAD courier fee bands and 15-day settlement records.
 
-Acceptance: a complete real test order reaches delivery and the financial ledger reconciles exactly. No electronic payment is shown as available until separately integrated and tested.
+Acceptance: a complete real test order reaches delivery and the courier COD, courier earnings, and merchant payable/payout ledgers reconcile exactly. Merchant payout policy must be explicitly approved before this gate can pass. No electronic payment is shown as available until separately integrated and tested.
 
 ## Phase 5 — Courier GPS, KYC, and privacy
 
@@ -110,6 +110,11 @@ Acceptance: real-device evidence and database checks are recorded. No KYC/GPS da
 - [ ] End-to-end merchant → customer order → courier delivery → COD/settlement tests pass.
 - [ ] Security and privacy checks pass.
 - [ ] Production deployment is approved only after Preview evidence is reviewed and Vercel quota is available.
+
+## Unresolved commercial release decision
+
+- The current schema has a courier wallet/COD ledger and courier settlements, but no merchant payable ledger or merchant settlement workflow. COD collected by a courier is currently reconciled to JIB; the app does not yet calculate or record how much of the order subtotal is payable to the merchant, any platform commission, or the merchant payout date/method.
+- Do not enable real commercial orders until the merchant payout policy is explicitly decided and implemented. No commission rate, payout cycle, or merchant payment method has been assumed.
 
 ## Current known advisory findings
 
