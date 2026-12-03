@@ -74,6 +74,11 @@ create table public.products (
 
 create table public.courier_profiles (
   user_id uuid primary key references auth.users(id) on delete cascade,
+  legal_name text not null check (length(trim(legal_name)) between 3 and 120),
+  identity_document_path text not null,
+  kyc_status text not null default 'pending' check (kyc_status in ('pending','approved','rejected')),
+  kyc_review_note text,
+  kyc_reviewed_at timestamptz,
   city text not null default 'Rabat',
   vehicle_type text not null check (vehicle_type in ('bicycle','motorcycle','car','walk','other')),
   is_approved boolean not null default false,
@@ -326,12 +331,45 @@ for update to authenticated
 using ((select private.is_store_member(store_id)) or (select private.is_admin()))
 with check ((select private.is_store_member(store_id)) or (select private.is_admin()));
 
+insert into storage.buckets(id,name,public,file_size_limit,allowed_mime_types)
+values (
+  'jib-courier-kyc','jib-courier-kyc',false,5242880,
+  array['image/jpeg','image/png','application/pdf']
+)
+on conflict (id) do update set
+  public=false,file_size_limit=5242880,
+  allowed_mime_types=array['image/jpeg','image/png','application/pdf'];
+
 create policy couriers_read_self_or_admin on public.courier_profiles
 for select to authenticated
 using (user_id = (select auth.uid()) or (select private.is_admin()));
 create policy couriers_insert_self_pending on public.courier_profiles
 for insert to authenticated
-with check (user_id = (select auth.uid()) and is_approved = false and is_online = false);
+with check (
+  user_id = (select auth.uid())
+  and is_approved = false and is_online = false
+  and identity_document_path like (select auth.uid())::text || '/%'
+);
+
+create policy courier_kyc_storage_owner_upload on storage.objects
+for insert to authenticated
+with check (
+  bucket_id='jib-courier-kyc'
+  and (storage.foldername(name))[1]=(select auth.uid())::text
+);
+create policy courier_kyc_storage_owner_or_admin_read on storage.objects
+for select to authenticated
+using (
+  bucket_id='jib-courier-kyc'
+  and ((storage.foldername(name))[1]=(select auth.uid())::text or (select private.is_admin()))
+);
+create policy courier_kyc_storage_owner_delete on storage.objects
+for delete to authenticated
+using (
+  bucket_id='jib-courier-kyc'
+  and (storage.foldername(name))[1]=(select auth.uid())::text
+  and exists (select 1 from public.courier_profiles cp where cp.user_id=(select auth.uid()) and cp.is_approved=false)
+);
 
 create policy delivery_settings_public_read on public.delivery_settings
 for select to anon, authenticated using (true);
@@ -702,18 +740,68 @@ $;
 revoke all on function public.admin_review_product(uuid,text) from public, anon;
 grant execute on function public.admin_review_product(uuid,text) to authenticated;
 
-create or replace function public.admin_review_courier(p_courier_id uuid,p_approved boolean)
+create or replace function public.admin_review_courier(
+  p_courier_id uuid,
+  p_approved boolean,
+  p_review_note text default null
+)
 returns void language plpgsql security definer set search_path = ''
 as $
 begin
   if not private.is_admin() then raise exception 'ADMIN_REQUIRED'; end if;
-  update public.courier_profiles set is_approved=p_approved,is_online=false,last_seen_at=null
+  if p_approved and not exists (
+    select 1 from public.courier_profiles cp
+    where cp.user_id=p_courier_id and cp.legal_name is not null and cp.identity_document_path is not null
+  ) then raise exception 'COURIER_KYC_DOCUMENT_REQUIRED'; end if;
+  update public.courier_profiles
+  set is_approved=p_approved,is_online=false,last_seen_at=null,
+      kyc_status=case when p_approved then 'approved' else 'rejected' end,
+      kyc_review_note=nullif(trim(p_review_note),''),
+      kyc_reviewed_at=now()
   where user_id=p_courier_id;
   if not found then raise exception 'COURIER_NOT_FOUND'; end if;
 end;
 $;
-revoke all on function public.admin_review_courier(uuid,boolean) from public, anon;
-grant execute on function public.admin_review_courier(uuid,boolean) to authenticated;
+revoke all on function public.admin_review_courier(uuid,boolean,text) from public, anon;
+grant execute on function public.admin_review_courier(uuid,boolean,text) to authenticated;
+
+create or replace function public.courier_resubmit_kyc(
+  p_legal_name text,
+  p_document_path text,
+  p_city text,
+  p_vehicle_type text
+)
+returns void language plpgsql security definer set search_path = ''
+as $
+declare v_user uuid := (select auth.uid());
+begin
+  if v_user is null then raise exception 'AUTH_REQUIRED'; end if;
+  if length(trim(coalesce(p_legal_name,''))) < 3 then raise exception 'LEGAL_NAME_REQUIRED'; end if;
+  if p_document_path is null or p_document_path not like v_user::text || '/%' then
+    raise exception 'OWN_KYC_DOCUMENT_PATH_REQUIRED';
+  end if;
+  if p_vehicle_type not in ('bicycle','motorcycle','car','walk','other') then
+    raise exception 'INVALID_VEHICLE_TYPE';
+  end if;
+  if exists (select 1 from public.courier_profiles cp where cp.user_id=v_user and cp.is_approved=true) then
+    raise exception 'COURIER_ALREADY_APPROVED';
+  end if;
+  insert into public.courier_profiles(
+    user_id,legal_name,identity_document_path,kyc_status,kyc_review_note,kyc_reviewed_at,
+    city,vehicle_type,is_approved,is_online
+  ) values (
+    v_user,trim(p_legal_name),p_document_path,'pending',null,null,
+    coalesce(nullif(trim(p_city),''),'Rabat'),p_vehicle_type,false,false
+  )
+  on conflict (user_id) do update set
+    legal_name=excluded.legal_name,
+    identity_document_path=excluded.identity_document_path,
+    kyc_status='pending',kyc_review_note=null,kyc_reviewed_at=null,
+    city=excluded.city,vehicle_type=excluded.vehicle_type,is_online=false,last_seen_at=null;
+end;
+$;
+revoke all on function public.courier_resubmit_kyc(text,text,text,text) from public, anon;
+grant execute on function public.courier_resubmit_kyc(text,text,text,text) to authenticated;
 
 create or replace function public.courier_wallet_summary()
 returns table (
@@ -849,7 +937,7 @@ grant insert (store_id,name,description,category,price_mad,image_url) on public.
 grant update (name,description,category,price_mad,image_url,is_available) on public.products to authenticated;
 grant insert (store_id,name,address,city,latitude,longitude) on public.store_branches to authenticated;
 grant update (name,address,city,latitude,longitude,is_open) on public.store_branches to authenticated;
-grant insert (user_id,city,vehicle_type) on public.courier_profiles to authenticated;
+grant insert (user_id,legal_name,identity_document_path,city,vehicle_type) on public.courier_profiles to authenticated;
 grant update (customer_delivery_fee_mad,delivery_fee_enabled) on public.delivery_settings to authenticated;
 grant insert (courier_id,latitude,longitude,accuracy_m) on public.courier_location_events to authenticated;
 grant usage,select on sequence public.courier_location_events_id_seq to authenticated;
