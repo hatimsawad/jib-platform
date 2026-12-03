@@ -60,6 +60,7 @@ function App() {
   const [password,setPassword] = useState("");
   const [fullName,setFullName] = useState("");
   const [phone,setPhone] = useState("");
+  const [profilePhone,setProfilePhone] = useState("");
   const [screen,setScreen] = useState("home");
   const [stores,setStores] = useState([]);
   const [category,setCategory] = useState("all");
@@ -122,7 +123,7 @@ function App() {
 
   const loadBootstrap = useCallback(async (user) => {
     if (!supabaseConfigured || !user) {
-      setProfile(null); setIsAdmin(false); setMerchantStores([]); setCourier(null);
+      setProfile(null); setProfilePhone(""); setIsAdmin(false); setMerchantStores([]); setCourier(null);
       setCourierOnline(false); await Promise.all([loadStores(),loadCustomerDeliverySettings()]); return;
     }
     const [p,a,m,c] = await Promise.all([
@@ -133,6 +134,7 @@ function App() {
     ]);
     if (p.error) toast(errorText(p.error));
     setProfile(p.data || null);
+    setProfilePhone(p.data?.phone || "");
     setIsAdmin(Boolean(a.data));
     const memberIds = (m.data || []).map((row)=>row.store_id);
     if (memberIds.length) {
@@ -266,6 +268,20 @@ function App() {
       setPassword("");
     } catch(error) { toast(errorText(error)); }
     finally { setBusy(false); }
+  }
+
+  async function saveProfilePhone(event){
+    event.preventDefault();
+    if(!session)return;
+    const value=profilePhone.trim();
+    if(!/^[+0-9 ()-]{8,24}$/.test(value)||value.replace(/\\D/g,"").length<8){toast("أدخل رقم هاتف صحيحاً مع رمز البلد عند الحاجة.");return;}
+    setBusy(true);
+    try{
+      const {data,error}=await supabase.from("profiles").update({phone:value}).eq("id",session.user.id).select("id,full_name,phone,avatar_url").single();
+      if(error)throw error;
+      setProfile(data);toast("تم حفظ رقم الهاتف. يمكنك الآن إتمام الطلبات.");
+    }catch(error){toast(errorText(error));}
+    finally{setBusy(false);}
   }
 
   async function signOut(){
@@ -601,7 +617,7 @@ function App() {
           screen==="store"&&selectedStore?<StoreScreen store={selectedStore} branches={branches} products={products} cart={cart} add={addToCart} remove={changeQuantity} clearCart={()=>setCart([])} address={deliveryAddress} setAddress={setDeliveryAddress} total={cartTotal} deliverySettings={customerDeliverySettings} submit={placeOrder} busy={busy} back={()=>setScreen("home")}/>:
           screen==="orders"&&session?<OrdersScreen orders={orders} cancel={async(id)=>{const {error}=await supabase.rpc("customer_cancel_order",{p_order_id:id});if(error)toast(errorText(error));else toast("تم إلغاء الطلب.");}}/>:
           screen==="orders"&&!session?<EmptyState title="سجّل الدخول أولاً" body="تحتاج إلى حساب لمتابعة طلباتك." action={<button className="primary" onClick={()=>setAuthOpen(true)}>تسجيل الدخول</button>}/>:
-          <CustomerHome stores={visibleStores} category={category} setCategory={setCategory} search={search} setSearch={setSearch} openStore={openStore} session={session} auth={()=>setAuthOpen(true)} requestStore={()=>window.location.assign("/merchant")} orders={()=>session?setScreen("orders"):setAuthOpen(true)} cartCount={cart.reduce((sum,item)=>sum+item.quantity,0)} cartOpen={()=>{if(selectedStore)setScreen("store");else toast("اختر متجراً أولاً لعرض السلة.");}} storeForm={newStore} setStoreForm={setNewStore} submitStore={requestStore} busy={busy}/>
+          <>{session&&(!profile?.phone||!/^([+0-9 ()-]{8,24})$/.test(profile.phone)||profile.phone.replace(/\\D/g,"").length<8)&&<ProfilePhoneCard value={profilePhone} setValue={setProfilePhone} save={saveProfilePhone} busy={busy}/>}<CustomerHome stores={visibleStores} category={category} setCategory={setCategory} search={search} setSearch={setSearch} openStore={openStore} session={session} auth={()=>setAuthOpen(true)} requestStore={()=>window.location.assign("/merchant")} orders={()=>session?setScreen("orders"):setAuthOpen(true)} cartCount={cart.reduce((sum,item)=>sum+item.quantity,0)} cartOpen={()=>{if(selectedStore)setScreen("store");else toast("اختر متجراً أولاً لعرض السلة.");}} storeForm={newStore} setStoreForm={setNewStore} submitStore={requestStore} busy={busy}/>}</>
         }
       </section>
     </main>
@@ -624,6 +640,7 @@ function App() {
   </div>;
 }
 
+function ProfilePhoneCard({value,setValue,save,busy}){return <form className="form-card narrow-form" onSubmit={save}><div className="section-title"><div><h3>أكمل بيانات حسابك</h3><p>نحتاج رقم هاتف صحيحاً لتأكيد الطلب والتواصل بشأن التوصيل.</p></div></div><label>رقم الهاتف<input type="tel" inputMode="tel" autoComplete="tel" required minLength="8" value={value} onChange={e=>setValue(e.target.value)} placeholder="+212 6…"/></label><button className="primary" disabled={busy}>{busy?"جارٍ الحفظ…":"حفظ رقم الهاتف"}</button></form>;}
 function SetupState(){return <EmptyState title="ربط قاعدة البيانات مطلوب" body="لم توضع بعد مفاتيح قاعدة بيانات JIB V2 في بيئة النشر. لا يتم عرض بيانات تجريبية أو متاجر وهمية."/>;}
 function EmptyState({title,body,action}){return <div className="empty-state"><span className="empty-icon">⌖</span><h3>{title}</h3><p>{body}</p>{action}</div>;}
 function MerchantEntry({session,auth,storeForm,setStoreForm,submitStore,busy}){
