@@ -206,7 +206,7 @@ begin
   end if;
 
   if exists (select 1 from public.admin_users) then
-    raise exception 'RLS exposed another user's manager membership';
+    raise exception 'RLS exposed another user''s manager membership';
   end if;
 
   begin
