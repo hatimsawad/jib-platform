@@ -46,7 +46,8 @@ Acceptance: the customer surface at \`/\` contains no manager/merchant/courier s
 - [x] Execute `supabase/tests/jib_v2_security.test.sql` against the live JIB database; it completed without SQL errors.
 - [ ] Enable Supabase leaked-password protection; the current Security Advisor still reports it disabled.
 - [ ] Test customer order history and cancellation against a second customer's records.
-- [ ] Complete repeatable negative authorization tests with separate customer, merchant, courier, and manager identities; current SQL test validates schema, grants, and function guards but does not simulate all four identities.
+- [x] Run transaction-rolled-back negative tests under an authenticated non-manager JWT identity: manager review, courier order transition, courier heartbeat, merchant acceptance, customer cancellation, and manager-membership RLS were denied as expected.
+- [ ] Complete positive and cross-user denial tests with separate real customer, merchant, courier, and manager accounts; the live database currently has no stores, branches, products, orders, or courier applications.
 - [x] Route password-recovery links back to the originating workspace (`/`, `/manager`, `/merchant`, or `/courier`) and document the exact Supabase Redirect URL paths.
 - [ ] Verify the Supabase Auth Redirect URL allowlist and the full email-to-password-reset flow on Preview.
 
@@ -109,6 +110,6 @@ Acceptance: real-device evidence and database checks are recorded. No KYC/GPS da
 | Merchant onboarding redirects to merchant URL | Implemented |
 | Workspace route and recovery-route tests | 5 tests defined; latest CI run pending |
 | Production build | Passed in GitHub Actions |
-| Live schema/RLS/function assertions | Passed; full per-role negative tests pending |
+| Live schema/RLS/function assertions | Passed, including simulated non-manager denial tests; separate real-account tests pending |
 | End-to-end order and COD | Pending; no approved couriers or live catalog data to exercise the flow |
 | Preview deployment | Pending; do not use the older Preview as evidence for these commits |
