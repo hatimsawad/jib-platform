@@ -788,7 +788,7 @@ grant execute on function public.admin_mark_courier_settlement_paid(uuid,text) t
 
 create or replace function private.purge_old_location_events()
 returns bigint language plpgsql security definer set search_path = ''
-as $$
+as $
 declare v_deleted bigint;
 begin
   delete from public.courier_location_events
@@ -796,8 +796,23 @@ begin
   get diagnostics v_deleted = row_count;
   return v_deleted;
 end;
-$$;
+$;
 revoke all on function private.purge_old_location_events() from public, anon, authenticated;
+
+create or replace function private.expire_stale_couriers()
+returns bigint language plpgsql security definer set search_path = ''
+as $
+declare v_expired bigint;
+begin
+  update public.courier_profiles
+  set is_online=false,current_latitude=null,current_longitude=null
+  where is_online=true
+    and (last_seen_at is null or last_seen_at < now() - interval '60 seconds');
+  get diagnostics v_expired = row_count;
+  return v_expired;
+end;
+$;
+revoke all on function private.expire_stale_couriers() from public, anon, authenticated;
 
 -- Least-privilege Data API grants. RLS is enabled before any client-facing grants.
 grant usage on schema public to anon, authenticated;
