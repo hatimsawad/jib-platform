@@ -715,6 +715,30 @@ $;
 revoke all on function public.admin_review_courier(uuid,boolean) from public, anon;
 grant execute on function public.admin_review_courier(uuid,boolean) to authenticated;
 
+create or replace function public.courier_wallet_summary()
+returns table (
+  total_delivery_earned_mad numeric,
+  total_settled_mad numeric,
+  delivery_balance_mad numeric,
+  cod_collected_mad numeric
+)
+language plpgsql stable security definer set search_path = ''
+as $
+begin
+  if (select auth.uid()) is null then raise exception 'AUTH_REQUIRED'; end if;
+  return query
+  select
+    coalesce(sum(l.amount_mad) filter (where l.entry_type='delivery_fee_earned'),0),
+    coalesce(-sum(l.amount_mad) filter (where l.entry_type='settlement'),0),
+    coalesce(sum(l.amount_mad) filter (where l.entry_type in ('delivery_fee_earned','settlement')),0),
+    coalesce(sum(l.amount_mad) filter (where l.entry_type='cod_collected'),0)
+  from public.courier_wallet_ledger l
+  where l.courier_id=(select auth.uid());
+end;
+$;
+revoke all on function public.courier_wallet_summary() from public, anon;
+grant execute on function public.courier_wallet_summary() to authenticated;
+
 create or replace function public.admin_create_courier_settlement(
   p_courier_id uuid,
   p_period_start date,
@@ -747,8 +771,8 @@ begin
   from public.courier_wallet_ledger l
   where l.courier_id=p_courier_id
     and l.entry_type='delivery_fee_earned'
-    and l.created_at >= p_period_start::timestamptz
-    and l.created_at < (p_period_end + 1)::timestamptz;
+    and l.created_at >= (p_period_start::timestamp at time zone 'Africa/Casablanca')
+    and l.created_at < ((p_period_end + 1)::timestamp at time zone 'Africa/Casablanca');
   if v_amount <= 0 then raise exception 'NO_DELIVERY_EARNINGS_IN_PERIOD'; end if;
 
   insert into public.courier_settlements(courier_id,period_start,period_end,delivery_earnings_mad,note,created_by)
