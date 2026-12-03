@@ -565,12 +565,13 @@ function App() {
       <button className="brand" onClick={()=>window.location.assign("/")} aria-label="العودة إلى تطبيق الزبون">
         <span className="brand-mark">J</span><span className="brand-name"><b>JIB</b><small>جيب</small></span>
       </button>
-      <div className="top-slogan"><strong>Jib وتكايس على jib</strong><span>كل شيأ تحبه في مكان واحد</span></div>
+      {role==="customer"?<div className="top-slogan"><strong>Jib وتكايس على jib</strong><span>كل شيأ تحبه في مكان واحد</span></div>:<div className="top-slogan"><strong>{role==="manager"?"JIB Manager":role==="merchant"?"بوابة التاجر":"JIB Livreur"}</strong><span>مساحة عمل مستقلة</span></div>}
       <div className="top-actions">
         {session?<button className="avatar" onClick={signOut} title="تسجيل الخروج">خروج</button>:<button className="avatar" onClick={()=>setAuthOpen(true)}>دخول</button>}
       </div>
     </header>
     <main>
+      {role==="customer"&&<>
       <section className="hero">
         <div className="hero-copy">
           <span className="eyebrow">منصة التوصيل المغربية</span>
@@ -580,6 +581,7 @@ function App() {
         </div>
         <div className="hero-symbol" aria-hidden="true"><div className="hero-ring"></div><div className="hero-bag">J</div><span className="hero-star">✦</span></div>
       </section>
+      </>}
 
       <section className="content">
         {!supabaseConfigured?<SetupState/>:loading?<EmptyState title="جارٍ الاتصال" body="نجهز حسابك ونحمّل المتاجر الحقيقية المعتمدة."/>:
