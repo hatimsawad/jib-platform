@@ -174,6 +174,20 @@ begin
   if v_function is null or has_function_privilege('authenticated',v_function,'EXECUTE') then
     raise exception 'Internal auto-dispatch function must not be directly executable by clients';
   end if;
+
+  v_function := to_regprocedure('public.courier_update_order_status(uuid,text)');
+  if v_function is null
+     or position('COURIER_NOT_APPROVED' in pg_get_functiondef(v_function)) = 0 then
+    raise exception 'Courier order transitions must reject revoked/unapproved couriers';
+  end if;
+
+  v_function := to_regprocedure('public.courier_heartbeat(double precision,double precision,double precision)');
+  if v_function is null
+     or position('15 seconds' in pg_get_functiondef(v_function)) = 0
+     or position('is_approved = true' in pg_get_functiondef(v_function)) = 0
+     or position('is_online = true' in pg_get_functiondef(v_function)) = 0 then
+    raise exception 'GPS heartbeat must be approved/online-only and server-throttled';
+  end if;
 end;
 $$;
 
