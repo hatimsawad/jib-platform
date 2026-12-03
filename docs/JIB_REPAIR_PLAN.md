@@ -111,8 +111,9 @@ Acceptance: real-device evidence and database checks are recorded. No KYC/GPS da
 
 ## Current known advisory findings
 
-- Supabase Security Advisor reports leaked-password protection disabled. This remains an outstanding Auth dashboard setting; it has not been silently changed.
-- Supabase reports 16 authenticated-callable SECURITY DEFINER functions in public. These are intentional RPC endpoints used by the app; anonymous execution is false, and their bodies contain user/role/ownership checks. Do not revoke authenticated execution blindly because that would break the workflows. Continue function-by-function authorization tests.
+- Latest Supabase Security Advisor check (2026-12-03 18:07 UTC) still reports leaked-password protection disabled. This remains an outstanding Auth setting; no supported in-chat Auth configuration action was available, so it has not been silently changed.
+- Latest Security Advisor reports 16 authenticated-callable SECURITY DEFINER functions in public. These are intentional RPC endpoints used by the app; anonymous execution is false, and their bodies contain user/role/ownership checks. Do not revoke authenticated execution blindly because that would break the workflows. Continue function-by-function authorization tests.
+- Latest Performance Advisor findings concern the preserved `legacy_jib_v1` schema (unindexed foreign keys and multiple permissive policies) plus unused-index notices on the still-empty V2 tables. Do not modify the preserved legacy schema or remove pre-launch indexes based only on an empty-data snapshot.
 - Performance warnings currently point to permissive policies and unindexed foreign keys in legacy_jib_v1; that preserved schema is out of scope and must not be altered.
 - Unused-index notices include new JIB indexes on tables with no live catalog/order/courier data yet. Do not remove indexes based only on this pre-launch usage snapshot.
 - Supabase Health checks returned no current issues.
