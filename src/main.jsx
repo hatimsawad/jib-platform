@@ -76,8 +76,8 @@ function App() {
   const [newBranch,setNewBranch] = useState({name:"",address:"",city:"Rabat",latitude:"",longitude:""});
   const [courierForm,setCourierForm] = useState({city:"Rabat",vehicle_type:"motorcycle"});
   const [merchantStoreId,setMerchantStoreId] = useState("");
-  const [lastLocationAt,setLastLocationAt] = useState(null);
   const lastSentAt = useRef(0);
+  const lastLocationAtRef = useRef(null);
   const watchRef = useRef(null);
   const noticeTimer = useRef(null);
 
@@ -178,7 +178,7 @@ function App() {
     setLocationWarning("");
     watchRef.current=navigator.geolocation.watchPosition(async(position)=>{
       const now=Date.now();
-      setLastLocationAt(now);
+      lastLocationAtRef.current=now;
       if (now-lastSentAt.current<20000) return;
       lastSentAt.current=now;
       const {latitude,longitude,accuracy}=position.coords;
@@ -189,13 +189,13 @@ function App() {
       setLocationWarning(error.code===1?"لم تسمح بإذن الموقع؛ أوقفنا التتبع.": "تعذر تحديث موقع المندوب.");
     },{enableHighAccuracy:true,maximumAge:10000,timeout:20000});
     const timer=setInterval(()=>{
-      if(lastLocationAt && Date.now()-lastLocationAt>60000) setLocationWarning("لم يصل تحديث موقع منذ أكثر من 60 ثانية. تحقق من GPS والاتصال.");
+      if(lastLocationAtRef.current && Date.now()-lastLocationAtRef.current>60000) setLocationWarning("لم يصل تحديث موقع منذ أكثر من 60 ثانية. تحقق من GPS والاتصال.");
     },10000);
     return ()=>{
       if(watchRef.current!==null) navigator.geolocation.clearWatch(watchRef.current);
       watchRef.current=null; clearInterval(timer);
     };
-  },[courierOnline,session,lastLocationAt]);
+  },[courierOnline,session]);
 
   const roles=useMemo(()=>{
     const result=[{id:"customer",label:"الزبون",icon:"⌂"}];
@@ -252,12 +252,12 @@ function App() {
   }
   const cartTotal=cart.reduce((sum,item)=>sum+Number(item.price_mad)*item.quantity,0);
 
-  async function placeOrder(){
+  async function placeOrder(branchId){
     if(!session){setAuthOpen(true);toast("سجّل الدخول أولاً لإتمام الطلب.");return;}
     if(!selectedStore || cart.length===0){toast("السلة فارغة.");return;}
     if(deliveryAddress.trim().length<8){toast("أدخل عنوان التوصيل بالتفصيل.");return;}
     if(!branches.some((branch)=>branch.is_open)){toast("لا يوجد فرع مفتوح ومعتمد لهذا المتجر.");return;}
-    const branch=branches.find((item)=>item.is_open);
+    const branch=branches.find((item)=>item.id===branchId&&item.is_open);
     if(!branch){toast("اختر فرعاً مفتوحاً.");return;}
     if(!navigator.geolocation){toast("يتطلب إتمام الطلب تحديد موقع التوصيل.");return;}
     setBusy(true);
@@ -400,7 +400,7 @@ function App() {
       }
       const {error}=await supabase.rpc("courier_set_online",{p_online:next,p_latitude:latitude,p_longitude:longitude});
       if(error)throw error;
-      setCourierOnline(next);setLastLocationAt(next?Date.now():null);setLocationWarning("");
+      setCourierOnline(next);lastLocationAtRef.current=next?Date.now():null;lastSentAt.current=0;setLocationWarning("");
       if(!next)toast("أُوقف التتبع وحالة الاتصال.");
       else toast("أنت متصل. يبدأ إرسال الموقع أثناء حالة الاتصال فقط.");
       await loadBootstrap(session.user);
@@ -536,7 +536,7 @@ function StoreScreen({store,branches,products,cart,add,remove,address,setAddress
       <div className="cart-total"><span>مجموع المنتجات</span><b>{money(total)}</b></div>
       <label className="address-label">عنوان التوصيل<textarea value={address} onChange={e=>setAddress(e.target.value)} placeholder="الحي، الشارع، رقم المنزل، أقرب معلم…" rows="2"/></label>
       <p className="muted-note">سيُطلب إذن الموقع عند التأكيد. يحسب النظام أجرة المندوب حسب المسافة المباشرة التقديرية بين الفرع وموقعك، وليست مسافة الطريق الفعلية.</p>
-      <button className="primary full" disabled={busy||!cart.length||!activeBranch} onClick={submit}>{busy?"جارٍ إرسال الطلب…":"تأكيد الطلب — الدفع نقداً عند الاستلام"}</button>
+      <button className="primary full" disabled={busy||!cart.length||!activeBranch} onClick={()=>submit(activeBranch?.id)}>{busy?"جارٍ إرسال الطلب…":"تأكيد الطلب — الدفع نقداً عند الاستلام"}</button>
     </div>
   </>;
 }
