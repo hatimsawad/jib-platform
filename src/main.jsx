@@ -41,7 +41,7 @@ const errorText = (error) => {
   const key = Object.keys(known).find((candidate) => message.includes(candidate));
   return key ? known[key] : message.replace(/^.*?ERROR:\s*/,"");
 };
-const ROUTE_ROLE = ({"/manager":"manager","/merchant":"merchant","/courier":"courier"})[window.location.pathname.replace(/\\/+$/, "") || "/"] || "customer";
+const ROUTE_ROLE = ({"/manager":"manager","/merchant":"merchant","/courier":"courier"})[window.location.pathname.replace(/\/+$/, "") || "/"] || "customer";
 
 function App() {
   const [session,setSession] = useState(null);
