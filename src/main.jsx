@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { supabase, supabaseConfigured } from "./lib/supabase.js";
 import "./styles.css";
@@ -49,7 +49,7 @@ function App() {
   const [isAdmin,setIsAdmin] = useState(false);
   const [merchantStores,setMerchantStores] = useState([]);
   const [courier,setCourier] = useState(null);
-  const [role,setRole] = useState(ROUTE_ROLE);
+  const role = ROUTE_ROLE;
   const [loading,setLoading] = useState(true);
   const [busy,setBusy] = useState(false);
   const [notice,setNotice] = useState("");
@@ -233,13 +233,7 @@ function App() {
     };
   },[courierOnline,session]);
 
-  const roles=useMemo(()=>{
-    const result=[{id:"customer",label:"الزبون",icon:"⌂"}];
-    if(merchantStores.length) result.push({id:"merchant",label:"التاجر",icon:"▣"});
-    if(courier) result.push({id:"courier",label:"المندوب",icon:"➤"});
-    if(isAdmin) result.push({id:"manager",label:"JIB Manager",icon:"⚙"});
-    return result;
-  },[merchantStores,courier,isAdmin]);
+
 
   async function submitAuth(event) {
     event.preventDefault(); if(!supabaseConfigured)return;
@@ -276,7 +270,7 @@ function App() {
     if(courierOnline) await supabase.rpc("courier_set_online",{p_online:false,p_latitude:null,p_longitude:null});
     const {error}=await supabase.auth.signOut();
     if(error) toast(errorText(error));
-    setScreen("home");setSelectedStore(null);setCart([]);setRole("customer");
+    setScreen("home");setSelectedStore(null);setCart([]);
     setCourierOnline(false);setSession(null);
     if(window.location.pathname!=="/") window.location.assign("/");
   }
@@ -338,7 +332,7 @@ function App() {
       });
       if(error) throw error;
       setNewStore({name:"",category:"restaurant",city:"Rabat",phone:"",description:""});
-      await loadBootstrap(session.user);setRole("merchant");toast("وصل طلب المتجر إلى JIB Manager للمراجعة. لن يظهر للزبائن قبل الموافقة.");
+      toast("وصل طلب المتجر إلى JIB Manager للمراجعة. لن يظهر للزبائن قبل الموافقة.");window.location.assign("/merchant");
     }catch(error){toast(errorText(error));}
     finally{setBusy(false);}
   }
@@ -569,13 +563,11 @@ function App() {
 
   const visibleStores=stores.filter((store)=>(category==="all"||store.category===category)&&
     (store.name.toLocaleLowerCase("ar").includes(search.toLocaleLowerCase("ar"))||store.city.toLocaleLowerCase("ar").includes(search.toLocaleLowerCase("ar"))));
-  const selectedRole=roles.find((item)=>item.id===role)||roles[0];
-
   return <div className="app-shell">
     <header className="topbar">
-      <button className="brand" onClick={()=>window.location.assign("/")} aria-label="العودة إلى تطبيق الزبون">
+      <div className="brand" aria-label="JIB">
         <span className="brand-mark">J</span><span className="brand-name"><b>JIB</b><small>جيب</small></span>
-      </button>
+      </div>
       {role==="customer"?<div className="top-slogan"><strong>Jib وتكايس على jib</strong><span>كل شيأ تحبه في مكان واحد</span></div>:<div className="top-slogan"><strong>{role==="manager"?"JIB Manager":role==="merchant"?"بوابة التاجر":"JIB Livreur"}</strong><span>مساحة عمل مستقلة</span></div>}
       <div className="top-actions">
         {session?<button className="avatar" onClick={signOut} title="تسجيل الخروج">خروج</button>:<button className="avatar" onClick={()=>setAuthOpen(true)}>دخول</button>}
@@ -586,7 +578,7 @@ function App() {
       <section className="hero">
         <div className="hero-copy">
           <span className="eyebrow">منصة التوصيل المغربية</span>
-          <h1>{role==="customer"?"كل ما تحتاجه، يوصلك.":selectedRole.label}</h1>
+          <h1>كل ما تحتاجه، يوصلك.</h1>
           <p>اكتشف المتاجر المعتمدة واطلب بسهولة من مكان واحد.</p>
           <div className="hero-pills"><span>الدفع نقداً عند الاستلام</span><span>متاجر موثقة ومعتمدة</span></div>
         </div>
