@@ -114,6 +114,7 @@ begin
   if not exists (
     select 1 from storage.buckets
     where id='jib-courier-kyc' and public=false and file_size_limit=5242880
+      and allowed_mime_types @> array['image/jpeg','image/png','application/pdf']::text[]
   ) then
     raise exception 'Private KYC bucket or 5MB size limit missing';
   end if;
