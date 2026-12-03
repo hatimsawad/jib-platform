@@ -360,7 +360,10 @@ for delete to authenticated
 using (
   bucket_id='jib-courier-kyc'
   and (storage.foldername(name))[1]=(select auth.uid())::text
-  and exists (select 1 from public.courier_profiles cp where cp.user_id=(select auth.uid()) and cp.is_approved=false)
+  and (
+    not exists (select 1 from public.courier_profiles cp where cp.user_id=(select auth.uid()))
+    or exists (select 1 from public.courier_profiles cp where cp.user_id=(select auth.uid()) and cp.is_approved=false)
+  )
 );
 
 create policy delivery_settings_public_read on public.delivery_settings
