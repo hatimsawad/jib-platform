@@ -28,3 +28,12 @@ test("password recovery returns to the originating workspace", () => {
   assert.equal(getWorkspaceRecoveryPath("merchant"), "/merchant");
   assert.equal(getWorkspaceRecoveryPath("courier"), "/courier");
 });
+
+import { canManageStoreCatalog } from "./workspaces.js";
+
+test("merchant catalogue editing requires an approved store", () => {
+  assert.equal(canManageStoreCatalog("approved"), true);
+  assert.equal(canManageStoreCatalog("pending"), false);
+  assert.equal(canManageStoreCatalog("rejected"), false);
+  assert.equal(canManageStoreCatalog("suspended"), false);
+});
