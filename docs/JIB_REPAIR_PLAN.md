@@ -61,7 +61,8 @@ Acceptance: separate real test accounts prove allowed access and cross-role/cros
 - [ ] Verify pending/rejected stores, branches, and products never appear in customer queries.
 - [x] Verify column grants prevent merchants from changing product/branch approval status or store ownership; store membership writes are not granted to clients. The expanded SQL assertion script passed.
 - [x] Verify new store requests invoke the `stores_add_owner` trigger so the requesting merchant appears in their own merchant workspace.
-- [ ] Verify merchant product/branch edits remain limited to the intended fields and own store membership.
+- [x] Require the parent store to be approved before merchant product/branch inserts or edits; enforced by RLS and mirrored in the merchant UI. Migration `20261203180000` is applied and the live policies were queried.
+- [ ] Verify merchant product/branch edits remain limited to the intended fields and own store membership with separate real merchant accounts.
 - [ ] Verify only genuine, authorised merchant information is published.
 
 Acceptance: one genuinely authorised test merchant can complete the full approval flow without exposing unapproved catalogue items.
@@ -125,6 +126,7 @@ Acceptance: real-device evidence and database checks are recorded. No KYC/GPS da
 | Merchant onboarding redirects to merchant URL | Implemented |
 | Workspace route and recovery-route tests | 5/5 passed locally; earlier CI run passed 4/4; latest CI confirmation pending |
 | Production build | Passed in GitHub Actions run #49 |
-| Live schema/RLS/function assertions | Passed, including simulated non-manager denial, merchant self-approval grant assertions, store-owner trigger, courier approval/status guard, GPS throttle, and idempotent shift transition; separate real-account tests pending |
+| Live schema/RLS/function assertions | Passed, including simulated non-manager denial, merchant self-approval grant assertions, store-owner trigger, courier approval/status guard, GPS throttle, idempotent shift transition, and approved-store gating for merchant catalogue writes; separate real-account tests pending |
+| Merchant catalogue approval gate | Migration `20261203180000` applied; live INSERT/UPDATE policies confirmed; full SQL security test script re-ran without SQL errors; UI gate added and a unit test added |
 | End-to-end order and COD | Pending; no approved couriers or live catalog data to exercise the flow |
 | Preview deployment | Pending; do not use the older Preview as evidence for these commits |
