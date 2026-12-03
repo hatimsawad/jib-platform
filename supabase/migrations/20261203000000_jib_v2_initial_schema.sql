@@ -101,7 +101,7 @@ insert into public.delivery_settings(singleton) values (true) on conflict do not
 create table public.orders (
   id uuid primary key default gen_random_uuid(),
   customer_id uuid not null references auth.users(id),
-  customer_phone text not null check (length(trim(customer_phone))>=8 and customer_phone ~ '^[+0-9][0-9 +()-]{7,19}
+  customer_phone text not null check (length(trim(customer_phone))>=8 and translate(customer_phone,'+0123456789 ()-','')=''),
   store_id uuid not null references public.stores(id),
   branch_id uuid not null references public.store_branches(id),
   courier_id uuid references auth.users(id),
@@ -1348,7 +1348,10 @@ begin
   if v_user is null then raise exception 'AUTH_REQUIRED'; end if;
   select nullif(trim(p.phone),'') into v_customer_phone
   from public.profiles p where p.id=v_user;
-  if v_customer_phone is null or length(v_customer_phone)<8 then raise exception 'CUSTOMER_PHONE_REQUIRED'; end if;
+  if v_customer_phone is null or length(v_customer_phone)<8
+     or translate(v_customer_phone,'+0123456789 ()-','')<>'' then
+    raise exception 'CUSTOMER_PHONE_REQUIRED';
+  end if;
   if length(trim(coalesce(p_delivery_address,''))) < 8 then raise exception 'DELIVERY_ADDRESS_REQUIRED'; end if;
   if p_customer_latitude is null or p_customer_longitude is null
      or p_customer_latitude not between -90 and 90
