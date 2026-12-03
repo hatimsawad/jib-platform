@@ -96,6 +96,29 @@ begin
     raise exception 'Public catalogue SELECT grants are missing';
   end if;
 
+  if not has_column_privilege('anon','public.stores','name','SELECT')
+     or not has_column_privilege('anon','public.products','name','SELECT') then
+    raise exception 'Public catalogue SELECT grants are missing';
+  end if;
+  if has_table_privilege('authenticated','public.courier_location_events','INSERT')
+     or has_table_privilege('anon','public.courier_location_events','INSERT') then
+    raise exception 'Clients must not insert GPS history directly; use trusted heartbeat RPCs';
+  end if;
+  if has_column_privilege('anon','public.stores','owner_id','SELECT')
+     or has_column_privilege('authenticated','public.stores','owner_id','SELECT') then
+    raise exception 'Store owner IDs must not be exposed through catalogue reads';
+  end if;
+  if has_column_privilege('anon','public.store_branches','latitude','SELECT')
+     or has_column_privilege('authenticated','public.store_branches','latitude','SELECT')
+     or has_column_privilege('anon','public.store_branches','longitude','SELECT')
+     or has_column_privilege('authenticated','public.store_branches','longitude','SELECT') then
+    raise exception 'Branch coordinates must not be exposed through catalogue reads';
+  end if;
+  if has_column_privilege('authenticated','public.orders','customer_latitude','SELECT')
+     or has_column_privilege('authenticated','public.orders','customer_longitude','SELECT') then
+    raise exception 'Customer GPS coordinates must not be exposed through order reads';
+  end if;
+
   v_function := to_regprocedure('public.create_order(uuid,text,double precision,double precision,numeric,jsonb)');
   if v_function is null or not has_function_privilege('authenticated',v_function,'EXECUTE') then
     raise exception 'Authenticated create_order RPC is missing';
