@@ -189,6 +189,67 @@ begin
     raise exception 'GPS heartbeat must be approved/online-only and server-throttled';
   end if;
 end;
-$$;
+$;
 
+-- Simulate an authenticated non-manager identity without creating a user or
+-- writing production data. All calls below must fail before any mutation.
+set local role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',true);
+select set_config('request.jwt.claim.role','authenticated',true);
+
+do $
+declare
+  v_error text;
+begin
+  if private.is_admin() then
+    raise exception 'A non-manager identity must not be recognised as manager';
+  end if;
+
+  if exists (select 1 from public.admin_users) then
+    raise exception 'RLS exposed another user's manager membership';
+  end if;
+
+  begin
+    perform public.admin_review_store(gen_random_uuid(),'approved');
+    raise exception 'ADMIN_REVIEW_UNEXPECTEDLY_ALLOWED';
+  exception when others then
+    get stacked diagnostics v_error = message_text;
+    if v_error not like '%ADMIN_REQUIRED%' then raise; end if;
+  end;
+
+  begin
+    perform public.courier_update_order_status(gen_random_uuid(),'picked_up');
+    raise exception 'UNAPPROVED_COURIER_UPDATE_UNEXPECTEDLY_ALLOWED';
+  exception when others then
+    get stacked diagnostics v_error = message_text;
+    if v_error not like '%COURIER_NOT_APPROVED%' then raise; end if;
+  end;
+
+  begin
+    perform public.courier_heartbeat(34.0,-6.8,10);
+    raise exception 'NON_COURIER_HEARTBEAT_UNEXPECTEDLY_ALLOWED';
+  exception when others then
+    get stacked diagnostics v_error = message_text;
+    if v_error not like '%COURIER_NOT_ONLINE%' then raise; end if;
+  end;
+
+  begin
+    perform public.merchant_accept_order(gen_random_uuid());
+    raise exception 'NON_MEMBER_MERCHANT_ACCEPT_UNEXPECTEDLY_ALLOWED';
+  exception when others then
+    get stacked diagnostics v_error = message_text;
+    if v_error not like '%ORDER_NOT_AVAILABLE_TO_MERCHANT%' then raise; end if;
+  end;
+
+  begin
+    perform public.customer_cancel_order(gen_random_uuid());
+    raise exception 'OTHER_CUSTOMER_CANCEL_UNEXPECTEDLY_ALLOWED';
+  exception when others then
+    get stacked diagnostics v_error = message_text;
+    if v_error not like '%ORDER_NOT_CANCELLABLE%' then raise; end if;
+  end;
+end;
+$;
+
+reset role;
 rollback;
