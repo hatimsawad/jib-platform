@@ -10,7 +10,7 @@
     "check": "vite build"
   },
   "engines": {
-    "node": ">=22.12.0"
+    "node": "22.x"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.120.0",
