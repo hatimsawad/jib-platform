@@ -39,6 +39,7 @@ Acceptance: the customer surface at \`/\` contains no manager/merchant/courier s
 ## Phase 2 — Authentication and authorization boundaries
 
 - [x] Confirm manager data loaders run only after the authenticated user is verified as a provisioned manager (`role === manager` and `isAdmin` gate).
+- [x] Verify all seven `admin_*` SECURITY DEFINER RPCs contain `private.is_admin()` and are not executable by `anon`; authenticated execution is retained intentionally behind the guard.
 - [ ] Verify every manager RPC and table operation rejects customer, merchant, courier, and anonymous users with separate real accounts.
 - [ ] Verify merchant access is limited to the merchant's own store memberships and orders.
 - [x] Confirm RLS scopes courier wallet, KYC profile, GPS history, and assigned orders to the courier or manager.
@@ -57,7 +58,8 @@ Acceptance: separate real test accounts prove allowed access and cross-role/cros
 
 - [ ] Verify store request → manager review → branch review → product review.
 - [ ] Verify pending/rejected stores, branches, and products never appear in customer queries.
-- [ ] Verify merchants cannot approve their own catalogue or change approved prices outside the guarded workflow.
+- [x] Verify column grants prevent merchants from changing product/branch approval status or store ownership; store membership writes are not granted to clients. The expanded SQL assertion script passed.
+- [ ] Verify merchant product/branch edits remain limited to the intended fields and own store membership.
 - [ ] Verify only genuine, authorised merchant information is published.
 
 Acceptance: one genuinely authorised test merchant can complete the full approval flow without exposing unapproved catalogue items.
@@ -119,7 +121,7 @@ Acceptance: real-device evidence and database checks are recorded. No KYC/GPS da
 | Obsolete role-switch state/styles removed | Implemented |
 | Merchant onboarding redirects to merchant URL | Implemented |
 | Workspace route and recovery-route tests | 5/5 passed locally; earlier CI run passed 4/4; latest CI confirmation pending |
-| Production build | Passed in earlier GitHub Actions run; latest source revision build pending |
-| Live schema/RLS/function assertions | Passed, including simulated non-manager denial tests; separate real-account tests pending |
+| Production build | Passed in GitHub Actions run #24 |
+| Live schema/RLS/function assertions | Passed, including simulated non-manager denial and merchant self-approval grant assertions; separate real-account tests pending |
 | End-to-end order and COD | Pending; no approved couriers or live catalog data to exercise the flow |
 | Preview deployment | Pending; do not use the older Preview as evidence for these commits |
