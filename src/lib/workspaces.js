@@ -24,3 +24,8 @@ export function getWorkspaceRecoveryPath(workspace) {
 export function canManageStoreCatalog(storeStatus) {
   return storeStatus === "approved";
 }
+
+export function isValidContactPhone(value) {
+  const phone = String(value ?? "").trim();
+  return /^[+0-9 ()-]{8,24}$/.test(phone) && phone.replace(/\D/g, "").length >= 8;
+}
