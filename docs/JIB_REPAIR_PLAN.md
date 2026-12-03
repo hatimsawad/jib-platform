@@ -124,8 +124,8 @@ Acceptance: real-device evidence and database checks are recorded. No KYC/GPS da
 | Four route identities fixed by URL | Implemented and covered by 4 passing tests |
 | Obsolete role-switch state/styles removed | Implemented |
 | Merchant onboarding redirects to merchant URL | Implemented |
-| Workspace route and recovery-route tests | 5/5 passed locally; earlier CI run passed 4/4; latest CI confirmation pending |
-| Production build | Passed in GitHub Actions run #49 |
+| Workspace route, recovery-route, and merchant approval-gate tests | 6/6 passed in GitHub Actions run #58 (commit `c773048762c21bf987bc76978675c0161d0b24a1`) |
+| Production build | Passed in GitHub Actions run #58 (Vite build completed) |
 | Live schema/RLS/function assertions | Passed, including simulated non-manager denial, merchant self-approval grant assertions, store-owner trigger, courier approval/status guard, GPS throttle, idempotent shift transition, and approved-store gating for merchant catalogue writes; separate real-account tests pending |
 | Merchant catalogue approval gate | Migration `20261203180000` applied; live INSERT/UPDATE policies confirmed; full SQL security test script re-ran without SQL errors; UI gate added and a unit test added |
 | End-to-end order and COD | Pending; no approved couriers or live catalog data to exercise the flow |
