@@ -20,3 +20,7 @@ export function resolveWorkspace(pathname = "/") {
 export function getWorkspaceRecoveryPath(workspace) {
   return RECOVERY_PATH_BY_WORKSPACE[workspace] || "/";
 }
+
+export function canManageStoreCatalog(storeStatus) {
+  return storeStatus === "approved";
+}
