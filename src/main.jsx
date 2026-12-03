@@ -418,7 +418,12 @@ function App() {
     setPendingBranches(b.data||[]);setManagerSettlements(settlements.data||[]);setManagerOrders(allOrders.data||[]);
     if(settings.data){setDeliveryFee(String(settings.data.customer_delivery_fee_mad));setDeliveryFeeEnabled(settings.data.delivery_fee_enabled);}
   }
-  useEffect(()=>{if(role==="manager"&&isAdmin){loadManager();}},[role,isAdmin]);
+  useEffect(()=>{
+    if(role!=="manager"||!isAdmin)return;
+    loadManager();
+    const timer=setInterval(loadManager,15000);
+    return ()=>clearInterval(timer);
+  },[role,isAdmin]);
 
   async function reviewEntity(rpc,id,status){
     setBusy(true);
