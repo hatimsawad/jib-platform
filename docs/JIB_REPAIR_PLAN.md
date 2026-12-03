@@ -45,7 +45,7 @@ Acceptance: the customer surface at \`/\` contains no manager/merchant/courier s
 - [x] Confirm RLS scopes courier wallet, KYC profile, GPS history, and assigned orders to the courier or manager.
 - [x] Add server-side approval guard to courier order transitions and a 15-second GPS event-log throttle; migration `20261203152451` is applied and its function definitions/grants were queried.
 - [x] Make courier online/offline transitions row-locked and idempotent; repeated online calls now fail rather than flooding the GPS event log. Migration `20261203153129` is applied.
-- [x] Execute `supabase/tests/jib_v2_security.test.sql` against the live JIB database; it completed without SQL errors.
+- [x] Execute the expanded `supabase/tests/jib_v2_security.test.sql` against the live JIB database after each security change; it completed without SQL errors.
 - [ ] Enable Supabase leaked-password protection; the current Security Advisor still reports it disabled.
 - [ ] Test customer order history and cancellation against a second customer's records.
 - [x] Run transaction-rolled-back negative tests under an authenticated non-manager JWT identity: manager review, courier order transition, courier heartbeat, merchant acceptance, customer cancellation, and manager-membership RLS were denied as expected.
@@ -60,6 +60,7 @@ Acceptance: separate real test accounts prove allowed access and cross-role/cros
 - [ ] Verify store request → manager review → branch review → product review.
 - [ ] Verify pending/rejected stores, branches, and products never appear in customer queries.
 - [x] Verify column grants prevent merchants from changing product/branch approval status or store ownership; store membership writes are not granted to clients. The expanded SQL assertion script passed.
+- [x] Verify new store requests invoke the `stores_add_owner` trigger so the requesting merchant appears in their own merchant workspace.
 - [ ] Verify merchant product/branch edits remain limited to the intended fields and own store membership.
 - [ ] Verify only genuine, authorised merchant information is published.
 
@@ -110,7 +111,7 @@ Acceptance: real-device evidence and database checks are recorded. No KYC/GPS da
 - Performance warnings currently point to permissive policies and unindexed foreign keys in legacy_jib_v1; that preserved schema is out of scope and must not be altered.
 - Unused-index notices include new JIB indexes on tables with no live catalog/order/courier data yet. Do not remove indexes based only on this pre-launch usage snapshot.
 - Supabase Health checks returned no current issues.
-- The latest known Vercel check failed with `build-rate-limit`; Preview deployment is blocked by the existing free build quota. No deployment was attempted by this repair.
+- The latest Vercel check on the current branch still reports `build-rate-limit`; Preview deployment is blocked by the existing free build quota. No deployment was attempted by this repair.
 - The live JIB catalog and operations tables currently contain zero stores, branches, products, orders, and courier applications. End-to-end order tests are therefore blocked until real, authorised merchant/courier onboarding exists; no fake data was inserted.
 
 ## Current verification record
@@ -124,6 +125,6 @@ Acceptance: real-device evidence and database checks are recorded. No KYC/GPS da
 | Merchant onboarding redirects to merchant URL | Implemented |
 | Workspace route and recovery-route tests | 5/5 passed locally; earlier CI run passed 4/4; latest CI confirmation pending |
 | Production build | Passed in GitHub Actions run #24 |
-| Live schema/RLS/function assertions | Passed, including simulated non-manager denial, merchant self-approval grant assertions, courier approval/status guard, GPS throttle, and idempotent shift transition; separate real-account tests pending |
+| Live schema/RLS/function assertions | Passed, including simulated non-manager denial, merchant self-approval grant assertions, store-owner trigger, courier approval/status guard, GPS throttle, and idempotent shift transition; separate real-account tests pending |
 | End-to-end order and COD | Pending; no approved couriers or live catalog data to exercise the flow |
 | Preview deployment | Pending; do not use the older Preview as evidence for these commits |
