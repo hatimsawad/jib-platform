@@ -32,6 +32,11 @@ begin
     raise exception 'RLS disabled on: %', array_to_string(v_rls_missing,',');
   end if;
 
+  if has_function_privilege('anon','public.set_updated_at()','EXECUTE')
+     or has_function_privilege('authenticated','public.set_updated_at()','EXECUTE') then
+    raise exception 'Clients must not directly execute the timestamp trigger function';
+  end if;
+
   if has_table_privilege('authenticated','public.orders','INSERT')
      or has_table_privilege('authenticated','public.orders','UPDATE')
      or has_table_privilege('authenticated','public.orders','DELETE') then
