@@ -75,6 +75,21 @@ begin
   ) then
     raise exception 'Profiles must not expose a client-editable role column';
   end if;
+  if not exists (
+    select 1 from information_schema.columns
+    where table_schema='public' and table_name='orders'
+      and column_name='customer_phone' and is_nullable='NO'
+  ) then
+    raise exception 'Orders must retain a required customer contact number';
+  end if;
+  if not exists (
+    select 1 from pg_constraint
+    where conrelid='public.courier_wallet_ledger'::regclass
+      and conname like '%entry_type_check%'
+      and pg_get_constraintdef(oid) like '%cod_remitted%'
+  ) then
+    raise exception 'Courier ledger must separately track COD remittance';
+  end if;
 
   if not has_table_privilege('anon','public.stores','SELECT')
      or not has_table_privilege('anon','public.products','SELECT') then
@@ -111,6 +126,14 @@ begin
   end if;
   if has_function_privilege('anon',v_function,'EXECUTE') then
     raise exception 'Anonymous users must not read courier wallet summaries';
+  end if;
+
+  v_function := to_regprocedure('public.admin_reconcile_cod(uuid,text)');
+  if v_function is null or not has_function_privilege('authenticated',v_function,'EXECUTE') then
+    raise exception 'Admin COD reconciliation RPC missing';
+  end if;
+  if has_function_privilege('anon',v_function,'EXECUTE') then
+    raise exception 'Anonymous users must not reconcile COD';
   end if;
 
   v_function := to_regprocedure('public.admin_mark_courier_settlement_paid(uuid,text)');
