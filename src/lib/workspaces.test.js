@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { canManageStoreCatalog, getWorkspaceRecoveryPath, resolveWorkspace } from "./workspaces.js";
+import { canManageStoreCatalog, getWorkspaceRecoveryPath, isValidContactPhone, resolveWorkspace } from "./workspaces.js";
 
 test("customer workspace is the root route", () => {
   assert.equal(resolveWorkspace("/"), "customer");
@@ -35,4 +35,12 @@ test("merchant catalogue editing requires an approved store", () => {
   assert.equal(canManageStoreCatalog("pending"), false);
   assert.equal(canManageStoreCatalog("rejected"), false);
   assert.equal(canManageStoreCatalog("suspended"), false);
+});
+
+test("customer contact phone accepts common Moroccan and international formats", () => {
+  assert.equal(isValidContactPhone("+212 6 12 34 56 78"), true);
+  assert.equal(isValidContactPhone("0612345678"), true);
+  assert.equal(isValidContactPhone("123"), false);
+  assert.equal(isValidContactPhone("phone-number"), false);
+  assert.equal(isValidContactPhone(""), false);
 });
