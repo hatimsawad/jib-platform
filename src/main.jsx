@@ -62,6 +62,7 @@ function App() {
   const [products,setProducts] = useState([]);
   const [cart,setCart] = useState([]);
   const [deliveryAddress,setDeliveryAddress] = useState("");
+  const [customerDeliverySettings,setCustomerDeliverySettings] = useState(null);
   const [orders,setOrders] = useState([]);
   const [merchantOrders,setMerchantOrders] = useState([]);
   const [pendingProducts,setPendingProducts] = useState([]);
@@ -94,6 +95,14 @@ function App() {
     noticeTimer.current = setTimeout(()=>setNotice(""),5000);
   },[]);
 
+  const loadCustomerDeliverySettings = useCallback(async () => {
+    if (!supabaseConfigured) return;
+    const {data,error}=await supabase.from("delivery_settings")
+      .select("customer_delivery_fee_mad,delivery_fee_enabled").eq("singleton",true).maybeSingle();
+    if(error){toast(errorText(error));setCustomerDeliverySettings(null);}
+    else setCustomerDeliverySettings(data||null);
+  },[toast]);
+
   const loadStores = useCallback(async () => {
     if (!supabaseConfigured) return;
     const {data,error} = await supabase.from("stores")
@@ -106,7 +115,7 @@ function App() {
   const loadBootstrap = useCallback(async (user) => {
     if (!supabaseConfigured || !user) {
       setProfile(null); setIsAdmin(false); setMerchantStores([]); setCourier(null);
-      setCourierOnline(false); await loadStores(); return;
+      setCourierOnline(false); await Promise.all([loadStores(),loadCustomerDeliverySettings()]); return;
     }
     const [p,a,m,c] = await Promise.all([
       supabase.from("profiles").select("id,full_name,phone,avatar_url").eq("id",user.id).maybeSingle(),
@@ -131,8 +140,8 @@ function App() {
       vehicle_type:c.data.vehicle_type || current.vehicle_type
     }));
     setCourierOnline(Boolean(c.data?.is_online));
-    await loadStores();
-  },[loadStores,toast]);
+    await Promise.all([loadStores(),loadCustomerDeliverySettings()]);
+  },[loadStores,loadCustomerDeliverySettings,toast]);
 
   useEffect(() => {
     if (!supabaseConfigured) { setLoading(false); return; }
@@ -554,7 +563,7 @@ function App() {
           role==="courier"&&courier?<CourierScreen courier={courier} online={courierOnline} setOnline={setOnline} warning={locationWarning} jobs={courierJobs} ledger={ledger} walletSummary={walletSummary} step={courierStep} busy={busy}/>:
           role==="courier"&&courier&&!courier.is_approved&&courier.kyc_status==="rejected"?<CourierApply courier={courier} form={courierForm} setForm={setCourierForm} kycFile={kycFile} setKycFile={setKycFile} submit={applyCourier} busy={busy}/>:
           role==="courier"&&!courier?<CourierApply form={courierForm} setForm={setCourierForm} kycFile={kycFile} setKycFile={setKycFile} submit={applyCourier} busy={busy}/>:
-          screen==="store"&&selectedStore?<StoreScreen store={selectedStore} branches={branches} products={products} cart={cart} add={addToCart} remove={changeQuantity} address={deliveryAddress} setAddress={setDeliveryAddress} total={cartTotal} submit={placeOrder} busy={busy} back={()=>setScreen("home")}/>:
+          screen==="store"&&selectedStore?<StoreScreen store={selectedStore} branches={branches} products={products} cart={cart} add={addToCart} remove={changeQuantity} address={deliveryAddress} setAddress={setDeliveryAddress} total={cartTotal} deliverySettings={customerDeliverySettings} submit={placeOrder} busy={busy} back={()=>setScreen("home")}/>:
           screen==="orders"&&session?<OrdersScreen orders={orders} cancel={async(id)=>{const {error}=await supabase.rpc("customer_cancel_order",{p_order_id:id});if(error)toast(errorText(error));else toast("تم إلغاء الطلب.");}}/>:
           screen==="orders"&&!session?<EmptyState title="سجّل الدخول أولاً" body="تحتاج إلى حساب لمتابعة طلباتك." action={<button className="primary" onClick={()=>setAuthOpen(true)}>تسجيل الدخول</button>}/>:
           <CustomerHome stores={visibleStores} category={category} setCategory={setCategory} search={search} setSearch={setSearch} openStore={openStore} session={session} auth={()=>setAuthOpen(true)} requestStore={()=>session?setRole("merchant-request"):setAuthOpen(true)} orders={()=>session?setScreen("orders"):setAuthOpen(true)} cartCount={cart.reduce((sum,item)=>sum+item.quantity,0)} cartOpen={()=>{if(selectedStore)setScreen("store");else toast("اختر متجراً أولاً لعرض السلة.");}} storeForm={newStore} setStoreForm={setNewStore} submitStore={requestStore} busy={busy}/>
@@ -608,7 +617,7 @@ function CustomerHome({stores,category,setCategory,search,setSearch,openStore,se
     {!session&&<button className="primary centered" onClick={auth}>إنشاء حساب / تسجيل الدخول</button>}
   </>;
 }
-function StoreScreen({store,branches,products,cart,add,remove,address,setAddress,total,submit,busy,back}){
+function StoreScreen({store,branches,products,cart,add,remove,address,setAddress,total,deliverySettings,submit,busy,back}){
   const [branchId,setBranchId]=useState("");
   const openBranches=branches.filter(b=>b.is_open);
   const activeBranch=openBranches.find(b=>b.id===branchId)||openBranches[0];
@@ -627,9 +636,11 @@ function StoreScreen({store,branches,products,cart,add,remove,address,setAddress
     <div className="cart-panel"><div className="section-title compact"><div><h3>سلتك</h3><p>طلب واحد من هذا المتجر</p></div></div>
       {cart.length===0?<p className="muted-note">لم تضف منتجات بعد.</p>:cart.map(item=><div className="cart-line" key={item.id}><span>{item.name}</span><div><button onClick={()=>remove(item.id,-1)} aria-label="نقص الكمية">−</button><b>{item.quantity}</b><button onClick={()=>remove(item.id,1)} aria-label="زيادة الكمية">+</button></div><strong>{money(item.price_mad*item.quantity)}</strong></div>)}
       <div className="cart-total"><span>مجموع المنتجات</span><b>{money(total)}</b></div>
+      <div className="cart-total"><span>رسوم التوصيل</span><b>{deliverySettings?.delivery_fee_enabled?money(deliverySettings.customer_delivery_fee_mad):"لم يحددها المدير بعد"}</b></div>
+      <div className="cart-total total-due"><span>المبلغ المتوقع عند الاستلام</span><b>{deliverySettings?.delivery_fee_enabled?money(total+Number(deliverySettings.customer_delivery_fee_mad)):"غير متاح قبل تحديد الرسوم"}</b></div>
       <label className="address-label">عنوان التوصيل<textarea value={address} onChange={e=>setAddress(e.target.value)} placeholder="الحي، الشارع، رقم المنزل، أقرب معلم…" rows="2"/></label>
       <p className="muted-note">سيُطلب إذن الموقع عند التأكيد. يحسب النظام أجرة المندوب حسب المسافة المباشرة التقديرية بين الفرع وموقعك، وليست مسافة الطريق الفعلية.</p>
-      <button className="primary full" disabled={busy||!cart.length||!activeBranch} onClick={()=>submit(activeBranch?.id)}>{busy?"جارٍ إرسال الطلب…":"تأكيد الطلب — الدفع نقداً عند الاستلام"}</button>
+      <button className="primary full" disabled={busy||!cart.length||!activeBranch||!deliverySettings?.delivery_fee_enabled} onClick={()=>submit(activeBranch?.id)}>{busy?"جارٍ إرسال الطلب…":"تأكيد الطلب — الدفع نقداً عند الاستلام"}</button>
     </div>
   </>;
 }
