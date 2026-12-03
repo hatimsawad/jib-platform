@@ -382,10 +382,12 @@ function App() {
   async function addProduct(event){
     event.preventDefault();if(!merchantStoreId)return;
     if(!canManageStoreCatalog(merchantStores.find(store=>store.id===merchantStoreId)?.status)){toast("لا يمكن إضافة منتجات قبل اعتماد المتجر.");return;}
+    const name=newProduct.name.trim(),price=Number(newProduct.price);
+    if(name.length<2||name.length>120||!Number.isFinite(price)||price<=0){toast("تحقق من اسم المنتج والسعر؛ الاسم من حرفين والسعر أكبر من صفر.");return;}
     setBusy(true);
     try{
       const {error}=await supabase.from("products").insert({
-        store_id:merchantStoreId,name:newProduct.name.trim(),price_mad:Number(newProduct.price),
+        store_id:merchantStoreId,name,price_mad:price,
         category:newProduct.category.trim()||null,description:newProduct.description.trim()||null,
         image_url:newProduct.image_url.trim()||null
       });
@@ -426,11 +428,16 @@ function App() {
   async function addBranch(event){
     event.preventDefault();if(!merchantStoreId)return;
     if(!canManageStoreCatalog(merchantStores.find(store=>store.id===merchantStoreId)?.status)){toast("لا يمكن إضافة فروع قبل اعتماد المتجر.");return;}
+    const name=newBranch.name.trim(),address=newBranch.address.trim(),city=newBranch.city.trim();
+    const latitude=Number(newBranch.latitude),longitude=Number(newBranch.longitude);
+    if(name.length<2||name.length>100||address.length<5||!city||!Number.isFinite(latitude)||latitude < -90||latitude > 90||!Number.isFinite(longitude)||longitude < -180||longitude > 180){
+      toast("تحقق من اسم الفرع والعنوان والمدينة وإحداثيات الموقع.");
+      return;
+    }
     setBusy(true);
     try{
       const {error}=await supabase.from("store_branches").insert({
-        store_id:merchantStoreId,name:newBranch.name.trim(),address:newBranch.address.trim(),city:newBranch.city.trim(),
-        latitude:Number(newBranch.latitude),longitude:Number(newBranch.longitude)
+        store_id:merchantStoreId,name,address,city,latitude,longitude
       });
       if(error)throw error;
       setNewBranch({name:"",address:"",city:"Rabat",latitude:"",longitude:""});
