@@ -44,7 +44,7 @@ Acceptance: the customer surface at \`/\` contains no manager/merchant/courier s
 - [ ] Verify merchant access is limited to the merchant's own store memberships and orders.
 - [x] Confirm RLS scopes courier wallet, KYC profile, GPS history, and assigned orders to the courier or manager.
 - [x] Add server-side approval guard to courier order transitions and a 15-second GPS event-log throttle; migration `20261203152451` is applied and its function definitions/grants were queried.
-- [x] Make courier online/offline transitions row-locked and idempotent; repeated online calls now fail rather than flooding the GPS event log. Migration `20261203163240` is applied.
+- [x] Make courier online/offline transitions row-locked and idempotent; repeated online calls now fail rather than flooding the GPS event log. Migration `20261203153129` is applied.
 - [x] Execute `supabase/tests/jib_v2_security.test.sql` against the live JIB database; it completed without SQL errors.
 - [ ] Enable Supabase leaked-password protection; the current Security Advisor still reports it disabled.
 - [ ] Test customer order history and cancellation against a second customer's records.
