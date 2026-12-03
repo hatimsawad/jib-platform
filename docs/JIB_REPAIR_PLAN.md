@@ -1,0 +1,110 @@
+# JIB — Ordered Repair Plan
+
+Updated: 2026-12-03
+Scope: the existing \`hatimsawad/jib-platform\` repository, branch \`jib-v2-clean\`, existing Vercel project and existing Supabase project only.
+
+This plan is an execution checklist. A requirement is not considered complete merely because it is documented; each phase needs its stated evidence.
+
+## Guardrails
+
+- Do not create another repository, branch, Vercel project, Supabase project, or paid service.
+- Do not alter FILOVO, BLACKNESS/ZAYRO, BLAD, or their data, credentials, assets, or deployments.
+- Preserve the existing \`legacy_jib_v1\` schema and all current JIB data.
+- Do not seed fake stores, branches, products, prices, ratings, or orders.
+- Do not deploy to Production until all mandatory release gates pass.
+
+## Audit findings before this repair
+
+1. The application already had route-based screens for \`/\`, \`/manager\`, \`/merchant\`, and \`/courier\`, and the role-switch component was not rendered.
+2. However, the route role was still held in mutable React state; the merchant request flow changed that state instead of entering the merchant URL. The shared brand control also navigated every workspace back to the customer route.
+3. The role list and role-switch CSS remained as dead code, which made the separation harder to reason about and maintain.
+4. The repository had a build workflow but no focused automated tests for workspace route resolution.
+5. Database schema/RLS assertions exist in \`supabase/tests/jib_v2_security.test.sql\`, but they are not a substitute for live positive and negative tests with separate customer, merchant, courier, and manager accounts.
+
+## Phase 1 — Separate the four application entry surfaces
+
+Status: implementation committed; automated test/build result pending.
+
+- [x] Fix workspace identity from the URL, not mutable UI role state.
+- [x] Remove obsolete role-list state and role-switch styling.
+- [x] Remove the shared brand's cross-workspace navigation action.
+- [x] After a merchant submits a store request, navigate to \`/merchant\` rather than changing an in-memory role.
+- [x] Centralize route resolution in \`src/lib/workspaces.js\`.
+- [x] Add Node built-in tests for all four routes, trailing slashes, and unknown paths.
+- [ ] Run \`npm run check\` (route tests + production build) in GitHub Actions and inspect the result.
+- [ ] Verify direct navigation and refresh on all four routes in a deployed Preview.
+
+Acceptance: the customer surface at \`/\` contains no manager/merchant/courier switch; each operational URL loads its own workspace; a user cannot change workspace by editing client-side role state.
+
+## Phase 2 — Authentication and authorization boundaries
+
+- [ ] Confirm manager data loaders run only after the authenticated user is verified as a provisioned manager.
+- [ ] Verify every manager RPC and table operation rejects customer, merchant, courier, and anonymous users.
+- [ ] Verify merchant access is limited to the merchant's own store memberships and orders.
+- [ ] Verify courier wallet, KYC, GPS, and assigned orders are scoped to the signed-in courier.
+- [ ] Test customer order history and cancellation against a second customer's records.
+- [ ] Add/complete repeatable SQL negative authorization tests; do not rely on hidden buttons.
+- [ ] Verify password recovery redirect allowlist and the full email-to-password-reset flow on Preview.
+
+Acceptance: separate real test accounts prove allowed access and cross-role/cross-user denial. No test account is to be promoted or populated with fabricated commercial data.
+
+## Phase 3 — Merchant onboarding and approved catalogue
+
+- [ ] Verify store request → manager review → branch review → product review.
+- [ ] Verify pending/rejected stores, branches, and products never appear in customer queries.
+- [ ] Verify merchants cannot approve their own catalogue or change approved prices outside the guarded workflow.
+- [ ] Verify only genuine, authorised merchant information is published.
+
+Acceptance: one genuinely authorised test merchant can complete the full approval flow without exposing unapproved catalogue items.
+
+## Phase 4 — Customer checkout, dispatch, and COD
+
+- [ ] Verify customer phone, detailed address, GPS location, open approved branch, and explicit delivery fee are required.
+- [ ] Verify server-side order creation recalculates prices and totals atomically.
+- [ ] Verify merchant acceptance triggers AUTO ASSIGN and couriers have no accept/reject control.
+- [ ] Verify one courier cannot receive conflicting active assignments.
+- [ ] Verify pickup → delivery transitions and customer order tracking.
+- [ ] Reconcile COD separately from courier earnings; verify the 10/20/25 MAD courier fee bands and 15-day settlement records.
+
+Acceptance: a complete real test order reaches delivery and the financial ledger reconciles exactly. No electronic payment is shown as available until separately integrated and tested.
+
+## Phase 5 — Courier GPS, KYC, and privacy
+
+- [ ] Verify private KYC upload, 5 MB limit, allowed file types, signed access, and owner/admin authorization.
+- [ ] Verify shift start/stop and GPS heartbeat behavior on a real Android device.
+- [ ] Verify stale/offline handling after 60 seconds and recovery after reconnection.
+- [ ] Verify 90-day GPS retention and automatic purge.
+- [ ] Confirm browser/PWA background tracking limitations are clearly disclosed; do not claim native background tracking.
+
+Acceptance: real-device evidence and database checks are recorded. No KYC/GPS data is exposed to other roles.
+
+## Phase 6 — Product quality and operational readiness
+
+- [ ] Complete Arabic RTL and French translations across all four workspaces.
+- [ ] Check mobile layout, accessibility, form validation, empty/error/loading states, and low-end Android performance.
+- [ ] Verify backup and restore procedure.
+- [ ] Run a measured load test and record concurrency, latency, errors, and database use; do not claim 10,000 concurrent users before evidence.
+- [ ] Document support, privacy, retention, and operational procedures.
+
+## Phase 7 — Release gates
+
+- [ ] Preview deployment succeeds on the existing Vercel project.
+- [ ] Four workspaces, authentication, role isolation, and direct-route refresh pass.
+- [ ] End-to-end merchant → customer order → courier delivery → COD/settlement tests pass.
+- [ ] Security and privacy checks pass.
+- [ ] Production deployment is approved only after Preview evidence is reviewed and Vercel quota is available.
+
+## Current verification record
+
+| Check | State |
+|---|---|
+| Existing repository/branch only | Confirmed |
+| Existing Supabase/Vercel project preserved | No changes made in this repair |
+| Four route identities fixed by URL | Implemented |
+| Obsolete role-switch state/styles removed | Implemented |
+| Merchant onboarding redirects to merchant URL | Implemented |
+| Workspace route unit tests added | Added; execution pending |
+| Production build | Pending CI |
+| Live RLS negative tests | Pending |
+| End-to-end order and COD | Pending |
+| Preview deployment | Pending; do not use the older Preview as evidence for these commits |
