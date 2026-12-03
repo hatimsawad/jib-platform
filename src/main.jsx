@@ -259,7 +259,7 @@ function App() {
 
   function addToCart(product){
     setCart((current)=>{
-      const sameStore=current.length===0 || current[0].store_id===product.store_id;
+      const sameStore=current.length===0 || current[0].store_id===selectedStore?.id;
       if(!sameStore){toast("السلة مخصصة لمتجر واحد. أفرغ السلة قبل اختيار متجر آخر.");return current;}
       const existing=current.find((item)=>item.id===product.id);
       return existing?current.map((item)=>item.id===product.id?{...item,quantity:Math.min(50,item.quantity+1)}:item):[...current,{...product,store_id:selectedStore.id,quantity:1}];
