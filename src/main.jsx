@@ -1,148 +1,640 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { supabase, supabaseConfigured } from "./lib/supabase.js";
 import "./styles.css";
 
+const CATEGORIES = [
+  ["all","الكل"],["restaurant","مطاعم"],["cafe","مقاهي"],["grocery","بقالة"],["bakery","مخبزة"],
+  ["pharmacy","صيدلية"],["retail","متاجر"],["other","أخرى"]
+];
+const CATEGORY_LABEL = Object.fromEntries(CATEGORIES);
+const STATUS_LABEL = {
+  pending:"قيد المراجعة",approved:"معتمد",rejected:"مرفوض",suspended:"موقوف",
+  placed:"طلب جديد",accepted:"قبله المتجر",assigned:"أُسند للمندوب",picked_up:"في الطريق",delivered:"تم التسليم",cancelled:"ملغى"
+};
+const money = (value) => new Intl.NumberFormat("ar-MA",{style:"currency",currency:"MAD",maximumFractionDigits:2}).format(Number(value || 0));
+const errorText = (error) => {
+  const message = String(error?.message || error || "وقع خطأ غير متوقع");
+  const known = {
+    AUTH_REQUIRED:"سجّل الدخول أولاً.",
+    ADMIN_REQUIRED:"هذا الإجراء متاح لمدير JIB المعتمد فقط.",
+    STORE_NAME_REQUIRED:"أدخل اسم المتجر.",
+    INVALID_STORE_CATEGORY:"اختر تصنيفاً صحيحاً.",
+    BRANCH_NOT_AVAILABLE:"هذا الفرع غير متاح للطلب حالياً.",
+    PRODUCT_NOT_AVAILABLE:"أحد المنتجات لم يعد متاحاً أو تغيّر اعتماده. حدّث السلة.",
+    DELIVERY_PRICING_NOT_CONFIGURED:"لم يحدد المدير رسوم التوصيل بعد؛ لا يمكن تأكيد الطلب قبل ضبطها.",
+    VALID_DELIVERY_LOCATION_REQUIRED:"نحتاج إلى موقع توصيل صالح لإرسال الطلب.",
+    COURIER_NOT_APPROVED:"حساب المندوب ما زال ينتظر اعتماد الإدارة.",
+    COURIER_NOT_ONLINE:"فعّل حالة الاتصال قبل إرسال الموقع.",
+    ORDER_NOT_AVAILABLE_TO_MERCHANT:"الطلب غير متاح أو سبق أن عالجه المتجر.",
+    ORDER_NOT_ASSIGNED_TO_YOU:"هذا الطلب غير مسند إلى حسابك.",
+    INVALID_ORDER_STATE_TRANSITION:"حالة الطلب لا تسمح بهذه الخطوة."
+  };
+  const key = Object.keys(known).find((candidate) => message.includes(candidate));
+  return key ? known[key] : message.replace(/^.*?ERROR:\s*/,"");
+};
 function App() {
-  const [session, setSession] = useState(null);
-  const [profile, setProfile] = useState(null);
-  const [stores, setStores] = useState([]);
-  const [notice, setNotice] = useState("");
-  const [authOpen, setAuthOpen] = useState(false);
-  const [authMode, setAuthMode] = useState("signin");
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [fullName, setFullName] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const [role, setRole] = useState("customer");
+  const [session,setSession] = useState(null);
+  const [profile,setProfile] = useState(null);
+  const [isAdmin,setIsAdmin] = useState(false);
+  const [merchantStores,setMerchantStores] = useState([]);
+  const [courier,setCourier] = useState(null);
+  const [role,setRole] = useState("customer");
+  const [loading,setLoading] = useState(true);
+  const [busy,setBusy] = useState(false);
+  const [notice,setNotice] = useState("");
+  const [authOpen,setAuthOpen] = useState(false);
+  const [authMode,setAuthMode] = useState("signin");
+  const [email,setEmail] = useState("");
+  const [password,setPassword] = useState("");
+  const [fullName,setFullName] = useState("");
+  const [phone,setPhone] = useState("");
+  const [screen,setScreen] = useState("home");
+  const [stores,setStores] = useState([]);
+  const [category,setCategory] = useState("all");
+  const [search,setSearch] = useState("");
+  const [selectedStore,setSelectedStore] = useState(null);
+  const [branches,setBranches] = useState([]);
+  const [products,setProducts] = useState([]);
+  const [cart,setCart] = useState([]);
+  const [deliveryAddress,setDeliveryAddress] = useState("");
+  const [orders,setOrders] = useState([]);
+  const [merchantOrders,setMerchantOrders] = useState([]);
+  const [pendingProducts,setPendingProducts] = useState([]);
+  const [pendingBranches,setPendingBranches] = useState([]);
+  const [managerCouriers,setManagerCouriers] = useState([]);
+  const [managerStores,setManagerStores] = useState([]);
+  const [managerProducts,setManagerProducts] = useState([]);
+  const [deliveryFee,setDeliveryFee] = useState("0");
+  const [deliveryFeeEnabled,setDeliveryFeeEnabled] = useState(false);
+  const [courierOnline,setCourierOnline] = useState(false);
+  const [courierJobs,setCourierJobs] = useState([]);
+  const [ledger,setLedger] = useState([]);
+  const [locationWarning,setLocationWarning] = useState("");
+  const [newStore,setNewStore] = useState({name:"",category:"restaurant",city:"Rabat",phone:"",description:""});
+  const [newProduct,setNewProduct] = useState({name:"",price:"",category:"",description:"",image_url:""});
+  const [newBranch,setNewBranch] = useState({name:"",address:"",city:"Rabat",latitude:"",longitude:""});
+  const [courierForm,setCourierForm] = useState({city:"Rabat",vehicle_type:"motorcycle"});
+  const [merchantStoreId,setMerchantStoreId] = useState("");
+  const [lastLocationAt,setLastLocationAt] = useState(null);
+  const lastSentAt = useRef(0);
+  const watchRef = useRef(null);
+  const noticeTimer = useRef(null);
 
-  const toast = (message) => setNotice(message);
-  const allowedRoles = useMemo(() => {
-    const list = [{id:"customer",label:"الزبون",icon:"⌂"}];
-    if (profile?.role === "merchant") list.push({id:"merchant",label:"التاجر",icon:"▣"});
-    if (profile?.role === "courier") list.push({id:"courier",label:"المندوب",icon:"➤"});
-    if (profile?.role === "admin") list.push({id:"manager",label:"JIB Manager",icon:"⚙"});
-    return list;
-  }, [profile]);
+  const toast = useCallback((message) => {
+    setNotice(message);
+    if (noticeTimer.current) clearTimeout(noticeTimer.current);
+    noticeTimer.current = setTimeout(()=>setNotice(""),5000);
+  },[]);
 
-  async function loadData(user) {
-    if (!user) { setProfile(null); setStores([]); return; }
-    const [{data: p, error: pe}, {data: s, error: se}] = await Promise.all([
-      supabase.from("profiles").select("id,full_name,phone,role,is_active").eq("id", user.id).maybeSingle(),
-      supabase.from("stores").select("id,name,description,category,logo_url,status,is_open").eq("status","approved").order("name")
+  const loadStores = useCallback(async () => {
+    if (!supabaseConfigured) return;
+    const {data,error} = await supabase.from("stores")
+      .select("id,name,category,description,city,logo_url,status")
+      .eq("status","approved").order("name").limit(100);
+    if (error) toast(errorText(error));
+    else setStores(data || []);
+  },[toast]);
+
+  const loadBootstrap = useCallback(async (user) => {
+    if (!supabaseConfigured || !user) {
+      setProfile(null); setIsAdmin(false); setMerchantStores([]); setCourier(null);
+      setCourierOnline(false); await loadStores(); return;
+    }
+    const [p,a,m,c] = await Promise.all([
+      supabase.from("profiles").select("id,full_name,phone,avatar_url").eq("id",user.id).maybeSingle(),
+      supabase.from("admin_users").select("user_id").eq("user_id",user.id).maybeSingle(),
+      supabase.from("store_members").select("store_id,member_role").eq("user_id",user.id),
+      supabase.from("courier_profiles").select("user_id,city,vehicle_type,is_approved,is_online,last_seen_at").eq("user_id",user.id).maybeSingle()
     ]);
-    if (pe) toast("تعذر تحميل الملف الشخصي: " + pe.message);
-    if (se) toast("تعذر تحميل المتاجر: " + se.message);
-    setProfile(p || null);
-    setStores(s || []);
-    if (p?.role && p.role !== "customer") setRole(p.role === "admin" ? "manager" : p.role);
-    else setRole("customer");
-  }
+    if (p.error) toast(errorText(p.error));
+    setProfile(p.data || null);
+    setIsAdmin(Boolean(a.data));
+    const memberIds = (m.data || []).map((row)=>row.store_id);
+    if (memberIds.length) {
+      const {data:owned,error} = await supabase.from("stores").select("id,name,category,status,city").in("id",memberIds).order("name");
+      if (error) toast(errorText(error));
+      setMerchantStores(owned || []);
+    } else setMerchantStores([]);
+    setCourier(c.data || null);
+    setCourierOnline(Boolean(c.data?.is_online));
+    await loadStores();
+  },[loadStores,toast]);
 
   useEffect(() => {
     if (!supabaseConfigured) { setLoading(false); return; }
-    let alive = true;
-    supabase.auth.getSession().then(async ({data}) => {
-      if (!alive) return;
+    let active = true;
+    supabase.auth.getSession().then(async ({data,error}) => {
+      if (error) toast(errorText(error));
+      if (!active) return;
       setSession(data.session);
-      await loadData(data.session?.user);
-      if (alive) setLoading(false);
+      await loadBootstrap(data.session?.user);
+      if (active) setLoading(false);
+    }).catch((error)=>{if(active){toast(errorText(error));setLoading(false);}});
+    const {data:{subscription}} = supabase.auth.onAuthStateChange((_event,nextSession) => {
+      if (!active) return;
+      setSession(nextSession);
+      queueMicrotask(()=>loadBootstrap(nextSession?.user));
     });
-    const {data:{subscription}} = supabase.auth.onAuthStateChange((_event, next) => {
-      setSession(next);
-      queueMicrotask(() => loadData(next?.user));
-    });
-    return () => { alive = false; subscription.unsubscribe(); };
-  }, []);
+    return () => { active=false; subscription.unsubscribe(); if(noticeTimer.current) clearTimeout(noticeTimer.current); };
+  },[loadBootstrap,toast]);
 
   useEffect(() => {
-    if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
-  }, []);
+    if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(()=>{});
+  },[]);
 
-  async function submitAuth(e) {
-    e.preventDefault(); setBusy(true);
+  useEffect(() => {
+    if (!selectedStore || !supabaseConfigured) { setBranches([]); setProducts([]); return; }
+    let active = true;
+    Promise.all([
+      supabase.from("store_branches").select("id,name,address,city,latitude,longitude,is_open,status").eq("store_id",selectedStore.id).eq("status","approved").order("name"),
+      supabase.from("products").select("id,name,description,category,price_mad,image_url,is_available").eq("store_id",selectedStore.id).eq("status","approved").eq("is_available",true).order("name")
+    ]).then(([b,p])=>{
+      if (!active) return;
+      if (b.error) toast(errorText(b.error)); else setBranches(b.data || []);
+      if (p.error) toast(errorText(p.error)); else setProducts(p.data || []);
+      setCart((current)=>current.filter((item)=>item.store_id===selectedStore.id));
+    });
+    return ()=>{active=false;};
+  },[selectedStore,toast]);
+
+  useEffect(() => {
+    if (screen !== "orders" || !session || !supabaseConfigured) return;
+    let active=true;
+    const load=async()=>{
+      const {data,error}=await supabase.from("orders").select("id,status,total_mad,created_at,delivery_address,store_id,branch_id,courier_fee_mad,payment_status")
+        .eq("customer_id",session.user.id).order("created_at",{ascending:false}).limit(50);
+      if (!active) return;
+      if(error) toast(errorText(error)); else setOrders(data||[]);
+    };
+    load();
+    const timer=setInterval(load,15000);
+    return ()=>{active=false;clearInterval(timer);};
+  },[screen,session,toast]);
+
+  useEffect(() => {
+    if (!courierOnline || !session || !supabaseConfigured) return;
+    if (!("geolocation" in navigator)) { setLocationWarning("هذا الجهاز لا يتيح تحديد الموقع."); return; }
+    setLocationWarning("");
+    watchRef.current=navigator.geolocation.watchPosition(async(position)=>{
+      const now=Date.now();
+      setLastLocationAt(now);
+      if (now-lastSentAt.current<20000) return;
+      lastSentAt.current=now;
+      const {latitude,longitude,accuracy}=position.coords;
+      const {error}=await supabase.rpc("courier_heartbeat",{p_latitude:latitude,p_longitude:longitude,p_accuracy_m:accuracy ?? null});
+      if(error) setLocationWarning(errorText(error));
+      else setLocationWarning("");
+    },(error)=>{
+      setLocationWarning(error.code===1?"لم تسمح بإذن الموقع؛ أوقفنا التتبع.": "تعذر تحديث موقع المندوب.");
+    },{enableHighAccuracy:true,maximumAge:10000,timeout:20000});
+    const timer=setInterval(()=>{
+      if(lastLocationAt && Date.now()-lastLocationAt>60000) setLocationWarning("لم يصل تحديث موقع منذ أكثر من 60 ثانية. تحقق من GPS والاتصال.");
+    },10000);
+    return ()=>{
+      if(watchRef.current!==null) navigator.geolocation.clearWatch(watchRef.current);
+      watchRef.current=null; clearInterval(timer);
+    };
+  },[courierOnline,session,lastLocationAt]);
+
+  const roles=useMemo(()=>{
+    const result=[{id:"customer",label:"الزبون",icon:"⌂"}];
+    if(merchantStores.length) result.push({id:"merchant",label:"التاجر",icon:"▣"});
+    if(courier) result.push({id:"courier",label:"المندوب",icon:"➤"});
+    if(isAdmin) result.push({id:"manager",label:"JIB Manager",icon:"⚙"});
+    return result;
+  },[merchantStores,courier,isAdmin]);
+
+  async function submitAuth(event) {
+    event.preventDefault(); if(!supabaseConfigured)return;
+    setBusy(true);
     try {
-      if (authMode === "signup") {
-        const {error} = await supabase.auth.signUp({
-          email: email.trim(),
-          password,
-          options: {data: {full_name: fullName.trim()}}
-        });
-        if (error) throw error;
-        toast("تم إنشاء طلب التسجيل. تحقق من بريدك الإلكتروني إذا طُلب منك ذلك.");
+      if(authMode==="signup"){
+        const {data,error}=await supabase.auth.signUp({email:email.trim(),password,options:{data:{full_name:fullName.trim()}}});
+        if(error) throw error;
+        if(data.session) toast("تم إنشاء الحساب وتسجيل الدخول.");
+        else toast("تم استلام التسجيل. افتح رابط التأكيد الذي وصلك بالبريد.");
         setAuthOpen(false);
       } else {
-        const {error} = await supabase.auth.signInWithPassword({email:email.trim(),password});
-        if (error) throw error;
+        const {error}=await supabase.auth.signInWithPassword({email:email.trim(),password});
+        if(error) throw error;
         toast("تم تسجيل الدخول.");
         setAuthOpen(false);
       }
-    } catch (error) { toast(error.message || "حدث خطأ أثناء المصادقة."); }
+      setPassword("");
+    } catch(error) { toast(errorText(error)); }
     finally { setBusy(false); }
   }
 
-  async function signOut() {
-    const {error} = await supabase.auth.signOut();
-    toast(error ? error.message : "تم تسجيل الخروج.");
-    setRole("customer");
+  async function signOut(){
+    if(courierOnline) await supabase.rpc("courier_set_online",{p_online:false,p_latitude:null,p_longitude:null});
+    const {error}=await supabase.auth.signOut();
+    if(error) toast(errorText(error));
+    setScreen("home");setSelectedStore(null);setCart([]);setRole("customer");
+    setCourierOnline(false);setSession(null);
   }
 
-  const roleInfo = allowedRoles.find(x => x.id === role) || allowedRoles[0];
+  async function openStore(store){
+    setSelectedStore(store);setScreen("store");
+  }
+
+  function addToCart(product){
+    setCart((current)=>{
+      const sameStore=current.length===0 || current[0].store_id===product.store_id;
+      if(!sameStore){toast("السلة مخصصة لمتجر واحد. أفرغ السلة قبل اختيار متجر آخر.");return current;}
+      const existing=current.find((item)=>item.id===product.id);
+      return existing?current.map((item)=>item.id===product.id?{...item,quantity:Math.min(50,item.quantity+1)}:item):[...current,{...product,store_id:selectedStore.id,quantity:1}];
+    });
+    toast("أُضيف المنتج إلى السلة.");
+  }
+  function changeQuantity(productId,delta){
+    setCart((current)=>current.map((item)=>item.id===productId?{...item,quantity:item.quantity+delta}:item).filter((item)=>item.quantity>0));
+  }
+  const cartTotal=cart.reduce((sum,item)=>sum+Number(item.price_mad)*item.quantity,0);
+
+  async function placeOrder(){
+    if(!session){setAuthOpen(true);toast("سجّل الدخول أولاً لإتمام الطلب.");return;}
+    if(!selectedStore || cart.length===0){toast("السلة فارغة.");return;}
+    if(deliveryAddress.trim().length<8){toast("أدخل عنوان التوصيل بالتفصيل.");return;}
+    if(!branches.some((branch)=>branch.is_open)){toast("لا يوجد فرع مفتوح ومعتمد لهذا المتجر.");return;}
+    const branch=branches.find((item)=>item.is_open);
+    if(!branch){toast("اختر فرعاً مفتوحاً.");return;}
+    if(!navigator.geolocation){toast("يتطلب إتمام الطلب تحديد موقع التوصيل.");return;}
+    setBusy(true);
+    try{
+      const position=await new Promise((resolve,reject)=>navigator.geolocation.getCurrentPosition(resolve,reject,{enableHighAccuracy:true,timeout:20000,maximumAge:30000}));
+      const {latitude,longitude}=position.coords;
+      const {data,error}=await supabase.rpc("create_order",{
+        p_branch_id:branch.id,
+        p_delivery_address:deliveryAddress.trim(),
+        p_customer_latitude:latitude,
+        p_customer_longitude:longitude,
+        p_items:cart.map((item)=>({product_id:item.id,quantity:item.quantity}))
+      });
+      if(error) throw error;
+      setCart([]);setDeliveryAddress("");setScreen("orders");
+      toast("تم إرسال طلبك. ستظهر حالته في طلباتي.");
+    }catch(error){toast(error.code===1?"اسمح بالوصول إلى الموقع لإتمام الطلب.":errorText(error));}
+    finally{setBusy(false);}
+  }
+
+  async function requestStore(event){
+    event.preventDefault();setBusy(true);
+    try{
+      const {error}=await supabase.rpc("request_store",{
+        p_name:newStore.name,p_category:newStore.category,p_description:newStore.description,p_phone:newStore.phone,p_city:newStore.city
+      });
+      if(error) throw error;
+      setNewStore({name:"",category:"restaurant",city:"Rabat",phone:"",description:""});
+      await loadBootstrap(session.user);setRole("merchant");toast("وصل طلب المتجر إلى JIB Manager للمراجعة. لن يظهر للزبائن قبل الموافقة.");
+    }catch(error){toast(errorText(error));}
+    finally{setBusy(false);}
+  }
+
+  async function addProduct(event){
+    event.preventDefault();if(!merchantStoreId)return;
+    setBusy(true);
+    try{
+      const {error}=await supabase.from("products").insert({
+        store_id:merchantStoreId,name:newProduct.name.trim(),price_mad:Number(newProduct.price),
+        category:newProduct.category.trim()||null,description:newProduct.description.trim()||null,
+        image_url:newProduct.image_url.trim()||null
+      });
+      if(error)throw error;
+      setNewProduct({name:"",price:"",category:"",description:"",image_url:""});
+      toast("أُرسل المنتج للمراجعة. لن يظهر قبل اعتماده.");
+    }catch(error){toast(errorText(error));}
+    finally{setBusy(false);}
+  }
+
+  async function addBranch(event){
+    event.preventDefault();if(!merchantStoreId)return;
+    setBusy(true);
+    try{
+      const {error}=await supabase.from("store_branches").insert({
+        store_id:merchantStoreId,name:newBranch.name.trim(),address:newBranch.address.trim(),city:newBranch.city.trim(),
+        latitude:Number(newBranch.latitude),longitude:Number(newBranch.longitude)
+      });
+      if(error)throw error;
+      setNewBranch({name:"",address:"",city:"Rabat",latitude:"",longitude:""});
+      toast("أُرسل الفرع للمراجعة. سيظهر للزبائن بعد اعتماده وفتحه.");
+    }catch(error){toast(errorText(error));}
+    finally{setBusy(false);}
+  }
+
+  async function loadMerchant(){
+    if(!merchantStoreId)return;
+    const [{data,error},{data:productsData,error:productsError},{data:branchesData,error:branchesError}]=await Promise.all([
+      supabase.from("orders").select("id,status,total_mad,created_at,delivery_address,branch_id,payment_status").eq("store_id",merchantStoreId).order("created_at",{ascending:false}).limit(50),
+      supabase.from("products").select("id,name,price_mad,status,is_available").eq("store_id",merchantStoreId).order("created_at",{ascending:false}).limit(100),
+      supabase.from("store_branches").select("id,name,status,is_open").eq("store_id",merchantStoreId).order("created_at",{ascending:false}).limit(50)
+    ]);
+    if(error)toast(errorText(error));else setMerchantOrders(data||[]);
+    if(productsError)toast(errorText(productsError));else setPendingProducts(productsData||[]);
+    if(branchesError)toast(errorText(branchesError));else setPendingBranches(branchesData||[]);
+  }
+  useEffect(()=>{if(role==="merchant"&&merchantStores.length){if(!merchantStoreId||!merchantStores.some(s=>s.id===merchantStoreId))setMerchantStoreId(merchantStores[0].id);}},[role,merchantStores,merchantStoreId]);
+  useEffect(()=>{if(role==="merchant"&&merchantStoreId)loadMerchant();},[role,merchantStoreId]);
+
+  async function acceptMerchantOrder(orderId){
+    setBusy(true);
+    try{
+      const {data,error}=await supabase.rpc("merchant_accept_order",{p_order_id:orderId});
+      if(error)throw error;
+      await loadMerchant();toast(data==="assigned"?"قُبل الطلب وأُسند تلقائياً إلى مندوب متاح.":"قُبل الطلب؛ ينتظر إسناد مندوب متاح تلقائياً.");
+    }catch(error){toast(errorText(error));}
+    finally{setBusy(false);}
+  }
+
+  async function loadManager(){
+    const [s,p,b,c,settings]=await Promise.all([
+      supabase.from("stores").select("id,name,category,city,status,created_at").order("created_at",{ascending:false}).limit(200),
+      supabase.from("products").select("id,name,store_id,status,price_mad").order("created_at",{ascending:false}).limit(200),
+      supabase.from("store_branches").select("id,name,store_id,status,is_open").order("created_at",{ascending:false}).limit(200),
+      supabase.from("courier_profiles").select("user_id,city,vehicle_type,is_approved,is_online,last_seen_at").order("created_at",{ascending:false}).limit(200),
+      supabase.from("delivery_settings").select("customer_delivery_fee_mad,delivery_fee_enabled").eq("singleton",true).maybeSingle()
+    ]);
+    for(const e of [s.error,p.error,b.error,c.error,settings.error])if(e)toast(errorText(e));
+    setManagerStores(s.data||[]);setManagerProducts(p.data||[]);setManagerCouriers(c.data||[]);
+    setPendingBranches(b.data||[]);
+    if(settings.data){setDeliveryFee(String(settings.data.customer_delivery_fee_mad));setDeliveryFeeEnabled(settings.data.delivery_fee_enabled);}
+  }
+  useEffect(()=>{if(role==="manager"&&isAdmin){loadManager();}},[role,isAdmin]);
+
+  async function reviewEntity(rpc,id,status){
+    setBusy(true);
+    try{const {error}=await supabase.rpc(rpc,{[rpc==="admin_review_store"?"p_store_id":rpc==="admin_review_branch"?"p_branch_id":rpc==="admin_review_product"?"p_product_id":"p_courier_id"]:id,...(rpc==="admin_review_courier"?{p_approved:status==="approved"}:{p_status:status})});if(error)throw error;
+      await loadManager();await loadStores();toast("تم تحديث القرار الإداري.");
+    }catch(error){toast(errorText(error));}
+    finally{setBusy(false);}
+  }
+  async function saveDeliverySettings(event){
+    event.preventDefault();setBusy(true);
+    try{
+      const {error}=await supabase.from("delivery_settings").update({customer_delivery_fee_mad:Number(deliveryFee),delivery_fee_enabled:true}).eq("singleton",true);
+      if(error)throw error;
+      setDeliveryFeeEnabled(true);toast("تم حفظ رسوم التوصيل. لا تُحتسب أجرة المندوب كخصم من مستحقه.");
+    }catch(error){toast(errorText(error));}
+    finally{setBusy(false);}
+  }
+
+  async function applyCourier(event){
+    event.preventDefault();if(!session)return;
+    setBusy(true);
+    try{
+      const {error}=await supabase.from("courier_profiles").insert({user_id:session.user.id,city:courierForm.city,vehicle_type:courierForm.vehicle_type});
+      if(error)throw error;
+      await loadBootstrap(session.user);toast("أُرسل طلب الانضمام كمندوب إلى الإدارة.");
+    }catch(error){toast(errorText(error));}
+    finally{setBusy(false);}
+  }
+  async function setOnline(next){
+    if(!courier?.is_approved){toast("حساب المندوب غير معتمد بعد.");return;}
+    setBusy(true);
+    try{
+      let latitude=null,longitude=null;
+      if(next){
+        if(!navigator.geolocation)throw new Error("جهازك لا يدعم تحديد الموقع.");
+        const pos=await new Promise((resolve,reject)=>navigator.geolocation.getCurrentPosition(resolve,reject,{enableHighAccuracy:true,timeout:20000,maximumAge:0}));
+        latitude=pos.coords.latitude;longitude=pos.coords.longitude;
+      }
+      const {error}=await supabase.rpc("courier_set_online",{p_online:next,p_latitude:latitude,p_longitude:longitude});
+      if(error)throw error;
+      setCourierOnline(next);setLastLocationAt(next?Date.now():null);setLocationWarning("");
+      if(!next)toast("أُوقف التتبع وحالة الاتصال.");
+      else toast("أنت متصل. يبدأ إرسال الموقع أثناء حالة الاتصال فقط.");
+      await loadBootstrap(session.user);
+    }catch(error){toast(error.code===1?"اسمح بإذن الموقع لتفعيل حالة الاتصال.":errorText(error));}
+    finally{setBusy(false);}
+  }
+  async function loadCourierWork(){
+    if(!session)return;
+    const [jobs,wallet]=await Promise.all([
+      supabase.from("orders").select("id,status,total_mad,courier_fee_mad,delivery_address,created_at,store_id").eq("courier_id",session.user.id).in("status",["assigned","picked_up"]).order("created_at"),
+      supabase.from("courier_wallet_ledger").select("id,order_id,entry_type,amount_mad,note,created_at").eq("courier_id",session.user.id).order("created_at",{ascending:false}).limit(100)
+    ]);
+    if(jobs.error)toast(errorText(jobs.error));else setCourierJobs(jobs.data||[]);
+    if(wallet.error)toast(errorText(wallet.error));else setLedger(wallet.data||[]);
+  }
+  useEffect(()=>{if(role==="courier"&&session){loadCourierWork();const timer=setInterval(loadCourierWork,15000);return()=>clearInterval(timer);}},[role,session]);
+
+  async function courierStep(orderId,nextStatus){
+    setBusy(true);
+    try{const {error}=await supabase.rpc("courier_update_order_status",{p_order_id:orderId,p_next_status:nextStatus});if(error)throw error;
+      await loadCourierWork();toast(nextStatus==="picked_up"?"تم تسجيل استلام الطلب.":"تم تسجيل التسليم وإضافة مستحق المندوب وسجل COD بشكل منفصل.");
+    }catch(error){toast(errorText(error));}
+    finally{setBusy(false);}
+  }
+
+  const visibleStores=stores.filter((store)=>(category==="all"||store.category===category)&&
+    (store.name.toLocaleLowerCase("ar").includes(search.toLocaleLowerCase("ar"))||store.city.toLocaleLowerCase("ar").includes(search.toLocaleLowerCase("ar"))));
+  const selectedRole=roles.find((item)=>item.id===role)||roles[0];
 
   return <div className="app-shell">
     <header className="topbar">
-      <a className="brand" href="#" onClick={e => {e.preventDefault();setRole("customer");}}>
-        <span className="brand-mark">J</span><span><b>JIB</b><small>جيب</small></span>
-      </a>
+      <button className="brand" onClick={()=>{setScreen("home");setSelectedStore(null);setRole("customer");}} aria-label="العودة إلى الصفحة الرئيسية">
+        <span className="brand-mark">J</span><span className="brand-name"><b>JIB</b><small>جيب</small></span>
+      </button>
       <div className="top-slogan"><strong>Jib وتكايس على jib</strong><span>كل شيأ تحبه في مكان واحد</span></div>
-      {session
-        ? <button className="avatar" title="تسجيل الخروج" onClick={signOut}>خروج</button>
-        : <button className="avatar" onClick={() => setAuthOpen(true)}>دخول</button>}
+      <div className="top-actions">
+        {session?<button className="avatar" onClick={signOut} title="تسجيل الخروج">خروج</button>:<button className="avatar" onClick={()=>setAuthOpen(true)}>دخول</button>}
+      </div>
     </header>
     <main>
-      <section className="welcome">
-        <div><span className="eyebrow">منصة التوصيل المغربية</span>
-          <h1>{role === "customer" ? "مرحبا بك في JIB" : roleInfo.label}</h1>
-          <p>{session ? "حسابك متصل بقاعدة بيانات JIB." : "اكتشف المتاجر المعتمدة واطلب ما تحتاجه بسهولة."}</p>
+      <section className="hero">
+        <div className="hero-copy">
+          <span className="eyebrow">منصة التوصيل المغربية</span>
+          <h1>{role==="customer"?"كل ما تحتاجه، يوصلك.":selectedRole.label}</h1>
+          <p>اكتشف المتاجر المعتمدة واطلب بسهولة من مكان واحد.</p>
+          <div className="hero-pills"><span>الدفع نقداً عند الاستلام</span><span>متاجر موثقة ومعتمدة</span></div>
         </div>
-        <div className="hero-art" aria-hidden="true"><span className="hero-ring"></span><span className="hero-bag">J</span><span className="hero-star">✦</span></div>
+        <div className="hero-symbol" aria-hidden="true"><div className="hero-ring"></div><div className="hero-bag">J</div><span className="hero-star">✦</span></div>
       </section>
 
-      {allowedRoles.length > 1 && <nav className="role-switch" aria-label="مساحات الحساب">
-        {allowedRoles.map(item => <button key={item.id} className={role===item.id?"role active":"role"} onClick={()=>setRole(item.id)}><span>{item.icon}</span>{item.label}</button>)}
+      {session&&roles.length>1&&<nav className="role-switch" aria-label="مساحات الحساب">
+        {roles.map(item=><button key={item.id} className={role===item.id?"role active":"role"} onClick={()=>{setRole(item.id);setScreen("home");setSelectedStore(null);}}><span>{item.icon}</span>{item.label}</button>)}
       </nav>}
 
       <section className="content">
-        {!supabaseConfigured ? <EmptyState title="إعداد الاتصال مطلوب" body="لم يتم ضبط متغيرات الاتصال في Vercel بعد."/> :
-        loading ? <EmptyState title="جارٍ الاتصال" body="نحمّل حسابك والمتاجر المعتمدة من قاعدة بيانات JIB."/> :
-        role === "customer" ? <>
-          <div className="searchbar"><span>⌕</span><input placeholder="شنو باغي توصّل ليك اليوم؟" disabled/><button onClick={()=>toast("سيتم تفعيل البحث بعد إضافة الكتالوج.")}>بحث</button></div>
-          <div className="promo-strip"><div><b>عروض JIB</b><span>المتاجر المعتمدة فقط تظهر هنا</span></div><span className="promo-symbol">✦</span></div>
-          <SectionTitle title="المتاجر القريبة" description="هذه البيانات تُقرأ مباشرة من قاعدة بيانات JIB."/>
-          {stores.length===0 ? <EmptyState title="لا توجد متاجر معتمدة حالياً" body="لن نعرض متاجر أو منتجات وهمية. أضف المتاجر الحقيقية واعتمدها قبل إظهارها للزبائن."/> :
-            <div className="store-list">{stores.map(store=><div className="store-row" key={store.id}><div><b>{store.name}</b><small>{store.category}</small></div><span className="status-dot on"/></div>)}</div>}
-          {!session && <button className="primary centered" onClick={()=>setAuthOpen(true)}>إنشاء حساب / تسجيل الدخول</button>}
-        </> : role === "manager" ? <><SectionTitle title="JIB Manager" description="حساب مدير معتمد."/><EmptyState title="إدارة المتاجر قيد الربط" body="ستظهر أدوات الإدارة بعد استكمال صلاحيات المدير الآمنة."/></> :
-        <EmptyState title="مساحة الحساب" body="لم يتم تفعيل وظائف هذه المساحة بعد."/>}
+        {!supabaseConfigured?<SetupState/>:loading?<EmptyState title="جارٍ الاتصال" body="نجهز حسابك ونحمّل المتاجر الحقيقية المعتمدة."/>:
+          role==="manager"&&isAdmin?<ManagerScreen stores={managerStores} products={managerProducts} branches={pendingBranches} couriers={managerCouriers} review={reviewEntity} busy={busy} deliveryFee={deliveryFee} setDeliveryFee={setDeliveryFee} saveDeliverySettings={saveDeliverySettings} deliveryFeeEnabled={deliveryFeeEnabled}/>:
+          role==="merchant"&&merchantStores.length?<MerchantScreen stores={merchantStores} selectedStoreId={merchantStoreId} setSelectedStoreId={setMerchantStoreId} orders={merchantOrders} products={pendingProducts} branches={pendingBranches.filter((b)=>b.store_id===merchantStoreId)} addProduct={addProduct} addBranch={addBranch} product={newProduct} setProduct={setNewProduct} branch={newBranch} setBranch={setNewBranch} accept={acceptMerchantOrder} busy={busy}/>:
+          role==="courier"&&courier?<CourierScreen courier={courier} online={courierOnline} setOnline={setOnline} warning={locationWarning} jobs={courierJobs} ledger={ledger} step={courierStep} busy={busy}/>:
+          role==="courier"&&!courier?<CourierApply form={courierForm} setForm={setCourierForm} submit={applyCourier} busy={busy}/>:
+          screen==="store"&&selectedStore?<StoreScreen store={selectedStore} branches={branches} products={products} cart={cart} add={addToCart} remove={changeQuantity} address={deliveryAddress} setAddress={setDeliveryAddress} total={cartTotal} submit={placeOrder} busy={busy} back={()=>setScreen("home")}/>:
+          screen==="orders"&&session?<OrdersScreen orders={orders} cancel={async(id)=>{const {error}=await supabase.rpc("customer_cancel_order",{p_order_id:id});if(error)toast(errorText(error));else toast("تم إلغاء الطلب.");}}/>:
+          screen==="orders"&&!session?<EmptyState title="سجّل الدخول أولاً" body="تحتاج إلى حساب لمتابعة طلباتك." action={<button className="primary" onClick={()=>setAuthOpen(true)}>تسجيل الدخول</button>}/>:
+          <CustomerHome stores={visibleStores} category={category} setCategory={setCategory} search={search} setSearch={setSearch} openStore={openStore} session={session} auth={()=>setAuthOpen(true)} requestStore={()=>session?setRole("merchant-request"):setAuthOpen(true)} orders={()=>session?setScreen("orders"):setAuthOpen(true)} cartCount={cart.reduce((sum,item)=>sum+item.quantity,0)} cartOpen={()=>{if(selectedStore)setScreen("store");else toast("اختر متجراً أولاً لعرض السلة.");}} storeForm={newStore} setStoreForm={setNewStore} submitStore={requestStore} busy={busy}/>
+        }
       </section>
-
-      {authOpen && <div className="modal-backdrop" onClick={()=>setAuthOpen(false)}>
-        <form className="modal" onSubmit={submitAuth} onClick={e=>e.stopPropagation()}>
-          <button type="button" className="modal-close" onClick={()=>setAuthOpen(false)}>×</button>
-          <span className="eyebrow">حساب JIB</span><h2>{authMode==="signup"?"إنشاء حساب جديد":"تسجيل الدخول"}</h2>
-          {authMode==="signup" && <><label>الاسم الكامل</label><input value={fullName} onChange={e=>setFullName(e.target.value)} required placeholder="اسمك الكامل"/></>}
-          <label>البريد الإلكتروني</label><input type="email" value={email} onChange={e=>setEmail(e.target.value)} required placeholder="name@example.com"/>
-          <label>كلمة المرور</label><input type="password" minLength="8" value={password} onChange={e=>setPassword(e.target.value)} required placeholder="8 أحرف على الأقل"/>
-          <button className="primary full" type="submit" disabled={busy}>{busy?"جارٍ التنفيذ…":authMode==="signup"?"إنشاء الحساب":"دخول"}</button>
-          <button type="button" className="secondary centered" onClick={()=>setAuthMode(authMode==="signup"?"signin":"signup")}>{authMode==="signup"?"لديك حساب؟ سجل الدخول":"ليس لديك حساب؟ أنشئ حساباً"}</button>
-        </form>
-      </div>}
-      {notice && <div className="toast" role="status">{notice}</div>}
     </main>
-    <footer><span>JIB © {new Date().getFullYear()}</span><span>نسخة تطوير مرتبطة بقاعدة البيانات — ليست بعد نسخة تشغيل تجاري</span></footer>
+    <footer><span>JIB © {new Date().getFullYear()}</span><span>Jib وتكايس على jib · منصة مغربية</span><span>نسخة تجريبية — لا تمثل بعد خدمة تجارية مكتملة</span></footer>
+
+    {authOpen&&<div className="modal-backdrop" onMouseDown={(event)=>{if(event.target===event.currentTarget)setAuthOpen(false);}}>
+      <form className="modal" onSubmit={submitAuth}>
+        <button type="button" className="modal-close" onClick={()=>setAuthOpen(false)} aria-label="إغلاق">×</button>
+        <span className="eyebrow">حساب JIB</span><h2>{authMode==="signup"?"إنشاء حساب جديد":"تسجيل الدخول"}</h2>
+        {authMode==="signup"&&<><label>الاسم الكامل</label><input autoComplete="name" required value={fullName} onChange={e=>setFullName(e.target.value)} placeholder="اسمك الكامل"/></>}
+        <label>البريد الإلكتروني</label><input type="email" autoComplete="email" required value={email} onChange={e=>setEmail(e.target.value)} placeholder="name@example.com"/>
+        <label>كلمة المرور</label><input type="password" autoComplete={authMode==="signup"?"new-password":"current-password"} minLength="8" required value={password} onChange={e=>setPassword(e.target.value)} placeholder="8 أحرف على الأقل"/>
+        <button className="primary full" disabled={busy}>{busy?"جارٍ التنفيذ…":authMode==="signup"?"إنشاء الحساب":"تسجيل الدخول"}</button>
+        <button type="button" className="text-button full" onClick={()=>setAuthMode(authMode==="signup"?"signin":"signup")}>{authMode==="signup"?"لديك حساب؟ سجّل الدخول":"ليس لديك حساب؟ أنشئ حساباً"}</button>
+      </form>
+    </div>}
+    {notice&&<div className="toast" role="status" aria-live="polite">{notice}</div>}
   </div>;
 }
-function SectionTitle({title,description}) { return <div className="section-title"><div><h2>{title}</h2><p>{description}</p></div></div>; }
-function EmptyState({title,body}) { return <div className="empty-state"><span className="empty-icon">⌖</span><h3>{title}</h3><p>{body}</p></div>; }
-createRoot(document.getElementById("root")).render(<App />);
+
+function SetupState(){return <EmptyState title="ربط قاعدة البيانات مطلوب" body="لم توضع بعد مفاتيح قاعدة بيانات JIB V2 في بيئة النشر. لا يتم عرض بيانات تجريبية أو متاجر وهمية."/>;}
+function EmptyState({title,body,action}){return <div className="empty-state"><span className="empty-icon">⌖</span><h3>{title}</h3><p>{body}</p>{action}</div>;}
+function CustomerHome({stores,category,setCategory,search,setSearch,openStore,session,auth,requestStore,orders,cartCount,cartOpen,storeForm,setStoreForm,submitStore,busy}){
+  const [showStoreForm,setShowStoreForm]=useState(false);
+  return <>
+    <div className="customer-tools">
+      <label className="searchbar"><span>⌕</span><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="ابحث عن متجر معتمد أو مدينة…" aria-label="البحث عن المتاجر"/></label>
+      <div className="quick-actions">{session&&<button className="secondary" onClick={orders}>طلباتي</button>}<button className="secondary" onClick={cartOpen}>السلة ({cartCount})</button></div>
+    </div>
+    <div className="category-row">{CATEGORIES.map(([id,label])=><button key={id} className={category===id?"chip selected":"chip"} onClick={()=>setCategory(id)}>{label}</button>)}</div>
+    <div className="promo-strip"><div><b>عروض ومتاجر JIB</b><span>لن يظهر هنا إلا المتجر الذي اجتاز موافقة الإدارة.</span></div><span className="promo-symbol">✦</span></div>
+    <div className="section-title"><div><h2>المتاجر المعتمدة</h2><p>{stores.length} متجر ظاهر وفق حالة الاعتماد في قاعدة البيانات</p></div></div>
+    {stores.length===0?<EmptyState title="لا توجد متاجر معتمدة بعد" body="سيظهر هنا المتجر الحقيقي بعد إضافته واعتماده وإضافة فرع مفتوح ومنتجات معتمدة."/>:
+      <div className="store-grid">{stores.map(store=><button className="store-card" key={store.id} onClick={()=>openStore(store)}>
+        <div className="store-art">{store.logo_url?<img src={store.logo_url} alt={store.name}/>:<span>{store.name.slice(0,1)}</span>}</div>
+        <div className="store-meta"><strong>{store.name}</strong><small>{CATEGORY_LABEL[store.category]||store.category} · {store.city}</small><span>عرض المتجر ←</span></div>
+      </button>)}</div>}
+    {session&&<div className="merchant-cta"><div><b>هل تملك متجراً؟</b><p>قدّم طلب إدراج المتجر وانتظر موافقة JIB Manager.</p></div><button className="primary" onClick={()=>setShowStoreForm(!showStoreForm)}>{showStoreForm?"إغلاق":"إضافة متجري"}</button></div>}
+    {showStoreForm&&<form className="form-grid" onSubmit={submitStore}>
+      <label>اسم المتجر<input required value={storeForm.name} onChange={e=>setStoreForm({...storeForm,name:e.target.value})}/></label>
+      <label>التصنيف<select value={storeForm.category} onChange={e=>setStoreForm({...storeForm,category:e.target.value})}>{CATEGORIES.filter(([id])=>id!=="all").map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label>
+      <label>المدينة<input required value={storeForm.city} onChange={e=>setStoreForm({...storeForm,city:e.target.value})}/></label>
+      <label>الهاتف<input value={storeForm.phone} onChange={e=>setStoreForm({...storeForm,phone:e.target.value})}/></label>
+      <label className="wide">وصف المتجر<textarea value={storeForm.description} onChange={e=>setStoreForm({...storeForm,description:e.target.value})}/></label>
+      <button className="primary" disabled={busy}>إرسال للمراجعة</button>
+      <p className="muted-note">الإرسال لا يعني الظهور في تطبيق الزبون؛ الاعتماد من المدير إلزامي.</p>
+    </form>}
+    {!session&&<button className="primary centered" onClick={auth}>إنشاء حساب / تسجيل الدخول</button>}
+  </>;
+}
+function StoreScreen({store,branches,products,cart,add,remove,address,setAddress,total,submit,busy,back}){
+  const [branchId,setBranchId]=useState("");
+  const openBranches=branches.filter(b=>b.is_open);
+  const activeBranch=openBranches.find(b=>b.id===branchId)||openBranches[0];
+  return <>
+    <button className="back-button" onClick={back}>→ العودة للمتاجر</button>
+    <div className="store-heading"><div className="store-letter">{store.name.slice(0,1)}</div><div><h2>{store.name}</h2><p>{CATEGORY_LABEL[store.category]||store.category} · {store.city}</p></div><span className="approved-tag">متجر معتمد</span></div>
+    <div className="section-title"><div><h3>الفروع المتاحة</h3><p>اختر فرعاً مفتوحاً ومعتمداً</p></div></div>
+    {openBranches.length===0?<EmptyState title="لا يوجد فرع مفتوح" body="لا يمكن إرسال طلب لهذا المتجر حتى يعتمد المدير فرعاً ويفتحه."/>:
+      <select className="branch-select" value={activeBranch?.id||""} onChange={e=>setBranchId(e.target.value)}>{openBranches.map(branch=><option key={branch.id} value={branch.id}>{branch.name} — {branch.address}</option>)}</select>}
+    <div className="section-title"><div><h3>المنتجات</h3><p>المنتجات المعتمدة والمتاحة فقط</p></div></div>
+    {products.length===0?<EmptyState title="لا توجد منتجات معتمدة" body="سيتم عرض المنتجات الحقيقية بعد أن يضيفها المتجر ويعتمدها المدير."/>:
+      <div className="product-grid">{products.map(product=><div className="product-card" key={product.id}>
+        <div className="product-image">{product.image_url?<img src={product.image_url} alt={product.name}/>:<span>{product.name.slice(0,1)}</span>}</div>
+        <div className="product-info"><b>{product.name}</b><small>{product.description||product.category||"منتج من المتجر"}</small><strong>{money(product.price_mad)}</strong><button className="secondary" onClick={()=>add(product)}>أضف للسلة +</button></div>
+      </div>)}</div>}
+    <div className="cart-panel"><div className="section-title compact"><div><h3>سلتك</h3><p>طلب واحد من هذا المتجر</p></div></div>
+      {cart.length===0?<p className="muted-note">لم تضف منتجات بعد.</p>:cart.map(item=><div className="cart-line" key={item.id}><span>{item.name}</span><div><button onClick={()=>remove(item.id,-1)} aria-label="نقص الكمية">−</button><b>{item.quantity}</b><button onClick={()=>remove(item.id,1)} aria-label="زيادة الكمية">+</button></div><strong>{money(item.price_mad*item.quantity)}</strong></div>)}
+      <div className="cart-total"><span>مجموع المنتجات</span><b>{money(total)}</b></div>
+      <label className="address-label">عنوان التوصيل<textarea value={address} onChange={e=>setAddress(e.target.value)} placeholder="الحي، الشارع، رقم المنزل، أقرب معلم…" rows="2"/></label>
+      <p className="muted-note">سيُطلب إذن الموقع عند التأكيد. يحسب النظام أجرة المندوب حسب المسافة المباشرة التقديرية بين الفرع وموقعك، وليست مسافة الطريق الفعلية.</p>
+      <button className="primary full" disabled={busy||!cart.length||!activeBranch} onClick={submit}>{busy?"جارٍ إرسال الطلب…":"تأكيد الطلب — الدفع نقداً عند الاستلام"}</button>
+    </div>
+  </>;
+}
+function OrdersScreen({orders,cancel}){
+  if(!orders.length)return <EmptyState title="لا توجد طلبات بعد" body="ستظهر هنا الطلبات التي أرسلتها من حسابك."/>
+  return <><div className="section-title"><div><h2>طلباتي</h2><p>تُحدّث الحالة تلقائياً كل 15 ثانية</p></div></div><div className="order-list">{orders.map(order=><article className="order-card" key={order.id}>
+    <div className="row-between"><b>طلب #{order.id.slice(0,8).toUpperCase()}</b><span className={"status status-"+order.status}>{STATUS_LABEL[order.status]||order.status}</span></div>
+    <div className="order-details"><span>{new Date(order.created_at).toLocaleString("ar-MA")}</span><strong>{money(order.total_mad)}</strong></div>
+    <p>{order.delivery_address}</p><small>الدفع نقداً عند الاستلام · {order.payment_status==="collected"?"تم التحصيل":"لم يتم التحصيل بعد"}</small>
+    {order.status==="placed"&&<button className="danger small-button" onClick={()=>cancel(order.id)}>إلغاء الطلب</button>}
+  </article>)}</div></>;
+}
+function MerchantScreen({stores,selectedStoreId,setSelectedStoreId,orders,products,branches,addProduct,addBranch,product,setProduct,branch,setBranch,accept,busy}){
+  const activeStore=stores.find(s=>s.id===selectedStoreId);
+  return <>
+    <div className="section-title"><div><h2>مساحة التاجر</h2><p>تحديث الكتالوج وإدارة الطلبات للمتاجر المرتبطة بحسابك</p></div></div>
+    {stores.length>1&&<select className="branch-select" value={selectedStoreId} onChange={e=>setSelectedStoreId(e.target.value)}>{stores.map(s=><option value={s.id} key={s.id}>{s.name} — {STATUS_LABEL[s.status]}</option>)}</select>}
+    {activeStore&&<div className="status-banner"><b>{activeStore.name}</b><span className={"status status-"+activeStore.status}>{STATUS_LABEL[activeStore.status]}</span><p>لن يظهر المتجر للزبائن قبل موافقة JIB Manager.</p></div>}
+    <div className="merchant-columns">
+      <form className="form-card" onSubmit={addProduct}><h3>إضافة منتج</h3>
+        <label>اسم المنتج<input required value={product.name} onChange={e=>setProduct({...product,name:e.target.value})}/></label>
+        <label>السعر بالدرهم<input required type="number" min="0.01" step="0.01" value={product.price} onChange={e=>setProduct({...product,price:e.target.value})}/></label>
+        <label>التصنيف<input value={product.category} onChange={e=>setProduct({...product,category:e.target.value})}/></label>
+        <label>الوصف<textarea value={product.description} onChange={e=>setProduct({...product,description:e.target.value})}/></label>
+        <label>رابط صورة حقيقية (اختياري)<input type="url" value={product.image_url} onChange={e=>setProduct({...product,image_url:e.target.value})}/></label>
+        <button className="primary" disabled={busy}>إرسال المنتج للمراجعة</button>
+        <small className="muted-note">تُحفظ الأسعار في قاعدة البيانات، ويحسب الخادم إجمالي الطلب من السعر المسجل وليس من الهاتف.</small>
+      </form>
+      <form className="form-card" onSubmit={addBranch}><h3>إضافة فرع</h3>
+        <label>اسم الفرع<input required value={branch.name} onChange={e=>setBranch({...branch,name:e.target.value})}/></label>
+        <label>العنوان<input required value={branch.address} onChange={e=>setBranch({...branch,address:e.target.value})}/></label>
+        <label>المدينة<input required value={branch.city} onChange={e=>setBranch({...branch,city:e.target.value})}/></label>
+        <div className="split-fields"><label>خط العرض<input required type="number" step="any" value={branch.latitude} onChange={e=>setBranch({...branch,latitude:e.target.value})}/></label><label>خط الطول<input required type="number" step="any" value={branch.longitude} onChange={e=>setBranch({...branch,longitude:e.target.value})}/></label></div>
+        <button className="primary" disabled={busy}>إرسال الفرع للمراجعة</button>
+      </form>
+    </div>
+    <div className="section-title"><div><h3>المنتجات</h3><p>حالة المراجعة لكل منتج</p></div></div>
+    <div className="simple-list">{products.map(item=><div className="list-row" key={item.id}><span>{item.name}</span><span>{money(item.price_mad)}</span><span className={"status status-"+item.status}>{STATUS_LABEL[item.status]}</span></div>)}</div>
+    <div className="section-title"><div><h3>الفروع</h3><p>الفروع المعتمدة والمقدمة</p></div></div>
+    <div className="simple-list">{branches.map(item=><div className="list-row" key={item.id}><span>{item.name}</span><span className={"status status-"+item.status}>{STATUS_LABEL[item.status]}</span><span>{item.is_open?"مفتوح":"مغلق"}</span></div>)}</div>
+    <div className="section-title"><div><h3>الطلبات</h3><p>يتم إسناد المندوب آلياً بعد قبول المتجر</p></div></div>
+    {!orders.length?<EmptyState title="لا توجد طلبات" body="ستظهر الطلبات الجديدة الخاصة بمتجرك هنا."/>:
+      <div className="order-list">{orders.map(order=><article className="order-card" key={order.id}>
+        <div className="row-between"><b>طلب #{order.id.slice(0,8).toUpperCase()}</b><span className={"status status-"+order.status}>{STATUS_LABEL[order.status]}</span></div>
+        <div className="order-details"><span>{new Date(order.created_at).toLocaleString("ar-MA")}</span><strong>{money(order.total_mad)}</strong></div>
+        <p>{order.delivery_address}</p>
+        {order.status==="placed"&&<button className="primary small-button" disabled={busy} onClick={()=>accept(order.id)}>قبول الطلب وإسناد مندوب تلقائياً</button>}
+      </article>)}</div>}
+  </>;
+}
+function CourierApply({form,setForm,submit,busy}){
+  return <form className="form-card narrow-form" onSubmit={submit}><div className="section-title"><div><h2>طلب الانضمام كمندوب</h2><p>تحتاج الإدارة إلى مراجعة طلبك قبل تفعيل التوصيل.</p></div></div>
+    <label>المدينة<input required value={form.city} onChange={e=>setForm({...form,city:e.target.value})}/></label>
+    <label>وسيلة التنقل<select value={form.vehicle_type} onChange={e=>setForm({...form,vehicle_type:e.target.value})}><option value="motorcycle">دراجة نارية</option><option value="bicycle">دراجة هوائية</option><option value="car">سيارة</option><option value="walk">مشي</option><option value="other">أخرى</option></select></label>
+    <button className="primary" disabled={busy}>إرسال الطلب</button>
+    <p className="muted-note">لن يتم منح صلاحية المندوب أو تفعيل تتبع الموقع قبل اعتماد الإدارة.</p>
+  </form>;
+}
+function CourierScreen({courier,online,setOnline,warning,jobs,ledger,step,busy}){
+  const earned=ledger.filter(x=>x.entry_type==="delivery_fee_earned").reduce((sum,x)=>sum+Number(x.amount_mad),0);
+  const cod=ledger.filter(x=>x.entry_type==="cod_collected").reduce((sum,x)=>sum+Number(x.amount_mad),0);
+  if(!courier.is_approved)return <EmptyState title="طلبك قيد المراجعة" body="لم تعتمد الإدارة حساب المندوب بعد. لن يمكنك الاتصال أو استقبال الطلبات قبل الموافقة."/>
+  return <>
+    <div className="section-title"><div><h2>مساحة المندوب</h2><p>الإسناد تلقائي؛ لا يوجد قبول أو رفض يدوي للطلبات المسندة.</p></div></div>
+    <div className="courier-status"><div><b>{online?"أنت متصل":"أنت غير متصل"}</b><p>{online?"يتم إرسال موقعك أثناء الاتصال فقط.":"لن يتم إرسال موقعك حتى تفعّل الاتصال."}</p></div><button className={online?"danger":"primary"} disabled={busy} onClick={()=>setOnline(!online)}>{online?"إيقاف الاتصال":"بدء العمل"}</button></div>
+    {warning&&<div className="warning-box">{warning}</div>}
+    <div className="stats-grid"><div className="stat-card"><span>مستحقات التوصيل المسجلة</span><strong>{money(earned)}</strong></div><div className="stat-card"><span>COD المحصل — سجل مستقل</span><strong>{money(cod)}</strong></div><div className="stat-card"><span>الطلبات النشطة</span><strong>{jobs.length}</strong></div></div>
+    <div className="section-title"><div><h3>الطلبات المسندة إليك</h3><p>تتحدث القائمة تلقائياً</p></div></div>
+    {!jobs.length?<EmptyState title="لا توجد طلبات مسندة" body="عند قبول متجر لطلب، سيوزع النظام الطلب آلياً على مندوب مؤهل ومتصل."/>:
+      <div className="order-list">{jobs.map(job=><article className="order-card" key={job.id}>
+        <div className="row-between"><b>طلب #{job.id.slice(0,8).toUpperCase()}</b><span className={"status status-"+job.status}>{STATUS_LABEL[job.status]}</span></div>
+        <div className="order-details"><span>{job.delivery_address}</span><strong>مستحقك: {money(job.courier_fee_mad)}</strong></div>
+        {job.status==="assigned"&&<button className="primary small-button" disabled={busy} onClick={()=>step(job.id,"picked_up")}>تأكيد استلام الطلب</button>}
+        {job.status==="picked_up"&&<button className="primary small-button" disabled={busy} onClick={()=>step(job.id,"delivered")}>تأكيد التسليم والتحصيل النقدي</button>}
+      </article>)}</div>}
+    <div className="notice-box"><b>الأجور والتحصيل</b><p>تُسجل مستحقات التوصيل مستقلة عن مبالغ COD، ولا يخصم مبلغ COD من أجرة المندوب. التسوية الدورية مستهدفة كل 15 يوماً، وتحتاج تفعيل إجراء مالي ومطابقة إدارية قبل التشغيل الفعلي.</p></div>
+    <div className="section-title"><div><h3>سجل الحساب</h3><p>الأجرة والتحصيل النقدي في بندين منفصلين</p></div></div>
+    <div className="simple-list">{ledger.map(row=><div className="list-row" key={row.id}><span>{row.entry_type==="delivery_fee_earned"?"أجرة توصيل مستحقة":row.entry_type==="cod_collected"?"نقدية COD محصلة":row.entry_type}</span><b>{money(row.amount_mad)}</b><small>{new Date(row.created_at).toLocaleDateString("ar-MA")}</small></div>)}</div>
+  </>;
+}
+function ManagerScreen({stores,products,branches,couriers,review,busy,deliveryFee,setDeliveryFee,saveDeliverySettings,deliveryFeeEnabled}){
+  return <>
+    <div className="section-title"><div><h2>JIB Manager</h2><p>لوحة المدير المعتمد — موافقة المتاجر والفروع والمنتجات والمندوبين.</p></div></div>
+    <div className="stats-grid"><div className="stat-card"><span>المتاجر</span><strong>{stores.length}</strong></div><div className="stat-card"><span>المنتجات</span><strong>{products.length}</strong></div><div className="stat-card"><span>المندوبون</span><strong>{couriers.length}</strong></div></div>
+    <form className="pricing-card" onSubmit={saveDeliverySettings}><div><b>رسوم التوصيل للزبون</b><p>لا يمكن تأكيد الطلب حتى يتم ضبط هذه القيمة.</p></div><label>الرسوم بالدرهم<input type="number" min="0" step="0.5" required value={deliveryFee} onChange={e=>setDeliveryFee(e.target.value)}/></label><button className="primary" disabled={busy}>{deliveryFeeEnabled?"تحديث الرسوم":"تفعيل الرسوم"}</button></form>
+    <ReviewList title="متاجر تنتظر المراجعة" rows={stores} getName={x=>x.name} getExtra={x=>(CATEGORY_LABEL[x.category]||x.category)+" · "+x.city} review={(id,status)=>review("admin_review_store",id,status)} busy={busy}/>
+    <ReviewList title="فروع تنتظر المراجعة" rows={branches} getName={x=>x.name} getExtra={x=>STATUS_LABEL[x.status]} review={(id,status)=>review("admin_review_branch",id,status)} busy={busy}/>
+    <ReviewList title="منتجات تنتظر المراجعة" rows={products} getName={x=>x.name} getExtra={x=>money(x.price_mad)} review={(id,status)=>review("admin_review_product",id,status)} busy={busy}/>
+    <div className="section-title"><div><h3>طلبات اعتماد المندوبين</h3><p>تتبع الموقع لا يبدأ إلا بعد الموافقة وبدء العمل.</p></div></div>
+    {!couriers.length?<EmptyState title="لا توجد طلبات مندوبين" body="ستظهر هنا طلبات الانضمام."/>:<div className="simple-list">{couriers.map(c=><div className="list-row" key={c.user_id}><span>{c.user_id.slice(0,8)} · {c.city} · {c.vehicle_type}</span><span className={"status "+(c.is_approved?"status-approved":"status-pending")}>{c.is_approved?"معتمد":"قيد المراجعة"}</span>{!c.is_approved&&<button className="secondary" disabled={busy} onClick={()=>review("admin_review_courier",c.user_id,"approved")}>اعتماد</button>}</div>)}</div>}
+    <div className="notice-box"><b>حساب المدير لا يُنشأ من شاشة التسجيل</b><p>إضافة أول مدير تتم يدوياً من SQL بعد التسجيل، ولا يستطيع المستخدم منح نفسه دور الإدارة أو التاجر أو المندوب.</p></div>
+  </>;
+}
+function ReviewList({title,rows,getName,getExtra,review,busy}){
+  const pending=rows.filter(row=>row.status==="pending");
+  return <div className="review-section"><div className="section-title"><div><h3>{title}</h3><p>{pending.length} قيد المراجعة</p></div></div>
+    {!pending.length?<p className="muted-note">لا توجد عناصر قيد المراجعة.</p>:<div className="simple-list">{pending.map(row=><div className="list-row" key={row.id}><div><b>{getName(row)}</b><small>{getExtra(row)}</small></div><div className="row-actions"><button className="secondary" disabled={busy} onClick={()=>review(row.id,"approved")}>اعتماد</button><button className="danger" disabled={busy} onClick={()=>review(row.id,"rejected")}>رفض</button></div></div>)}</div>}
+  </div>;
+}
+
+createRoot(document.getElementById("root")).render(<App/>);
