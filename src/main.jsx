@@ -52,6 +52,8 @@ const AUTH_REDIRECT_ORIGIN = import.meta.env.VITE_JIB_AUTH_ORIGIN?.trim() || win
 
 function App() {
   const [session,setSession] = useState(null);
+  const accessTokenRef = useRef(null);
+  accessTokenRef.current = session?.access_token ?? null;
   const [profile,setProfile] = useState(null);
   const [isAdmin,setIsAdmin] = useState(false);
   const [merchantStores,setMerchantStores] = useState([]);
@@ -262,7 +264,7 @@ function App() {
     if(native){
       const startNative=async()=>{
         const stop=await startCourierLocationTracking({
-          accessToken:session.access_token,
+          accessToken:accessTokenRef.current,
           onPosition:reportLocation,
           onError:locationError
         });
@@ -306,7 +308,7 @@ function App() {
       watchRef.current=null;
       clearInterval(heartbeatTimer);clearInterval(staleTimer);
     };
-  },[courierOnline,session?.user?.id,session?.access_token]);
+  },[courierOnline,session?.user?.id]);
 
   useEffect(() => {
     if(!courierOnline || !session?.access_token || !isNativePlatform()) return;
