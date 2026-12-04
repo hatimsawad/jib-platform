@@ -1,41 +1,49 @@
 # JIB MCP Server
 
-A separate, read-only MCP companion for JIB. It does not change the JIB customer app, Supabase schema, orders, stores, or merchant/courier workflows.
+A separate, read-only MCP companion for JIB. The customer app, Supabase schema, orders, stores, and merchant/courier workflows are not changed by this service.
 
-## Requirements
+## Remote endpoint (Vercel)
 
-- Node.js 22.22 or newer
-- A PostHog project token for project 382343
-- JIB Supabase URL and publishable key for the optional public-store count tool
+- Transport: Streamable HTTP
+- Endpoint: `/api/mcp`
+- Authentication: required static bearer token (`JIB_MCP_ACCESS_TOKEN`, minimum 32 characters)
+- Runtime: Node.js 22+
+- PostHog: project 382343, EU ingestion host `https://eu.i.posthog.com`
 
-## Configure
+Set these environment variables on the dedicated Vercel project:
 
-Copy `.env.example` to `.env` and set:
+- `POSTHOG_PROJECT_TOKEN`: secret project token for PostHog project 382343
+- `POSTHOG_HOST`: exactly `https://eu.i.posthog.com`
+- `JIB_MCP_ACCESS_TOKEN`: long random secret; keep it private and provide it only to authorized MCP clients
+- `JIB_SUPABASE_URL`: `https://eqktaqqkyubsiikelagl.supabase.co`
+- `JIB_SUPABASE_PUBLISHABLE_KEY`: public/publishable key only (optional tool)
 
-- `POSTHOG_PROJECT_TOKEN`: the secret project token from PostHog project 382343
-- `POSTHOG_HOST`: `https://eu.i.posthog.com`
-- `JIB_SUPABASE_URL`: the existing JIB Supabase project URL
-- `JIB_SUPABASE_PUBLISHABLE_KEY`: the public/publishable key only
+Do not use a Supabase service-role key. Never commit `.env` or secrets.
 
-Never use a Supabase service-role key. Never commit `.env`.
-
-## Run
+## Local development
 
 ```sh
 npm install
 npm run check
-npm start
+npm run dev
 ```
 
-The server uses stdio transport. Add it to an MCP client using the command `node` and the absolute path to `mcp-server/dist/index.js`, with the four environment variables above configured in that MCP client's environment.
+The local stdio mode remains available for desktop MCP clients:
+
+```sh
+npm run build:stdio
+npm run start:stdio
+```
 
 ## Read-only tools
 
-- `jib_mcp_status`: confirms the MCP process and configuration flags; exposes no credentials.
+- `jib_mcp_status`: confirms service and configuration flags; exposes no credentials.
 - `jib_public_store_count`: reads only the count of approved stores visible to the Supabase public role. It does not read customer, merchant, or order records.
+
+The Supabase request is restricted to JIB's known project hostname and uses only the public/publishable key.
 
 ## PostHog
 
-The official `@posthog/mcp` SDK instruments the MCP server. Each tool call is captured as `$mcp_tool_call`. Events are flushed with `posthog.shutdown()` when stdin closes or the process receives SIGINT/SIGTERM.
+The official `@posthog/mcp` SDK instruments tool calls as `$mcp_tool_call`. The remote route flushes queued analytics before returning each invocation, as required for serverless runtimes. The stdio mode shuts down the PostHog client when stdin closes or the process receives SIGINT/SIGTERM.
 
-The server uses the EU ingestion host. It is not deployed or exposed over HTTP by this change.
+The remote endpoint is hosted as a separate Vercel project rooted at this directory. It does not share or change the JIB frontend's Vercel project settings.
