@@ -36,7 +36,7 @@ jobs:
     env:
       VITE_SUPABASE_URL: https://eqktaqqkyubsiikelagl.supabase.co
       VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_FghHI61YWSf3leSG0GvnRA_AU1tNUU-
-      VITE_JIB_AUTH_ORIGIN: https://jib-v2-web.vercel.app
+      VITE_JIB_AUTH_ORIGIN: https://jib-git-jib-v2-clean-hatilswad-7642.vercel.app
       VITE_JIB_WORKSPACE: ${{ matrix.workspace }}
       JIB_APP_WORKSPACE: ${{ matrix.workspace }}
 
