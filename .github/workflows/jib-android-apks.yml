@@ -74,6 +74,9 @@ jobs:
       - name: Generate Android project
         run: npx cap add android
 
+      - name: Add background location and notification permissions
+        run: node scripts/patch-android-manifest.mjs
+
       - name: Generate branded Android icons and splash screens
         run: npx capacitor-assets generate --android --iconBackgroundColor "#df2535" --splashBackgroundColor "#ffffff"
 
