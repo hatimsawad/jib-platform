@@ -124,7 +124,7 @@ function App() {
     if (!supabaseConfigured) return;
     const {data,error} = await supabase.from("stores")
       .select("id,name,category,description,city,logo_url,status")
-      .eq("status","approved").order("name").limit(100);
+      .eq("status","approved").ilike("name","McDonald's").order("name").limit(10);
     if (error) toast(errorText(error));
     else setStores(data || []);
   },[toast]);
@@ -765,30 +765,31 @@ function MerchantEntry({session,auth,storeForm,setStoreForm,submitStore,busy}){
     <button className="primary" disabled={busy}>{busy?"جارٍ الإرسال…":"إرسال طلب إدراج المتجر"}</button>
   </form>;
 }
-function CustomerHome({stores,category,setCategory,search,setSearch,openStore,session,auth,requestStore,orders,cartCount,cartOpen}){
+function CustomerHome({stores,openStore,session,auth,orders,cartCount,cartOpen}){
   return <>
-    <div className="customer-tools">
-      <label className="searchbar"><span>⌕</span><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="ابحث عن متجر معتمد أو مدينة…" aria-label="البحث عن المتاجر"/></label>
+    <div className="customer-home-tools">
+      <div className="customer-home-intro">
+        <span className="customer-kicker">تجربة JIB الأولى</span>
+        <h2>علامتك المفضلة، ومنتجاتها في مكان واحد</h2>
+        <p>نبدأ الاختبار مع ماكدونالدز. اختر العلامة لتصفح القائمة وإضافة المنتجات إلى سلتك.</p>
+      </div>
       <div className="quick-actions">{session&&<button className="secondary" onClick={orders}>طلباتي</button>}<button className="secondary" onClick={cartOpen}>السلة ({cartCount})</button></div>
     </div>
-    <div className="category-row">{CATEGORIES.map(([id,label])=><button key={id} className={category===id?"chip selected":"chip"} onClick={()=>setCategory(id)}>{label}</button>)}</div>
-    <div className="promo-strip"><div><b>عروض ومتاجر JIB</b><span>لن يظهر هنا إلا المتجر الذي اجتاز موافقة الإدارة.</span></div><span className="promo-symbol">✦</span></div>
-    <div className="section-title"><div><h2>المتاجر المعتمدة</h2><p>{stores.length} متجر ظاهر وفق حالة الاعتماد في قاعدة البيانات</p></div></div>
-    {stores.length===0?<EmptyState title="لا توجد متاجر معتمدة بعد" body="سيظهر هنا المتجر الحقيقي بعد إضافته واعتماده وإضافة فرع مفتوح ومنتجات معتمدة."/>:
-      <div className="store-grid">{stores.map(store=><button className="store-card" key={store.id} onClick={()=>openStore(store)}>
+    <div className="promo-strip"><div><b>Jib وتكايس على jib</b><span>كل شيأ تحبه في مكان واحد</span></div><span className="promo-symbol">✦</span></div>
+    <div className="section-title"><div><h2>اكتشف العلامة</h2><p>الاختبار الحالي مخصص لماكدونالدز فقط</p></div></div>
+    {stores.length===0?<EmptyState title="كتالوج ماكدونالدز غير متاح حالياً" body="لم نعثر على العلامة المعتمدة في الكتالوج. لا نعرض متاجر أو منتجات تجريبية."/>:
+      <div className="store-grid brand-only-grid">{stores.map(store=><button className="store-card brand-only-card" key={store.id} onClick={()=>openStore(store)}>
         <div className="store-art">{store.logo_url?<img src={store.logo_url} alt={store.name}/>:<span>{store.name.slice(0,1)}</span>}</div>
-        <div className="store-meta"><strong>{store.name}</strong><small>{CATEGORY_LABEL[store.category]||store.category} · {store.city}</small><span>عرض المتجر ←</span></div>
+        <div className="store-meta"><strong>{store.name}</strong><small>العلامة التجارية</small><span>تصفح المنتجات ←</span></div>
       </button>)}</div>}
-    {session&&<div className="merchant-cta"><div><b>هل تملك متجراً؟</b><p>بوابة التاجر مستقلة عن تطبيق الزبون.</p></div><button className="primary" onClick={requestStore}>بوابة التاجر</button></div>}
     {!session&&<button className="primary centered" onClick={auth}>إنشاء حساب / تسجيل الدخول</button>}
   </>;
 }
 function StoreScreen({store,branches,products,cart,add,remove,clearCart,address,setAddress,total,deliverySettings,submit,busy,back}){
-  const [branchId,setBranchId]=useState("");
   const [activeCategory,setActiveCategory]=useState("الكل");
   const [productSearch,setProductSearch]=useState("");
-  const openBranches=branches.filter(b=>b.is_open);
-  const activeBranch=openBranches.find(b=>b.id===branchId)||openBranches[0];
+  // Internal dispatch origin is not part of the customer-facing brand/catalogue UI.
+  const activeBranch=branches.find(branch=>branch.is_open)||null;
   const categoryOrder=["الأكثر طلباً","Offres exclusives","Nouveautés","Menus","Burgers & Wraps","Happy Meal","P'tites Faims","À Partager","Glaces & Desserts","Frites","Boissons","Salades"];
   const availableCategories=categoryOrder.filter(name=>name==="الأكثر طلباً" ? products.length>0 : products.some(p=>p.category===name));
   const visibleProducts=products.filter(product=>{
@@ -801,10 +802,10 @@ function StoreScreen({store,branches,products,cart,add,remove,clearCart,address,
   });
   const quantityFor=(id)=>cart.find(item=>item.id===id)?.quantity||0;
   return <>
-    <button className="back-button" onClick={back}>→ العودة للمتاجر</button>
+    <button className="back-button" onClick={back}>→ العودة إلى العلامة</button>
     <div className="glovo-store-hero">
       <div className="glovo-store-logo" aria-hidden="true">M</div>
-      <div className="glovo-store-title"><h2>{store.name}</h2><p>ماكدونالدز · {store.city} · الطلب من كتالوغ موحّد</p><span className="approved-tag">متجر معتمد</span></div>
+      <div className="glovo-store-title"><h2>{store.name}</h2><p>الكتالوج الرسمي المعتمد على JIB</p><span className="approved-tag">علامة معتمدة</span></div>
     </div>
     <div className="store-purchase-tools">
       <label className="searchbar"><span>⌕</span><input value={productSearch} onChange={e=>setProductSearch(e.target.value)} placeholder="ابحث عن منتج داخل ماكدونالدز…" aria-label="البحث عن منتج"/></label>
@@ -841,11 +842,7 @@ function StoreScreen({store,branches,products,cart,add,remove,clearCart,address,
       <div className="cart-total"><span>رسوم التوصيل</span><b>{deliverySettings?.delivery_fee_enabled?money(deliverySettings.customer_delivery_fee_mad):"لم يحددها المدير بعد"}</b></div>
       <div className="cart-total total-due"><span>الإجمالي عند الاستلام</span><b>{deliverySettings?.delivery_fee_enabled?money(total+Number(deliverySettings.customer_delivery_fee_mad)):"غير متاح قبل تحديد الرسوم"}</b></div>
       <label className="address-label">عنوان التوصيل<textarea value={address} onChange={e=>setAddress(e.target.value)} placeholder="الحي، الشارع، رقم المنزل، أقرب معلم…" rows="2"/></label>
-      <div className="checkout-branch">
-        <b>التوصيل داخل الرباط</b>
-        {openBranches.length===0?<p className="muted-note">الطلب غير متاح حالياً لعدم وجود فرع مفتوح ومعتمد. سيظهر خيار التأكيد بعد ربط فرع تشغيلي حقيقي.</p>:
-          <p>سيعالج JIB الطلب داخلياً عبر الفرع التشغيلي المتاح، دون عرض قائمة الفروع للزبون.</p>}
-      </div>
+      {!activeBranch&&<p className="muted-note checkout-readiness-note">كتالوج المنتجات والسلة متاحان. تأكيد الطلب سيفتح بعد تجهيز نقطة الانطلاق التشغيلية الداخلية، دون عرض فروع للزبون.</p>}
       <p className="muted-note">الدفع نقداً عند الاستلام. سيُطلب إذن الموقع عند التأكيد لتحديد عنوان التوصيل.</p>
       <button className="primary full" disabled={busy||!cart.length||!activeBranch||!deliverySettings?.delivery_fee_enabled||address.trim().length<8} onClick={()=>submit(activeBranch?.id)}>{busy?"جارٍ إرسال الطلب…":"تأكيد الطلب — الدفع نقداً عند الاستلام"}</button>
     </section>
