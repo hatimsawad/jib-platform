@@ -4,10 +4,11 @@ A separate, read-only MCP companion for JIB. The customer app, Supabase schema, 
 
 ## Remote endpoint (Vercel)
 
-- Transport: Streamable HTTP
+- Transport: Streamable HTTP using MCP SDK v2 and `mcp-handler` v2
 - Endpoint: `/api/mcp`
 - Authentication: required static bearer token (`JIB_MCP_ACCESS_TOKEN`, minimum 32 characters)
 - Runtime: Node.js 22+
+- MCP tool input ceiling: 64 combined array elements/object members per tool call
 - PostHog: project 382343, EU ingestion host `https://eu.i.posthog.com`
 
 Set these environment variables on the dedicated Vercel project:
@@ -44,6 +45,6 @@ The Supabase request is restricted to JIB's known project hostname and uses only
 
 ## PostHog
 
-The official `@posthog/mcp` SDK instruments tool calls as `$mcp_tool_call`. The remote route flushes queued analytics before returning each invocation, as required for serverless runtimes. The stdio mode shuts down the PostHog client when stdin closes or the process receives SIGINT/SIGTERM.
+The official `@posthog/mcp` SDK instruments tool calls as `$mcp_tool_call`. The remote route flushes queued analytics before returning each invocation. The stdio mode shuts down the PostHog client when stdin closes or the process receives SIGINT/SIGTERM.
 
 The remote endpoint is hosted as a separate Vercel project rooted at this directory. It does not share or change the JIB frontend's Vercel project settings.
