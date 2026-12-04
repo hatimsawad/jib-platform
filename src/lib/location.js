@@ -150,6 +150,7 @@ export async function updateCourierLocationHeaders(accessToken) {
 export async function stopCourierLocationTracking() {
   if (!Capacitor.isNativePlatform()) return;
   try {
+    await BackgroundGeolocation.updateHeaders({ headers: {} }).catch(() => {});
     await BackgroundGeolocation.stop();
   } catch {
     // The native service may already have been stopped by Android.
