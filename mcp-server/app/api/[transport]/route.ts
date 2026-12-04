@@ -1,7 +1,7 @@
 import { timingSafeEqual } from "node:crypto";
 import { createMcpHandler } from "mcp-handler";
 import { PostHog, instrument, withMcpSessionHeader } from "@posthog/mcp";
-import { registerJibTools } from "../../../src/tools.js";
+import { registerJibTools } from "../../../src/tools";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
