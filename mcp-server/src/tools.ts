@@ -94,7 +94,7 @@ export function registerJibTools(
         }
 
         const range = response.headers.get("content-range") ?? "";
-        const total = range.match(/\\/(\\d+|\\*)$/)?.[1];
+        const total = range.match(/\/(\d+|\*)$/)?.[1];
         if (!total || total === "*") {
           return {
             isError: true,
