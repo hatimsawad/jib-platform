@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { supabase, supabaseConfigured } from "./lib/supabase.js";
 import { canManageStoreCatalog, getWorkspaceRecoveryPath, isValidContactPhone, resolveWorkspace } from "./lib/workspaces.js";
+import { getCurrentPosition, hasLocationSupport, watchLocation } from "./lib/location.js";
 import "./styles.css";
 
 const CATEGORIES = [
@@ -42,7 +43,8 @@ const errorText = (error) => {
   const key = Object.keys(known).find((candidate) => message.includes(candidate));
   return key ? known[key] : message.replace(/^.*?ERROR:\s*/,"");
 };
-const ROUTE_ROLE = resolveWorkspace(window.location.pathname);
+const ROUTE_ROLE = resolveWorkspace(window.location.pathname, import.meta.env.VITE_JIB_WORKSPACE);
+const AUTH_REDIRECT_ORIGIN = import.meta.env.VITE_JIB_AUTH_ORIGIN?.trim() || window.location.origin;
 
 function App() {
   const [session,setSession] = useState(null);
@@ -231,8 +233,9 @@ function App() {
 
   useEffect(() => {
     if (!courierOnline || !session || !supabaseConfigured) return;
-    if (!("geolocation" in navigator)) { setLocationWarning("هذا الجهاز لا يتيح تحديد الموقع."); return; }
+    if (!hasLocationSupport()) { setLocationWarning("هذا الجهاز لا يتيح تحديد الموقع."); return; }
     setLocationWarning("");
+
     const reportLocation = async (position) => {
       const now=Date.now();
       lastLocationAtRef.current=now;
@@ -244,19 +247,24 @@ function App() {
       else setLocationWarning("");
     };
     const locationError = (error) => {
-      setLocationWarning(error.code===1?"لم تسمح بإذن الموقع؛ أوقفنا التتبع.": "تعذر تحديث موقع المندوب.");
+      const denied = error?.code===1 || String(error?.code||"").includes("0003");
+      setLocationWarning(denied?"لم تسمح بإذن الموقع؛ أوقفنا التتبع.":"تعذر تحديث موقع المندوب.");
     };
-    navigator.geolocation.getCurrentPosition(reportLocation,locationError,{enableHighAccuracy:true,maximumAge:0,timeout:20000});
-    watchRef.current=navigator.geolocation.watchPosition(reportLocation,locationError,{enableHighAccuracy:true,maximumAge:10000,timeout:20000});
+
+    getCurrentPosition({enableHighAccuracy:true,maximumAge:0,timeout:20000})
+      .then(reportLocation).catch(locationError);
+    watchRef.current=watchLocation(reportLocation,locationError,{enableHighAccuracy:true,maximumAge:10000,timeout:20000});
     const heartbeatTimer=setInterval(()=>{
-      navigator.geolocation.getCurrentPosition(reportLocation,locationError,{enableHighAccuracy:true,maximumAge:0,timeout:15000});
+      getCurrentPosition({enableHighAccuracy:true,maximumAge:0,timeout:15000})
+        .then(reportLocation).catch(locationError);
     },25000);
     const staleTimer=setInterval(()=>{
       if(lastLocationAtRef.current && Date.now()-lastLocationAtRef.current>60000) setLocationWarning("لم يصل تحديث موقع منذ أكثر من 60 ثانية. تحقق من GPS والاتصال.");
     },10000);
     return ()=>{
-      if(watchRef.current!==null) navigator.geolocation.clearWatch(watchRef.current);
-      watchRef.current=null; clearInterval(heartbeatTimer);clearInterval(staleTimer);
+      if(typeof watchRef.current==="function") watchRef.current();
+      watchRef.current=null;
+      clearInterval(heartbeatTimer);clearInterval(staleTimer);
     };
   },[courierOnline,session]);
 
@@ -268,7 +276,7 @@ function App() {
     try {
       if(authMode==="reset"){
         const recoveryPath=getWorkspaceRecoveryPath(role);
-        const {error}=await supabase.auth.resetPasswordForEmail(email.trim(),{redirectTo:window.location.origin+recoveryPath});
+        const {error}=await supabase.auth.resetPasswordForEmail(email.trim(),{redirectTo:AUTH_REDIRECT_ORIGIN+recoveryPath});
         if(error) throw error;
         toast("إذا كان البريد مسجلاً، فسيصلك رابط آمن لإعادة تعيين كلمة المرور.");
         setAuthOpen(false);
@@ -346,10 +354,10 @@ function App() {
     if(!branches.some((branch)=>branch.is_open)){toast("لا يوجد فرع مفتوح ومعتمد لهذا المتجر.");return;}
     const branch=branches.find((item)=>item.id===branchId&&item.is_open);
     if(!branch){toast("اختر فرعاً مفتوحاً.");return;}
-    if(!navigator.geolocation){toast("يتطلب إتمام الطلب تحديد موقع التوصيل.");return;}
+    if(!hasLocationSupport()){toast("يتطلب إتمام الطلب تحديد موقع التوصيل.");return;}
     setBusy(true);
     try{
-      const position=await new Promise((resolve,reject)=>navigator.geolocation.getCurrentPosition(resolve,reject,{enableHighAccuracy:true,timeout:20000,maximumAge:30000}));
+      const position=await getCurrentPosition({enableHighAccuracy:true,timeout:20000,maximumAge:30000});
       const {latitude,longitude}=position.coords;
       const {data,error}=await supabase.rpc("create_order",{
         p_branch_id:branch.id,
@@ -374,7 +382,7 @@ function App() {
       });
       if(error) throw error;
       setNewStore({name:"",category:"restaurant",city:"Rabat",phone:"",description:""});
-      toast("وصل طلب المتجر إلى JIB Manager للمراجعة. لن يظهر للزبائن قبل الموافقة.");window.location.assign("/merchant");
+      toast("وصل طلب المتجر إلى JIB Manager للمراجعة. لن يظهر للزبائن قبل الموافقة.");await loadBootstrap(session.user);
     }catch(error){toast(errorText(error));}
     finally{setBusy(false);}
   }
@@ -595,8 +603,8 @@ function App() {
     try{
       let latitude=null,longitude=null;
       if(next){
-        if(!navigator.geolocation)throw new Error("جهازك لا يدعم تحديد الموقع.");
-        const pos=await new Promise((resolve,reject)=>navigator.geolocation.getCurrentPosition(resolve,reject,{enableHighAccuracy:true,timeout:20000,maximumAge:0}));
+        if(!hasLocationSupport())throw new Error("جهازك لا يدعم تحديد الموقع.");
+        const pos=await getCurrentPosition({enableHighAccuracy:true,timeout:20000,maximumAge:0});
         latitude=pos.coords.latitude;longitude=pos.coords.longitude;
       }
       const {error}=await supabase.rpc("courier_set_online",{p_online:next,p_latitude:latitude,p_longitude:longitude});
@@ -605,7 +613,7 @@ function App() {
       if(!next)toast("أُوقف التتبع وحالة الاتصال.");
       else toast("أنت متصل. يبدأ إرسال الموقع أثناء حالة الاتصال فقط.");
       await loadBootstrap(session.user);
-    }catch(error){toast(error.code===1?"اسمح بإذن الموقع لتفعيل حالة الاتصال.":errorText(error));}
+    }catch(error){toast(error.code===1||String(error.code||"").includes("0003")?"اسمح بإذن الموقع لتفعيل حالة الاتصال.":errorText(error));}
     finally{setBusy(false);}
   }
   async function loadCourierWork(){
