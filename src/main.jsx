@@ -725,29 +725,71 @@ function CustomerHome({stores,category,setCategory,search,setSearch,openStore,se
 }
 function StoreScreen({store,branches,products,cart,add,remove,clearCart,address,setAddress,total,deliverySettings,submit,busy,back}){
   const [branchId,setBranchId]=useState("");
+  const [activeCategory,setActiveCategory]=useState("الكل");
+  const [productSearch,setProductSearch]=useState("");
   const openBranches=branches.filter(b=>b.is_open);
   const activeBranch=openBranches.find(b=>b.id===branchId)||openBranches[0];
+  const categoryOrder=["الأكثر طلباً","Offres exclusives","Nouveautés","Menus","Burgers & Wraps","Happy Meal","P'tites Faims","À Partager","Glaces & Desserts","Frites","Boissons","Salades"];
+  const availableCategories=categoryOrder.filter(name=>name==="الأكثر طلباً" ? products.length>0 : products.some(p=>p.category===name));
+  const visibleProducts=products.filter(product=>{
+    const matchesCategory=activeCategory==="الكل" || (activeCategory==="الأكثر طلباً"
+      ? /big mac|big tasty|mccrispy|mcnuggets|menu duo/i.test(product.name)
+      : product.category===activeCategory);
+    const term=productSearch.trim().toLocaleLowerCase();
+    const matchesSearch=!term || product.name.toLocaleLowerCase().includes(term) || String(product.description||"").toLocaleLowerCase().includes(term);
+    return matchesCategory&&matchesSearch;
+  });
+  const quantityFor=(id)=>cart.find(item=>item.id===id)?.quantity||0;
   return <>
     <button className="back-button" onClick={back}>→ العودة للمتاجر</button>
-    <div className="store-heading"><div className="store-letter">{store.name.slice(0,1)}</div><div><h2>{store.name}</h2><p>{CATEGORY_LABEL[store.category]||store.category} · {store.city}</p></div><span className="approved-tag">متجر معتمد</span></div>
-    <div className="section-title"><div><h3>الفروع المتاحة</h3><p>اختر فرعاً مفتوحاً ومعتمداً</p></div></div>
-    {openBranches.length===0?<EmptyState title="لا يوجد فرع مفتوح" body="لا يمكن إرسال طلب لهذا المتجر حتى يعتمد المدير فرعاً ويفتحه."/>:
-      <select className="branch-select" value={activeBranch?.id||""} onChange={e=>setBranchId(e.target.value)}>{openBranches.map(branch=><option key={branch.id} value={branch.id}>{branch.name} — {branch.address}</option>)}</select>}
-    <div className="section-title"><div><h3>المنتجات</h3><p>المنتجات المعتمدة والمتاحة فقط</p></div></div>
-    {products.length===0?<EmptyState title="لا توجد منتجات معتمدة" body="سيتم عرض المنتجات الحقيقية بعد أن يضيفها المتجر ويعتمدها المدير."/>:
-      <div className="product-grid">{products.map(product=><div className="product-card" key={product.id}>
-        <div className="product-image">{product.image_url?<img src={product.image_url} alt={product.name}/>:<span>{product.name.slice(0,1)}</span>}</div>
-        <div className="product-info"><b>{product.name}</b><small>{product.description||product.category||"منتج من المتجر"}</small><strong>{money(product.price_mad)}</strong><button className="secondary" onClick={()=>add(product)}>أضف للسلة +</button></div>
-      </div>)}</div>}
-    <div className="cart-panel"><div className="section-title compact"><div><h3>سلتك</h3><p>طلب واحد من هذا المتجر</p></div></div>
-      {cart.length===0?<p className="muted-note">لم تضف منتجات بعد.</p>:<><div className="cart-actions"><button className="danger" onClick={clearCart}>إفراغ السلة</button></div>{cart.map(item=><div className="cart-line" key={item.id}><span>{item.name}</span><div><button onClick={()=>remove(item.id,-1)} aria-label="نقص الكمية">−</button><b>{item.quantity}</b><button onClick={()=>remove(item.id,1)} aria-label="زيادة الكمية">+</button></div><strong>{money(item.price_mad*item.quantity)}</strong></div>)}</>}
+    <div className="glovo-store-hero">
+      <div className="glovo-store-logo" aria-hidden="true">M</div>
+      <div className="glovo-store-title"><h2>{store.name}</h2><p>ماكدونالدز · {store.city} · الطلب من كتالوغ موحّد</p><span className="approved-tag">متجر معتمد</span></div>
+    </div>
+    <div className="store-purchase-tools">
+      <label className="searchbar"><span>⌕</span><input value={productSearch} onChange={e=>setProductSearch(e.target.value)} placeholder="ابحث عن منتج داخل ماكدونالدز…" aria-label="البحث عن منتج"/></label>
+      <span className="store-product-count">{products.length} منتج</span>
+    </div>
+    <nav className="glovo-category-nav" aria-label="تصنيفات المنتجات">
+      {["الكل",...availableCategories].map(name=><button key={name} className={activeCategory===name?"glovo-category active":"glovo-category"} onClick={()=>setActiveCategory(name)}>{name}</button>)}
+    </nav>
+    {activeCategory==="الكل"&&products.length>0&&<div className="section-title"><div><h3>الأكثر طلباً</h3><p>اختيارات من قائمة ماكدونالدز المتاحة</p></div></div>}
+    {visibleProducts.length===0?<EmptyState title="لا توجد منتجات في هذا القسم" body="جرّب تصنيفاً آخر أو غيّر كلمات البحث."/>:
+      <div className="glovo-product-grid">{visibleProducts.map(product=>{
+        const quantity=quantityFor(product.id);
+        return <article className="glovo-product-card" key={product.id}>
+          <div className="glovo-product-photo">{product.image_url?<img src={product.image_url} alt={product.name} loading="lazy" onError={event=>{event.currentTarget.style.display="none";}}/>:<span>{product.name.slice(0,1)}</span>}</div>
+          <div className="glovo-product-copy"><b>{product.name}</b>{product.description&&<small>{product.description}</small>}
+            <div className="glovo-product-buy"><strong>{money(product.price_mad)}</strong>
+              {quantity===0?<button className="glovo-add" onClick={()=>add(product)} aria-label={"إضافة "+product.name+" إلى السلة"}>+</button>:
+                <div className="glovo-quantity"><button onClick={()=>remove(product.id,-1)} aria-label="نقص الكمية">−</button><b>{quantity}</b><button onClick={()=>remove(product.id,1)} aria-label="زيادة الكمية">+</button></div>}
+            </div>
+          </div>
+        </article>;
+      })}</div>}
+    <section className="glovo-cart-panel">
+      <div className="glovo-cart-heading"><div><h3>سلة الطلب</h3><p>{cart.reduce((sum,item)=>sum+item.quantity,0)} عنصر · ماكدونالدز</p></div><span className="cart-bag-icon">▣</span></div>
+      {cart.length===0?<p className="muted-note">أضف المنتجات التي تريدها، وستظهر هنا مع إمكانية تعديل الكمية.</p>:<>
+        <div className="cart-actions"><button className="danger" onClick={clearCart}>إفراغ السلة</button></div>
+        {cart.map(item=><div className="glovo-cart-line" key={item.id}>
+          <div className="glovo-cart-item"><b>{item.name}</b><small>{money(item.price_mad)} للوحدة</small></div>
+          <div className="glovo-quantity"><button onClick={()=>remove(item.id,-1)} aria-label="نقص الكمية">−</button><b>{item.quantity}</b><button onClick={()=>remove(item.id,1)} aria-label="زيادة الكمية">+</button></div>
+          <strong>{money(item.price_mad*item.quantity)}</strong>
+        </div>)}
+      </>}
       <div className="cart-total"><span>مجموع المنتجات</span><b>{money(total)}</b></div>
       <div className="cart-total"><span>رسوم التوصيل</span><b>{deliverySettings?.delivery_fee_enabled?money(deliverySettings.customer_delivery_fee_mad):"لم يحددها المدير بعد"}</b></div>
-      <div className="cart-total total-due"><span>المبلغ المتوقع عند الاستلام</span><b>{deliverySettings?.delivery_fee_enabled?money(total+Number(deliverySettings.customer_delivery_fee_mad)):"غير متاح قبل تحديد الرسوم"}</b></div>
+      <div className="cart-total total-due"><span>الإجمالي عند الاستلام</span><b>{deliverySettings?.delivery_fee_enabled?money(total+Number(deliverySettings.customer_delivery_fee_mad)):"غير متاح قبل تحديد الرسوم"}</b></div>
       <label className="address-label">عنوان التوصيل<textarea value={address} onChange={e=>setAddress(e.target.value)} placeholder="الحي، الشارع، رقم المنزل، أقرب معلم…" rows="2"/></label>
-      <p className="muted-note">سيُطلب إذن الموقع عند التأكيد. يحسب النظام أجرة المندوب حسب المسافة المباشرة التقديرية بين الفرع وموقعك، وليست مسافة الطريق الفعلية.</p>
-      <button className="primary full" disabled={busy||!cart.length||!activeBranch||!deliverySettings?.delivery_fee_enabled} onClick={()=>submit(activeBranch?.id)}>{busy?"جارٍ إرسال الطلب…":"تأكيد الطلب — الدفع نقداً عند الاستلام"}</button>
-    </div>
+      <div className="checkout-branch">
+        <b>التوصيل من فرع متاح</b>
+        {openBranches.length===0?<p className="muted-note">لا يوجد حالياً فرع مفتوح ومعتمد مرتبط بهذا المتجر؛ لا يمكن إرسال طلب حتى يضاف فرع حقيقي ويُعتمد.</p>:
+          openBranches.length===1?<p>{openBranches[0].name} — {openBranches[0].address}</p>:
+          <select className="branch-select" value={activeBranch?.id||""} onChange={e=>setBranchId(e.target.value)}>{openBranches.map(branch=><option key={branch.id} value={branch.id}>{branch.name} — {branch.address}</option>)}</select>}
+      </div>
+      <p className="muted-note">الدفع نقداً عند الاستلام. سيُطلب إذن الموقع عند التأكيد لتحديد عنوان التوصيل.</p>
+      <button className="primary full" disabled={busy||!cart.length||!activeBranch||!deliverySettings?.delivery_fee_enabled||address.trim().length<8} onClick={()=>submit(activeBranch?.id)}>{busy?"جارٍ إرسال الطلب…":"تأكيد الطلب — الدفع نقداً عند الاستلام"}</button>
+    </section>
   </>;
 }
 function OrdersScreen({orders,cancel}){
