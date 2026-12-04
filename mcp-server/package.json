@@ -12,8 +12,8 @@
     "start": "next start",
     "start:stdio": "node dist/index.js",
     "build:stdio": "tsc -p tsconfig.json",
-    "check": "npm run build:stdio && npm run build && npm test",
-    "test": "node --test"
+    "check": "npm run build:stdio && npm run build && npm test && npm audit --audit-level=moderate",
+    "test": "node --test test/*.test.mjs"
   },
   "dependencies": {
     "@posthog/mcp": "^1.5.0",
