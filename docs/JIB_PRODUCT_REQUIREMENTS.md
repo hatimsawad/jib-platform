@@ -1,6 +1,6 @@
 # JIB — Product Requirements & Acceptance Baseline
 
-Status: consolidated product baseline from the user's decisions through 2026-12-03. This is a requirements record, not a claim that every item is implemented or tested.
+Status: consolidated product baseline updated through 2026-12-04. This is a requirements record, not a claim that every item is implemented or tested.
 
 ## 1. Product identity and boundaries
 
@@ -68,10 +68,12 @@ Acceptance:
 
 - COD first; no electronic payment until a real payment integration is approved and tested.
 - Customer delivery fee is configured explicitly by JIB Manager. Do not silently assume zero and do not accept an order before a fee has been explicitly configured.
-- Courier delivery compensation:
-  - up to and including 5 km: 10 MAD;
-  - above 5 km and up to and including 13 km: 20 MAD;
-  - above 13 km: 25 MAD.
+- Courier delivery compensation (approved 2026-12-04):
+  - up to and including 6 km: 10 MAD;
+  - above 6 km and up to and including 11 km: 20 MAD;
+  - above 11 km and up to and including 15 km: 25 MAD;
+  - above 15 km: 30 MAD.
+- Current implementation stores the courier fee on each order at order creation. The current distance input is a Haversine straight-line estimate between branch and customer coordinates, rounded to 0.01 km; it is not road distance. The compensation bands must not be described as road-distance bands until road routing is implemented and verified.
 - JIB must not deduct COD from courier delivery earnings. Keep delivery earnings, COD collected, and COD remitted as separate ledger entries/balances.
 - COD remittance is confirmed by management only after actual cash handover.
 - Manager prepares settlement periods every 15 days and records payment only after actual payment; creating a settlement is not a bank transfer.
