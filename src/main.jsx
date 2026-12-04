@@ -306,7 +306,7 @@ function App() {
       watchRef.current=null;
       clearInterval(heartbeatTimer);clearInterval(staleTimer);
     };
-  },[courierOnline,session?.user?.id]);
+  },[courierOnline,session?.user?.id,session?.access_token]);
 
   useEffect(() => {
     if(!courierOnline || !session?.access_token || !isNativePlatform()) return;
