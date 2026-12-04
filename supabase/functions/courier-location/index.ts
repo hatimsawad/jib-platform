@@ -48,7 +48,7 @@ Deno.serve(async (req: Request) => {
   });
 
   const { data: userResult, error: authError } = await supabase.auth.getUser();
-  if (authError || !userResult.user) return json({ error: "AUTH_REQUIRED" }, 401);
+  if (authError || !userResult?.user) return json({ error: "AUTH_REQUIRED" }, 401);
 
   const { error } = await supabase.rpc("courier_heartbeat", {
     p_latitude: latitude,
