@@ -33,10 +33,12 @@ begin
   if v_branch.availability_override='closed' then return false; end if;
   if v_branch.hours_mode='always_open' then return true; end if;
   v_now := now() at time zone coalesce(nullif(v_branch.timezone,''),'Africa/Casablanca');
-  v_day := lower(to_char(v_now,'Dy'));
-  v_prev_day := lower(to_char(v_now - interval '1 day','Dy'));
-  v_day := case v_day when 'mon' then 'mon' when 'tue' then 'tue' when 'wed' then 'wed' when 'thu' then 'thu' when 'fri' then 'fri' when 'sat' then 'sat' else 'sun' end;
-  v_prev_day := case v_prev_day when 'mon' then 'mon' when 'tue' then 'tue' when 'wed' then 'wed' when 'thu' then 'thu' when 'fri' then 'fri' when 'sat' then 'sat' else 'sun' end;
+  v_day := case extract(isodow from v_now)::integer
+    when 1 then 'mon' when 2 then 'tue' when 3 then 'wed'
+    when 4 then 'thu' when 5 then 'fri' when 6 then 'sat' else 'sun' end;
+  v_prev_day := case extract(isodow from (v_now - interval '1 day'))::integer
+    when 1 then 'mon' when 2 then 'tue' when 3 then 'wed'
+    when 4 then 'thu' when 5 then 'fri' when 6 then 'sat' else 'sun' end;
   v_today := v_branch.opening_hours -> v_day;
   v_yesterday := v_branch.opening_hours -> v_prev_day;
   if coalesce((v_today->>'closed')::boolean,false)=false then
