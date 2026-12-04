@@ -1,7 +1,10 @@
-import { timingSafeEqual } from "node:crypto";
 import { createMcpHandler } from "mcp-handler";
 import { PostHog, instrument, withMcpSessionHeader } from "@posthog/mcp";
 import { registerJibTools } from "../../../src/tools";
+import {
+  isValidAccessToken,
+  limitMcpRequestBody,
+} from "../../../src/security";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -18,20 +21,6 @@ function getPostHog(): PostHog {
   return posthogClient;
 }
 
-function hasValidAccessToken(request: Request): boolean {
-  const expected = process.env.JIB_MCP_ACCESS_TOKEN;
-  const authorization = request.headers.get("authorization") ?? "";
-  const supplied = authorization.toLowerCase().startsWith("bearer ")
-    ? authorization.slice(7)
-    : "";
-  if (!expected || expected.length < 32 || !supplied) return false;
-
-  const suppliedBytes = Buffer.from(supplied);
-  const expectedBytes = Buffer.from(expected);
-  return suppliedBytes.length === expectedBytes.length &&
-    timingSafeEqual(suppliedBytes, expectedBytes);
-}
-
 function createInstrumentedHandler() {
   let analytics: ReturnType<typeof instrument> | undefined;
   const baseHandler = createMcpHandler(
@@ -44,7 +33,6 @@ function createInstrumentedHandler() {
     },
     {
       serverInfo: { name: "jib-mcp-server", version: "1.0.0" },
-      maxToolInputElements: 64,
     },
   );
 
@@ -64,7 +52,7 @@ async function handleMcp(request: Request): Promise<Response> {
       { status: 503 },
     );
   }
-  if (!hasValidAccessToken(request)) {
+  if (!isValidAccessToken(request, configuredToken)) {
     return Response.json(
       { error: "Unauthorized." },
       {
@@ -74,8 +62,11 @@ async function handleMcp(request: Request): Promise<Response> {
     );
   }
 
+  const boundedRequest = await limitMcpRequestBody(request);
+  if (boundedRequest instanceof Response) return boundedRequest;
+
   try {
-    return await createInstrumentedHandler()(request);
+    return await createInstrumentedHandler()(boundedRequest);
   } catch (error) {
     console.error(
       "JIB MCP request failed:",
