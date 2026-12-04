@@ -1,5 +1,5 @@
 @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&display=swap');
-:root{font-family:'Cairo',Tahoma,Arial,sans-serif;color:#17231f;background:#f5f8f6;font-synthesis:none;text-rendering:optimizeLegibility;--red:#df2535;--red-dark:#b91f30;--green:#13834d;--green-dark:#0e6239;--ink:#17231f;--muted:#7c8a82;--line:#e5ece7;--soft:#f6f9f7}
+:root{font-family:'Cairo',Tahoma,Arial,sans-serif;color:#17231f;background:#f5f8f6;font-synthesis:none;text-rendering:optimizeLegibility;--red:#df2535;--red-dark:#b91f30;--green:#13834d;--green-dark:#0e6239;--gold:#c5a15a;--ink:#17231f;--muted:#7c8a82;--line:#e5ece7;--soft:#f6f9f7}
 *{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;min-width:320px;background:#f5f8f6}button,input,select,textarea{font:inherit}button{cursor:pointer;border:0}button:disabled{opacity:.55;cursor:not-allowed}input,select,textarea{color:var(--ink)}img{max-width:100%;display:block}
 .app-shell{min-height:100vh;display:flex;flex-direction:column}.topbar{height:76px;background:#fff;display:flex;align-items:center;justify-content:space-between;padding:0 max(20px,calc((100% - 1160px)/2));border-bottom:1px solid var(--line);position:sticky;top:0;z-index:8}
 .brand{display:flex;align-items:center;gap:10px;background:transparent;color:var(--ink);padding:0}.brand-mark{width:44px;height:44px;border-radius:15px;background:var(--red);color:#fff;display:grid;place-items:center;font-size:27px;font-weight:900;box-shadow:inset -5px -5px 0 #b51b2a}.brand-name b{display:block;font-size:20px;line-height:1;letter-spacing:1.3px}.brand-name small{display:block;color:var(--green);font-size:11px;font-weight:900}.top-slogan{text-align:center;display:flex;flex-direction:column;gap:1px}.top-slogan strong{font-size:13px}.top-slogan span{font-size:11px;color:var(--muted)}.top-actions{display:flex;align-items:center;gap:8px}.avatar{min-width:42px;height:40px;padding:0 14px;border-radius:99px;background:#edf5ef;color:var(--green-dark);font-weight:800;font-size:12px}
@@ -67,3 +67,20 @@ footer{border-top:1px solid var(--line);background:#fff;padding:15px max(18px,ca
 .checkout-branch{padding:12px;background:#f7faf7;border:1px solid #e7eee8;border-radius:12px;margin:12px 0}
 .checkout-branch>b{font-size:11px}.checkout-branch p{font-size:10px;color:#64736a;margin:7px 0 0;line-height:1.6}
 @media(max-width:560px){.glovo-store-hero{padding:12px;gap:10px}.glovo-store-logo{width:54px;height:54px;flex-basis:54px;font-size:36px}.glovo-store-title h2{font-size:16px}.glovo-store-title p{font-size:9px}.glovo-product-grid{gap:8px}.glovo-product-photo{height:112px}.glovo-product-copy{padding:8px;min-height:104px}.glovo-product-copy>b{font-size:10px}.glovo-product-buy>strong{font-size:11px}.glovo-cart-panel{padding:12px}.glovo-cart-line{gap:6px}.glovo-quantity{gap:6px}.store-purchase-tools{gap:7px}}
+
+/* JIB launch identity: red and green lead; gold remains a restrained accent. */
+.customer-home-tools{display:flex;align-items:flex-start;justify-content:space-between;gap:18px;margin-bottom:16px}
+.customer-home-intro{max-width:680px}
+.customer-kicker{display:inline-flex;color:var(--green-dark);font-size:10px;font-weight:900;letter-spacing:.3px;margin-bottom:5px}
+.customer-home-intro h2{font-size:21px;line-height:1.5;margin:0 0 4px;color:var(--ink)}
+.customer-home-intro p{font-size:11px;line-height:1.8;color:var(--muted);margin:0}
+.brand-only-grid{grid-template-columns:minmax(0,260px)}
+.brand-only-card{border-color:#e7e9e3;box-shadow:0 5px 16px #17231f0a}
+.brand-only-card .store-art{height:150px;background:linear-gradient(145deg,#fff7f7,#f0f7f2);border-bottom:2px solid #c5a15a55}
+.brand-only-card .store-meta>span{color:var(--red-dark)}
+.glovo-store-hero{border-color:#c5a15a55;box-shadow:0 5px 18px #17231f08}
+.glovo-category.active{background:var(--green-dark);border-color:var(--green-dark)}
+.glovo-add{background:var(--red)}
+.glovo-quantity button{color:var(--red-dark)}
+.checkout-readiness-note{padding:10px 12px;border-right:3px solid var(--gold);background:#fbfaf6;border-radius:8px}
+@media(max-width:560px){.customer-home-tools{align-items:stretch;flex-direction:column;gap:12px}.customer-home-intro h2{font-size:16px}.brand-only-grid{grid-template-columns:minmax(0,1fr)}.brand-only-card .store-art{height:128px}}

@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { supabase, supabaseConfigured } from "./lib/supabase.js";
 import { canManageStoreCatalog, getWorkspaceRecoveryPath, isValidContactPhone, resolveWorkspace } from "./lib/workspaces.js";
+import { getCurrentPosition, hasLocationSupport, isNativePlatform, requestCourierLocationPermissions, startCourierLocationTracking, stopCourierLocationTracking, updateCourierLocationHeaders, watchLocation } from "./lib/location.js";
 import "./styles.css";
 
 const CATEGORIES = [
@@ -29,6 +30,10 @@ const errorText = (error) => {
     VALID_DELIVERY_LOCATION_REQUIRED:"نحتاج إلى موقع توصيل صالح لإرسال الطلب.",
     CUSTOMER_PHONE_REQUIRED:"أدخل رقم هاتف صالحاً في حسابك قبل الطلب.",
     COD_NOT_READY_FOR_RECONCILIATION:"لا يمكن مطابقة COD قبل إتمام التسليم وتحصيل المبلغ من الزبون.",
+    LOCATION_PERMISSION_REQUIRED:"اسمح لتطبيق JIB Livreur بالوصول إلى الموقع.",
+    BACKGROUND_LOCATION_PERMISSION_REQUIRED:"اختر السماح بالموقع طوال الوقت من إعدادات تطبيق JIB Livreur.",
+    LOCATION_NOTIFICATION_PERMISSION_REQUIRED:"فعّل إشعارات JIB ليستمر تتبع المندوب في الخلفية.",
+    LOCATION_AUTH_CONFIGURATION_MISSING:"إعدادات التتبع الآمن غير مكتملة.",
     COURIER_NOT_APPROVED:"حساب المندوب ما زال ينتظر اعتماد الإدارة.",
     COURIER_KYC_DOCUMENT_REQUIRED:"لا يمكن اعتماد المندوب قبل إرفاق وثيقة الهوية.",
     KYC_DOCUMENT_NOT_UPLOADED:"لم يتم رفع وثيقة الهوية الخاصة بك بشكل صحيح.",
@@ -42,10 +47,13 @@ const errorText = (error) => {
   const key = Object.keys(known).find((candidate) => message.includes(candidate));
   return key ? known[key] : message.replace(/^.*?ERROR:\s*/,"");
 };
-const ROUTE_ROLE = resolveWorkspace(window.location.pathname);
+const ROUTE_ROLE = resolveWorkspace(window.location.pathname, import.meta.env.VITE_JIB_WORKSPACE);
+const AUTH_REDIRECT_ORIGIN = import.meta.env.VITE_JIB_AUTH_ORIGIN?.trim() || window.location.origin;
 
 function App() {
   const [session,setSession] = useState(null);
+  const accessTokenRef = useRef(null);
+  accessTokenRef.current = session?.access_token ?? null;
   const [profile,setProfile] = useState(null);
   const [isAdmin,setIsAdmin] = useState(false);
   const [merchantStores,setMerchantStores] = useState([]);
@@ -116,7 +124,7 @@ function App() {
     if (!supabaseConfigured) return;
     const {data,error} = await supabase.from("stores")
       .select("id,name,category,description,city,logo_url,status")
-      .eq("status","approved").order("name").limit(100);
+      .eq("status","approved").ilike("name","McDonald's").order("name").limit(10);
     if (error) toast(errorText(error));
     else setStores(data || []);
   },[toast]);
@@ -231,12 +239,16 @@ function App() {
 
   useEffect(() => {
     if (!courierOnline || !session || !supabaseConfigured) return;
-    if (!("geolocation" in navigator)) { setLocationWarning("هذا الجهاز لا يتيح تحديد الموقع."); return; }
+    if (!hasLocationSupport()) { setLocationWarning("هذا الجهاز لا يتيح تحديد الموقع."); return; }
+    let active=true;
+    const native=isNativePlatform();
     setLocationWarning("");
+
     const reportLocation = async (position) => {
+      lastLocationAtRef.current=Date.now();
+      if(native){setLocationWarning("");return;}
       const now=Date.now();
-      lastLocationAtRef.current=now;
-      if (now-lastSentAt.current<20000) return;
+      if(now-lastSentAt.current<20000) return;
       lastSentAt.current=now;
       const {latitude,longitude,accuracy}=position.coords;
       const {error}=await supabase.rpc("courier_heartbeat",{p_latitude:latitude,p_longitude:longitude,p_accuracy_m:accuracy ?? null});
@@ -244,21 +256,65 @@ function App() {
       else setLocationWarning("");
     };
     const locationError = (error) => {
-      setLocationWarning(error.code===1?"لم تسمح بإذن الموقع؛ أوقفنا التتبع.": "تعذر تحديث موقع المندوب.");
+      const code=String(error?.code||"");
+      const denied=error?.code===1 || code.includes("0003") || code==="NOT_AUTHORIZED";
+      setLocationWarning(denied?"اسمح بإذن الموقع طوال الوقت والإشعارات لتفعيل التتبع أثناء العمل.":"تعذر تحديث موقع المندوب.");
     };
-    navigator.geolocation.getCurrentPosition(reportLocation,locationError,{enableHighAccuracy:true,maximumAge:0,timeout:20000});
-    watchRef.current=navigator.geolocation.watchPosition(reportLocation,locationError,{enableHighAccuracy:true,maximumAge:10000,timeout:20000});
+
+    if(native){
+      const startNative=async()=>{
+        const stop=await startCourierLocationTracking({
+          accessToken:accessTokenRef.current,
+          onPosition:reportLocation,
+          onError:locationError
+        });
+        await updateCourierLocationHeaders(accessTokenRef.current);
+        if(!active) await stop();
+        else watchRef.current=stop;
+      };
+      void startNative().catch(async (error)=>{
+        if(!active)return;
+        setLocationWarning(errorText(error));
+        await supabase.rpc("courier_set_online",{p_online:false,p_latitude:null,p_longitude:null});
+        setCourierOnline(false);
+      });
+      const staleTimer=setInterval(()=>{
+        if(lastLocationAtRef.current && Date.now()-lastLocationAtRef.current>60000) {
+          setLocationWarning("لم يصل تحديث موقع منذ أكثر من 60 ثانية. تحقق من GPS والاتصال.");
+        }
+      },10000);
+      return ()=>{
+        active=false;
+        if(typeof watchRef.current==="function") void watchRef.current();
+        watchRef.current=null;
+        clearInterval(staleTimer);
+      };
+    }
+
+    getCurrentPosition({enableHighAccuracy:true,maximumAge:0,timeout:20000})
+      .then(reportLocation).catch(locationError);
+    watchRef.current=watchLocation(reportLocation,locationError,{enableHighAccuracy:true,maximumAge:10000,timeout:20000});
     const heartbeatTimer=setInterval(()=>{
-      navigator.geolocation.getCurrentPosition(reportLocation,locationError,{enableHighAccuracy:true,maximumAge:0,timeout:15000});
+      getCurrentPosition({enableHighAccuracy:true,maximumAge:0,timeout:15000})
+        .then(reportLocation).catch(locationError);
     },25000);
     const staleTimer=setInterval(()=>{
-      if(lastLocationAtRef.current && Date.now()-lastLocationAtRef.current>60000) setLocationWarning("لم يصل تحديث موقع منذ أكثر من 60 ثانية. تحقق من GPS والاتصال.");
+      if(lastLocationAtRef.current && Date.now()-lastLocationAtRef.current>60000) {
+        setLocationWarning("لم يصل تحديث موقع منذ أكثر من 60 ثانية. تحقق من GPS والاتصال.");
+      }
     },10000);
     return ()=>{
-      if(watchRef.current!==null) navigator.geolocation.clearWatch(watchRef.current);
-      watchRef.current=null; clearInterval(heartbeatTimer);clearInterval(staleTimer);
+      active=false;
+      if(typeof watchRef.current==="function") watchRef.current();
+      watchRef.current=null;
+      clearInterval(heartbeatTimer);clearInterval(staleTimer);
     };
-  },[courierOnline,session]);
+  },[courierOnline,session?.user?.id]);
+
+  useEffect(() => {
+    if(!courierOnline || !session?.access_token || !isNativePlatform()) return;
+    updateCourierLocationHeaders(session.access_token).catch((error)=>setLocationWarning(errorText(error)));
+  },[courierOnline,session?.access_token]);
 
 
 
@@ -268,7 +324,7 @@ function App() {
     try {
       if(authMode==="reset"){
         const recoveryPath=getWorkspaceRecoveryPath(role);
-        const {error}=await supabase.auth.resetPasswordForEmail(email.trim(),{redirectTo:window.location.origin+recoveryPath});
+        const {error}=await supabase.auth.resetPasswordForEmail(email.trim(),{redirectTo:AUTH_REDIRECT_ORIGIN+recoveryPath});
         if(error) throw error;
         toast("إذا كان البريد مسجلاً، فسيصلك رابط آمن لإعادة تعيين كلمة المرور.");
         setAuthOpen(false);
@@ -309,6 +365,7 @@ function App() {
   }
 
   async function signOut(){
+    await stopCourierLocationTracking().catch(()=>{});
     if(courierOnline) await supabase.rpc("courier_set_online",{p_online:false,p_latitude:null,p_longitude:null});
     const {error}=await supabase.auth.signOut();
     if(error) toast(errorText(error));
@@ -346,10 +403,10 @@ function App() {
     if(!branches.some((branch)=>branch.is_open)){toast("لا يوجد فرع مفتوح ومعتمد لهذا المتجر.");return;}
     const branch=branches.find((item)=>item.id===branchId&&item.is_open);
     if(!branch){toast("اختر فرعاً مفتوحاً.");return;}
-    if(!navigator.geolocation){toast("يتطلب إتمام الطلب تحديد موقع التوصيل.");return;}
+    if(!hasLocationSupport()){toast("يتطلب إتمام الطلب تحديد موقع التوصيل.");return;}
     setBusy(true);
     try{
-      const position=await new Promise((resolve,reject)=>navigator.geolocation.getCurrentPosition(resolve,reject,{enableHighAccuracy:true,timeout:20000,maximumAge:30000}));
+      const position=await getCurrentPosition({enableHighAccuracy:true,timeout:20000,maximumAge:30000});
       const {latitude,longitude}=position.coords;
       const {data,error}=await supabase.rpc("create_order",{
         p_branch_id:branch.id,
@@ -362,7 +419,7 @@ function App() {
       if(error) throw error;
       setCart([]);setDeliveryAddress("");setScreen("orders");
       toast("تم إرسال طلبك. ستظهر حالته في طلباتي.");
-    }catch(error){toast(error.code===1?"اسمح بالوصول إلى الموقع لإتمام الطلب.":errorText(error));}
+    }catch(error){toast(error.code===1||String(error.code||"").includes("0003")?"اسمح بالوصول إلى الموقع لإتمام الطلب.":errorText(error));}
     finally{setBusy(false);}
   }
 
@@ -374,7 +431,7 @@ function App() {
       });
       if(error) throw error;
       setNewStore({name:"",category:"restaurant",city:"Rabat",phone:"",description:""});
-      toast("وصل طلب المتجر إلى JIB Manager للمراجعة. لن يظهر للزبائن قبل الموافقة.");window.location.assign("/merchant");
+      toast("وصل طلب المتجر إلى JIB Manager للمراجعة. لن يظهر للزبائن قبل الموافقة.");await loadBootstrap(session.user);
     }catch(error){toast(errorText(error));}
     finally{setBusy(false);}
   }
@@ -595,9 +652,12 @@ function App() {
     try{
       let latitude=null,longitude=null;
       if(next){
-        if(!navigator.geolocation)throw new Error("جهازك لا يدعم تحديد الموقع.");
-        const pos=await new Promise((resolve,reject)=>navigator.geolocation.getCurrentPosition(resolve,reject,{enableHighAccuracy:true,timeout:20000,maximumAge:0}));
+        if(!hasLocationSupport())throw new Error("جهازك لا يدعم تحديد الموقع.");
+        await requestCourierLocationPermissions();
+        const pos=await getCurrentPosition({enableHighAccuracy:true,timeout:20000,maximumAge:0});
         latitude=pos.coords.latitude;longitude=pos.coords.longitude;
+      }else{
+        await stopCourierLocationTracking();
       }
       const {error}=await supabase.rpc("courier_set_online",{p_online:next,p_latitude:latitude,p_longitude:longitude});
       if(error)throw error;
@@ -605,7 +665,7 @@ function App() {
       if(!next)toast("أُوقف التتبع وحالة الاتصال.");
       else toast("أنت متصل. يبدأ إرسال الموقع أثناء حالة الاتصال فقط.");
       await loadBootstrap(session.user);
-    }catch(error){toast(error.code===1?"اسمح بإذن الموقع لتفعيل حالة الاتصال.":errorText(error));}
+    }catch(error){toast(error.code===1||String(error.code||"").includes("0003")?"اسمح بإذن الموقع لتفعيل حالة الاتصال.":errorText(error));}
     finally{setBusy(false);}
   }
   async function loadCourierWork(){
@@ -705,30 +765,31 @@ function MerchantEntry({session,auth,storeForm,setStoreForm,submitStore,busy}){
     <button className="primary" disabled={busy}>{busy?"جارٍ الإرسال…":"إرسال طلب إدراج المتجر"}</button>
   </form>;
 }
-function CustomerHome({stores,category,setCategory,search,setSearch,openStore,session,auth,requestStore,orders,cartCount,cartOpen}){
+function CustomerHome({stores,openStore,session,auth,orders,cartCount,cartOpen}){
   return <>
-    <div className="customer-tools">
-      <label className="searchbar"><span>⌕</span><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="ابحث عن متجر معتمد أو مدينة…" aria-label="البحث عن المتاجر"/></label>
+    <div className="customer-home-tools">
+      <div className="customer-home-intro">
+        <span className="customer-kicker">تجربة JIB الأولى</span>
+        <h2>علامتك المفضلة، ومنتجاتها في مكان واحد</h2>
+        <p>نبدأ الاختبار مع ماكدونالدز. اختر العلامة لتصفح القائمة وإضافة المنتجات إلى سلتك.</p>
+      </div>
       <div className="quick-actions">{session&&<button className="secondary" onClick={orders}>طلباتي</button>}<button className="secondary" onClick={cartOpen}>السلة ({cartCount})</button></div>
     </div>
-    <div className="category-row">{CATEGORIES.map(([id,label])=><button key={id} className={category===id?"chip selected":"chip"} onClick={()=>setCategory(id)}>{label}</button>)}</div>
-    <div className="promo-strip"><div><b>عروض ومتاجر JIB</b><span>لن يظهر هنا إلا المتجر الذي اجتاز موافقة الإدارة.</span></div><span className="promo-symbol">✦</span></div>
-    <div className="section-title"><div><h2>المتاجر المعتمدة</h2><p>{stores.length} متجر ظاهر وفق حالة الاعتماد في قاعدة البيانات</p></div></div>
-    {stores.length===0?<EmptyState title="لا توجد متاجر معتمدة بعد" body="سيظهر هنا المتجر الحقيقي بعد إضافته واعتماده وإضافة فرع مفتوح ومنتجات معتمدة."/>:
-      <div className="store-grid">{stores.map(store=><button className="store-card" key={store.id} onClick={()=>openStore(store)}>
+    <div className="promo-strip"><div><b>Jib وتكايس على jib</b><span>كل شيأ تحبه في مكان واحد</span></div><span className="promo-symbol">✦</span></div>
+    <div className="section-title"><div><h2>اكتشف العلامة</h2><p>الاختبار الحالي مخصص لماكدونالدز فقط</p></div></div>
+    {stores.length===0?<EmptyState title="كتالوج ماكدونالدز غير متاح حالياً" body="لم نعثر على العلامة المعتمدة في الكتالوج. لا نعرض متاجر أو منتجات تجريبية."/>:
+      <div className="store-grid brand-only-grid">{stores.map(store=><button className="store-card brand-only-card" key={store.id} onClick={()=>openStore(store)}>
         <div className="store-art">{store.logo_url?<img src={store.logo_url} alt={store.name}/>:<span>{store.name.slice(0,1)}</span>}</div>
-        <div className="store-meta"><strong>{store.name}</strong><small>{CATEGORY_LABEL[store.category]||store.category} · {store.city}</small><span>عرض المتجر ←</span></div>
+        <div className="store-meta"><strong>{store.name}</strong><small>العلامة التجارية</small><span>تصفح المنتجات ←</span></div>
       </button>)}</div>}
-    {session&&<div className="merchant-cta"><div><b>هل تملك متجراً؟</b><p>بوابة التاجر مستقلة عن تطبيق الزبون.</p></div><button className="primary" onClick={requestStore}>بوابة التاجر</button></div>}
     {!session&&<button className="primary centered" onClick={auth}>إنشاء حساب / تسجيل الدخول</button>}
   </>;
 }
 function StoreScreen({store,branches,products,cart,add,remove,clearCart,address,setAddress,total,deliverySettings,submit,busy,back}){
-  const [branchId,setBranchId]=useState("");
   const [activeCategory,setActiveCategory]=useState("الكل");
   const [productSearch,setProductSearch]=useState("");
-  const openBranches=branches.filter(b=>b.is_open);
-  const activeBranch=openBranches.find(b=>b.id===branchId)||openBranches[0];
+  // Internal dispatch origin is not part of the customer-facing brand/catalogue UI.
+  const activeBranch=branches.find(branch=>branch.is_open)||null;
   const categoryOrder=["الأكثر طلباً","Offres exclusives","Nouveautés","Menus","Burgers & Wraps","Happy Meal","P'tites Faims","À Partager","Glaces & Desserts","Frites","Boissons","Salades"];
   const availableCategories=categoryOrder.filter(name=>name==="الأكثر طلباً" ? products.length>0 : products.some(p=>p.category===name));
   const visibleProducts=products.filter(product=>{
@@ -741,10 +802,10 @@ function StoreScreen({store,branches,products,cart,add,remove,clearCart,address,
   });
   const quantityFor=(id)=>cart.find(item=>item.id===id)?.quantity||0;
   return <>
-    <button className="back-button" onClick={back}>→ العودة للمتاجر</button>
+    <button className="back-button" onClick={back}>→ العودة إلى العلامة</button>
     <div className="glovo-store-hero">
       <div className="glovo-store-logo" aria-hidden="true">M</div>
-      <div className="glovo-store-title"><h2>{store.name}</h2><p>ماكدونالدز · {store.city} · الطلب من كتالوغ موحّد</p><span className="approved-tag">متجر معتمد</span></div>
+      <div className="glovo-store-title"><h2>{store.name}</h2><p>الكتالوج الرسمي المعتمد على JIB</p><span className="approved-tag">علامة معتمدة</span></div>
     </div>
     <div className="store-purchase-tools">
       <label className="searchbar"><span>⌕</span><input value={productSearch} onChange={e=>setProductSearch(e.target.value)} placeholder="ابحث عن منتج داخل ماكدونالدز…" aria-label="البحث عن منتج"/></label>
@@ -781,11 +842,7 @@ function StoreScreen({store,branches,products,cart,add,remove,clearCart,address,
       <div className="cart-total"><span>رسوم التوصيل</span><b>{deliverySettings?.delivery_fee_enabled?money(deliverySettings.customer_delivery_fee_mad):"لم يحددها المدير بعد"}</b></div>
       <div className="cart-total total-due"><span>الإجمالي عند الاستلام</span><b>{deliverySettings?.delivery_fee_enabled?money(total+Number(deliverySettings.customer_delivery_fee_mad)):"غير متاح قبل تحديد الرسوم"}</b></div>
       <label className="address-label">عنوان التوصيل<textarea value={address} onChange={e=>setAddress(e.target.value)} placeholder="الحي، الشارع، رقم المنزل، أقرب معلم…" rows="2"/></label>
-      <div className="checkout-branch">
-        <b>التوصيل داخل الرباط</b>
-        {openBranches.length===0?<p className="muted-note">الطلب غير متاح حالياً لعدم وجود فرع مفتوح ومعتمد. سيظهر خيار التأكيد بعد ربط فرع تشغيلي حقيقي.</p>:
-          <p>سيعالج JIB الطلب داخلياً عبر الفرع التشغيلي المتاح، دون عرض قائمة الفروع للزبون.</p>}
-      </div>
+      {!activeBranch&&<p className="muted-note checkout-readiness-note">كتالوج المنتجات والسلة متاحان. تأكيد الطلب سيفتح بعد تجهيز نقطة الانطلاق التشغيلية الداخلية، دون عرض فروع للزبون.</p>}
       <p className="muted-note">الدفع نقداً عند الاستلام. سيُطلب إذن الموقع عند التأكيد لتحديد عنوان التوصيل.</p>
       <button className="primary full" disabled={busy||!cart.length||!activeBranch||!deliverySettings?.delivery_fee_enabled||address.trim().length<8} onClick={()=>submit(activeBranch?.id)}>{busy?"جارٍ إرسال الطلب…":"تأكيد الطلب — الدفع نقداً عند الاستلام"}</button>
     </section>

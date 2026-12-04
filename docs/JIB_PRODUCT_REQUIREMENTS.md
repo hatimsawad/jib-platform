@@ -31,7 +31,7 @@ Acceptance:
 
 ## 3. Customer experience
 
-- Browse only approved stores, approved branches that are open, and approved available products.
+- Customer discovery is brand-first: show the approved brand and its approved available products, not branch cards, branch names, addresses, or branch-selection controls. Internal dispatch/location data must not gate brand or product visibility. A real internal dispatch origin may still be required before checkout can be enabled; never fabricate one.
 - Initial categories: restaurants, cafes, groceries, bakeries, pharmacies, retail, and other permitted stores.
 - Search, category filters, store details, product details, single-store cart, quantity controls, address, phone, checkout, order history and status tracking.
 - Require customer login and valid phone for placing an order.
