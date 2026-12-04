@@ -1,0 +1,27 @@
+name: JIB MCP Server
+
+on:
+  push:
+    branches: [feat/jib-mcp-posthog-analytics]
+    paths:
+      - "mcp-server/**"
+      - ".github/workflows/jib-mcp-server.yml"
+  pull_request:
+    paths:
+      - "mcp-server/**"
+      - ".github/workflows/jib-mcp-server.yml"
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22.22.0"
+      - name: Install MCP server dependencies
+        working-directory: mcp-server
+        run: npm install
+      - name: Build and test MCP server
+        working-directory: mcp-server
+        run: npm run check
