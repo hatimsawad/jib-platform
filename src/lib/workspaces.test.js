@@ -22,13 +22,20 @@ test("unknown paths safely fall back to the customer entry", () => {
   assert.equal(resolveWorkspace("/unknown"), "customer");
 });
 
+test("native APK builds are locked to their own workspace", () => {
+  assert.equal(resolveWorkspace("/", "customer"), "customer");
+  assert.equal(resolveWorkspace("/", "merchant"), "merchant");
+  assert.equal(resolveWorkspace("/", "courier"), "courier");
+  assert.equal(resolveWorkspace("/", "manager"), "customer");
+  assert.equal(resolveWorkspace("/manager", "merchant"), "merchant");
+});
+
 test("password recovery returns to the originating workspace", () => {
   assert.equal(getWorkspaceRecoveryPath("customer"), "/");
   assert.equal(getWorkspaceRecoveryPath("manager"), "/manager");
   assert.equal(getWorkspaceRecoveryPath("merchant"), "/merchant");
   assert.equal(getWorkspaceRecoveryPath("courier"), "/courier");
 });
-
 
 test("merchant catalogue editing requires an approved store", () => {
   assert.equal(canManageStoreCatalog("approved"), true);
