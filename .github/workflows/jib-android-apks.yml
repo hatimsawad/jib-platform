@@ -6,6 +6,8 @@ on:
     branches: [feat/jib-android-apps]
     paths:
       - "src/**"
+      - "scripts/**"
+      - "supabase/functions/**"
       - "public/jib-mark.svg"
       - "assets/**"
       - "package.json"
