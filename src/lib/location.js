@@ -151,6 +151,8 @@ export async function stopCourierLocationTracking() {
   if (!Capacitor.isNativePlatform()) return;
   try {
     await BackgroundGeolocation.stop();
+  } catch {
+    // The native service may already have been stopped by Android.
   } finally {
     nativeTrackingActive = false;
   }
