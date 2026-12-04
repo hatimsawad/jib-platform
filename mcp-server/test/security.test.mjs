@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {
   isValidAccessToken,
   limitMcpRequestBody,
-} from "../dist/src/security.js";
+} from "../dist/security.js";
 
 const token = "a".repeat(48);
 
