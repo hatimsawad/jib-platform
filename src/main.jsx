@@ -268,6 +268,7 @@ function App() {
           onPosition:reportLocation,
           onError:locationError
         });
+        await updateCourierLocationHeaders(accessTokenRef.current);
         if(!active) await stop();
         else watchRef.current=stop;
       };
