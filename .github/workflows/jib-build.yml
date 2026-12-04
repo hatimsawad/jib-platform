@@ -1,5 +1,8 @@
 name: JIB build verification
 
+permissions:
+  contents: read
+
 on:
   workflow_dispatch:
   push:
@@ -13,11 +16,14 @@ jobs:
     timeout-minutes: 20
     steps:
       - name: Checkout JIB
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with:
           node-version: 22
+          package-manager-cache: false
       - name: Install dependencies
         run: npm install --no-audit --no-fund
       - name: Verify workspace and recovery tests, then build
