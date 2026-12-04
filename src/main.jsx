@@ -782,10 +782,9 @@ function StoreScreen({store,branches,products,cart,add,remove,clearCart,address,
       <div className="cart-total total-due"><span>الإجمالي عند الاستلام</span><b>{deliverySettings?.delivery_fee_enabled?money(total+Number(deliverySettings.customer_delivery_fee_mad)):"غير متاح قبل تحديد الرسوم"}</b></div>
       <label className="address-label">عنوان التوصيل<textarea value={address} onChange={e=>setAddress(e.target.value)} placeholder="الحي، الشارع، رقم المنزل، أقرب معلم…" rows="2"/></label>
       <div className="checkout-branch">
-        <b>التوصيل من فرع متاح</b>
-        {openBranches.length===0?<p className="muted-note">لا يوجد حالياً فرع مفتوح ومعتمد مرتبط بهذا المتجر؛ لا يمكن إرسال طلب حتى يضاف فرع حقيقي ويُعتمد.</p>:
-          openBranches.length===1?<p>{openBranches[0].name} — {openBranches[0].address}</p>:
-          <select className="branch-select" value={activeBranch?.id||""} onChange={e=>setBranchId(e.target.value)}>{openBranches.map(branch=><option key={branch.id} value={branch.id}>{branch.name} — {branch.address}</option>)}</select>}
+        <b>التوصيل داخل الرباط</b>
+        {openBranches.length===0?<p className="muted-note">الطلب غير متاح حالياً لعدم وجود فرع مفتوح ومعتمد. سيظهر خيار التأكيد بعد ربط فرع تشغيلي حقيقي.</p>:
+          <p>سيعالج JIB الطلب داخلياً عبر الفرع التشغيلي المتاح، دون عرض قائمة الفروع للزبون.</p>}
       </div>
       <p className="muted-note">الدفع نقداً عند الاستلام. سيُطلب إذن الموقع عند التأكيد لتحديد عنوان التوصيل.</p>
       <button className="primary full" disabled={busy||!cart.length||!activeBranch||!deliverySettings?.delivery_fee_enabled||address.trim().length<8} onClick={()=>submit(activeBranch?.id)}>{busy?"جارٍ إرسال الطلب…":"تأكيد الطلب — الدفع نقداً عند الاستلام"}</button>
