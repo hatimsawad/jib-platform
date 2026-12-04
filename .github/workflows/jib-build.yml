@@ -1,6 +1,7 @@
 name: JIB build verification
 
 on:
+  workflow_dispatch:
   push:
     branches: [jib-v2-clean]
   pull_request:
