@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { supabase, supabaseConfigured } from "./lib/supabase.js";
 import { canManageStoreCatalog, getWorkspaceRecoveryPath, isValidContactPhone, resolveWorkspace } from "./lib/workspaces.js";
-import { getCurrentPosition, hasLocationSupport, watchLocation } from "./lib/location.js";
+import { getCurrentPosition, hasLocationSupport, isNativePlatform, requestCourierLocationPermissions, startCourierLocationTracking, stopCourierLocationTracking, updateCourierLocationHeaders, watchLocation } from "./lib/location.js";
 import "./styles.css";
 
 const CATEGORIES = [
@@ -30,6 +30,10 @@ const errorText = (error) => {
     VALID_DELIVERY_LOCATION_REQUIRED:"نحتاج إلى موقع توصيل صالح لإرسال الطلب.",
     CUSTOMER_PHONE_REQUIRED:"أدخل رقم هاتف صالحاً في حسابك قبل الطلب.",
     COD_NOT_READY_FOR_RECONCILIATION:"لا يمكن مطابقة COD قبل إتمام التسليم وتحصيل المبلغ من الزبون.",
+    LOCATION_PERMISSION_REQUIRED:"اسمح لتطبيق JIB Livreur بالوصول إلى الموقع.",
+    BACKGROUND_LOCATION_PERMISSION_REQUIRED:"اختر السماح بالموقع طوال الوقت من إعدادات تطبيق JIB Livreur.",
+    LOCATION_NOTIFICATION_PERMISSION_REQUIRED:"فعّل إشعارات JIB ليستمر تتبع المندوب في الخلفية.",
+    LOCATION_AUTH_CONFIGURATION_MISSING:"إعدادات التتبع الآمن غير مكتملة.",
     COURIER_NOT_APPROVED:"حساب المندوب ما زال ينتظر اعتماد الإدارة.",
     COURIER_KYC_DOCUMENT_REQUIRED:"لا يمكن اعتماد المندوب قبل إرفاق وثيقة الهوية.",
     KYC_DOCUMENT_NOT_UPLOADED:"لم يتم رفع وثيقة الهوية الخاصة بك بشكل صحيح.",
@@ -234,12 +238,15 @@ function App() {
   useEffect(() => {
     if (!courierOnline || !session || !supabaseConfigured) return;
     if (!hasLocationSupport()) { setLocationWarning("هذا الجهاز لا يتيح تحديد الموقع."); return; }
+    let active=true;
+    const native=isNativePlatform();
     setLocationWarning("");
 
     const reportLocation = async (position) => {
+      lastLocationAtRef.current=Date.now();
+      if(native){setLocationWarning("");return;}
       const now=Date.now();
-      lastLocationAtRef.current=now;
-      if (now-lastSentAt.current<20000) return;
+      if(now-lastSentAt.current<20000) return;
       lastSentAt.current=now;
       const {latitude,longitude,accuracy}=position.coords;
       const {error}=await supabase.rpc("courier_heartbeat",{p_latitude:latitude,p_longitude:longitude,p_accuracy_m:accuracy ?? null});
@@ -247,9 +254,39 @@ function App() {
       else setLocationWarning("");
     };
     const locationError = (error) => {
-      const denied = error?.code===1 || String(error?.code||"").includes("0003");
-      setLocationWarning(denied?"لم تسمح بإذن الموقع؛ أوقفنا التتبع.":"تعذر تحديث موقع المندوب.");
+      const code=String(error?.code||"");
+      const denied=error?.code===1 || code.includes("0003") || code==="NOT_AUTHORIZED";
+      setLocationWarning(denied?"اسمح بإذن الموقع طوال الوقت والإشعارات لتفعيل التتبع أثناء العمل.":"تعذر تحديث موقع المندوب.");
     };
+
+    if(native){
+      const startNative=async()=>{
+        const stop=await startCourierLocationTracking({
+          accessToken:session.access_token,
+          onPosition:reportLocation,
+          onError:locationError
+        });
+        if(!active) await stop();
+        else watchRef.current=stop;
+      };
+      void startNative().catch(async (error)=>{
+        if(!active)return;
+        setLocationWarning(errorText(error));
+        await supabase.rpc("courier_set_online",{p_online:false,p_latitude:null,p_longitude:null});
+        setCourierOnline(false);
+      });
+      const staleTimer=setInterval(()=>{
+        if(lastLocationAtRef.current && Date.now()-lastLocationAtRef.current>60000) {
+          setLocationWarning("لم يصل تحديث موقع منذ أكثر من 60 ثانية. تحقق من GPS والاتصال.");
+        }
+      },10000);
+      return ()=>{
+        active=false;
+        if(typeof watchRef.current==="function") void watchRef.current();
+        watchRef.current=null;
+        clearInterval(staleTimer);
+      };
+    }
 
     getCurrentPosition({enableHighAccuracy:true,maximumAge:0,timeout:20000})
       .then(reportLocation).catch(locationError);
@@ -259,14 +296,22 @@ function App() {
         .then(reportLocation).catch(locationError);
     },25000);
     const staleTimer=setInterval(()=>{
-      if(lastLocationAtRef.current && Date.now()-lastLocationAtRef.current>60000) setLocationWarning("لم يصل تحديث موقع منذ أكثر من 60 ثانية. تحقق من GPS والاتصال.");
+      if(lastLocationAtRef.current && Date.now()-lastLocationAtRef.current>60000) {
+        setLocationWarning("لم يصل تحديث موقع منذ أكثر من 60 ثانية. تحقق من GPS والاتصال.");
+      }
     },10000);
     return ()=>{
+      active=false;
       if(typeof watchRef.current==="function") watchRef.current();
       watchRef.current=null;
       clearInterval(heartbeatTimer);clearInterval(staleTimer);
     };
-  },[courierOnline,session]);
+  },[courierOnline,session?.user?.id]);
+
+  useEffect(() => {
+    if(!courierOnline || !session?.access_token || !isNativePlatform()) return;
+    updateCourierLocationHeaders(session.access_token).catch((error)=>setLocationWarning(errorText(error)));
+  },[courierOnline,session?.access_token]);
 
 
 
@@ -317,6 +362,7 @@ function App() {
   }
 
   async function signOut(){
+    await stopCourierLocationTracking().catch(()=>{});
     if(courierOnline) await supabase.rpc("courier_set_online",{p_online:false,p_latitude:null,p_longitude:null});
     const {error}=await supabase.auth.signOut();
     if(error) toast(errorText(error));
@@ -604,8 +650,11 @@ function App() {
       let latitude=null,longitude=null;
       if(next){
         if(!hasLocationSupport())throw new Error("جهازك لا يدعم تحديد الموقع.");
+        await requestCourierLocationPermissions();
         const pos=await getCurrentPosition({enableHighAccuracy:true,timeout:20000,maximumAge:0});
         latitude=pos.coords.latitude;longitude=pos.coords.longitude;
+      }else{
+        await stopCourierLocationTracking();
       }
       const {error}=await supabase.rpc("courier_set_online",{p_online:next,p_latitude:latitude,p_longitude:longitude});
       if(error)throw error;
