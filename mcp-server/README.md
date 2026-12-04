@@ -8,7 +8,8 @@ A separate, read-only MCP companion for JIB. The customer app, Supabase schema, 
 - Endpoint: `/api/mcp`
 - Authentication: required static bearer token (`JIB_MCP_ACCESS_TOKEN`, minimum 32 characters)
 - Runtime: Node.js 22+
-- MCP tool input ceiling: 64 combined array elements/object members per tool call
+- Remote POST body limit: 64 KiB, enforced before MCP JSON parsing; compressed request bodies are rejected.
+- Local stdio tool input ceiling: 64 combined array elements/object members per tool call.
 - PostHog: project 382343, EU ingestion host `https://eu.i.posthog.com`
 
 Set these environment variables on the dedicated Vercel project:
