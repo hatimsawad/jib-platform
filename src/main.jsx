@@ -769,12 +769,29 @@ function CustomerHome({stores,category,setCategory,search,setSearch,openStore,se
     {!session&&<button className="primary centered" onClick={auth}>إنشاء حساب / تسجيل الدخول</button>}
   </>;
 }
-function StoreScreen({store,branches,products,cart,add,remove,clearCart,address,setAddress,total,deliverySettings,submit,busy,back}){
+function StoreScreen({store,branches,products,cart,add,remove,clearCart,address,setAddress,phone,total,deliverySettings,submit,busy,back}){
   const [branchId,setBranchId]=useState("");
   const [activeCategory,setActiveCategory]=useState("الكل");
   const [productSearch,setProductSearch]=useState("");
+  const [checkoutOpen,setCheckoutOpen]=useState(false);
+  const [customerPhone,setCustomerPhone]=useState(phone||"");
+  const [deliveryNote,setDeliveryNote]=useState("");
+  const [dropoff,setDropoff]=useState(null);
+  const [locating,setLocating]=useState(false);
+  const [locationError,setLocationError]=useState("");
   const openBranches=branches.filter(b=>b.is_open);
   const activeBranch=openBranches.find(b=>b.id===branchId)||openBranches[0];
+  const captureDropoff=()=>{
+    if(!navigator.geolocation){setLocationError("هذا الجهاز لا يدعم تحديد الموقع.");return;}
+    setLocating(true);setLocationError("");
+    navigator.geolocation.getCurrentPosition(position=>{
+      setDropoff({latitude:position.coords.latitude,longitude:position.coords.longitude,accuracy:position.coords.accuracy});
+      setLocating(false);
+    },error=>{
+      setLocating(false);
+      setLocationError(error.code===1?"اسمح بالوصول إلى الموقع من إعدادات الهاتف.":"تعذر تحديد موقعك؛ تحقق من GPS والاتصال.");
+    },{enableHighAccuracy:true,timeout:20000,maximumAge:30000});
+  };
   const availableCategories=[...new Set(products.map(product=>String(product.category||"").trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"ar"));
   const visibleProducts=products.filter(product=>{
     const matchesCategory=activeCategory==="الكل" || product.category===activeCategory;
@@ -801,7 +818,7 @@ function StoreScreen({store,branches,products,cart,add,remove,clearCart,address,
       <div className="glovo-product-grid">{visibleProducts.map(product=>{
         const quantity=quantityFor(product.id);
         return <article className="glovo-product-card" key={product.id}>
-          <div className="glovo-product-photo">{product.image_url?<img src={product.image_url} alt={product.name} loading="lazy" onError={event=>{event.currentTarget.style.display="none";}}/>:<span>{product.name.slice(0,1)}</span>}</div>
+          <div className="glovo-product-photo" data-fallback={product.name.slice(0,1)}>{product.image_url?<img src={product.image_url} alt={product.name} loading="lazy" decoding="async" onError={event=>{event.currentTarget.hidden=true;}}/>:<span>{product.name.slice(0,1)}</span>}</div>
           <div className="glovo-product-copy"><b>{product.name}</b>{product.description&&<small>{product.description}</small>}
             <div className="glovo-product-buy"><strong>{money(product.price_mad)}</strong>
               {quantity===0?<button className="glovo-add glovo-add-label" onClick={()=>add(product)} aria-label={"أضف "+product.name+" إلى السلة"}><span>أضف للسلة</span><b>+</b></button>:
@@ -827,16 +844,25 @@ function StoreScreen({store,branches,products,cart,add,remove,clearCart,address,
         </div>)}
       </>}
       <div className="cart-total"><span>مجموع المنتجات</span><b>{money(total)}</b></div>
-      <div className="cart-total"><span>رسوم التوصيل</span><b>{deliverySettings?.delivery_fee_enabled?money(deliverySettings.customer_delivery_fee_mad):"لم يحددها المدير بعد"}</b></div>
-      <div className="cart-total total-due"><span>الإجمالي عند الاستلام</span><b>{deliverySettings?.delivery_fee_enabled?money(total+Number(deliverySettings.customer_delivery_fee_mad)):"غير متاح قبل تحديد الرسوم"}</b></div>
-      <label className="address-label">عنوان التوصيل<textarea value={address} onChange={e=>setAddress(e.target.value)} placeholder="الحي، الشارع، رقم المنزل، أقرب معلم…" rows="2"/></label>
+      <div className="cart-total"><span>رسوم التوصيل</span><b>{deliverySettings?.delivery_fee_enabled?money(deliverySettings.customer_delivery_fee_mad):"غير محددة حالياً"}</b></div>
+      <div className="cart-total total-due"><span>الإجمالي التقديري</span><b>{deliverySettings?.delivery_fee_enabled?money(total+Number(deliverySettings.customer_delivery_fee_mad)):"غير متاح حالياً"}</b></div>
       <div className="checkout-branch">
-        <b>التوصيل داخل {activeBranch?.city||store.city}</b>
-        {openBranches.length===0?<p className="muted-note">الطلب غير متاح حالياً لعدم وجود فرع مفتوح ومعتمد. سيظهر خيار التأكيد بعد ربط فرع تشغيلي حقيقي.</p>:
-          <p>سيعالج JIB الطلب عبر نقطة التشغيل المتاحة، دون إرباكك باختيار فرع داخلي.</p>}
+        <b>منطقة التوصيل: {activeBranch?.city||store.city}</b>
+        {openBranches.length===0?<p>الطلب غير متاح حالياً لعدم وجود فرع مفتوح ومعتمد.</p>:<p>سيختار النظام نقطة التشغيل المتاحة لهذا المتجر.</p>}
       </div>
-      <p className="muted-note">الدفع نقداً عند الاستلام. سيُطلب إذن الموقع عند التأكيد لتحديد عنوان التوصيل.</p>
-      <button className="primary full" disabled={busy||!cart.length||!activeBranch||!deliverySettings?.delivery_fee_enabled||address.trim().length<8} onClick={()=>submit(activeBranch?.id)}>{busy?"جارٍ إرسال الطلب…":"تأكيد الطلب — الدفع نقداً عند الاستلام"}</button>
+      {checkoutOpen?<div className="glovo-checkout">
+        <div className="glovo-checkout-heading"><div><span>الخطوة الأخيرة</span><h3>تأكيد بيانات التوصيل</h3></div><button type="button" className="secondary" onClick={()=>setCheckoutOpen(false)}>العودة للسلة</button></div>
+        <div className="checkout-steps"><span className="done">1. السلة</span><span className="active">2. العنوان والدفع</span><span>3. التأكيد</span></div>
+        <label className="checkout-field">رقم الهاتف للتواصل<input type="tel" inputMode="tel" autoComplete="tel" value={customerPhone} onChange={event=>setCustomerPhone(event.target.value)} placeholder="+212 6…"/></label>
+        <label className="checkout-field">عنوان التوصيل بالتفصيل<textarea value={address} onChange={event=>setAddress(event.target.value)} autoComplete="street-address" placeholder="الحي، الشارع، رقم المنزل، الطابق، الشقة…" rows="3"/></label>
+        <label className="checkout-field">ملاحظة للمندوب (اختياري)<textarea value={deliveryNote} onChange={event=>setDeliveryNote(event.target.value)} placeholder="مثلاً: اتصل بي عند الوصول، أو اترك الطلب عند البوابة…" rows="2"/></label>
+        <div className="checkout-location"><div><b>موقع التسليم</b><small>{dropoff?("تم تحديد الموقع · دقة تقريبية "+Math.round(dropoff.accuracy||0)+" متر"):"حدد موقعك لتوجيه المندوب إلى نقطة التسليم."}</small></div><button type="button" className={dropoff?"secondary":"primary"} disabled={locating} onClick={captureDropoff}>{locating?"جارٍ تحديد الموقع…":dropoff?"تحديث موقعي":"تحديد موقعي"}</button></div>
+        {locationError&&<p className="checkout-error" role="alert">{locationError}</p>}
+        <div className="checkout-payment"><b>طريقة الدفع</b><div><span className="cash-icon">د.م</span><span><strong>نقداً عند الاستلام</strong><small>تدفع للمندوب عند استلام الطلب.</small></span><span className="payment-selected">✓</span></div></div>
+        <div className="checkout-final-total"><span>المجموع النهائي عند الاستلام</span><strong>{deliverySettings?.delivery_fee_enabled?money(total+Number(deliverySettings.customer_delivery_fee_mad)):"غير متاح"}</strong></div>
+        <button className="primary full checkout-submit" disabled={busy||!cart.length||!activeBranch||!deliverySettings?.delivery_fee_enabled||address.trim().length<8||!isValidContactPhone(customerPhone)||!dropoff} onClick={()=>submit(activeBranch?.id,customerPhone,address,deliveryNote,dropoff)}>{busy?"جارٍ إرسال الطلب…":"تأكيد الطلب وإرساله إلى المتجر"}</button>
+        <small className="checkout-terms">بالتأكيد، ترسل طلبك إلى المتجر وتوافق على استخدام موقعك لتوصيله.</small>
+      </div>:<button className="primary full checkout-start" disabled={!cart.length||!activeBranch||!deliverySettings?.delivery_fee_enabled} onClick={()=>setCheckoutOpen(true)}>متابعة إلى بيانات التوصيل <span>←</span></button>
     </section>
   </>;
 }
