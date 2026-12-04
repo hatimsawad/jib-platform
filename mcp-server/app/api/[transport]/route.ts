@@ -21,7 +21,7 @@ function getPostHog(): PostHog {
 function hasValidAccessToken(request: Request): boolean {
   const expected = process.env.JIB_MCP_ACCESS_TOKEN;
   const authorization = request.headers.get("authorization") ?? "";
-  const supplied = authorization.startsWith("Bearer ")
+  const supplied = authorization.toLowerCase().startsWith("bearer ")
     ? authorization.slice(7)
     : "";
   if (!expected || expected.length < 32 || !supplied) return false;
@@ -42,23 +42,25 @@ function createInstrumentedHandler() {
       });
       registerJibTools(server, "streamable-http");
     },
-    {},
-    { basePath: "/api" },
+    {
+      serverInfo: { name: "jib-mcp-server", version: "1.0.0" },
+      maxToolInputElements: 64,
+    },
   );
 
   const sessionHandler = withMcpSessionHeader(baseHandler);
   return async (request: Request): Promise<Response> => {
     const response = await sessionHandler(request);
-    // Serverless invocations may freeze immediately after returning.
     await analytics?.flush();
     return response;
   };
 }
 
 async function handleMcp(request: Request): Promise<Response> {
-  if (!process.env.JIB_MCP_ACCESS_TOKEN) {
+  const configuredToken = process.env.JIB_MCP_ACCESS_TOKEN;
+  if (!configuredToken || configuredToken.length < 32) {
     return Response.json(
-      { error: "MCP access token is not configured." },
+      { error: "MCP access token is not configured correctly." },
       { status: 503 },
     );
   }
