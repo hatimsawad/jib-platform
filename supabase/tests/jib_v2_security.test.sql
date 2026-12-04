@@ -261,6 +261,30 @@ $jib$;
 
 -- Simulate an authenticated non-manager identity without creating a user or
 -- writing production data. All calls below must fail before any mutation.
+do $jibsec$
+declare
+  v_unsafe text;
+begin
+  select string_agg(p.proname || '(' || pg_get_function_identity_arguments(p.oid) || ')', ', ')
+    into v_unsafe
+  from pg_proc p
+  join pg_namespace n on n.oid=p.pronamespace
+  where n.nspname='public'
+    and p.prokind='f'
+    and p.prosecdef
+    and has_function_privilege('authenticated',p.oid,'EXECUTE')
+    and (
+      not coalesce(array_to_string(p.proconfig, ','), '') like '%search_path=%'
+      or has_function_privilege('anon',p.oid,'EXECUTE')
+      or (p.proname like 'admin_%' and pg_get_functiondef(p.oid) not ilike '%private.is_admin()%')
+      or (p.proname not like 'admin_%' and pg_get_functiondef(p.oid) not ilike '%auth.uid()%')
+    );
+  if v_unsafe is not null then
+    raise exception 'Unsafe SECURITY DEFINER functions: %', v_unsafe;
+  end if;
+end;
+$jibsec$;
+
 set local role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',true);
 select set_config('request.jwt.claim.role','authenticated',true);

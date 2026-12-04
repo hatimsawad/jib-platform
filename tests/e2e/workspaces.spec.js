@@ -15,6 +15,10 @@ for (const [path, heading] of workspaces) {
     await page.goto(path);
     await expect(page.locator(".app-shell")).toBeVisible();
     await expect(page.locator(".top-slogan strong")).toHaveText(heading);
+    if (path === "/") {
+      await expect(page.locator(".hero h1")).toHaveText("Jib وتكايس على jib");
+      await expect(page.locator(".hero p")).toHaveText("كل شيأ تحبه في مكان واحد");
+    }
     await expect(page.getByText("ربط قاعدة البيانات مطلوب")).toBeVisible();
 
     const dimensions = await page.evaluate(() => ({
@@ -32,4 +36,17 @@ test("customer entry does not expose private workspace labels", async ({ page })
   await expect(page.getByText("JIB Manager", { exact: true })).toHaveCount(0);
   await expect(page.getByText("بوابة التاجر", { exact: true })).toHaveCount(0);
   await expect(page.getByText("JIB Livreur", { exact: true })).toHaveCount(0);
+});
+
+
+test("signup form collects identity and contact details without a client-selected role", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "دخول" }).click();
+  await page.getByRole("button", { name: "ليس لديك حساب؟ أنشئ حساباً" }).click();
+  await expect(page.locator(".modal h2")).toHaveText("إنشاء حساب جديد");
+  await expect(page.locator('.modal input[autocomplete="name"]')).toBeVisible();
+  await expect(page.locator('.modal input[autocomplete="tel"]')).toBeVisible();
+  await expect(page.locator('.modal input[type="email"]')).toBeVisible();
+  await expect(page.locator('.modal input[type="password"]')).toHaveAttribute("minlength", "8");
+  await expect(page.locator(".modal select")).toHaveCount(0);
 });

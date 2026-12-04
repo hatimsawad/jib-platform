@@ -646,8 +646,8 @@ function App() {
       <section className="hero">
         <div className="hero-copy">
           <span className="eyebrow">منصة التوصيل المغربية</span>
-          <h1>كل ما تحتاجه، يوصلك.</h1>
-          <p>اكتشف المتاجر المعتمدة واطلب بسهولة من مكان واحد.</p>
+          <h1>Jib وتكايس على jib</h1>
+          <p>كل شيأ تحبه في مكان واحد</p>
           <div className="hero-pills"><span>الدفع نقداً عند الاستلام</span><span>متاجر موثقة ومعتمدة</span></div>
         </div>
         <div className="hero-symbol" aria-hidden="true"><div className="hero-ring"></div><div className="hero-bag">J</div><span className="hero-star">✦</span></div>
