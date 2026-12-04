@@ -370,7 +370,7 @@ function App() {
       if(error) throw error;
       setCart([]);setDeliveryAddress("");setScreen("orders");
       toast("تم إرسال طلبك. ستظهر حالته في طلباتي.");
-    }catch(error){toast(error.code===1?"اسمح بالوصول إلى الموقع لإتمام الطلب.":errorText(error));}
+    }catch(error){toast(error.code===1||String(error.code||"").includes("0003")?"اسمح بالوصول إلى الموقع لإتمام الطلب.":errorText(error));}
     finally{setBusy(false);}
   }
 
