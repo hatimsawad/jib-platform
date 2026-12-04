@@ -33,3 +33,37 @@ footer{border-top:1px solid var(--line);background:#fff;padding:15px max(18px,ca
 .cart-actions{display:flex;justify-content:flex-start;padding:0 0 8px}
 .total-due{border-top:1px solid #dfe8e2;margin-top:4px;padding-top:13px;font-weight:900}
 .total-due b{color:var(--red-dark);font-size:15px}
+
+
+/* McDonald's-style customer ordering surface — JIB brand retained */
+.glovo-store-hero{display:flex;align-items:center;gap:15px;padding:18px;background:#fff;border:1px solid var(--line);border-radius:18px;margin-bottom:14px}
+.glovo-store-logo{width:66px;height:66px;flex:0 0 66px;border-radius:16px;background:#f8f8f8;color:#d51f32;display:grid;place-items:center;font-size:43px;font-weight:950;font-family:Arial,sans-serif}
+.glovo-store-title{min-width:0}.glovo-store-title h2{margin:0 0 5px;font-size:21px}.glovo-store-title p{margin:0 0 8px;color:var(--muted);font-size:12px}
+.store-purchase-tools{display:flex;align-items:center;gap:12px;margin:15px 0 8px}.store-purchase-tools .searchbar{flex:1}.store-product-count{font-size:11px;color:var(--muted);white-space:nowrap}
+.glovo-category-nav{display:flex;gap:8px;overflow-x:auto;padding:10px 0 14px;scrollbar-width:thin;position:sticky;top:0;background:#f6f8f6;z-index:4}
+.glovo-category{border:1px solid #e1e9e3;background:#fff;border-radius:999px;padding:9px 14px;white-space:nowrap;color:#42534a;font-size:11px;font-weight:750}
+.glovo-category.active{background:#155d3b;border-color:#155d3b;color:#fff}
+.glovo-product-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:10px 0 20px}
+.glovo-product-card{background:#fff;border:1px solid #e8eee9;border-radius:15px;overflow:hidden;min-width:0;box-shadow:0 3px 12px #12291a08}
+.glovo-product-photo{height:145px;background:#f5f7f5;display:grid;place-items:center;overflow:hidden}
+.glovo-product-photo img{width:100%;height:100%;object-fit:cover}
+.glovo-product-photo span{font-size:35px;font-weight:900;color:#a5b3a9}
+.glovo-product-copy{padding:11px;display:flex;flex-direction:column;gap:7px;min-height:104px}
+.glovo-product-copy>b{font-size:12px;line-height:1.5;min-height:35px}
+.glovo-product-copy>small{font-size:10px;color:#718077;line-height:1.45}
+.glovo-product-buy{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:auto}
+.glovo-product-buy>strong{font-size:13px;color:#173c2b}
+.glovo-add{width:34px;height:34px;border-radius:50%;border:0;background:#155d3b;color:#fff;font-size:24px;line-height:1}
+.glovo-quantity{display:flex;align-items:center;gap:10px;background:#eef5ef;padding:4px 7px;border-radius:999px}
+.glovo-quantity button{width:25px;height:25px;border:0;border-radius:50%;background:#fff;color:#155d3b;font-size:18px;font-weight:800}
+.glovo-quantity b{font-size:12px;min-width:10px;text-align:center}
+.glovo-cart-panel{background:#fff;border:1px solid #e2ebe4;border-radius:18px;padding:16px;margin:18px 0 6px;box-shadow:0 8px 25px #142c1b0a}
+.glovo-cart-heading{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #edf1ed;padding-bottom:12px;margin-bottom:8px}
+.glovo-cart-heading h3{margin:0;font-size:17px}.glovo-cart-heading p{margin:4px 0 0;color:var(--muted);font-size:10px}
+.cart-bag-icon{width:40px;height:40px;border-radius:13px;background:#edf5ef;color:#155d3b;display:grid;place-items:center;font-size:21px}
+.glovo-cart-line{display:flex;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid #f0f3f0}
+.glovo-cart-item{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}.glovo-cart-item b{font-size:11px}.glovo-cart-item small{font-size:9px;color:var(--muted)}
+.glovo-cart-line>strong{font-size:11px;white-space:nowrap}
+.checkout-branch{padding:12px;background:#f7faf7;border:1px solid #e7eee8;border-radius:12px;margin:12px 0}
+.checkout-branch>b{font-size:11px}.checkout-branch p{font-size:10px;color:#64736a;margin:7px 0 0;line-height:1.6}
+@media(max-width:560px){.glovo-store-hero{padding:12px;gap:10px}.glovo-store-logo{width:54px;height:54px;flex-basis:54px;font-size:36px}.glovo-store-title h2{font-size:16px}.glovo-store-title p{font-size:9px}.glovo-product-grid{gap:8px}.glovo-product-photo{height:112px}.glovo-product-copy{padding:8px;min-height:104px}.glovo-product-copy>b{font-size:10px}.glovo-product-buy>strong{font-size:11px}.glovo-cart-panel{padding:12px}.glovo-cart-line{gap:6px}.glovo-quantity{gap:6px}.store-purchase-tools{gap:7px}}
