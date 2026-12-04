@@ -84,3 +84,16 @@ footer{border-top:1px solid var(--line);background:#fff;padding:15px max(18px,ca
 .order-progress-message{font-size:10px;line-height:1.7;color:#4f6658;margin:11px 0 0;padding-top:9px;border-top:1px solid #e6eee8}
 .order-cancelled-banner{margin:12px 0;padding:10px 12px;background:#fff0f1;border:1px solid #f2d6d9;border-radius:10px;color:#a82734;font-size:10px;line-height:1.7}
 @media(max-width:560px){.order-progress-wrap{padding:10px 6px}.order-progress{gap:1px}.order-progress-dot{width:25px;height:25px;font-size:9px}.order-progress-step:before{top:12px;right:calc(50% + 14px);width:calc(100% - 19px)}.order-progress-label{font-size:8px}.order-progress-message{font-size:9px}}
+
+
+/* Clear purchase actions and always-visible basket shortcut */
+.glovo-add-label{width:auto;min-width:112px;height:38px;border-radius:999px;border:0;background:#155d3b;color:#fff;padding:0 12px;display:inline-flex;align-items:center;justify-content:space-between;gap:10px;font-size:11px;font-weight:900;line-height:1;box-shadow:0 3px 8px #155d3b22}
+.glovo-add-label b{font-size:19px;line-height:1;font-weight:500}
+.glovo-add-label:hover{filter:brightness(1.08);transform:translateY(-1px)}
+.glovo-sticky-basket{position:sticky;bottom:10px;z-index:8;width:min(100%,520px);margin:8px auto 18px;padding:12px 15px;display:flex;align-items:center;gap:11px;border:0;border-radius:15px;background:#155d3b;color:#fff;box-shadow:0 9px 28px #102b1d38;text-align:right}
+.glovo-sticky-count{width:27px;height:27px;flex:0 0 27px;border-radius:50%;display:grid;place-items:center;background:#fff;color:#155d3b;font-size:12px;font-weight:900}
+.glovo-sticky-label{flex:1;font-size:12px;font-weight:850}
+.glovo-sticky-basket>strong{font-size:13px;white-space:nowrap}
+.glovo-sticky-basket>span:last-child{font-size:18px}
+#jib-cart-panel{scroll-margin-top:18px}
+@media(max-width:560px){.glovo-add-label{min-width:101px;height:34px;padding:0 9px;font-size:10px;gap:6px}.glovo-sticky-basket{bottom:8px;width:calc(100% - 8px);padding:11px 12px;margin:5px auto 14px;border-radius:13px}.glovo-sticky-label{font-size:11px}.glovo-sticky-basket>strong{font-size:12px}}

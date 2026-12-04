@@ -759,13 +759,19 @@ function StoreScreen({store,branches,products,cart,add,remove,clearCart,address,
           <div className="glovo-product-photo">{product.image_url?<img src={product.image_url} alt={product.name} loading="lazy" onError={event=>{event.currentTarget.style.display="none";}}/>:<span>{product.name.slice(0,1)}</span>}</div>
           <div className="glovo-product-copy"><b>{product.name}</b>{product.description&&<small>{product.description}</small>}
             <div className="glovo-product-buy"><strong>{money(product.price_mad)}</strong>
-              {quantity===0?<button className="glovo-add" onClick={()=>add(product)} aria-label={"إضافة "+product.name+" إلى السلة"}>+</button>:
+              {quantity===0?<button className="glovo-add glovo-add-label" onClick={()=>add(product)} aria-label={"أضف "+product.name+" إلى السلة"}><span>أضف للسلة</span><b>+</b></button>:
                 <div className="glovo-quantity"><button onClick={()=>remove(product.id,-1)} aria-label="نقص الكمية">−</button><b>{quantity}</b><button onClick={()=>remove(product.id,1)} aria-label="زيادة الكمية">+</button></div>}
             </div>
           </div>
         </article>;
       })}</div>}
-    <section className="glovo-cart-panel">
+    {cart.length>0&&<button type="button" className="glovo-sticky-basket" onClick={()=>document.getElementById("jib-cart-panel")?.scrollIntoView({behavior:"smooth",block:"start"})}>
+      <span className="glovo-sticky-count">{cart.reduce((sum,item)=>sum+item.quantity,0)}</span>
+      <span className="glovo-sticky-label">عرض السلة وإتمام الطلب</span>
+      <strong>{money(total)}</strong>
+      <span aria-hidden="true">←</span>
+    </button>}
+    <section className="glovo-cart-panel" id="jib-cart-panel">
       <div className="glovo-cart-heading"><div><h3>سلة الطلب</h3><p>{cart.reduce((sum,item)=>sum+item.quantity,0)} عنصر · {store.name}</p></div><span className="cart-bag-icon">▣</span></div>
       {cart.length===0?<p className="muted-note">أضف المنتجات التي تريدها، وستظهر هنا مع إمكانية تعديل الكمية.</p>:<>
         <div className="cart-actions"><button className="danger" onClick={clearCart}>إفراغ السلة</button></div>
