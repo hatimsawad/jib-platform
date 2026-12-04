@@ -10,6 +10,29 @@ const CATEGORIES = [
   ["pharmacy","صيدلية"],["retail","متاجر"],["other","أخرى"]
 ];
 const CATEGORY_LABEL = Object.fromEntries(CATEGORIES);
+
+const WEEK_DAYS = [["mon","الإثنين"],["tue","الثلاثاء"],["wed","الأربعاء"],["thu","الخميس"],["fri","الجمعة"],["sat","السبت"],["sun","الأحد"]];
+const DEFAULT_OPENING_HOURS = Object.fromEntries(WEEK_DAYS.map(([day])=>[day,{open:"08:00",close:"01:00",closed:false}]));
+function branchIsOpenNow(branch, now=new Date()){
+  if(!branch?.is_open || branch.status!=="approved") return false;
+  if(branch.availability_override==="open") return true;
+  if(branch.availability_override==="closed") return false;
+  if(branch.hours_mode==="always_open") return true;
+  const parts=new Intl.DateTimeFormat("en-GB",{timeZone:branch.timezone||"Africa/Casablanca",weekday:"short",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(now);
+  const values=Object.fromEntries(parts.map(part=>[part.type,part.value]));
+  const names={Mon:"mon",Tue:"tue",Wed:"wed",Thu:"thu",Fri:"fri",Sat:"sat",Sun:"sun"};
+  const day=names[values.weekday], index=WEEK_DAYS.findIndex(([key])=>key===day), previous=WEEK_DAYS[(index+6)%7][0];
+  const current=branch.opening_hours?.[day], prior=branch.opening_hours?.[previous], minutes=Number(values.hour)*60+Number(values.minute);
+  const inWindow=(slot,at,overnightOnly=false)=>{
+    if(!slot||slot.closed||!slot.open||!slot.close)return false;
+    const [oh,om]=slot.open.split(":").map(Number),[ch,cm]=slot.close.split(":").map(Number);
+    const start=oh*60+om,end=ch*60+cm;
+    if(start===end)return false;
+    return overnightOnly ? start>end&&at<end : start<end ? at>=start&&at<end : at>=start;
+  };
+  return inWindow(current,minutes)||inWindow(prior,minutes,true);
+}
+
 const STATUS_LABEL = {
   pending:"قيد المراجعة",approved:"معتمد",rejected:"مرفوض",suspended:"موقوف",
   placed:"طلب جديد",accepted:"قبله المتجر",assigned:"أُسند للمندوب",picked_up:"في الطريق",delivered:"تم التسليم",cancelled:"ملغى"
@@ -205,15 +228,19 @@ function App() {
     if (!selectedStore || !supabaseConfigured) { setBranches([]); setProducts([]); return; }
     let active = true;
     Promise.all([
-      supabase.from("store_branches").select("id,name,address,city,is_open,status").eq("store_id",selectedStore.id).eq("status","approved").order("name"),
+      supabase.from("store_branches").select("id,name,address,city,is_open,status,hours_mode,timezone,opening_hours,availability_override").eq("store_id",selectedStore.id).eq("status","approved").order("name"),
       supabase.from("products").select("id,name,description,category,price_mad,image_url,is_available").eq("store_id",selectedStore.id).eq("status","approved").eq("is_available",true).order("name")
     ]).then(([b,p])=>{
       if (!active) return;
-      if (b.error) toast(errorText(b.error)); else setBranches(b.data || []);
+      if (b.error) toast(errorText(b.error)); else setBranches((b.data || []).map(branch=>({...branch,is_open:branchIsOpenNow(branch)})));
       if (p.error) toast(errorText(p.error)); else setProducts(p.data || []);
       setCart((current)=>current.filter((item)=>item.store_id===selectedStore.id));
     });
-    return ()=>{active=false;};
+    const availabilityTimer=setInterval(async()=>{
+      const {data,error}=await supabase.from("store_branches").select("id,name,address,city,is_open,status,hours_mode,timezone,opening_hours,availability_override").eq("store_id",selectedStore.id).eq("status","approved").order("name");
+      if(active&&!error)setBranches((data||[]).map(branch=>({...branch,is_open:branchIsOpenNow(branch)})));
+    },60000);
+    return ()=>{active=false;clearInterval(availabilityTimer);};
   },[selectedStore,toast]);
 
   useEffect(() => {
@@ -480,7 +507,7 @@ function App() {
     const [s,p,b,c,settings,settlements,allOrders]=await Promise.all([
       supabase.from("stores").select("id,name,category,city,phone,description,status,created_at").order("created_at",{ascending:false}).limit(200),
       supabase.from("products").select("id,name,store_id,status,price_mad,description,store:stores(name)").order("created_at",{ascending:false}).limit(200),
-      supabase.from("store_branches").select("id,name,store_id,status,is_open,address,city,store:stores(name)").order("created_at",{ascending:false}).limit(200),
+      supabase.from("store_branches").select("id,name,store_id,status,is_open,address,city,hours_mode,timezone,opening_hours,availability_override,store:stores(name)").order("created_at",{ascending:false}).limit(200),
       supabase.from("courier_profiles").select("user_id,legal_name,identity_document_path,kyc_status,kyc_review_note,city,vehicle_type,is_approved,is_online,last_seen_at").order("created_at",{ascending:false}).limit(200),
       supabase.from("delivery_settings").select("customer_delivery_fee_mad,delivery_fee_enabled").eq("singleton",true).maybeSingle(),
       supabase.from("courier_settlements").select("id,courier_id,period_start,period_end,delivery_earnings_mad,status,created_at,paid_at").order("created_at",{ascending:false}).limit(100),
@@ -504,6 +531,24 @@ function App() {
     const timer=setInterval(loadManager,15000);
     return ()=>clearInterval(timer);
   },[role,isAdmin]);
+
+  async function saveBranchHours(branchId,settings){
+    setBusy(true);
+    try{
+      const {error}=await supabase.from("store_branches").update({
+        is_open:settings.is_open,
+        hours_mode:settings.hours_mode,
+        timezone:"Africa/Casablanca",
+        opening_hours:settings.opening_hours,
+        availability_override:settings.availability_override
+      }).eq("id",branchId);
+      if(error)throw error;
+      await loadManager();
+      await loadStores();
+      toast("تم حفظ ساعات عمل الفرع وإعدادات إتاحته.");
+    }catch(error){toast(errorText(error));}
+    finally{setBusy(false);}
+  }
 
   async function reviewEntity(rpc,id,status){
     setBusy(true);
@@ -658,7 +703,7 @@ function App() {
       <section className="content">
         {!supabaseConfigured?<SetupState/>:loading?<EmptyState title="جارٍ الاتصال" body="نجهز حسابك ونحمّل المتاجر الحقيقية المعتمدة."/>:
           role==="manager"&&!isAdmin?<EmptyState title="مساحة JIB Manager خاصة" body={session?"هذا الحساب لا يملك صلاحية إدارة JIB.":"سجّل الدخول بحساب المدير المعتمد للوصول إلى لوحة الإدارة."} action={!session?<button className="primary" onClick={()=>setAuthOpen(true)}>تسجيل الدخول</button>:null}/>:
-          role==="manager"&&isAdmin?<ManagerScreen stores={managerStores} products={managerProducts} branches={pendingBranches} couriers={managerCouriers} settlements={managerSettlements} orders={managerOrders} createSettlement={createCourierSettlement} markSettlementPaid={markCourierSettlementPaid} reconcileCOD={reconcileCOD} review={reviewEntity} busy={busy} deliveryFee={deliveryFee} setDeliveryFee={setDeliveryFee} saveDeliverySettings={saveDeliverySettings} deliveryFeeEnabled={deliveryFeeEnabled}/>:
+          role==="manager"&&isAdmin?<ManagerScreen stores={managerStores} products={managerProducts} branches={pendingBranches} couriers={managerCouriers} settlements={managerSettlements} orders={managerOrders} createSettlement={createCourierSettlement} markSettlementPaid={markCourierSettlementPaid} reconcileCOD={reconcileCOD} review={reviewEntity} busy={busy} deliveryFee={deliveryFee} setDeliveryFee={setDeliveryFee} saveDeliverySettings={saveDeliverySettings} deliveryFeeEnabled={deliveryFeeEnabled} saveBranchHours={saveBranchHours}/>:
           role==="merchant"&&!merchantStores.length?<MerchantEntry session={session} auth={()=>setAuthOpen(true)} storeForm={newStore} setStoreForm={setNewStore} submitStore={requestStore} busy={busy}/>:
           role==="merchant"&&merchantStores.length?<MerchantScreen stores={merchantStores} selectedStoreId={merchantStoreId} setSelectedStoreId={setMerchantStoreId} orders={merchantOrders} products={pendingProducts} branches={pendingBranches.filter((b)=>b.store_id===merchantStoreId)} setBranchOpen={setMerchantBranchOpen} setProductAvailable={setMerchantProductAvailable} addProduct={addProduct} addBranch={addBranch} product={newProduct} setProduct={setNewProduct} branch={newBranch} setBranch={setNewBranch} accept={acceptMerchantOrder} busy={busy}/>:
           role==="courier"&&courier&&!courier.is_approved&&courier.kyc_status==="rejected"?<CourierApply courier={courier} form={courierForm} setForm={setCourierForm} kycFile={kycFile} setKycFile={setKycFile} submit={applyCourier} busy={busy}/>:
@@ -893,7 +938,37 @@ function CourierScreen({courier,online,setOnline,warning,jobs,ledger,walletSumma
     <div className="simple-list">{ledger.map(row=><div className="list-row" key={row.id}><span>{row.entry_type==="delivery_fee_earned"?"أجرة توصيل مستحقة":row.entry_type==="cod_collected"?"COD محصل من الزبون":row.entry_type==="cod_remitted"?"COD مسلّم إلى JIB":row.entry_type==="settlement"?"تسوية مدفوعة":row.entry_type}</span><b>{money(row.amount_mad)}</b><small>{new Date(row.created_at).toLocaleDateString("ar-MA")}</small></div>)}</div>
   </>;
 }
-function ManagerScreen({stores,products,branches,couriers,settlements,orders,createSettlement,markSettlementPaid,reconcileCOD,review,busy,deliveryFee,setDeliveryFee,saveDeliverySettings,deliveryFeeEnabled}){
+function BranchHoursPanel({branches,save,busy}){
+  const [drafts,setDrafts]=useState({});
+  const getDraft=(branch)=>drafts[branch.id]||{
+    is_open:branch.is_open,
+    hours_mode:branch.hours_mode||"automatic",
+    availability_override:branch.availability_override||"schedule",
+    opening_hours:branch.opening_hours||DEFAULT_OPENING_HOURS
+  };
+  const patch=(branch,changes)=>setDrafts(current=>({...current,[branch.id]:{...getDraft(branch),...changes}}));
+  return <section className="branch-hours-panel">
+    <div className="section-title"><div><h3>ساعات عمل الفروع</h3><p>كل فرع مستقل. الإغلاق التلقائي يطبق الجدول بتوقيت المغرب، ويمكن اختيار 24/24 أو فرض الفتح/الإغلاق يدوياً.</p></div></div>
+    {!branches.length?<p className="muted-note">لا توجد فروع معتمدة لإعداد ساعات عملها.</p>:branches.map(branch=>{
+      const draft=getDraft(branch),hours=draft.opening_hours||DEFAULT_OPENING_HOURS;
+      return <form className="branch-hours-card" key={branch.id} onSubmit={event=>{event.preventDefault();save(branch.id,draft);}}>
+        <div className="row-between"><b>{branch.store?.name||"متجر"} — {branch.name}</b><span className={"status "+(branch.is_open?"status-approved":"status-rejected")}>{branch.is_open?"مفعّل إدارياً":"معطّل إدارياً"}</span></div>
+        <label className="branch-enable"><input type="checkbox" checked={draft.is_open} onChange={event=>patch(branch,{is_open:event.target.checked})}/> السماح لهذا الفرع باستقبال الطلبات</label>
+        <div className="branch-hours-controls">
+          <label>نظام العمل<select value={draft.hours_mode} onChange={event=>patch(branch,{hours_mode:event.target.value})}><option value="automatic">إغلاق تلقائي حسب الجدول</option><option value="always_open">مفتوح 24 ساعة / 7 أيام</option></select></label>
+          <label>استثناء يدوي<select value={draft.availability_override} onChange={event=>patch(branch,{availability_override:event.target.value})}><option value="schedule">اتباع الجدول</option><option value="open">فتح استثنائي الآن</option><option value="closed">إغلاق استثنائي الآن</option></select></label>
+        </div>
+        {draft.hours_mode==="automatic"&&<div className="branch-week-grid">{WEEK_DAYS.map(([day,label])=>{
+          const slot=hours[day]||{open:"08:00",close:"01:00",closed:false};
+          return <div className="branch-day-row" key={day}><b>{label}</b><label><input type="checkbox" checked={!slot.closed} onChange={event=>patch(branch,{opening_hours:{...hours,[day]:{...slot,closed:!event.target.checked}}})}/> مفتوح</label><label>من <input type="time" value={slot.open||"08:00"} disabled={slot.closed} onChange={event=>patch(branch,{opening_hours:{...hours,[day]:{...slot,open:event.target.value}}})}/></label><label>إلى <input type="time" value={slot.close||"01:00"} disabled={slot.closed} onChange={event=>patch(branch,{opening_hours:{...hours,[day]:{...slot,close:event.target.value}}})}/></label></div>;
+        })}</div>}
+        <div className="row-between"><small>المنطقة الزمنية: Africa/Casablanca</small><button className="primary" disabled={busy}>حفظ إعدادات هذا الفرع</button></div>
+      </form>;
+    })}
+  </section>;
+}
+
+function ManagerScreen({stores,products,branches,couriers,settlements,orders,createSettlement,markSettlementPaid,reconcileCOD,review,busy,deliveryFee,setDeliveryFee,saveDeliverySettings,deliveryFeeEnabled,saveBranchHours}){
   return <>
     <div className="section-title"><div><h2>JIB Manager</h2><p>لوحة المدير المعتمد — موافقة المتاجر والفروع والمنتجات والمندوبين.</p></div></div>
     <div className="stats-grid"><div className="stat-card"><span>المتاجر</span><strong>{stores.length}</strong></div><div className="stat-card"><span>المنتجات</span><strong>{products.length}</strong></div><div className="stat-card"><span>المندوبون</span><strong>{couriers.length}</strong></div></div>
@@ -910,6 +985,7 @@ function ManagerScreen({stores,products,branches,couriers,settlements,orders,cre
         </div>
       </article>)}</div>}
     <ReviewList title="متاجر تنتظر المراجعة" rows={stores} getName={x=>x.name} getExtra={x=>(CATEGORY_LABEL[x.category]||x.category)+" · "+x.city+" · "+(x.phone||"بدون هاتف")+(x.description?" · "+x.description:"")} review={(id,status)=>review("admin_review_store",id,status)} busy={busy}/>
+    <BranchHoursPanel branches={branches.filter(branch=>branch.status==="approved")} save={saveBranchHours} busy={busy}/>
     <ReviewList title="فروع تنتظر المراجعة" rows={branches} getName={x=>x.name} getExtra={x=>(x.store?.name||"متجر")+" · "+x.city+" · "+x.address+" · "+STATUS_LABEL[x.status]} review={(id,status)=>review("admin_review_branch",id,status)} busy={busy}/>
     <ReviewList title="منتجات تنتظر المراجعة" rows={products} getName={x=>x.name} getExtra={x=>(x.store?.name||"متجر")+" · "+money(x.price_mad)+(x.description?" · "+x.description:"")} review={(id,status)=>review("admin_review_product",id,status)} busy={busy}/>
     <div className="section-title"><div><h3>طلبات اعتماد المندوبين</h3><p>تتبع الموقع لا يبدأ إلا بعد الموافقة وبدء العمل.</p></div></div>

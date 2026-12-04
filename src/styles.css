@@ -97,3 +97,22 @@ footer{border-top:1px solid var(--line);background:#fff;padding:15px max(18px,ca
 .glovo-sticky-basket>span:last-child{font-size:18px}
 #jib-cart-panel{scroll-margin-top:18px}
 @media(max-width:560px){.glovo-add-label{min-width:101px;height:34px;padding:0 9px;font-size:10px;gap:6px}.glovo-sticky-basket{bottom:8px;width:calc(100% - 8px);padding:11px 12px;margin:5px auto 14px;border-radius:13px}.glovo-sticky-label{font-size:11px}.glovo-sticky-basket>strong{font-size:12px}}
+
+
+/* Per-branch opening hours controls */
+.branch-hours-panel{margin:22px 0}
+.branch-hours-card{display:flex;flex-direction:column;gap:12px;padding:14px;margin:10px 0;background:#fff;border:1px solid var(--line);border-radius:14px}
+.branch-hours-card .row-between{gap:10px;flex-wrap:wrap}
+.branch-hours-card .row-between>b{font-size:12px}
+.branch-enable{display:flex;align-items:center;gap:8px;font-size:11px;font-weight:750}
+.branch-enable input,.branch-day-row input[type=checkbox]{width:auto;margin:0}
+.branch-hours-controls{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.branch-hours-controls label,.branch-day-row label{display:flex;flex-direction:column;gap:5px;font-size:10px;color:var(--muted)}
+.branch-hours-controls select,.branch-day-row input[type=time]{width:100%;min-width:0;border:1px solid var(--line);border-radius:9px;padding:9px;background:#fff;color:var(--ink);font:inherit}
+.branch-week-grid{display:flex;flex-direction:column;gap:7px}
+.branch-day-row{display:grid;grid-template-columns:65px 68px minmax(75px,1fr) minmax(75px,1fr);align-items:center;gap:8px;padding:8px;background:#f8faf8;border:1px solid #edf1ed;border-radius:9px}
+.branch-day-row>b{font-size:10px}
+.branch-day-row label{font-size:9px}
+.branch-day-row label:has(input[type=checkbox]){flex-direction:row;align-items:center;gap:5px}
+.branch-hours-card .row-between small{font-size:9px;color:var(--muted)}
+@media(max-width:560px){.branch-hours-controls{grid-template-columns:1fr}.branch-day-row{grid-template-columns:52px 56px minmax(68px,1fr) minmax(68px,1fr);gap:5px;padding:6px}.branch-day-row input[type=time]{padding:7px 4px;font-size:10px}.branch-day-row>b{font-size:9px}}
