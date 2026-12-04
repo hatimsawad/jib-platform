@@ -67,3 +67,20 @@ footer{border-top:1px solid var(--line);background:#fff;padding:15px max(18px,ca
 .checkout-branch{padding:12px;background:#f7faf7;border:1px solid #e7eee8;border-radius:12px;margin:12px 0}
 .checkout-branch>b{font-size:11px}.checkout-branch p{font-size:10px;color:#64736a;margin:7px 0 0;line-height:1.6}
 @media(max-width:560px){.glovo-store-hero{padding:12px;gap:10px}.glovo-store-logo{width:54px;height:54px;flex-basis:54px;font-size:36px}.glovo-store-title h2{font-size:16px}.glovo-store-title p{font-size:9px}.glovo-product-grid{gap:8px}.glovo-product-photo{height:112px}.glovo-product-copy{padding:8px;min-height:104px}.glovo-product-copy>b{font-size:10px}.glovo-product-buy>strong{font-size:11px}.glovo-cart-panel{padding:12px}.glovo-cart-line{gap:6px}.glovo-quantity{gap:6px}.store-purchase-tools{gap:7px}}
+
+
+/* Customer order tracking timeline */
+.order-progress-wrap{margin:14px 0 12px;padding:13px 12px;background:#f8faf8;border:1px solid #e5ece7;border-radius:13px}
+.order-progress{list-style:none;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;margin:0;padding:0;position:relative}
+.order-progress-step{display:flex;flex-direction:column;align-items:center;gap:7px;position:relative;z-index:1;text-align:center;min-width:0}
+.order-progress-step:before{content:"";position:absolute;top:14px;right:calc(50% + 17px);width:calc(100% - 25px);height:2px;background:#dfe7e1;z-index:-1}
+.order-progress-step:first-child:before{display:none}
+.order-progress-dot{width:29px;height:29px;border-radius:50%;display:grid;place-items:center;background:#edf1ee;border:2px solid #dfe7e1;color:#718077;font-size:10px;font-weight:900}
+.order-progress-step.is-complete .order-progress-dot{background:#e4f4e9;border-color:#9ed1ae;color:#146d3d}
+.order-progress-step.is-current .order-progress-dot{background:var(--green);border-color:var(--green);color:#fff;box-shadow:0 0 0 4px #13834d18}
+.order-progress-label{font-size:9px;line-height:1.4;color:#87938b;font-weight:800}
+.order-progress-step.is-complete .order-progress-label{color:#315d43}
+.order-progress-step.is-current .order-progress-label{color:var(--green-dark)}
+.order-progress-message{font-size:10px;line-height:1.7;color:#4f6658;margin:11px 0 0;padding-top:9px;border-top:1px solid #e6eee8}
+.order-cancelled-banner{margin:12px 0;padding:10px 12px;background:#fff0f1;border:1px solid #f2d6d9;border-radius:10px;color:#a82734;font-size:10px;line-height:1.7}
+@media(max-width:560px){.order-progress-wrap{padding:10px 6px}.order-progress{gap:1px}.order-progress-dot{width:25px;height:25px;font-size:9px}.order-progress-step:before{top:12px;right:calc(50% + 14px);width:calc(100% - 19px)}.order-progress-label{font-size:8px}.order-progress-message{font-size:9px}}

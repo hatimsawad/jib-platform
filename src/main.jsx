@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { supabase, supabaseConfigured } from "./lib/supabase.js";
 import { canManageStoreCatalog, getWorkspaceRecoveryPath, isValidContactPhone, resolveWorkspace } from "./lib/workspaces.js";
+import { getOrderProgress, ORDER_PROGRESS_STEPS } from "./lib/order-tracking.js";
 import "./styles.css";
 
 const CATEGORIES = [
@@ -729,12 +730,9 @@ function StoreScreen({store,branches,products,cart,add,remove,clearCart,address,
   const [productSearch,setProductSearch]=useState("");
   const openBranches=branches.filter(b=>b.is_open);
   const activeBranch=openBranches.find(b=>b.id===branchId)||openBranches[0];
-  const categoryOrder=["الأكثر طلباً","Offres exclusives","Nouveautés","Menus","Burgers & Wraps","Happy Meal","P'tites Faims","À Partager","Glaces & Desserts","Frites","Boissons","Salades"];
-  const availableCategories=categoryOrder.filter(name=>name==="الأكثر طلباً" ? products.length>0 : products.some(p=>p.category===name));
+  const availableCategories=[...new Set(products.map(product=>String(product.category||"").trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"ar"));
   const visibleProducts=products.filter(product=>{
-    const matchesCategory=activeCategory==="الكل" || (activeCategory==="الأكثر طلباً"
-      ? /big mac|big tasty|mccrispy|mcnuggets|menu duo/i.test(product.name)
-      : product.category===activeCategory);
+    const matchesCategory=activeCategory==="الكل" || product.category===activeCategory;
     const term=productSearch.trim().toLocaleLowerCase();
     const matchesSearch=!term || product.name.toLocaleLowerCase().includes(term) || String(product.description||"").toLocaleLowerCase().includes(term);
     return matchesCategory&&matchesSearch;
@@ -743,17 +741,17 @@ function StoreScreen({store,branches,products,cart,add,remove,clearCart,address,
   return <>
     <button className="back-button" onClick={back}>→ العودة للمتاجر</button>
     <div className="glovo-store-hero">
-      <div className="glovo-store-logo" aria-hidden="true">M</div>
-      <div className="glovo-store-title"><h2>{store.name}</h2><p>ماكدونالدز · {store.city} · الطلب من كتالوغ موحّد</p><span className="approved-tag">متجر معتمد</span></div>
+      <div className="glovo-store-logo" aria-hidden="true">{String(store.name||"J").trim().slice(0,1)}</div>
+      <div className="glovo-store-title"><h2>{store.name}</h2><p>{store.city} · المنتجات المعتمدة والمتاحة من المتجر</p><span className="approved-tag">متجر معتمد</span></div>
     </div>
     <div className="store-purchase-tools">
-      <label className="searchbar"><span>⌕</span><input value={productSearch} onChange={e=>setProductSearch(e.target.value)} placeholder="ابحث عن منتج داخل ماكدونالدز…" aria-label="البحث عن منتج"/></label>
+      <label className="searchbar"><span>⌕</span><input value={productSearch} onChange={e=>setProductSearch(e.target.value)} placeholder={"ابحث عن منتج داخل "+store.name+"…"} aria-label="البحث عن منتج"/></label>
       <span className="store-product-count">{products.length} منتج</span>
     </div>
     <nav className="glovo-category-nav" aria-label="تصنيفات المنتجات">
       {["الكل",...availableCategories].map(name=><button key={name} className={activeCategory===name?"glovo-category active":"glovo-category"} onClick={()=>setActiveCategory(name)}>{name}</button>)}
     </nav>
-    {activeCategory==="الكل"&&products.length>0&&<div className="section-title"><div><h3>الأكثر طلباً</h3><p>اختيارات من قائمة ماكدونالدز المتاحة</p></div></div>}
+    {activeCategory==="الكل"&&products.length>0&&<div className="section-title"><div><h3>قائمة المنتجات</h3><p>اختر ما تريد من {store.name}</p></div></div>}
     {visibleProducts.length===0?<EmptyState title="لا توجد منتجات في هذا القسم" body="جرّب تصنيفاً آخر أو غيّر كلمات البحث."/>:
       <div className="glovo-product-grid">{visibleProducts.map(product=>{
         const quantity=quantityFor(product.id);
@@ -768,7 +766,7 @@ function StoreScreen({store,branches,products,cart,add,remove,clearCart,address,
         </article>;
       })}</div>}
     <section className="glovo-cart-panel">
-      <div className="glovo-cart-heading"><div><h3>سلة الطلب</h3><p>{cart.reduce((sum,item)=>sum+item.quantity,0)} عنصر · ماكدونالدز</p></div><span className="cart-bag-icon">▣</span></div>
+      <div className="glovo-cart-heading"><div><h3>سلة الطلب</h3><p>{cart.reduce((sum,item)=>sum+item.quantity,0)} عنصر · {store.name}</p></div><span className="cart-bag-icon">▣</span></div>
       {cart.length===0?<p className="muted-note">أضف المنتجات التي تريدها، وستظهر هنا مع إمكانية تعديل الكمية.</p>:<>
         <div className="cart-actions"><button className="danger" onClick={clearCart}>إفراغ السلة</button></div>
         {cart.map(item=><div className="glovo-cart-line" key={item.id}>
@@ -782,19 +780,33 @@ function StoreScreen({store,branches,products,cart,add,remove,clearCart,address,
       <div className="cart-total total-due"><span>الإجمالي عند الاستلام</span><b>{deliverySettings?.delivery_fee_enabled?money(total+Number(deliverySettings.customer_delivery_fee_mad)):"غير متاح قبل تحديد الرسوم"}</b></div>
       <label className="address-label">عنوان التوصيل<textarea value={address} onChange={e=>setAddress(e.target.value)} placeholder="الحي، الشارع، رقم المنزل، أقرب معلم…" rows="2"/></label>
       <div className="checkout-branch">
-        <b>التوصيل داخل الرباط</b>
+        <b>التوصيل داخل {activeBranch?.city||store.city}</b>
         {openBranches.length===0?<p className="muted-note">الطلب غير متاح حالياً لعدم وجود فرع مفتوح ومعتمد. سيظهر خيار التأكيد بعد ربط فرع تشغيلي حقيقي.</p>:
-          <p>سيعالج JIB الطلب داخلياً عبر الفرع التشغيلي المتاح، دون عرض قائمة الفروع للزبون.</p>}
+          <p>سيعالج JIB الطلب عبر نقطة التشغيل المتاحة، دون إرباكك باختيار فرع داخلي.</p>}
       </div>
       <p className="muted-note">الدفع نقداً عند الاستلام. سيُطلب إذن الموقع عند التأكيد لتحديد عنوان التوصيل.</p>
       <button className="primary full" disabled={busy||!cart.length||!activeBranch||!deliverySettings?.delivery_fee_enabled||address.trim().length<8} onClick={()=>submit(activeBranch?.id)}>{busy?"جارٍ إرسال الطلب…":"تأكيد الطلب — الدفع نقداً عند الاستلام"}</button>
     </section>
   </>;
 }
+function OrderProgress({status}){
+  const progress=getOrderProgress(status);
+  if(progress.cancelled)return <div className="order-cancelled-banner" role="status">أُلغي هذا الطلب. إذا تم تحصيل أي مبلغ، تواصل مع دعم JIB.</div>;
+  if(progress.currentIndex<0)return <p className="muted-note">حالة الطلب الحالية: {STATUS_LABEL[status]||status}</p>;
+  return <div className="order-progress-wrap">
+    <ol className="order-progress" aria-label="مراحل تجهيز وتوصيل الطلب">
+      {ORDER_PROGRESS_STEPS.map((step,index)=><li key={step.status} className={"order-progress-step"+(index<=progress.currentIndex?" is-complete":"")+(index===progress.currentIndex?" is-current":"")} aria-current={index===progress.currentIndex?"step":undefined}>
+        <span className="order-progress-dot">{index<progress.currentIndex?"✓":index+1}</span><span className="order-progress-label">{step.label}</span>
+      </li>)}
+    </ol>
+    <p className="order-progress-message">{progress.currentStep.message}</p>
+  </div>;
+}
 function OrdersScreen({orders,cancel}){
   if(!orders.length)return <EmptyState title="لا توجد طلبات بعد" body="ستظهر هنا الطلبات التي أرسلتها من حسابك."/>
-  return <><div className="section-title"><div><h2>طلباتي</h2><p>تُحدّث الحالة تلقائياً كل 15 ثانية</p></div></div><div className="order-list">{orders.map(order=><article className="order-card" key={order.id}>
+  return <><div className="section-title"><div><h2>طلباتي</h2><p>تُحدّث الحالة تلقائياً كل 15 ثانية · تابع كل مرحلة حتى الاستلام</p></div></div><div className="order-list">{orders.map(order=><article className="order-card" key={order.id}>
     <div className="row-between"><b>طلب #{order.id.slice(0,8).toUpperCase()}</b><span className={"status status-"+order.status}>{STATUS_LABEL[order.status]||order.status}</span></div>
+    <OrderProgress status={order.status}/>
     <div className="order-details"><span>{new Date(order.created_at).toLocaleString("ar-MA")} · المنتجات {money(order.subtotal_mad)} · التوصيل {money(order.delivery_fee_mad)}</span><strong>المجموع {money(order.total_mad)}</strong></div>
     <p>{order.delivery_address}</p><div className="item-snapshot">{(order.order_items||[]).map((item,i)=><span key={i}>{item.product_name_snapshot} × {item.quantity} — {money(item.line_total_mad)}</span>)}</div><small>الدفع نقداً عند الاستلام · {order.payment_status==="reconciled"?"تم تسليم COD إلى إدارة JIB":order.payment_status==="collected"?"تم التحصيل من الزبون":"لم يتم التحصيل بعد"}</small>
     {order.status==="placed"&&<button className="danger small-button" onClick={()=>cancel(order.id)}>إلغاء الطلب</button>}
