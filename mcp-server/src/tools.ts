@@ -1,13 +1,17 @@
-import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import type { McpServer } from "@modelcontextprotocol/server";
+import { z } from "zod";
 
 export function registerJibTools(
   server: McpServer,
   transport: "stdio" | "streamable-http",
 ): void {
-  server.tool(
+  server.registerTool(
     "jib_mcp_status",
-    "Read-only health check for the JIB MCP companion server. Does not modify JIB data.",
-    {},
+    {
+      title: "JIB MCP status",
+      description: "Read-only health check for the JIB MCP companion server. Does not modify JIB data.",
+      inputSchema: z.object({}),
+    },
     async () => ({
       content: [{
         type: "text",
@@ -26,10 +30,13 @@ export function registerJibTools(
     }),
   );
 
-  server.tool(
+  server.registerTool(
     "jib_public_store_count",
-    "Read-only count of approved JIB stores visible through Supabase public access. Returns no customer, merchant, or order data.",
-    {},
+    {
+      title: "JIB approved public store count",
+      description: "Read-only count of approved JIB stores visible through Supabase public access. Returns no customer, merchant, or order data.",
+      inputSchema: z.object({}),
+    },
     async () => {
       const supabaseUrl = process.env.JIB_SUPABASE_URL;
       const publishableKey = process.env.JIB_SUPABASE_PUBLISHABLE_KEY;
@@ -57,7 +64,6 @@ export function registerJibTools(
         };
       }
 
-      // Restrict outbound requests to this known JIB Supabase project.
       if (
         endpoint.protocol !== "https:" ||
         endpoint.hostname !== "eqktaqqkyubsiikelagl.supabase.co"
