@@ -1,5 +1,5 @@
-import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
+import { McpServer } from "@modelcontextprotocol/server";
+import { StdioServerTransport } from "@modelcontextprotocol/server/stdio";
 import { PostHog, instrument } from "@posthog/mcp";
 import { registerJibTools } from "./tools.js";
 
@@ -12,7 +12,10 @@ if (!token || host !== "https://eu.i.posthog.com") {
   process.exit(1);
 }
 
-const server = new McpServer({ name: "jib-mcp-server", version: "1.0.0" });
+const server = new McpServer(
+  { name: "jib-mcp-server", version: "1.0.0" },
+  { maxToolInputElements: 64 },
+);
 const posthog = new PostHog(token, { host });
 instrument(server, posthog, {
   serverBuild: process.env.JIB_MCP_BUILD ?? "local",
