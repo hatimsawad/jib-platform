@@ -353,19 +353,25 @@ function App() {
     setSelectedStore(store);setScreen("store");
   }
 
-  function addToCart(product){
+  function addToCart(product,selectedOptions=[]){
     setCart((current)=>{
       const sameStore=current.length===0 || current[0].store_id===selectedStore?.id;
       if(!sameStore){toast("السلة مخصصة لمتجر واحد. أفرغ السلة قبل اختيار متجر آخر.");return current;}
-      const existing=current.find((item)=>item.id===product.id);
-      return existing?current.map((item)=>item.id===product.id?{...item,quantity:Math.min(50,item.quantity+1)}:item):[...current,{...product,store_id:selectedStore.id,quantity:1}];
+      const optionIds=selectedOptions.map(option=>option.id).sort();
+      const cartKey=product.id+":"+optionIds.join(",");
+      const extra=selectedOptions.reduce((sum,option)=>sum+Number(option.price_delta_mad||0),0);
+      const existing=current.find((item)=>item.cart_key===cartKey);
+      return existing?current.map((item)=>item.cart_key===cartKey?{...item,quantity:Math.min(50,item.quantity+1)}:item):[
+        ...current,{...product,store_id:selectedStore.id,cart_key:cartKey,option_ids:optionIds,
+          selected_options:selectedOptions,customization_total_mad:extra,quantity:1}
+      ];
     });
-    toast("أُضيف المنتج إلى السلة.");
+    toast("أُضيف المنتج واختياراته إلى السلة.");
   }
-  function changeQuantity(productId,delta){
-    setCart((current)=>current.map((item)=>item.id===productId?{...item,quantity:item.quantity+delta}:item).filter((item)=>item.quantity>0));
+  function changeQuantity(cartKey,delta){
+    setCart((current)=>current.map((item)=>item.cart_key===cartKey?{...item,quantity:item.quantity+delta}:item).filter((item)=>item.quantity>0));
   }
-  const cartTotal=cart.reduce((sum,item)=>sum+Number(item.price_mad)*item.quantity,0);
+  const cartTotal=cart.reduce((sum,item)=>(sum+Number(item.price_mad)+Number(item.customization_total_mad||0))*item.quantity,0);
 
   async function placeOrder(branchId,customerPhone,address,deliveryNote,dropoff){
     if(!session){setAuthOpen(true);toast("سجّل الدخول أولاً لإتمام الطلب.");return;}
@@ -401,7 +407,7 @@ function App() {
         p_customer_latitude:Number(dropoff.latitude),
         p_customer_longitude:Number(dropoff.longitude),
         p_expected_delivery_fee:Number(customerDeliverySettings.customer_delivery_fee_mad),
-        p_items:cart.map((item)=>({product_id:item.id,quantity:item.quantity,expected_price_mad:Number(item.price_mad)}))
+        p_items:cart.map((item)=>({product_id:item.id,quantity:item.quantity,expected_price_mad:Number(item.price_mad),option_ids:item.option_ids||[]}))
       });
       if(error) throw error;
       setCart([]);setDeliveryAddress("");setScreen("orders");
@@ -795,6 +801,36 @@ function StoreScreen({store,branches,products,cart,add,remove,clearCart,address,
   const [dropoff,setDropoff]=useState(null);
   const [locating,setLocating]=useState(false);
   const [locationError,setLocationError]=useState("");
+  const [productOptionGroups,setProductOptionGroups]=useState([]);
+  const [configuringProduct,setConfiguringProduct]=useState(null);
+  const [optionSelections,setOptionSelections]=useState({});
+  const [optionLoading,setOptionLoading]=useState(false);
+  useEffect(()=>{
+    let active=true;
+    const loadOptions=async()=>{
+      const ids=products.map(product=>product.id);
+      if(!ids.length){setProductOptionGroups([]);return;}
+      setOptionLoading(true);
+      const {data:groups,error}=await supabase.from("product_option_groups")
+        .select("id,product_id,title,selection_type,is_required,min_select,max_select,display_order")
+        .in("product_id",ids).eq("is_active",true).order("display_order");
+      if(error){if(active)toast(errorText(error));setOptionLoading(false);return;}
+      const groupRows=groups||[];
+      const groupIds=groupRows.map(group=>group.id);
+      let options=[];
+      if(groupIds.length){
+        const result=await supabase.from("product_options")
+          .select("id,group_id,name,price_delta_mad,display_order")
+          .in("group_id",groupIds).eq("is_active",true).order("display_order");
+        if(result.error){if(active)toast(errorText(result.error));}
+        else options=result.data||[];
+      }
+      if(active)setProductOptionGroups(groupRows.map(group=>({...group,options:options.filter(option=>option.group_id===group.id)})));
+      if(active)setOptionLoading(false);
+    };
+    loadOptions();
+    return ()=>{active=false;};
+  },[products]);
   const openBranches=branches.filter(b=>b.is_open);
   const activeBranch=openBranches.find(b=>b.id===branchId)||openBranches[0];
   const captureDropoff=()=>{
@@ -815,7 +851,33 @@ function StoreScreen({store,branches,products,cart,add,remove,clearCart,address,
     const matchesSearch=!term || product.name.toLocaleLowerCase().includes(term) || String(product.description||"").toLocaleLowerCase().includes(term);
     return matchesCategory&&matchesSearch;
   });
-  const quantityFor=(id)=>cart.find(item=>item.id===id)?.quantity||0;
+  const quantityFor=(id)=>cart.filter(item=>item.id===id).reduce((sum,item)=>sum+item.quantity,0);
+  const groupsFor=(productId)=>productOptionGroups.filter(group=>group.product_id===productId&&group.options.length);
+  const beginAdd=(product)=>{
+    const groups=groupsFor(product.id);
+    if(groups.length){setConfiguringProduct(product);setOptionSelections({});return;}
+    add(product,[]);
+  };
+  const toggleOption=(group,option)=>{
+    setOptionSelections(current=>{
+      const selected=current[group.id]||[];
+      if(group.selection_type==="single")return {...current,[group.id]:selected[0]===option.id?[]:[option.id]};
+      return {...current,[group.id]:selected.includes(option.id)?selected.filter(id=>id!==option.id):selected.length>=group.max_select?selected:[...selected,option.id]};
+    });
+  };
+  const confirmConfiguration=()=>{
+    const groups=groupsFor(configuringProduct.id);
+    for(const group of groups){
+      const count=(optionSelections[group.id]||[]).length;
+      if(count<Math.max(group.min_select,group.is_required?1:0)||count>group.max_select){
+        toast("أكمل الاختيارات المطلوبة: "+group.title);return;
+      }
+    }
+    const ids=groups.flatMap(group=>optionSelections[group.id]||[]);
+    const selected=groups.flatMap(group=>group.options.filter(option=>ids.includes(option.id)));
+    add(configuringProduct,selected);
+    setConfiguringProduct(null);setOptionSelections({});
+  };
   return <>
     <button className="back-button" onClick={back}>→ العودة للمتاجر</button>
     <div className="glovo-store-hero">
@@ -837,7 +899,7 @@ function StoreScreen({store,branches,products,cart,add,remove,clearCart,address,
           <div className="glovo-product-photo" data-fallback={product.name.slice(0,1)}>{product.image_url?<img src={product.image_url} alt={product.name} loading="lazy" decoding="async" onError={event=>{event.currentTarget.hidden=true;}}/>:<span>{product.name.slice(0,1)}</span>}</div>
           <div className="glovo-product-copy"><b>{product.name}</b>{product.description&&<small>{product.description}</small>}
             <div className="glovo-product-buy"><strong>{money(product.price_mad)}</strong>
-              {quantity===0?<button className="glovo-add glovo-add-label" onClick={()=>add(product)} aria-label={"أضف "+product.name+" إلى السلة"}><span>أضف للسلة</span><b>+</b></button>:
+              {quantity===0?<button className="glovo-add glovo-add-label" onClick={()=>beginAdd(product)} aria-label={"أضف "+product.name+" إلى السلة"}><span>{groupsFor(product.id).length?"خصّص الوجبة":"أضف للسلة"}</span><b>+</b></button>:
                 <div className="glovo-quantity"><button onClick={()=>remove(product.id,-1)} aria-label="نقص الكمية">−</button><b>{quantity}</b><button onClick={()=>remove(product.id,1)} aria-label="زيادة الكمية">+</button></div>}
             </div>
           </div>
@@ -849,14 +911,33 @@ function StoreScreen({store,branches,products,cart,add,remove,clearCart,address,
       <strong>{money(total)}</strong>
       <span aria-hidden="true">←</span>
     </button>}
+    {configuringProduct&&<div className="modal-backdrop" role="presentation" onMouseDown={event=>{if(event.target===event.currentTarget)setConfiguringProduct(null);}}>
+      <section className="modal product-config-modal" role="dialog" aria-modal="true" aria-labelledby="product-config-title">
+        <button type="button" className="modal-close" aria-label="إغلاق" onClick={()=>setConfiguringProduct(null)}>×</button>
+        <h2 id="product-config-title">خصّص طلبك</h2>
+        <div className="config-product-heading"><b>{configuringProduct.name}</b><span>{money(configuringProduct.price_mad)}</span></div>
+        {optionLoading?<p>جارٍ تحميل الاختيارات…</p>:groupsFor(configuringProduct.id).map(group=><fieldset className="config-group" key={group.id}>
+          <legend>{group.title} {group.is_required&&<small>مطلوب</small>}</legend>
+          <p>{group.selection_type==="single"?"اختر اختياراً واحداً":"يمكنك اختيار حتى "+group.max_select+" اختيارات"}</p>
+          {group.options.map(option=><label className="config-option" key={option.id}>
+            <input type={group.selection_type==="single"?"radio":"checkbox"} name={group.id}
+              checked={(optionSelections[group.id]||[]).includes(option.id)} onChange={()=>toggleOption(group,option)}/>
+            <span>{option.name}</span><b>{Number(option.price_delta_mad)>0?"+"+money(option.price_delta_mad):"بدون زيادة"}</b>
+          </label>)}
+        </fieldset>)}
+        <div className="config-total"><span>السعر بعد الاختيارات</span><b>{money(Number(configuringProduct.price_mad)+groupsFor(configuringProduct.id).flatMap(group=>group.options.filter(option=>(optionSelections[group.id]||[]).includes(option.id))).reduce((sum,option)=>sum+Number(option.price_delta_mad||0),0))}</b></div>
+        <button type="button" className="primary full" onClick={confirmConfiguration}>إضافة إلى السلة</button>
+      </section>
+    </div>}
     <section className="glovo-cart-panel" id="jib-cart-panel">
       <div className="glovo-cart-heading"><div><h3>سلة الطلب</h3><p>{cart.reduce((sum,item)=>sum+item.quantity,0)} عنصر · {store.name}</p></div><span className="cart-bag-icon">▣</span></div>
       {cart.length===0?<p className="muted-note">أضف المنتجات التي تريدها، وستظهر هنا مع إمكانية تعديل الكمية.</p>:<>
         <div className="cart-actions"><button className="danger" onClick={clearCart}>إفراغ السلة</button></div>
-        {cart.map(item=><div className="glovo-cart-line" key={item.id}>
-          <div className="glovo-cart-item"><b>{item.name}</b><small>{money(item.price_mad)} للوحدة</small></div>
-          <div className="glovo-quantity"><button onClick={()=>remove(item.id,-1)} aria-label="نقص الكمية">−</button><b>{item.quantity}</b><button onClick={()=>remove(item.id,1)} aria-label="زيادة الكمية">+</button></div>
-          <strong>{money(item.price_mad*item.quantity)}</strong>
+        {cart.map(item=><div className="glovo-cart-line" key={item.cart_key||item.id}>
+          <div className="glovo-cart-item"><b>{item.name}</b><small>{money(Number(item.price_mad)+Number(item.customization_total_mad||0))} للوحدة</small>
+            {(item.selected_options||[]).length>0&&<small>{item.selected_options.map(option=>option.name).join(" · ")}</small>}</div>
+          <div className="glovo-quantity"><button onClick={()=>remove(item.cart_key||item.id,-1)} aria-label="نقص الكمية">−</button><b>{item.quantity}</b><button onClick={()=>remove(item.cart_key||item.id,1)} aria-label="زيادة الكمية">+</button></div>
+          <strong>{money((Number(item.price_mad)+Number(item.customization_total_mad||0))*item.quantity)}</strong>
         </div>)}
       </>}
       <div className="cart-total"><span>مجموع المنتجات</span><b>{money(total)}</b></div>
