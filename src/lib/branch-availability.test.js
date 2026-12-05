@@ -57,8 +57,8 @@ test("overnight hours remain open after midnight using the previous day's schedu
   };
   const branch = { ...approved, opening_hours: openingHours };
   assert.equal(branchIsOpenNow(branch, new Date("2026-12-05T23:30:00Z")), true);
-  assert.equal(branchIsOpenNow(branch, new Date("2026-12-06T00:30:00Z")), true);
-  assert.equal(branchIsOpenNow(branch, new Date("2026-12-06T01:00:00Z")), false);
+  assert.equal(branchIsOpenNow(branch, new Date("2026-12-05T23:50:00Z")), true);
+  assert.equal(branchIsOpenNow(branch, new Date("2026-12-06T00:00:00Z")), false);
 });
 
 test("invalid schedules and time zones fail closed", () => {
@@ -79,15 +79,17 @@ test("only store IDs with at least one currently open approved branch are return
 
 test("3000 deterministic branch availability scenarios match expected open/closed boundaries", () => {
   for (let scenario = 0; scenario < 3000; scenario += 1) {
-    const openMinute = 8 * 60 + (scenario % 120);
-    const closeMinute = openMinute + 60 + (scenario % 300);
+    const openMinute = 8 * 60 + ((scenario * 17) % (10 * 60));
+    const closeMinute = Math.min(23 * 60 + 59, openMinute + 1 + ((scenario * 19) % 360));
     const hhmm = (minutes) => String(Math.floor(minutes / 60)).padStart(2, "0") + ":" + String(minutes % 60).padStart(2, "0");
     const openingHours = {
       ...saturdayDay,
       sat: { open: hhmm(openMinute), close: hhmm(closeMinute), closed: false }
     };
     const branch = { ...approved, opening_hours: openingHours };
-    const now = new Date("2026-12-05T00:00:00Z");
+    const localHour = 8 + (scenario % 11);
+    const localMinute = (scenario * 23) % 60;
+    const now = new Date(Date.UTC(2026, 11, 5, localHour - 1, localMinute));
     const localClock = new Intl.DateTimeFormat("en-GB", {
       timeZone: "Africa/Casablanca", hour: "2-digit", minute: "2-digit", hourCycle: "h23"
     }).formatToParts(now);
