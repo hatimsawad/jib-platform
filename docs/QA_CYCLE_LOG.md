@@ -39,3 +39,21 @@ These are deterministic scenario batches inside automated tests or read-only SQL
 ## Release decision
 
 JIB is **not yet ready for public launch**. The next meaningful acceptance gate is a physical Android test and a real order flow after an approved branch is open and the customer delivery fee is explicitly configured.
+
+
+## Verification update — 2026-12-05 17:30 UTC
+
+### Changes applied during the follow-up audit
+- Supabase migration `20261205171816_jib_native_location_idempotency_and_default_privileges`: idempotent native location event ingestion; private replay keys with RLS and no client grants; 90-day purge extended to those keys; default Data API grants for new PostgreSQL-owned public objects revoked.
+- Supabase migration `20261205172746_jib_clamp_future_courier_location_timestamps`: device capture time remains in the history record, while live presence and live-order timestamps are clamped to server time.
+- Edge Function `courier-location` deployed as version 3 with JWT verification enabled; current code routes native timestamped events through the idempotent RPC and keeps the legacy heartbeat path for clients that do not provide a native timestamp.
+- Android Capacitor setup enables the SQLite-backed Capgo location log and runs `npx cap sync android` before each APK build. Failed entries are replayed with their original timestamp; account ownership is checked before replay.
+- GitHub build verification passed 52 unit tests, Vite build and 6/6 Playwright smoke tests.
+- Android workflow run `47547383475` built and package-verified Customer, Merchant, Courier and Manager debug APKs successfully.
+
+### Remaining acceptance gaps
+- No physical Android test has yet verified GPS continuity with the screen locked, app swiped from recents, network outage/recovery, permission denial/grant and account switching.
+- No real order has been placed. The single existing branch remains administratively closed; delivery fee remains disabled and there are no approved couriers.
+- No load test for 10,000 concurrent users has been performed. Deterministic scenario batches are not 10,000 complete end-to-end audit cycles.
+- No production deployment or PR merge has been performed. The latest web preview is not a fresh deployment of this branch head.
+
