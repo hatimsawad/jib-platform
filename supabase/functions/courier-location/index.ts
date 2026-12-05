@@ -48,7 +48,9 @@ Deno.serve(async (req: Request) => {
   if (authError || !userResult?.user) return json({ error: "AUTH_REQUIRED" }, 401);
 
   const timeMs = payload.time == null ? null : Number(payload.time);
-  if (timeMs !== null && (!Number.isFinite(timeMs) || timeMs <= 0)) {
+  const recordedAt = timeMs === null ? null : new Date(timeMs);
+  if (timeMs !== null && (!Number.isFinite(timeMs) || timeMs <= 0 ||
+      !Number.isFinite(recordedAt?.getTime()))) {
     return json({ error: "INVALID_LOCATION_TIMESTAMP" }, 400);
   }
 
@@ -65,7 +67,7 @@ Deno.serve(async (req: Request) => {
         p_latitude: latitude,
         p_longitude: longitude,
         p_accuracy_m: accuracy,
-        p_recorded_at: new Date(timeMs).toISOString(),
+        p_recorded_at: recordedAt!.toISOString(),
       });
 
   if (error) {
@@ -73,7 +75,7 @@ Deno.serve(async (req: Request) => {
     const status = message.includes("COURIER_NOT_ONLINE") ? 409
       : message.includes("LOCATION_TIMESTAMP") ? 400
       : 403;
-    return json({ error: "LOCATION_UPDATE_REJECTED", code: error.code ?? message || "RPC_REJECTED" }, status);
+    return json({ error: "LOCATION_UPDATE_REJECTED", code: (error.code ?? message) || "RPC_REJECTED" }, status);
   }
 
   return json({ ok: true, recorded: timeMs === null ? true : data === true });
