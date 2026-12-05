@@ -348,6 +348,19 @@ begin
     get stacked diagnostics v_error = message_text;
     if v_error not like '%ORDER_NOT_CANCELLABLE%' then raise; end if;
   end;
+  if has_function_privilege('anon','public.create_order_idempotent(uuid,uuid,text,double precision,double precision,numeric,jsonb)','EXECUTE') then
+    raise exception 'Anonymous users must not create idempotent orders';
+  end if;
+  if not has_function_privilege('authenticated','public.create_order_idempotent(uuid,uuid,text,double precision,double precision,numeric,jsonb)','EXECUTE') then
+    raise exception 'Authenticated idempotent order RPC is missing';
+  end if;
+  if has_function_privilege('authenticated','public.create_order(uuid,text,double precision,double precision,numeric,jsonb)','EXECUTE') then
+    raise exception 'Legacy non-idempotent order RPC must not remain callable';
+  end if;
+  if has_table_privilege('anon','private.order_request_keys','SELECT')
+     or has_table_privilege('authenticated','private.order_request_keys','SELECT') then
+    raise exception 'Order request keys must not be readable through client roles';
+  end if;
 end;
 $jibtest$;
 

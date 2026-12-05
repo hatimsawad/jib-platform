@@ -7,6 +7,7 @@ import { getOrderProgress, ORDER_PROGRESS_STEPS } from "./lib/order-tracking.js"
 import { restoreCart } from "./lib/cart-storage.js";
 import { getManagerAttentionOrders, getManagerDashboardMetrics } from "./lib/manager-dashboard.js";
 import { createSingleFlight } from "./lib/single-flight.js";
+import { getOrCreateOrderRequestId, clearOrderRequestId } from "./lib/order-idempotency.js";
 import "./styles.css";
 
 const CATEGORIES = [
@@ -437,17 +438,36 @@ function App() {
         setProfilePhone(updatedProfile.phone||"");
       }
       const addressWithNote=[addressValue,noteValue?("ملاحظة للمندوب: "+noteValue):""].filter(Boolean).join("\n");
-      const {error}=await supabase.rpc("create_order",{
+      const orderItems=cart.map((item)=>({
+        product_id:item.id,quantity:item.quantity,
+        expected_price_mad:Number(item.price_mad),option_ids:item.option_ids||[]
+      }));
+      const orderRequest={
+        user_id:session.user.id,
+        branch_id:branch.id,
+        delivery_address:addressWithNote,
+        customer_phone:phoneValue,
+        customer_latitude:Number(dropoff.latitude),
+        customer_longitude:Number(dropoff.longitude),
+        expected_delivery_fee:Number(customerDeliverySettings.customer_delivery_fee_mad),
+        items:orderItems
+      };
+      let requestStorage=null;
+      try{requestStorage=window.localStorage;}catch{/* Storage may be blocked by the browser. */}
+      const requestId=getOrCreateOrderRequestId(requestStorage,orderRequest);
+      const {data:createdOrderId,error}=await supabase.rpc("create_order_idempotent",{
+        p_request_id:requestId,
         p_branch_id:branch.id,
         p_delivery_address:addressWithNote,
         p_customer_latitude:Number(dropoff.latitude),
         p_customer_longitude:Number(dropoff.longitude),
         p_expected_delivery_fee:Number(customerDeliverySettings.customer_delivery_fee_mad),
-        p_items:cart.map((item)=>({product_id:item.id,quantity:item.quantity,expected_price_mad:Number(item.price_mad),option_ids:item.option_ids||[]}))
+        p_items:orderItems
       });
       if(error) throw error;
+      clearOrderRequestId(requestStorage,requestId);
       setCart([]);setDeliveryAddress("");setScreen("orders");
-      toast("تم إرسال طلبك. ستظهر حالته في طلباتي.");
+      toast(createdOrderId?"تم إرسال طلبك. ستظهر حالته في طلباتي.":"تمت معالجة طلبك. ستظهر حالته في طلباتي.");
     }catch(error){toast(errorText(error));}
     finally{setBusy(false);}
   }
