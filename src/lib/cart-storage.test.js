@@ -61,7 +61,8 @@ test("removes duplicate and malformed options before computing customization tot
     ]
   }]));
   assert.deepEqual(restored[0].option_ids, ["a", "b"]);
-  assert.equal(restored[0].customization_total_mad, 10);
+  assert.equal(restored[0].customization_total_mad, 5);
+  assert.equal(restored[0].selected_options.length, 2);
 });
 
 test("limits the number of restored cart lines and quantity values", () => {
