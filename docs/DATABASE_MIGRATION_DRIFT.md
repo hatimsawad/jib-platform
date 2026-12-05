@@ -38,7 +38,7 @@ These migrations were applied to the linked project and committed with matching 
 - `20261205113336_align_courier_compensation_distance_bands`
 - `20261205113532_prevent_courier_disconnect_with_active_order`
 - `20261205171816_jib_native_location_idempotency_and_default_privileges`
-- `20261205173500_jib_clamp_future_courier_location_timestamps`
+- `20261205172746_jib_clamp_future_courier_location_timestamps`
 
 ## Safe next step
 
