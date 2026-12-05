@@ -828,7 +828,7 @@ function CustomerHome({stores,approvedStoreCount,category,setCategory,search,set
     </div>}
     <div className="promo-strip"><div><b>عروض ومتاجر JIB</b><span>لن يظهر هنا إلا المتجر الذي اجتاز موافقة الإدارة.</span></div><span className="promo-symbol">✦</span></div>
     <div className="section-title"><div><h2>المتاجر المعتمدة</h2><p>{stores.length} متجر مفتوح الآن من أصل {approvedStoreCount} متجر معتمد</p></div></div>
-    {stores.length===0?{approvedStoreCount>0?<EmptyState title="لا توجد متاجر مفتوحة الآن" body="المتاجر المعتمدة مغلقة حالياً أو خارج ساعات العمل. عُد بعد قليل؛ يتم تحديث حالة الفروع تلقائياً."/>:<EmptyState title="لا توجد متاجر معتمدة بعد" body="سيظهر هنا المتجر الحقيقي بعد إضافته واعتماده وفتح فرع متاح للتوصيل."/>}:
+    {stores.length===0 ? (approvedStoreCount>0 ? <EmptyState title="لا توجد متاجر مفتوحة الآن" body="المتاجر المعتمدة مغلقة حالياً أو خارج ساعات العمل. عُد بعد قليل؛ يتم تحديث حالة الفروع تلقائياً."/> : <EmptyState title="لا توجد متاجر معتمدة بعد" body="سيظهر هنا المتجر الحقيقي بعد إضافته واعتماده وفتح فرع متاح للتوصيل."/>) :
       <div className="store-grid">{stores.map(store=><button className="store-card" key={store.id} onClick={()=>openStore(store)}>
         <div className="store-art">{store.logo_url?<img src={store.logo_url} alt={store.name}/>:<span>{store.name.slice(0,1)}</span>}</div>
         <div className="store-meta"><strong>{store.name}</strong><small>{CATEGORY_LABEL[store.category]||store.category} · {store.city}</small><span>عرض المتجر ←</span></div>
