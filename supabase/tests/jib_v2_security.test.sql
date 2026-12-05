@@ -410,6 +410,11 @@ begin
     raise exception 'Native courier location RPC must be authenticated-only';
   end if;
 
+  if position('least(p_recorded_at,now())' in
+       lower(regexp_replace(pg_get_functiondef(v_function),'[[:space:]]+','','g'))) = 0 then
+    raise exception 'Live courier location timestamps must be clamped to server time';
+  end if;
+
   if not exists (
     select 1 from pg_class c
     join pg_namespace n on n.oid=c.relnamespace
