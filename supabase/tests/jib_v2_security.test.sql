@@ -397,4 +397,59 @@ begin
 end;
 $courier_fee_test$;
 
+
+do $native_location_security$
+declare
+  v_function regprocedure;
+begin
+  v_function := to_regprocedure('public.courier_ingest_location(text,double precision,double precision,double precision,timestamptz)');
+  if v_function is null
+     or not has_function_privilege('authenticated',v_function,'EXECUTE')
+     or has_function_privilege('anon',v_function,'EXECUTE')
+     or has_function_privilege('service_role',v_function,'EXECUTE') then
+    raise exception 'Native courier location RPC must be authenticated-only';
+  end if;
+
+  if not exists (
+    select 1 from pg_class c
+    join pg_namespace n on n.oid=c.relnamespace
+    where n.nspname='private' and c.relname='courier_location_event_keys'
+      and c.relrowsecurity=true
+  ) then
+    raise exception 'Private native location idempotency table must have RLS enabled';
+  end if;
+
+  if has_table_privilege('anon','private.courier_location_event_keys','SELECT')
+     or has_table_privilege('authenticated','private.courier_location_event_keys','SELECT')
+     or has_table_privilege('service_role','private.courier_location_event_keys','SELECT') then
+    raise exception 'Clients must not read native location event keys';
+  end if;
+
+  if exists (
+    select 1
+    from pg_default_acl d
+    cross join lateral aclexplode(d.defaclacl) a
+    where d.defaclrole='postgres'::regrole
+      and d.defaclnamespace='public'::regnamespace
+      and d.defaclobjtype in ('r','S','f')
+      and a.grantee in ('anon'::regrole,'authenticated'::regrole,'service_role'::regrole)
+  ) then
+    raise exception 'New public objects must not inherit broad Data API default grants';
+  end if;
+
+  if exists (
+    select 1
+    from pg_default_acl d
+    cross join lateral aclexplode(d.defaclacl) a
+    where d.defaclrole='postgres'::regrole
+      and d.defaclnamespace=0
+      and d.defaclobjtype='f'
+      and a.grantee=0
+      and a.privilege_type='EXECUTE'
+  ) then
+    raise exception 'New postgres-created functions must not inherit PUBLIC EXECUTE';
+  end if;
+end;
+$native_location_security$;
+
 rollback;

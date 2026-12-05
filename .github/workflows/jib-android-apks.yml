@@ -74,6 +74,8 @@ jobs:
         run: npm run build
       - name: Generate Android project
         run: npx cap add android
+      - name: Sync native plugin configuration
+        run: npx cap sync android
       - name: Add background location and notification permissions
         run: node scripts/patch-android-manifest.mjs
       - name: Generate branded Android icons and splash screens

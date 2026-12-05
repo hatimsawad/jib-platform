@@ -8,6 +8,8 @@ import { restoreCart } from "./lib/cart-storage.js";
 import { getManagerAttentionOrders, getManagerDashboardMetrics } from "./lib/manager-dashboard.js";
 import { createSingleFlight } from "./lib/single-flight.js";
 import { getCurrentPosition, hasLocationSupport, isNativePlatform, requestCourierLocationPermissions, startCourierLocationTracking, stopCourierLocationTracking, updateCourierLocationHeaders } from "./lib/location.js";
+import { BackgroundGeolocation } from "@capgo/background-geolocation";
+import { syncFailedLocationLog } from "./lib/location-log.js";
 import { getOrCreateOrderRequestId, clearOrderRequestId } from "./lib/order-idempotency.js";
 import "./styles.css";
 
@@ -50,6 +52,8 @@ const errorText = (error) => {
     BACKGROUND_LOCATION_PERMISSION_REQUIRED:"فعّل إذن الموقع طوال الوقت من إعدادات Android.",
     LOCATION_NOTIFICATION_PERMISSION_REQUIRED:"اسمح بإشعارات JIB حتى يستمر التتبع أثناء العمل.",
     LOCATION_AUTH_CONFIGURATION_MISSING:"إعدادات التتبع غير مكتملة؛ أعد المحاولة لاحقاً.",
+    LOCATION_LOG_OWNER_MISMATCH:"يوجد سجل GPS غير مكتمل مرتبط بحساب مندوب آخر. سجّل الدخول بالحساب السابق واتصل بالإنترنت لمزامنته قبل تبديل الحساب.",
+    LOCATION_LOG_OWNER_STORAGE_UNAVAILABLE:"تعذر تأمين ملكية سجل GPS على هذا الهاتف؛ لم يبدأ التتبع حفاظاً على خصوصية المندوب.",
     ORDER_NOT_AVAILABLE_TO_MERCHANT:"الطلب غير متاح أو سبق أن عالجه المتجر.",
     ORDER_NOT_ASSIGNED_TO_YOU:"هذا الطلب غير مسند إلى حسابك.",
     INVALID_ORDER_STATE_TRANSITION:"حالة الطلب لا تسمح بهذه الخطوة."
@@ -326,6 +330,7 @@ function App() {
     const startTracking=async()=>{
       const stop=await startCourierLocationTracking({
         accessToken:accessTokenRef.current,
+        courierId:session.user.id,
         onPosition:reportLocation,
         onError:locationError
       });
@@ -370,6 +375,55 @@ function App() {
   },[courierOnline,session?.access_token]);
 
 
+  useEffect(()=>{
+    if(role!=="courier" || !session?.user?.id || !courier?.is_approved || !isNativePlatform())return;
+    let active=true;
+    let running=false;
+
+    const syncLocationLog=async()=>{
+      if(running || (typeof navigator!=="undefined" && navigator.onLine===false))return;
+      running=true;
+      try{
+        const result=await syncFailedLocationLog({
+          courierId:session.user.id,
+          getLocationLog:(options)=>BackgroundGeolocation.getLocationLog(options),
+          clearLocationLog:(options)=>BackgroundGeolocation.clearLocationLog(options),
+          storage:window.localStorage,
+          recordLocation:async(entry)=>{
+            const {error}=await supabase.rpc("courier_ingest_location",{
+              p_event_id:entry.eventId,
+              p_latitude:entry.latitude,
+              p_longitude:entry.longitude,
+              p_accuracy_m:entry.accuracy,
+              p_recorded_at:entry.recordedAt
+            });
+            if(error)throw error;
+          }
+        });
+        if(active && result.blockedBy==="sync_error" && result.errorMessage){
+          setLocationWarning("تعذرت مزامنة بعض نقاط GPS المحفوظة: "+result.errorMessage);
+        }else if(active && result.replayed>0){
+          setLocationWarning("");
+        }
+      }catch(error){
+        if(active)setLocationWarning(errorText(error));
+      }finally{
+        running=false;
+      }
+    };
+
+    const onVisibilityChange=()=>{if(document.visibilityState==="visible")void syncLocationLog();};
+    void syncLocationLog();
+    window.addEventListener("online",syncLocationLog);
+    document.addEventListener("visibilitychange",onVisibilityChange);
+    const timer=setInterval(syncLocationLog,60000);
+    return ()=>{
+      active=false;
+      window.removeEventListener("online",syncLocationLog);
+      document.removeEventListener("visibilitychange",onVisibilityChange);
+      clearInterval(timer);
+    };
+  },[role,session?.user?.id,courier?.is_approved]);
 
   async function submitAuth(event) {
     event.preventDefault(); if(!supabaseConfigured)return;

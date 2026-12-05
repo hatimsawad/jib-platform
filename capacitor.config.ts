@@ -16,6 +16,9 @@ const config: CapacitorConfig = {
   webDir: "dist",
   server: { androidScheme: "https" },
   android: { useLegacyBridge: true },
+  plugins: {
+    BackgroundGeolocation: { locationLogSqlite: true },
+  },
 };
 
 export default config;

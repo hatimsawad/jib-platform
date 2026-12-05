@@ -37,6 +37,7 @@ These four migrations were applied to the linked project and committed with matc
 - `20261205112018_fix_order_idempotency_rpc_grants`
 - `20261205113336_align_courier_compensation_distance_bands`
 - `20261205113532_prevent_courier_disconnect_with_active_order`
+- `20261205171816_jib_native_location_idempotency_and_default_privileges`
 
 ## Safe next step
 

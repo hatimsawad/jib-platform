@@ -11,6 +11,10 @@ function json(body: Record<string, unknown>, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: corsHeaders });
 }
 
+function locationEventId(timeMs: number, latitude: number, longitude: number) {
+  return `${Math.trunc(timeMs)}:${latitude.toFixed(6)}:${longitude.toFixed(6)}`;
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json({ error: "METHOD_NOT_ALLOWED" }, 405);
@@ -35,8 +39,7 @@ Deno.serve(async (req: Request) => {
     return json({ error: "VALID_LOCATION_REQUIRED" }, 400);
   }
 
-  // Forward the courier's own JWT and public key. The database RPC enforces identity,
-  // approval, online status, and server-side location event throttling.
+  // Use the courier's own JWT. No service-role key is used.
   const supabase = createClient(supabaseUrl, publishableKey, {
     auth: { persistSession: false, autoRefreshToken: false },
     global: { headers: { Authorization: authorization } },
@@ -44,14 +47,34 @@ Deno.serve(async (req: Request) => {
   const { data: userResult, error: authError } = await supabase.auth.getUser();
   if (authError || !userResult?.user) return json({ error: "AUTH_REQUIRED" }, 401);
 
-  const { error } = await supabase.rpc("courier_heartbeat", {
-    p_latitude: latitude,
-    p_longitude: longitude,
-    p_accuracy_m: accuracy,
-  });
-  if (error) {
-    const status = error.message?.includes("COURIER_NOT_ONLINE") ? 409 : 403;
-    return json({ error: "LOCATION_UPDATE_REJECTED", code: error.code ?? "RPC_REJECTED" }, status);
+  const timeMs = payload.time == null ? null : Number(payload.time);
+  if (timeMs !== null && (!Number.isFinite(timeMs) || timeMs <= 0)) {
+    return json({ error: "INVALID_LOCATION_TIMESTAMP" }, 400);
   }
-  return json({ ok: true });
+
+  // Older app builds that omit native sample time keep working, but cannot
+  // safely replay history. New builds use a stable event key and source time.
+  const { data, error } = timeMs === null
+    ? await supabase.rpc("courier_heartbeat", {
+        p_latitude: latitude,
+        p_longitude: longitude,
+        p_accuracy_m: accuracy,
+      })
+    : await supabase.rpc("courier_ingest_location", {
+        p_event_id: locationEventId(timeMs, latitude, longitude),
+        p_latitude: latitude,
+        p_longitude: longitude,
+        p_accuracy_m: accuracy,
+        p_recorded_at: new Date(timeMs).toISOString(),
+      });
+
+  if (error) {
+    const message = String(error.message || "");
+    const status = message.includes("COURIER_NOT_ONLINE") ? 409
+      : message.includes("LOCATION_TIMESTAMP") ? 400
+      : 403;
+    return json({ error: "LOCATION_UPDATE_REJECTED", code: error.code ?? message || "RPC_REJECTED" }, status);
+  }
+
+  return json({ ok: true, recorded: timeMs === null ? true : data === true });
 });

@@ -1,6 +1,7 @@
 import { BackgroundGeolocation } from "@capgo/background-geolocation";
 import { Capacitor } from "@capacitor/core";
 import { Geolocation } from "@capacitor/geolocation";
+import { ensureLocationLogOwner } from "./location-log.js";
 
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL?.replace(/\/+$/, "");
 const SUPABASE_PUBLISHABLE_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY?.trim();
@@ -86,7 +87,7 @@ export function watchLocation(onPosition, onError, options = {}) {
   return () => navigator.geolocation.clearWatch(watchId);
 }
 
-export async function startCourierLocationTracking({ accessToken, onPosition, onError }) {
+export async function startCourierLocationTracking({ accessToken, courierId, onPosition, onError }) {
   if (!Capacitor.isNativePlatform()) {
     return watchLocation(onPosition, onError, {
       enableHighAccuracy: true,
@@ -99,6 +100,11 @@ export async function startCourierLocationTracking({ accessToken, onPosition, on
     throw new Error("LOCATION_AUTH_CONFIGURATION_MISSING");
   }
   await requestCourierLocationPermissions();
+  await ensureLocationLogOwner({
+    courierId,
+    storage: window.localStorage,
+    getLocationLog: (options) => BackgroundGeolocation.getLocationLog(options),
+  });
   await BackgroundGeolocation.start({
     backgroundTitle: "JIB — تتبع المندوب",
     backgroundMessage: "يشارك JIB موقعك أثناء حالة العمل فقط. أوقف العمل لإنهاء التتبع.",
@@ -107,6 +113,9 @@ export async function startCourierLocationTracking({ accessToken, onPosition, on
     distanceFilter: 0,
     minIntervalMs: 25000,
     networkFallback: true,
+    locationLog: true,
+    locationLogSqlite: true,
+    locationLogMaxEntries: 350000,
     url: `${SUPABASE_URL}/functions/v1/courier-location`,
     headers: trackingHeaders(accessToken),
   }, (position, error) => {
