@@ -43,7 +43,8 @@ test("does not mix products from different stores in one restored cart", () => {
     { id: "p2", store_id: "store-2", name: "B", price_mad: 20, quantity: 1 },
     { id: "p3", store_id: "store-1", name: "C", price_mad: 30, quantity: 1 }
   ]));
-  assert.deepEqual(restored.map((line) => line.id), ["p1"]);
+  assert.deepEqual(restored.map((line) => line.id), ["p1", "p3"]);
+  assert.ok(restored.every((line) => line.store_id === "store-1"));
 });
 
 test("removes duplicate and malformed options before computing customization totals", () => {
