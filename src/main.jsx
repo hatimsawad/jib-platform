@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { supabase, supabaseConfigured } from "./lib/supabase.js";
 import { canManageStoreCatalog, getWorkspaceRecoveryPath, isValidContactPhone, resolveWorkspace } from "./lib/workspaces.js";
+import { branchIsOpenNow, getOpenStoreIds, WEEK_DAYS } from "./lib/branch-availability.js";
 import { getOrderProgress, ORDER_PROGRESS_STEPS } from "./lib/order-tracking.js";
 import { restoreCart } from "./lib/cart-storage.js";
 import { getManagerAttentionOrders, getManagerDashboardMetrics } from "./lib/manager-dashboard.js";
@@ -13,27 +14,7 @@ const CATEGORIES = [
 ];
 const CATEGORY_LABEL = Object.fromEntries(CATEGORIES);
 
-const WEEK_DAYS = [["mon","الإثنين"],["tue","الثلاثاء"],["wed","الأربعاء"],["thu","الخميس"],["fri","الجمعة"],["sat","السبت"],["sun","الأحد"]];
 const DEFAULT_OPENING_HOURS = Object.fromEntries(WEEK_DAYS.map(([day])=>[day,{open:"08:00",close:"01:00",closed:false}]));
-function branchIsOpenNow(branch, now=new Date()){
-  if(!branch?.is_open || branch.status!=="approved") return false;
-  if(branch.availability_override==="open") return true;
-  if(branch.availability_override==="closed") return false;
-  if(branch.hours_mode==="always_open") return true;
-  const parts=new Intl.DateTimeFormat("en-GB",{timeZone:branch.timezone||"Africa/Casablanca",weekday:"short",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(now);
-  const values=Object.fromEntries(parts.map(part=>[part.type,part.value]));
-  const names={Mon:"mon",Tue:"tue",Wed:"wed",Thu:"thu",Fri:"fri",Sat:"sat",Sun:"sun"};
-  const day=names[values.weekday], index=WEEK_DAYS.findIndex(([key])=>key===day), previous=WEEK_DAYS[(index+6)%7][0];
-  const current=branch.opening_hours?.[day], prior=branch.opening_hours?.[previous], minutes=Number(values.hour)*60+Number(values.minute);
-  const inWindow=(slot,at,overnightOnly=false)=>{
-    if(!slot||slot.closed||!slot.open||!slot.close)return false;
-    const [oh,om]=slot.open.split(":").map(Number),[ch,cm]=slot.close.split(":").map(Number);
-    const start=oh*60+om,end=ch*60+cm;
-    if(start===end)return false;
-    return overnightOnly ? start>end&&at<end : start<end ? at>=start&&at<end : at>=start;
-  };
-  return inWindow(current,minutes)||inWindow(prior,minutes,true);
-}
 
 const STATUS_LABEL = {
   pending:"قيد المراجعة",approved:"معتمد",rejected:"مرفوض",suspended:"موقوف",
@@ -89,6 +70,7 @@ function App() {
   const [profilePhone,setProfilePhone] = useState("");
   const [screen,setScreen] = useState("home");
   const [stores,setStores] = useState([]);
+  const [approvedStoreCount,setApprovedStoreCount] = useState(0);
   const [category,setCategory] = useState("all");
   const [search,setSearch] = useState("");
   const [selectedStore,setSelectedStore] = useState(null);
@@ -157,12 +139,31 @@ function App() {
 
   const loadStores = useCallback(async () => {
     if (!supabaseConfigured) return;
-    const {data,error} = await supabase.from("stores")
-      .select("id,name,category,description,city,logo_url,status")
-      .eq("status","approved").order("name").limit(100);
-    if (error) toast(errorText(error));
-    else setStores(data || []);
+    const [storesResult,branchesResult] = await Promise.all([
+      supabase.from("stores")
+        .select("id,name,category,description,city,logo_url,status")
+        .eq("status","approved").order("name").limit(100),
+      supabase.from("store_branches")
+        .select("store_id,status,is_open,hours_mode,timezone,opening_hours,availability_override")
+        .eq("status","approved").eq("is_open",true).limit(500)
+    ]);
+    if (storesResult.error || branchesResult.error) {
+      toast(errorText(storesResult.error || branchesResult.error));
+      setStores([]);
+      setApprovedStoreCount(0);
+      return;
+    }
+    const approvedStores = storesResult.data || [];
+    const openStoreIds = getOpenStoreIds(branchesResult.data || []);
+    setApprovedStoreCount(approvedStores.length);
+    setStores(approvedStores.filter(store => openStoreIds.has(store.id)));
   },[toast]);
+
+  useEffect(() => {
+    if (role !== "customer" || screen !== "home" || !supabaseConfigured) return;
+    const timer = setInterval(loadStores, 60_000);
+    return () => clearInterval(timer);
+  },[role,screen,loadStores]);
 
   const loadBootstrap = useCallback(async (user) => {
     if (!supabaseConfigured || !user) {
@@ -772,7 +773,7 @@ function App() {
           screen==="store"&&selectedStore?<StoreScreen store={selectedStore} branches={branches} products={products} cart={cart} add={addToCart} remove={changeQuantity} clearCart={()=>setCart([])} address={deliveryAddress} setAddress={setDeliveryAddress} phone={profile?.phone||profilePhone} total={cartTotal} deliverySettings={customerDeliverySettings} submit={placeOrder} busy={busy} back={()=>setScreen("home")}/>:
           screen==="orders"&&session?<OrdersScreen orders={orders} liveLocations={liveLocations} cancel={async(id)=>{const {error}=await supabase.rpc("customer_cancel_order",{p_order_id:id});if(error)toast(errorText(error));else toast("تم إلغاء الطلب.");}}/>:
           screen==="orders"&&!session?<EmptyState title="سجّل الدخول أولاً" body="تحتاج إلى حساب لمتابعة طلباتك." action={<button className="primary" onClick={()=>setAuthOpen(true)}>تسجيل الدخول</button>}/>:
-          <>{session&&!isValidContactPhone(profile?.phone)&&<ProfilePhoneCard value={profilePhone} setValue={setProfilePhone} save={saveProfilePhone} busy={busy}/>}<CustomerHome stores={visibleStores} category={category} setCategory={setCategory} search={search} setSearch={setSearch} openStore={openStore} session={session} auth={()=>setAuthOpen(true)} requestStore={()=>window.location.assign("/merchant")} orders={()=>session?setScreen("orders"):setAuthOpen(true)} cartCount={cart.reduce((sum,item)=>sum+item.quantity,0)} cartTotal={cartTotal} savedCartStore={stores.find(store=>store.id===cart[0]?.store_id)||null} resumeCart={()=>{const store=stores.find(item=>item.id===cart[0]?.store_id);if(store)openStore(store);}} clearSavedCart={()=>setCart([])} cartOpen={()=>{if(selectedStore)setScreen("store");else toast("اختر المتجر الذي حفظت منه السلة أولاً.");}} storeForm={newStore} setStoreForm={setNewStore} submitStore={requestStore} busy={busy}/></>
+          <>{session&&!isValidContactPhone(profile?.phone)&&<ProfilePhoneCard value={profilePhone} setValue={setProfilePhone} save={saveProfilePhone} busy={busy}/>}<CustomerHome stores={visibleStores} approvedStoreCount={approvedStoreCount} category={category} setCategory={setCategory} search={search} setSearch={setSearch} openStore={openStore} session={session} auth={()=>setAuthOpen(true)} requestStore={()=>window.location.assign("/merchant")} orders={()=>session?setScreen("orders"):setAuthOpen(true)} cartCount={cart.reduce((sum,item)=>sum+item.quantity,0)} cartTotal={cartTotal} savedCartStore={stores.find(store=>store.id===cart[0]?.store_id)||null} resumeCart={()=>{const store=stores.find(item=>item.id===cart[0]?.store_id);if(store)openStore(store);}} clearSavedCart={()=>setCart([])} cartOpen={()=>{if(selectedStore)setScreen("store");else toast("اختر المتجر الذي حفظت منه السلة أولاً.");}} storeForm={newStore} setStoreForm={setNewStore} submitStore={requestStore} busy={busy}/></>
         }
       </section>
     </main>
@@ -810,7 +811,7 @@ function MerchantEntry({session,auth,storeForm,setStoreForm,submitStore,busy}){
     <button className="primary" disabled={busy}>{busy?"جارٍ الإرسال…":"إرسال طلب إدراج المتجر"}</button>
   </form>;
 }
-function CustomerHome({stores,category,setCategory,search,setSearch,openStore,session,auth,requestStore,orders,cartCount,cartTotal,savedCartStore,resumeCart,clearSavedCart,cartOpen}){
+function CustomerHome({stores,approvedStoreCount,category,setCategory,search,setSearch,openStore,session,auth,requestStore,orders,cartCount,cartTotal,savedCartStore,resumeCart,clearSavedCart,cartOpen}){
   return <>
     <div className="customer-tools">
       <label className="searchbar"><span>⌕</span><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="ابحث عن متجر معتمد أو مدينة…" aria-label="البحث عن المتاجر"/></label>
@@ -826,8 +827,8 @@ function CustomerHome({stores,category,setCategory,search,setSearch,openStore,se
       </div>
     </div>}
     <div className="promo-strip"><div><b>عروض ومتاجر JIB</b><span>لن يظهر هنا إلا المتجر الذي اجتاز موافقة الإدارة.</span></div><span className="promo-symbol">✦</span></div>
-    <div className="section-title"><div><h2>المتاجر المعتمدة</h2><p>{stores.length} متجر ظاهر وفق حالة الاعتماد في قاعدة البيانات</p></div></div>
-    {stores.length===0?<EmptyState title="لا توجد متاجر معتمدة بعد" body="سيظهر هنا المتجر الحقيقي بعد إضافته واعتماده وإضافة فرع مفتوح ومنتجات معتمدة."/>:
+    <div className="section-title"><div><h2>المتاجر المعتمدة</h2><p>{stores.length} متجر مفتوح الآن من أصل {approvedStoreCount} متجر معتمد</p></div></div>
+    {stores.length===0?{approvedStoreCount>0?<EmptyState title="لا توجد متاجر مفتوحة الآن" body="المتاجر المعتمدة مغلقة حالياً أو خارج ساعات العمل. عُد بعد قليل؛ يتم تحديث حالة الفروع تلقائياً."/>:<EmptyState title="لا توجد متاجر معتمدة بعد" body="سيظهر هنا المتجر الحقيقي بعد إضافته واعتماده وفتح فرع متاح للتوصيل."/>}:
       <div className="store-grid">{stores.map(store=><button className="store-card" key={store.id} onClick={()=>openStore(store)}>
         <div className="store-art">{store.logo_url?<img src={store.logo_url} alt={store.name}/>:<span>{store.name.slice(0,1)}</span>}</div>
         <div className="store-meta"><strong>{store.name}</strong><small>{CATEGORY_LABEL[store.category]||store.category} · {store.city}</small><span>عرض المتجر ←</span></div>
