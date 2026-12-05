@@ -64,3 +64,34 @@ test("storage failures do not prevent creation of an in-memory request key", () 
   };
   assert.equal(getOrCreateOrderRequestId(brokenStorage, payload, () => firstId), firstId);
 });
+
+test("3000 deterministic checkout retries reuse one key and rotate only when the order changes", () => {
+  const makeId = (scenario, version) =>
+    `00000000-0000-4000-8000-${(scenario * 10 + version).toString(16).padStart(12, "0")}`;
+  for (let scenario = 0; scenario < 3000; scenario += 1) {
+    const storage = new MemoryStorage();
+    const scenarioPayload = {
+      ...payload,
+      user_id: `user-${scenario}`,
+      branch_id: `branch-${scenario % 17}`,
+      items: [{
+        product_id: `product-${scenario % 31}`,
+        quantity: 1 + (scenario % 5),
+        expected_price_mad: 10 + (scenario % 200),
+        option_ids: [`option-${scenario % 7}`]
+      }]
+    };
+    const first = getOrCreateOrderRequestId(storage, scenarioPayload, () => makeId(scenario, 1));
+    const retry = getOrCreateOrderRequestId(storage, scenarioPayload, () => makeId(scenario, 2));
+    assert.equal(retry, first, `retry key, scenario ${scenario}`);
+
+    const changedPayload = { ...scenarioPayload, delivery_address: `changed address ${scenario}` };
+    const changed = getOrCreateOrderRequestId(storage, changedPayload, () => makeId(scenario, 3));
+    assert.notEqual(changed, first, `changed payload key, scenario ${scenario}`);
+    assert.equal(
+      getOrCreateOrderRequestId(storage, changedPayload, () => makeId(scenario, 4)),
+      changed,
+      `changed payload retry key, scenario ${scenario}`
+    );
+  }
+});

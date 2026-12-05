@@ -1,0 +1,43 @@
+# JIB database migration history reconciliation
+
+Checked against the linked JIB Supabase project on 2026-12-05.
+
+## Why this matters
+
+The remote migration history and the SQL files tracked in this repository are not yet a one-to-one match. Do not run `supabase db push`, migration repair, or a destructive reset until the original SQL for the remote-only versions is recovered and the local/remote schema diff is reviewed. Applying a tracked file under a different version can cause duplicate DDL or an unreproducible deployment.
+
+## Remote migration versions without a same-version tracked SQL file
+
+| Remote version | Remote migration name | Repository status |
+|---|---|---|
+| 20261203103927 | jib_core_schema_v1 | SQL file not found on the checked branches |
+| 20261203104056 | jib_auth_bootstrap_and_api_grants | SQL file not found on the checked branches |
+| 20261204162017 | update_courier_compensation_tiers | SQL file not found on the checked branches |
+| 20261204164844 | create_catalog_import_staging_v1 | SQL file not found on the checked branches |
+| 20261204165644 | revoke_anon_catalog_import_access | SQL file not found on the checked branches |
+| 20261205102523 | fix_invalid_product_option_validation | SQL file not found on the checked branches |
+| 20261205102635 | admin_product_option_management_policies | SQL file not found on the checked branches |
+
+## Tracked files whose version does not match the remote version
+
+| Tracked file | Matching remote version/name |
+|---|---|
+| `20261205110000_product_customizations_and_order_snapshots.sql` | `20261205102457_product_customizations_and_order_snapshots` |
+| `20261205120000_customer_order_live_tracking.sql` | `20261205102556_customer_order_live_tracking` |
+| `20261205130000_tighten_option_policies_and_live_location_access.sql` | `20261205102738_tighten_option_policies_and_live_location_access` |
+| `20261205140000_seed_inactive_mcdonalds_modifier_drafts.sql` | `20261205102911_seed_inactive_mcdonalds_modifier_drafts` |
+
+The tracked `20261204180000_branch_hours_management.sql` file is not present as a same-version remote migration, although the corresponding branch-hours columns/function are present in the live schema. Its original application path needs to be established before migration history is repaired.
+
+## Newly reconciled migrations
+
+These four migrations were applied to the linked project and committed with matching versioned files in this branch:
+
+- `20261205112010_server_side_order_idempotency`
+- `20261205112018_fix_order_idempotency_rpc_grants`
+- `20261205113336_align_courier_compensation_distance_bands`
+- `20261205113532_prevent_courier_disconnect_with_active_order`
+
+## Safe next step
+
+Recover the missing SQL from the original change records or a trusted backup, compare it with the live schema, then reconcile migration filenames/history in a dedicated reviewed change. No automatic migration repair was performed during this audit.
