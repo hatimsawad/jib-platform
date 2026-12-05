@@ -26,16 +26,18 @@ export function restoreCart(rawValue) {
         !Number.isInteger(quantity) || quantity < 1 || quantity > 50) return [];
 
     const rawOptions = Array.isArray(line.selected_options) ? line.selected_options : [];
-    const selectedOptions = rawOptions.slice(0, MAX_OPTIONS_PER_LINE).flatMap((option) => {
+    const optionMap = new Map();
+    for (const option of rawOptions.slice(0, MAX_OPTIONS_PER_LINE)) {
       if (!option || typeof option !== "object" ||
-          !isSafeText(option.id, 100) || !isSafeText(option.name, 100)) return [];
+          !isSafeText(option.id, 100) || !isSafeText(option.name, 100) ||
+          optionMap.has(option.id)) continue;
       const delta = Number(option.price_delta_mad || 0);
-      if (!Number.isFinite(delta) || delta < 0 || delta > 1_000_000) return [];
-      return [{ id: option.id, name: option.name, price_delta_mad: delta }];
-    });
-    const optionIds = [...new Set(selectedOptions.map((option) => option.id))].sort();
+      if (!Number.isFinite(delta) || delta < 0 || delta > 1_000_000) continue;
+      optionMap.set(option.id, { id: option.id, name: option.name, price_delta_mad: delta });
+    }
+    const selectedOptions = [...optionMap.values()];
+    const optionIds = selectedOptions.map((option) => option.id).sort();
     const customizationTotal = selectedOptions
-      .filter((option) => optionIds.includes(option.id))
       .reduce((sum, option) => sum + option.price_delta_mad, 0);
 
     return [{
