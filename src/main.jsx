@@ -394,7 +394,7 @@ function App() {
         setProfile(updatedProfile);
         setProfilePhone(updatedProfile.phone||"");
       }
-      const addressWithNote=[addressValue,noteValue?("ملاحظة للمندوب: "+noteValue):""].filter(Boolean).join("\\n");
+      const addressWithNote=[addressValue,noteValue?("ملاحظة للمندوب: "+noteValue):""].filter(Boolean).join("\n");
       const {error}=await supabase.rpc("create_order",{
         p_branch_id:branch.id,
         p_delivery_address:addressWithNote,
