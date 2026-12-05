@@ -114,3 +114,61 @@ test("manager attention ignores invalid timestamps and does not flag completed o
   ], { now: NOW });
   assert.deepEqual(alerts, []);
 });
+
+
+test("3000 deterministic operational scenarios preserve dashboard and alert invariants", () => {
+  const statuses = ["placed", "accepted", "assigned", "picked_up", "delivered", "cancelled"];
+  for (let scenario = 0; scenario < 3000; scenario += 1) {
+    const orders = Array.from({ length: 1 + (scenario % 9) }, (_, index) => {
+      const status = statuses[(scenario + index * 3) % statuses.length];
+      const createdAtMs = NOW - ((scenario * 37 + index * 19) % 500_000);
+      const acceptedAtMs = createdAtMs + ((scenario + index) % 90_000);
+      return {
+        id: `scenario-${scenario}-order-${index}`,
+        status,
+        courier_id: (scenario + index) % 4 === 0 ? "courier-1" : null,
+        payment_status: (scenario + index) % 3 === 0 ? "collected" : "pending",
+        total_mad: 10 + ((scenario * 7 + index * 11) % 500),
+        created_at: new Date(createdAtMs).toISOString(),
+        merchant_accepted_at: new Date(acceptedAtMs).toISOString()
+      };
+    });
+    const couriers = Array.from({ length: scenario % 5 }, (_, index) => ({
+      is_approved: (scenario + index) % 3 !== 0,
+      is_online: (scenario + index) % 2 === 0,
+      last_seen_at: new Date(NOW - ((scenario * 13 + index * 17) % 120_000)).toISOString()
+    }));
+
+    const metrics = getManagerDashboardMetrics({ orders, couriers, now: NOW });
+    const expectedActive = orders.filter((order) =>
+      ["placed", "accepted", "assigned", "picked_up"].includes(order.status)
+    ).length;
+    const expectedWaitingCourier = orders.filter((order) =>
+      order.status === "accepted" && !order.courier_id
+    ).length;
+    const expectedCod = orders
+      .filter((order) => order.payment_status === "collected")
+      .reduce((sum, order) => sum + order.total_mad, 0);
+    const expectedFreshCouriers = couriers.filter((courier) =>
+      courier.is_approved && courier.is_online &&
+      NOW - Date.parse(courier.last_seen_at) <= 60_000
+    ).length;
+
+    assert.equal(metrics.activeOrders, expectedActive, `active order count, scenario ${scenario}`);
+    assert.equal(metrics.waitingCourier, expectedWaitingCourier, `waiting courier count, scenario ${scenario}`);
+    assert.equal(metrics.codAwaitingRemittance, Number(expectedCod.toFixed(2)), `COD sum, scenario ${scenario}`);
+    assert.equal(metrics.onlineCouriers, expectedFreshCouriers, `fresh courier count, scenario ${scenario}`);
+
+    const alerts = getManagerAttentionOrders(orders, { now: NOW });
+    const expectedAlertIds = orders.filter((order) => {
+      const ageFromCreated = NOW - Date.parse(order.created_at);
+      if (order.status === "placed") return ageFromCreated >= 120_000;
+      if (order.status === "accepted" && !order.courier_id) {
+        return NOW - Date.parse(order.merchant_accepted_at) >= 60_000;
+      }
+      return false;
+    }).map((order) => order.id).sort();
+    assert.deepEqual(alerts.map((order) => order.id).sort(), expectedAlertIds,
+      `alert set, scenario ${scenario}`);
+  }
+});
