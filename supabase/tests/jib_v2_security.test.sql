@@ -249,10 +249,12 @@ begin
   end if;
 
   v_function := to_regprocedure('public.courier_heartbeat(double precision,double precision,double precision)');
-  if v_function is null
-     or position('15 seconds' in pg_get_functiondef(v_function)) = 0
-     or position('is_approved = true' in pg_get_functiondef(v_function)) = 0
-     or position('is_online = true' in pg_get_functiondef(v_function)) = 0 then
+  if v_function is null then
+    raise exception 'Courier GPS heartbeat function is missing';
+  end if;
+  if position('15seconds' in lower(regexp_replace(pg_get_functiondef(v_function),'[[:space:]]+','','g'))) = 0
+     or position('is_approved=true' in lower(regexp_replace(pg_get_functiondef(v_function),'[[:space:]]+','','g'))) = 0
+     or position('is_online=true' in lower(regexp_replace(pg_get_functiondef(v_function),'[[:space:]]+','','g'))) = 0 then
     raise exception 'GPS heartbeat must be approved/online-only and server-throttled';
   end if;
 
