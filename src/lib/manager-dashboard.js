@@ -9,14 +9,15 @@ function toTimestamp(value) {
 function isFreshCourier(courier, nowMs, staleAfterMs) {
   if (!courier?.is_approved || !courier?.is_online) return false;
   const lastSeen = toTimestamp(courier.last_seen_at);
-  return lastSeen !== null && nowMs - lastSeen <= staleAfterMs && nowMs - lastSeen >= -30_000;
+  return lastSeen !== null && nowMs - lastSeen < staleAfterMs && nowMs - lastSeen >= -30_000;
 }
 
 export function getManagerAttentionOrders(
   orders = [],
-  { now = Date.now(), merchantWaitMs = 120_000, courierWaitMs = 60_000 } = {}
+  { now = Date.now(), merchantWaitMs = 120_000, courierWaitMs = 60_000, courierStaleAfterMs = 60_000, couriers = null } = {}
 ) {
   const nowMs = toTimestamp(now) ?? Date.now();
+  const courierById = new Map(Array.isArray(couriers) ? couriers.map((courier) => [courier.user_id, courier]) : []);
   return orders.flatMap((order) => {
     const createdAt = toTimestamp(order.created_at);
     if (!createdAt) return [];
@@ -41,6 +42,26 @@ export function getManagerAttentionOrders(
         attentionCode: "courier_assignment_overdue",
         attentionLabel: "الطلب ينتظر إسناد مندوب",
         attentionAgeMs: ageMs
+      }];
+    }
+
+    if ((order.status === "assigned" || order.status === "picked_up") && order.courier_id && couriers !== null) {
+      const courier = courierById.get(order.courier_id);
+      if (isFreshCourier(courier, nowMs, courierStaleAfterMs)) return [];
+      const lastSeen = toTimestamp(courier?.last_seen_at);
+      const attentionAgeMs = !courier?.is_online || !courier?.is_approved || lastSeen === null
+        ? courierStaleAfterMs
+        : Math.max(courierStaleAfterMs, nowMs - lastSeen);
+      const attentionLabel = !courier
+        ? "لا توجد إشارة اتصال مسجلة للمندوب"
+        : !courier.is_online
+          ? "المندوب غير متصل أثناء تنفيذ الطلب"
+          : "انقطع نبض موقع المندوب لأكثر من 60 ثانية";
+      return [{
+        ...order,
+        attentionCode: "courier_disconnected",
+        attentionLabel,
+        attentionAgeMs
       }];
     }
 

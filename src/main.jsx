@@ -40,6 +40,7 @@ const errorText = (error) => {
     CUSTOMER_PHONE_REQUIRED:"أدخل رقم هاتف صالحاً في حسابك قبل الطلب.",
     COD_NOT_READY_FOR_RECONCILIATION:"لا يمكن مطابقة COD قبل إتمام التسليم وتحصيل المبلغ من الزبون.",
     COURIER_NOT_APPROVED:"حساب المندوب ما زال ينتظر اعتماد الإدارة.",
+    COURIER_HAS_ACTIVE_ORDERS:"لا يمكنك إيقاف الاتصال أو تسجيل الخروج قبل تسليم الطلب النشط المسند إليك.",
     COURIER_KYC_DOCUMENT_REQUIRED:"لا يمكن اعتماد المندوب قبل إرفاق وثيقة الهوية.",
     KYC_DOCUMENT_NOT_UPLOADED:"لم يتم رفع وثيقة الهوية الخاصة بك بشكل صحيح.",
     LEGAL_NAME_REQUIRED:"أدخل الاسم الكامل كما يظهر في الوثيقة.",
@@ -337,7 +338,7 @@ function App() {
       setLocationWarning(errorText(error));
       const {error:offlineError}=await supabase.rpc("courier_set_online",{p_online:false,p_latitude:null,p_longitude:null});
       if(offlineError)setLocationWarning(errorText(offlineError));
-      setCourierOnline(false);
+      else setCourierOnline(false);
     });
 
     const requestCurrentLocation=()=>{
@@ -417,9 +418,9 @@ function App() {
   }
 
   async function signOut(){
-    if(courierOnline){
+    if(role==="courier"&&courier?.is_approved){
       const {error}=await supabase.rpc("courier_set_online",{p_online:false,p_latitude:null,p_longitude:null});
-      if(error)toast(errorText(error));
+      if(error){toast(errorText(error));return;}
     }
     if(watchRef.current!==null){
       const stop=watchRef.current;
@@ -654,7 +655,20 @@ function App() {
     ]);
     for(const e of [s.error,p.error,b.error,c.error,settings.error,settlements.error,allOrders.error])if(e)toast(errorText(e));
     setManagerStores(s.data||[]);setManagerProducts(p.data||[]);
-    const courierRows=await Promise.all((c.data||[]).map(async row=>{
+    const assignedCourierIds=[...new Set((allOrders.data||[])
+      .filter(order=>["assigned","picked_up"].includes(order.status)&&order.courier_id)
+      .map(order=>order.courier_id))];
+    const knownCourierIds=new Set((c.data||[]).map(row=>row.user_id));
+    const missingAssignedCourierIds=assignedCourierIds.filter(id=>!knownCourierIds.has(id));
+    let courierProfiles=c.data||[];
+    if(missingAssignedCourierIds.length){
+      const {data:additionalCouriers,error:additionalCourierError}=await supabase.from("courier_profiles")
+        .select("user_id,legal_name,identity_document_path,kyc_status,kyc_review_note,city,vehicle_type,is_approved,is_online,last_seen_at")
+        .in("user_id",missingAssignedCourierIds);
+      if(additionalCourierError)toast(errorText(additionalCourierError));
+      else courierProfiles=[...courierProfiles,...(additionalCouriers||[])];
+    }
+    const courierRows=await Promise.all(courierProfiles.map(async row=>{
       if(!row.identity_document_path)return row;
       const {data,error}=await supabase.storage.from("jib-courier-kyc").createSignedUrl(row.identity_document_path,300);
       if(error)toast(errorText(error));
@@ -1241,7 +1255,7 @@ function BranchHoursPanel({branches,save,busy}){
 
 function ManagerScreen({stores,products,branches,couriers,settlements,orders,createSettlement,markSettlementPaid,reconcileCOD,review,busy,deliveryFee,setDeliveryFee,saveDeliverySettings,deliveryFeeEnabled,saveBranchHours}){
   const metrics=getManagerDashboardMetrics({stores,products,branches,couriers,orders});
-  const attentionOrders=getManagerAttentionOrders(orders);
+  const attentionOrders=getManagerAttentionOrders(orders,{couriers});
   const attentionAge=(milliseconds)=>{
     const minutes=Math.max(1,Math.floor(milliseconds/60000));
     return minutes>=60?Math.floor(minutes/60)+" س "+(minutes%60)+" د":minutes+" د";
@@ -1260,11 +1274,11 @@ function ManagerScreen({stores,products,branches,couriers,settlements,orders,cre
       <div className="stat-card"><span>COD ينتظر التسليم إلى JIB</span><strong>{money(metrics.codAwaitingRemittance)}</strong><small>مبالغ محصلة ولم تتم مطابقتها</small></div>
     </div>
     <p className="muted-note">هذه المؤشرات محسوبة من أحدث السجلات التي حمّلتها اللوحة (حتى 200 سجل لكل قائمة)، وليست بديلاً عن تقارير تاريخية إجمالية من قاعدة البيانات.</p>
-    <div className="section-title"><div><h3>تنبيهات تحتاج تدخلاً</h3><p>تنبيه مبدئي بعد دقيقتين دون قبول المتجر، أو دقيقة بعد قبول المتجر دون إسناد مندوب.</p></div><a href="#manager-orders">عرض الطلبات</a></div>
+    <div className="section-title"><div><h3>تنبيهات تحتاج تدخلاً</h3><p>تنبيه بعد دقيقتين دون قبول المتجر، أو دقيقة دون إسناد مندوب، أو انقطاع نبض مندوب الطلب النشط لأكثر من 60 ثانية.</p></div><a href="#manager-orders">عرض الطلبات</a></div>
     {!attentionOrders.length?<EmptyState title="لا توجد طلبات متأخرة حسب حدود التنبيه الحالية" body="ستظهر هنا الطلبات التي تتجاوز وقت الانتظار المحدد، اعتماداً على السجلات المحمّلة."/>:
       <div className="simple-list">{attentionOrders.map(order=><div className="list-row" key={order.id}>
         <div><b>طلب #{order.id.slice(0,8).toUpperCase()} · {order.store?.name||"متجر"}</b><small>{order.attentionLabel} · منذ {attentionAge(order.attentionAgeMs)} · {order.customer_phone||"لا يوجد هاتف"}</small></div>
-        <span className="status status-pending">{order.attentionCode==="merchant_response_overdue"?"بانتظار المتجر":"بانتظار مندوب"}</span>
+        <span className="status status-pending">{order.attentionCode==="merchant_response_overdue"?"بانتظار المتجر":order.attentionCode==="courier_assignment_overdue"?"بانتظار مندوب":"انقطاع اتصال المندوب"}</span>
       </div>)}</div>}
     <form className="pricing-card" onSubmit={saveDeliverySettings}><div><b>رسوم التوصيل للزبون</b><p>لا يمكن تأكيد الطلب حتى يتم ضبط هذه القيمة.</p></div><label>الرسوم بالدرهم<input type="number" min="0" step="0.5" required value={deliveryFee} onChange={e=>setDeliveryFee(e.target.value)}/></label><button className="primary" disabled={busy}>{deliveryFeeEnabled?"تحديث الرسوم":"تفعيل الرسوم"}</button></form>
     <div className="section-title" id="manager-orders"><div><h3>مراقبة الطلبات ودفتر COD</h3><p>تأكيد استلام COD بعد استلام النقدية فعلياً من المندوب.</p></div></div>

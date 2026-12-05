@@ -151,7 +151,7 @@ test("3000 deterministic operational scenarios preserve dashboard and alert inva
       .reduce((sum, order) => sum + order.total_mad, 0);
     const expectedFreshCouriers = couriers.filter((courier) =>
       courier.is_approved && courier.is_online &&
-      NOW - Date.parse(courier.last_seen_at) <= 60_000
+      NOW - Date.parse(courier.last_seen_at) < 60_000
     ).length;
 
     assert.equal(metrics.activeOrders, expectedActive, `active order count, scenario ${scenario}`);
@@ -170,5 +170,43 @@ test("3000 deterministic operational scenarios preserve dashboard and alert inva
     }).map((order) => order.id).sort();
     assert.deepEqual(alerts.map((order) => order.id).sort(), expectedAlertIds,
       `alert set, scenario ${scenario}`);
+  }
+});
+
+test("manager alerts when an assigned courier is stale, offline or missing", () => {
+  const couriers = [
+    { user_id: "fresh", is_approved: true, is_online: true, last_seen_at: new Date(NOW - 59_000).toISOString() },
+    { user_id: "stale", is_approved: true, is_online: true, last_seen_at: new Date(NOW - 61_000).toISOString() },
+    { user_id: "offline", is_approved: true, is_online: false, last_seen_at: null }
+  ];
+  const orders = [
+    { id: "fresh", status: "assigned", courier_id: "fresh", created_at: new Date(NOW - 120_000).toISOString() },
+    { id: "stale", status: "picked_up", courier_id: "stale", created_at: new Date(NOW - 120_000).toISOString() },
+    { id: "offline", status: "assigned", courier_id: "offline", created_at: new Date(NOW - 120_000).toISOString() },
+    { id: "missing", status: "assigned", courier_id: "missing", created_at: new Date(NOW - 120_000).toISOString() }
+  ];
+  const alerts = getManagerAttentionOrders(orders, { now: NOW, couriers });
+  assert.deepEqual(alerts.map((order) => order.id).sort(), ["missing", "offline", "stale"]);
+  assert.ok(alerts.every((order) => order.attentionCode === "courier_disconnected"));
+});
+
+test("3000 deterministic courier heartbeat scenarios trigger only for stale or offline assigned couriers", () => {
+  for (let scenario = 0; scenario < 3000; scenario += 1) {
+    const ageMs = (scenario * 37) % 120_001;
+    const courier = {
+      user_id: "courier",
+      is_approved: scenario % 5 !== 0,
+      is_online: scenario % 3 !== 0,
+      last_seen_at: new Date(NOW - ageMs).toISOString()
+    };
+    const order = {
+      id: `courier-scenario-${scenario}`,
+      status: scenario % 2 === 0 ? "assigned" : "picked_up",
+      courier_id: "courier",
+      created_at: new Date(NOW - 180_000).toISOString()
+    };
+    const shouldAlert = !(courier.is_approved && courier.is_online && ageMs < 60_000);
+    const alerts = getManagerAttentionOrders([order], { now: NOW, couriers: [courier] });
+    assert.equal(alerts.length, shouldAlert ? 1 : 0, `courier heartbeat scenario ${scenario}`);
   }
 });
