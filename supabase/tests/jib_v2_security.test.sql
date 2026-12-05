@@ -374,4 +374,16 @@ end;
 $jibtest$;
 
 reset role;
+
+do $courier_fee_test$
+begin
+  if private.courier_fee_for_distance(5) <> 10
+     or private.courier_fee_for_distance(5.01) <> 20
+     or private.courier_fee_for_distance(13) <> 20
+     or private.courier_fee_for_distance(13.01) <> 25 then
+    raise exception 'Courier compensation bands must be 10/20/25 MAD at 5/13 km thresholds';
+  end if;
+end;
+$courier_fee_test$;
+
 rollback;
