@@ -519,8 +519,11 @@ function App() {
   useEffect(()=>{
     if(role!=="merchant"||!merchantStoreId)return;
     loadMerchant();
+    const channel=supabase.channel("merchant-orders-"+merchantStoreId)
+      .on("postgres_changes",{event:"*",schema:"public",table:"orders",filter:"store_id=eq."+merchantStoreId},loadMerchant)
+      .subscribe();
     const timer=setInterval(loadMerchant,15000);
-    return ()=>clearInterval(timer);
+    return ()=>{clearInterval(timer);supabase.removeChannel(channel);};
   },[role,merchantStoreId]);
 
   async function acceptMerchantOrder(orderId){
@@ -695,7 +698,15 @@ function App() {
     if(wallet.error)toast(errorText(wallet.error));else setLedger(wallet.data||[]);
     if(summary.error)toast(errorText(summary.error));else setWalletSummary(summary.data?.[0]||{delivery_balance_mad:0,cod_held_mad:0});
   }
-  useEffect(()=>{if(role==="courier"&&session){loadCourierWork();const timer=setInterval(loadCourierWork,15000);return()=>clearInterval(timer);}},[role,session]);
+  useEffect(()=>{
+    if(role!=="courier"||!session)return;
+    loadCourierWork();
+    const channel=supabase.channel("courier-orders-"+session.user.id)
+      .on("postgres_changes",{event:"*",schema:"public",table:"orders",filter:"courier_id=eq."+session.user.id},loadCourierWork)
+      .subscribe();
+    const timer=setInterval(loadCourierWork,15000);
+    return()=>{clearInterval(timer);supabase.removeChannel(channel);};
+  },[role,session]);
 
   async function courierStep(orderId,nextStatus){
     setBusy(true);
