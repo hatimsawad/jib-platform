@@ -1123,6 +1123,7 @@ function ManagerScreen({stores,products,branches,couriers,settlements,orders,cre
     <BranchHoursPanel branches={branches.filter(branch=>branch.status==="approved")} save={saveBranchHours} busy={busy}/>
     <ReviewList title="فروع تنتظر المراجعة" rows={branches} getName={x=>x.name} getExtra={x=>(x.store?.name||"متجر")+" · "+x.city+" · "+x.address+" · "+STATUS_LABEL[x.status]} review={(id,status)=>review("admin_review_branch",id,status)} busy={busy}/>
     <ReviewList title="منتجات تنتظر المراجعة" rows={products} getName={x=>x.name} getExtra={x=>(x.store?.name||"متجر")+" · "+money(x.price_mad)+(x.description?" · "+x.description:"")} review={(id,status)=>review("admin_review_product",id,status)} busy={busy}/>
+    <ProductOptionsManager products={products.filter(product=>product.status==="approved")}/>
     <div className="section-title"><div><h3>طلبات اعتماد المندوبين</h3><p>تتبع الموقع لا يبدأ إلا بعد الموافقة وبدء العمل.</p></div></div>
     {!couriers.length?<EmptyState title="لا توجد طلبات مندوبين" body="ستظهر هنا طلبات الانضمام."/>:<div className="simple-list">{couriers.map(c=><div className="list-row" key={c.user_id}><div><b>{c.legal_name||"مقدم طلب جديد"}</b><small>{c.user_id.slice(0,8)} · {c.city} · {c.vehicle_type}</small>{c.identity_document_url&&<a href={c.identity_document_url} target="_blank" rel="noopener noreferrer">فتح وثيقة الهوية (رابط مؤقت)</a>}</div><span className={"status "+(c.is_approved?"status-approved":c.kyc_status==="rejected"?"status-rejected":"status-pending")}>{c.is_approved?"معتمد":c.kyc_status==="rejected"?"مرفوض":"قيد المراجعة"}</span>{!c.is_approved&&<div className="row-actions"><button className="secondary" disabled={busy||!c.identity_document_url} onClick={()=>review("admin_review_courier",c.user_id,"approved")}>اعتماد</button><button className="danger" disabled={busy} onClick={()=>review("admin_review_courier",c.user_id,"rejected")}>رفض</button></div>}</div>)}</div>}
     <div className="section-title"><div><h3>التسويات كل 15 يوماً</h3><p>أنشئ كشفاً لفترة 15 يوماً، ثم سجّل الدفع بعد تحويل المستحق فعلياً.</p></div></div>
@@ -1132,6 +1133,101 @@ function ManagerScreen({stores,products,branches,couriers,settlements,orders,cre
     <div className="notice-box"><b>حساب المدير لا يُنشأ من شاشة التسجيل</b><p>إضافة أول مدير تتم يدوياً من SQL بعد التسجيل، ولا يستطيع المستخدم منح نفسه دور الإدارة أو التاجر أو المندوب.</p></div>
   </>;
 }
+
+function ProductOptionsManager({products}){
+  const [productId,setProductId]=useState(products[0]?.id||"");
+  const [groups,setGroups]=useState([]);
+  const [options,setOptions]=useState([]);
+  const [groupForm,setGroupForm]=useState({title:"",selection_type:"single",is_required:true,max_select:1});
+  const [optionForm,setOptionForm]=useState({group_id:"",name:"",price_delta_mad:"0"});
+  const [saving,setSaving]=useState(false);
+  const [message,setMessage]=useState("");
+  useEffect(()=>{if(!products.some(product=>product.id===productId))setProductId(products[0]?.id||"");},[products,productId]);
+  const load=useCallback(async()=>{
+    if(!productId){setGroups([]);setOptions([]);return;}
+    const {data:groupRows,error:groupError}=await supabase.from("product_option_groups")
+      .select("id,product_id,title,selection_type,is_required,min_select,max_select,is_active,display_order")
+      .eq("product_id",productId).order("display_order");
+    if(groupError){setMessage(errorText(groupError));return;}
+    const ids=(groupRows||[]).map(group=>group.id);
+    let optionRows=[];
+    if(ids.length){
+      const result=await supabase.from("product_options").select("id,group_id,name,price_delta_mad,is_active,display_order")
+        .in("group_id",ids).order("display_order");
+      if(result.error){setMessage(errorText(result.error));return;}
+      optionRows=result.data||[];
+    }
+    setGroups(groupRows||[]);setOptions(optionRows);
+    setOptionForm(current=>({...current,group_id:current.group_id&&ids.includes(current.group_id)?current.group_id:(ids[0]||"")}));
+  },[productId]);
+  useEffect(()=>{load();},[load]);
+  const createGroup=async(event)=>{
+    event.preventDefault();if(!productId)return;
+    setSaving(true);setMessage("");
+    const max=Number(groupForm.max_select)||1;
+    const min=groupForm.is_required?1:0;
+    const {error}=await supabase.from("product_option_groups").insert({
+      product_id:productId,title:groupForm.title.trim(),selection_type:groupForm.selection_type,
+      is_required:groupForm.is_required,min_select:min,max_select:groupForm.selection_type==="single"?1:max,
+      is_active:false,display_order:groups.length
+    });
+    if(error)setMessage(errorText(error));else{setGroupForm({title:"",selection_type:"single",is_required:true,max_select:1});setMessage("تم إنشاء مجموعة الاختيارات، وهي متوقفة حتى مراجعة الخيارات والأسعار.");await load();}
+    setSaving(false);
+  };
+  const createOption=async(event)=>{
+    event.preventDefault();if(!optionForm.group_id)return;
+    setSaving(true);setMessage("");
+    const {error}=await supabase.from("product_options").insert({
+      group_id:optionForm.group_id,name:optionForm.name.trim(),price_delta_mad:Number(optionForm.price_delta_mad||0),is_active:true,display_order:options.filter(option=>option.group_id===optionForm.group_id).length
+    });
+    if(error)setMessage(errorText(error));else{setOptionForm(current=>({...current,name:"",price_delta_mad:"0"}));setMessage("تمت إضافة الاختيار. راجع السعر مع المتجر قبل تفعيل المجموعة.");await load();}
+    setSaving(false);
+  };
+  const toggleGroup=async group=>{
+    setSaving(true);setMessage("");
+    const count=options.filter(option=>option.group_id===group.id&&option.is_active).length;
+    if(!group.is_active&&count===0){setMessage("أضف اختيارات فعلية قبل تفعيل المجموعة.");setSaving(false);return;}
+    const {error}=await supabase.from("product_option_groups").update({is_active:!group.is_active}).eq("id",group.id);
+    if(error)setMessage(errorText(error));else await load();
+    setSaving(false);
+  };
+  const selectedProduct=products.find(product=>product.id===productId);
+  return <section className="option-admin-panel">
+    <div className="section-title"><div><h3>تخصيص المنتجات والوجبات</h3><p>إعداد الأحجام والمشروبات والإضافات من لوحة JIB Manager. المجموعات الجديدة متوقفة افتراضياً حتى تأكيدها من المتجر.</p></div></div>
+    {!products.length?<p className="muted-note">لا توجد منتجات معتمدة لتخصيصها.</p>:<>
+      <label className="checkout-field">المنتج
+        <select value={productId} onChange={event=>setProductId(event.target.value)}>
+          {products.map(product=><option key={product.id} value={product.id}>{product.name} · {money(product.price_mad)}</option>)}
+        </select>
+      </label>
+      {selectedProduct&&<p className="muted-note">السعر الأساسي: {money(selectedProduct.price_mad)}. الزيادات تضاف إلى السعر الأساسي ويعيد الخادم التحقق منها عند الطلب.</p>}
+      <form className="option-admin-form" onSubmit={createGroup}>
+        <b>إنشاء مجموعة اختيار</b>
+        <label>اسم المجموعة<input required maxLength="80" value={groupForm.title} onChange={event=>setGroupForm({...groupForm,title:event.target.value})} placeholder="مثلاً: حجم الوجبة أو المشروب"/></label>
+        <div className="split-fields">
+          <label>نوع الاختيار<select value={groupForm.selection_type} onChange={event=>setGroupForm({...groupForm,selection_type:event.target.value,max_select:event.target.value==="single"?1:2})}><option value="single">اختيار واحد</option><option value="multiple">عدة اختيارات</option></select></label>
+          <label>الحد الأقصى<input type="number" min="1" max="20" disabled={groupForm.selection_type==="single"} value={groupForm.max_select} onChange={event=>setGroupForm({...groupForm,max_select:event.target.value})}/></label>
+        </div>
+        <label className="inline-check"><input type="checkbox" checked={groupForm.is_required} onChange={event=>setGroupForm({...groupForm,is_required:event.target.checked})}/> الاختيار إجباري</label>
+        <button className="primary" disabled={saving}>إنشاء المجموعة</button>
+      </form>
+      <div className="option-admin-groups">{groups.map(group=><article className="option-admin-group" key={group.id}>
+        <div className="row-between"><b>{group.title}</b><button type="button" className={group.is_active?"danger":"secondary"} disabled={saving} onClick={()=>toggleGroup(group)}>{group.is_active?"إيقاف":"تفعيل بعد التأكيد"}</button></div>
+        <small>{group.selection_type==="single"?"اختيار واحد":"اختيارات متعددة"} · {group.is_required?"إجباري":"اختياري"} · {options.filter(option=>option.group_id===group.id).length} اختيار</small>
+        {options.filter(option=>option.group_id===group.id).map(option=><div className="option-admin-option" key={option.id}><span>{option.name}</span><b>{Number(option.price_delta_mad)>0?"+"+money(option.price_delta_mad):money(0)}</b></div>)}
+      </article>)}</div>
+      {groups.length>0&&<form className="option-admin-form" onSubmit={createOption}>
+        <b>إضافة اختيار للمجموعة</b>
+        <label>المجموعة<select required value={optionForm.group_id} onChange={event=>setOptionForm({...optionForm,group_id:event.target.value})}>{groups.map(group=><option key={group.id} value={group.id}>{group.title}</option>)}</select></label>
+        <label>اسم الاختيار<input required maxLength="100" value={optionForm.name} onChange={event=>setOptionForm({...optionForm,name:event.target.value})} placeholder="مثلاً: Coca-Cola"/></label>
+        <label>الزيادة على السعر (درهم)<input type="number" min="0" step="0.5" required value={optionForm.price_delta_mad} onChange={event=>setOptionForm({...optionForm,price_delta_mad:event.target.value})}/></label>
+        <button className="primary" disabled={saving}>إضافة الاختيار</button>
+      </form>}
+    </>}
+    {message&&<p className="muted-note" role="status">{message}</p>}
+  </section>;
+}
+
 function ReviewList({title,rows,getName,getExtra,review,busy}){
   const pending=rows.filter(row=>row.status==="pending");
   return <div className="review-section"><div className="section-title"><div><h3>{title}</h3><p>{pending.length} قيد المراجعة</p></div></div>
