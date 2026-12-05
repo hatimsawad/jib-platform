@@ -772,7 +772,7 @@ function App() {
           screen==="store"&&selectedStore?<StoreScreen store={selectedStore} branches={branches} products={products} cart={cart} add={addToCart} remove={changeQuantity} clearCart={()=>setCart([])} address={deliveryAddress} setAddress={setDeliveryAddress} phone={profile?.phone||profilePhone} total={cartTotal} deliverySettings={customerDeliverySettings} submit={placeOrder} busy={busy} back={()=>setScreen("home")}/>:
           screen==="orders"&&session?<OrdersScreen orders={orders} liveLocations={liveLocations} cancel={async(id)=>{const {error}=await supabase.rpc("customer_cancel_order",{p_order_id:id});if(error)toast(errorText(error));else toast("تم إلغاء الطلب.");}}/>:
           screen==="orders"&&!session?<EmptyState title="سجّل الدخول أولاً" body="تحتاج إلى حساب لمتابعة طلباتك." action={<button className="primary" onClick={()=>setAuthOpen(true)}>تسجيل الدخول</button>}/>:
-          <>{session&&!isValidContactPhone(profile?.phone)&&<ProfilePhoneCard value={profilePhone} setValue={setProfilePhone} save={saveProfilePhone} busy={busy}/>}<CustomerHome stores={visibleStores} category={category} setCategory={setCategory} search={search} setSearch={setSearch} openStore={openStore} session={session} auth={()=>setAuthOpen(true)} requestStore={()=>window.location.assign("/merchant")} orders={()=>session?setScreen("orders"):setAuthOpen(true)} cartCount={cart.reduce((sum,item)=>sum+item.quantity,0)} cartOpen={()=>{if(selectedStore)setScreen("store");else toast("اختر متجراً أولاً لعرض السلة.");}} storeForm={newStore} setStoreForm={setNewStore} submitStore={requestStore} busy={busy}/></>
+          <>{session&&!isValidContactPhone(profile?.phone)&&<ProfilePhoneCard value={profilePhone} setValue={setProfilePhone} save={saveProfilePhone} busy={busy}/>}<CustomerHome stores={visibleStores} category={category} setCategory={setCategory} search={search} setSearch={setSearch} openStore={openStore} session={session} auth={()=>setAuthOpen(true)} requestStore={()=>window.location.assign("/merchant")} orders={()=>session?setScreen("orders"):setAuthOpen(true)} cartCount={cart.reduce((sum,item)=>sum+item.quantity,0)} cartTotal={cartTotal} savedCartStore={stores.find(store=>store.id===cart[0]?.store_id)||null} resumeCart={()=>{const store=stores.find(item=>item.id===cart[0]?.store_id);if(store)openStore(store);}} clearSavedCart={()=>setCart([])} cartOpen={()=>{if(selectedStore)setScreen("store");else toast("اختر المتجر الذي حفظت منه السلة أولاً.");}} storeForm={newStore} setStoreForm={setNewStore} submitStore={requestStore} busy={busy}/></>
         }
       </section>
     </main>
@@ -810,13 +810,21 @@ function MerchantEntry({session,auth,storeForm,setStoreForm,submitStore,busy}){
     <button className="primary" disabled={busy}>{busy?"جارٍ الإرسال…":"إرسال طلب إدراج المتجر"}</button>
   </form>;
 }
-function CustomerHome({stores,category,setCategory,search,setSearch,openStore,session,auth,requestStore,orders,cartCount,cartOpen}){
+function CustomerHome({stores,category,setCategory,search,setSearch,openStore,session,auth,requestStore,orders,cartCount,cartTotal,savedCartStore,resumeCart,clearSavedCart,cartOpen}){
   return <>
     <div className="customer-tools">
       <label className="searchbar"><span>⌕</span><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="ابحث عن متجر معتمد أو مدينة…" aria-label="البحث عن المتاجر"/></label>
       <div className="quick-actions">{session&&<button className="secondary" onClick={orders}>طلباتي</button>}<button className="secondary" onClick={cartOpen}>السلة ({cartCount})</button></div>
     </div>
     <div className="category-row">{CATEGORIES.map(([id,label])=><button key={id} className={category===id?"chip selected":"chip"} onClick={()=>setCategory(id)}>{label}</button>)}</div>
+    {cartCount>0&&<div className="notice-box saved-cart-notice">
+      <b>{savedCartStore?"لديك سلة محفوظة من "+savedCartStore.name:"لديك سلة محفوظة من متجر لم يعد ظاهراً"}</b>
+      <p>{cartCount} عنصر · المجموع الحالي للمنتجات {money(cartTotal)}. راجع السعر والتوفر من جديد قبل تأكيد الطلب.</p>
+      <div className="row-actions">
+        {savedCartStore&&<button className="primary" onClick={resumeCart}>متابعة السلة</button>}
+        <button className="danger" onClick={clearSavedCart}>إفراغ السلة</button>
+      </div>
+    </div>}
     <div className="promo-strip"><div><b>عروض ومتاجر JIB</b><span>لن يظهر هنا إلا المتجر الذي اجتاز موافقة الإدارة.</span></div><span className="promo-symbol">✦</span></div>
     <div className="section-title"><div><h2>المتاجر المعتمدة</h2><p>{stores.length} متجر ظاهر وفق حالة الاعتماد في قاعدة البيانات</p></div></div>
     {stores.length===0?<EmptyState title="لا توجد متاجر معتمدة بعد" body="سيظهر هنا المتجر الحقيقي بعد إضافته واعتماده وإضافة فرع مفتوح ومنتجات معتمدة."/>:
