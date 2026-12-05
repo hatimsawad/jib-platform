@@ -371,6 +371,16 @@ begin
      or has_table_privilege('authenticated','private.order_request_keys','SELECT') then
     raise exception 'Order request keys must not be readable through client roles';
   end if;
+
+  begin
+    perform public.create_order_idempotent(null,null,null,null,null,null,'[]'::jsonb);
+    raise exception 'ORDER_REQUEST_KEY_UNEXPECTEDLY_ACCEPTED';
+  exception when others then
+    get stacked diagnostics v_error = message_text;
+    if v_error <> 'ORDER_REQUEST_KEY_REQUIRED' then
+      raise;
+    end if;
+  end;
 end;
 $jibtest$;
 
