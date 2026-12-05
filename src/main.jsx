@@ -2,6 +2,13 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { supabase, supabaseConfigured } from "./lib/supabase.js";
 import { canManageStoreCatalog, getWorkspaceRecoveryPath, isValidContactPhone, resolveWorkspace } from "./lib/workspaces.js";
+import { branchIsOpenNow, getOpenStoreIds, WEEK_DAYS } from "./lib/branch-availability.js";
+import { getOrderProgress, ORDER_PROGRESS_STEPS } from "./lib/order-tracking.js";
+import { restoreCart } from "./lib/cart-storage.js";
+import { getManagerAttentionOrders, getManagerDashboardMetrics } from "./lib/manager-dashboard.js";
+import { createSingleFlight } from "./lib/single-flight.js";
+import { getCurrentPosition, hasLocationSupport, isNativePlatform, requestCourierLocationPermissions, startCourierLocationTracking, stopCourierLocationTracking, updateCourierLocationHeaders } from "./lib/location.js";
+import { getOrCreateOrderRequestId, clearOrderRequestId } from "./lib/order-idempotency.js";
 import "./styles.css";
 
 const CATEGORIES = [
@@ -9,6 +16,9 @@ const CATEGORIES = [
   ["pharmacy","صيدلية"],["retail","متاجر"],["other","أخرى"]
 ];
 const CATEGORY_LABEL = Object.fromEntries(CATEGORIES);
+
+const DEFAULT_OPENING_HOURS = Object.fromEntries(WEEK_DAYS.map(([day])=>[day,{open:"08:00",close:"01:00",closed:false}]));
+
 const STATUS_LABEL = {
   pending:"قيد المراجعة",approved:"معتمد",rejected:"مرفوض",suspended:"موقوف",
   placed:"طلب جديد",accepted:"قبله المتجر",assigned:"أُسند للمندوب",picked_up:"في الطريق",delivered:"تم التسليم",cancelled:"ملغى"
@@ -30,11 +40,16 @@ const errorText = (error) => {
     CUSTOMER_PHONE_REQUIRED:"أدخل رقم هاتف صالحاً في حسابك قبل الطلب.",
     COD_NOT_READY_FOR_RECONCILIATION:"لا يمكن مطابقة COD قبل إتمام التسليم وتحصيل المبلغ من الزبون.",
     COURIER_NOT_APPROVED:"حساب المندوب ما زال ينتظر اعتماد الإدارة.",
+    COURIER_HAS_ACTIVE_ORDERS:"لا يمكنك إيقاف الاتصال أو تسجيل الخروج قبل تسليم الطلب النشط المسند إليك.",
     COURIER_KYC_DOCUMENT_REQUIRED:"لا يمكن اعتماد المندوب قبل إرفاق وثيقة الهوية.",
     KYC_DOCUMENT_NOT_UPLOADED:"لم يتم رفع وثيقة الهوية الخاصة بك بشكل صحيح.",
     LEGAL_NAME_REQUIRED:"أدخل الاسم الكامل كما يظهر في الوثيقة.",
     OWN_KYC_DOCUMENT_PATH_REQUIRED:"مسار وثيقة الهوية غير صالح.",
     COURIER_NOT_ONLINE:"فعّل حالة الاتصال قبل إرسال الموقع.",
+    LOCATION_PERMISSION_REQUIRED:"اسمح للتطبيق باستخدام موقعك لتفعيل التوصيل.",
+    BACKGROUND_LOCATION_PERMISSION_REQUIRED:"فعّل إذن الموقع طوال الوقت من إعدادات Android.",
+    LOCATION_NOTIFICATION_PERMISSION_REQUIRED:"اسمح بإشعارات JIB حتى يستمر التتبع أثناء العمل.",
+    LOCATION_AUTH_CONFIGURATION_MISSING:"إعدادات التتبع غير مكتملة؛ أعد المحاولة لاحقاً.",
     ORDER_NOT_AVAILABLE_TO_MERCHANT:"الطلب غير متاح أو سبق أن عالجه المتجر.",
     ORDER_NOT_ASSIGNED_TO_YOU:"هذا الطلب غير مسند إلى حسابك.",
     INVALID_ORDER_STATE_TRANSITION:"حالة الطلب لا تسمح بهذه الخطوة."
@@ -42,10 +57,13 @@ const errorText = (error) => {
   const key = Object.keys(known).find((candidate) => message.includes(candidate));
   return key ? known[key] : message.replace(/^.*?ERROR:\s*/,"");
 };
-const ROUTE_ROLE = resolveWorkspace(window.location.pathname);
+const ROUTE_ROLE = resolveWorkspace(window.location.pathname, import.meta.env.VITE_JIB_WORKSPACE);
+const AUTH_REDIRECT_ORIGIN = import.meta.env.VITE_JIB_AUTH_ORIGIN?.trim() || window.location.origin;
 
 function App() {
   const [session,setSession] = useState(null);
+  const accessTokenRef = useRef(null);
+  accessTokenRef.current = session?.access_token ?? null;
   const [profile,setProfile] = useState(null);
   const [isAdmin,setIsAdmin] = useState(false);
   const [merchantStores,setMerchantStores] = useState([]);
@@ -63,15 +81,24 @@ function App() {
   const [profilePhone,setProfilePhone] = useState("");
   const [screen,setScreen] = useState("home");
   const [stores,setStores] = useState([]);
+  const [approvedStoreCount,setApprovedStoreCount] = useState(0);
   const [category,setCategory] = useState("all");
   const [search,setSearch] = useState("");
   const [selectedStore,setSelectedStore] = useState(null);
   const [branches,setBranches] = useState([]);
   const [products,setProducts] = useState([]);
-  const [cart,setCart] = useState([]);
+  const [cart,setCart] = useState(() => {
+    if (typeof window === "undefined") return [];
+    try {
+      return restoreCart(window.localStorage.getItem("jib-cart-v1"));
+    } catch {
+      return [];
+    }
+  });
   const [deliveryAddress,setDeliveryAddress] = useState("");
   const [customerDeliverySettings,setCustomerDeliverySettings] = useState(null);
   const [orders,setOrders] = useState([]);
+  const [liveLocations,setLiveLocations] = useState([]);
   const [merchantOrders,setMerchantOrders] = useState([]);
   const [pendingProducts,setPendingProducts] = useState([]);
   const [pendingBranches,setPendingBranches] = useState([]);
@@ -97,6 +124,17 @@ function App() {
   const lastLocationAtRef = useRef(null);
   const watchRef = useRef(null);
   const noticeTimer = useRef(null);
+  const orderSubmissionRef = useRef(null);
+  if (orderSubmissionRef.current === null) orderSubmissionRef.current = createSingleFlight();
+
+  useEffect(() => {
+    try {
+      if (cart.length) window.localStorage.setItem("jib-cart-v1", JSON.stringify(cart));
+      else window.localStorage.removeItem("jib-cart-v1");
+    } catch {
+      // Private browsing or storage quota errors must not block ordering.
+    }
+  }, [cart]);
 
   const toast = useCallback((message) => {
     setNotice(message);
@@ -114,12 +152,31 @@ function App() {
 
   const loadStores = useCallback(async () => {
     if (!supabaseConfigured) return;
-    const {data,error} = await supabase.from("stores")
-      .select("id,name,category,description,city,logo_url,status")
-      .eq("status","approved").order("name").limit(100);
-    if (error) toast(errorText(error));
-    else setStores(data || []);
+    const [storesResult,branchesResult] = await Promise.all([
+      supabase.from("stores")
+        .select("id,name,category,description,city,logo_url,status")
+        .eq("status","approved").order("name").limit(100),
+      supabase.from("store_branches")
+        .select("store_id,status,is_open,hours_mode,timezone,opening_hours,availability_override")
+        .eq("status","approved").eq("is_open",true).limit(500)
+    ]);
+    if (storesResult.error || branchesResult.error) {
+      toast(errorText(storesResult.error || branchesResult.error));
+      setStores([]);
+      setApprovedStoreCount(0);
+      return;
+    }
+    const approvedStores = storesResult.data || [];
+    const openStoreIds = getOpenStoreIds(branchesResult.data || []);
+    setApprovedStoreCount(approvedStores.length);
+    setStores(approvedStores.filter(store => openStoreIds.has(store.id)));
   },[toast]);
+
+  useEffect(() => {
+    if (role !== "customer" || screen !== "home" || !supabaseConfigured) return;
+    const timer = setInterval(loadStores, 60_000);
+    return () => clearInterval(timer);
+  },[role,screen,loadStores]);
 
   const loadBootstrap = useCallback(async (user) => {
     if (!supabaseConfigured || !user) {
@@ -204,61 +261,113 @@ function App() {
     if (!selectedStore || !supabaseConfigured) { setBranches([]); setProducts([]); return; }
     let active = true;
     Promise.all([
-      supabase.from("store_branches").select("id,name,address,city,is_open,status").eq("store_id",selectedStore.id).eq("status","approved").order("name"),
+      supabase.from("store_branches").select("id,name,address,city,is_open,status,hours_mode,timezone,opening_hours,availability_override").eq("store_id",selectedStore.id).eq("status","approved").order("name"),
       supabase.from("products").select("id,name,description,category,price_mad,image_url,is_available").eq("store_id",selectedStore.id).eq("status","approved").eq("is_available",true).order("name")
     ]).then(([b,p])=>{
       if (!active) return;
-      if (b.error) toast(errorText(b.error)); else setBranches(b.data || []);
+      if (b.error) toast(errorText(b.error)); else setBranches((b.data || []).map(branch=>({...branch,is_open:branchIsOpenNow(branch)})));
       if (p.error) toast(errorText(p.error)); else setProducts(p.data || []);
       setCart((current)=>current.filter((item)=>item.store_id===selectedStore.id));
     });
-    return ()=>{active=false;};
+    const availabilityTimer=setInterval(async()=>{
+      const {data,error}=await supabase.from("store_branches").select("id,name,address,city,is_open,status,hours_mode,timezone,opening_hours,availability_override").eq("store_id",selectedStore.id).eq("status","approved").order("name");
+      if(active&&!error)setBranches((data||[]).map(branch=>({...branch,is_open:branchIsOpenNow(branch)})));
+    },60000);
+    return ()=>{active=false;clearInterval(availabilityTimer);};
   },[selectedStore,toast]);
 
   useEffect(() => {
     if (screen !== "orders" || !session || !supabaseConfigured) return;
     let active=true;
     const load=async()=>{
-      const {data,error}=await supabase.from("orders").select("id,status,subtotal_mad,delivery_fee_mad,total_mad,created_at,delivery_address,store_id,branch_id,courier_fee_mad,payment_status,order_items(product_name_snapshot,quantity,line_total_mad)")
-        .eq("customer_id",session.user.id).order("created_at",{ascending:false}).limit(50);
+      const [ordersResult,locationsResult]=await Promise.all([
+        supabase.from("orders").select("id,status,subtotal_mad,delivery_fee_mad,total_mad,created_at,delivery_address,store_id,branch_id,courier_fee_mad,payment_status,order_items(product_name_snapshot,quantity,line_total_mad,customization_snapshot,customization_total_mad)")
+          .eq("customer_id",session.user.id).order("created_at",{ascending:false}).limit(50),
+        supabase.rpc("get_customer_order_live_locations")
+      ]);
       if (!active) return;
-      if(error) toast(errorText(error)); else setOrders(data||[]);
+      if(ordersResult.error)toast(errorText(ordersResult.error));else setOrders(ordersResult.data||[]);
+      if(!locationsResult.error)setLiveLocations(locationsResult.data||[]);
     };
     load();
+    const channel=supabase.channel("customer-orders-"+session.user.id)
+      .on("postgres_changes",{event:"*",schema:"public",table:"orders",filter:"customer_id=eq."+session.user.id},load)
+      .subscribe();
     const timer=setInterval(load,15000);
-    return ()=>{active=false;clearInterval(timer);};
+    return ()=>{active=false;clearInterval(timer);supabase.removeChannel(channel);};
   },[screen,session,toast]);
 
   useEffect(() => {
     if (!courierOnline || !session || !supabaseConfigured) return;
-    if (!("geolocation" in navigator)) { setLocationWarning("هذا الجهاز لا يتيح تحديد الموقع."); return; }
+    if (!hasLocationSupport()) { setLocationWarning("هذا الجهاز لا يتيح تحديد الموقع."); return; }
+    let active=true;
+    const native=isNativePlatform();
     setLocationWarning("");
+
     const reportLocation = async (position) => {
+      lastLocationAtRef.current=Date.now();
+      if(native){if(active)setLocationWarning("");return;}
       const now=Date.now();
-      lastLocationAtRef.current=now;
-      if (now-lastSentAt.current<20000) return;
+      if(now-lastSentAt.current<20000) return;
       lastSentAt.current=now;
       const {latitude,longitude,accuracy}=position.coords;
       const {error}=await supabase.rpc("courier_heartbeat",{p_latitude:latitude,p_longitude:longitude,p_accuracy_m:accuracy ?? null});
+      if(!active)return;
       if(error) setLocationWarning(errorText(error));
       else setLocationWarning("");
     };
     const locationError = (error) => {
-      setLocationWarning(error.code===1?"لم تسمح بإذن الموقع؛ أوقفنا التتبع.": "تعذر تحديث موقع المندوب.");
+      if(!active)return;
+      const code=String(error?.code||"");
+      const denied=error?.code===1 || code.includes("0003") || code==="NOT_AUTHORIZED";
+      setLocationWarning(denied?"اسمح بإذن الموقع طوال الوقت والإشعارات لتفعيل التتبع أثناء العمل.":"تعذر تحديث موقع المندوب.");
     };
-    navigator.geolocation.getCurrentPosition(reportLocation,locationError,{enableHighAccuracy:true,maximumAge:0,timeout:20000});
-    watchRef.current=navigator.geolocation.watchPosition(reportLocation,locationError,{enableHighAccuracy:true,maximumAge:10000,timeout:20000});
-    const heartbeatTimer=setInterval(()=>{
-      navigator.geolocation.getCurrentPosition(reportLocation,locationError,{enableHighAccuracy:true,maximumAge:0,timeout:15000});
-    },25000);
+
+    const startTracking=async()=>{
+      const stop=await startCourierLocationTracking({
+        accessToken:accessTokenRef.current,
+        onPosition:reportLocation,
+        onError:locationError
+      });
+      await updateCourierLocationHeaders(accessTokenRef.current);
+      if(!active) await stop();
+      else watchRef.current=stop;
+    };
+    void startTracking().catch(async(error)=>{
+      if(!active)return;
+      setLocationWarning(errorText(error));
+      const {error:offlineError}=await supabase.rpc("courier_set_online",{p_online:false,p_latitude:null,p_longitude:null});
+      if(offlineError)setLocationWarning(errorText(offlineError));
+      else setCourierOnline(false);
+    });
+
+    const requestCurrentLocation=()=>{
+      getCurrentPosition({enableHighAccuracy:true,maximumAge:0,timeout:15000})
+        .then(reportLocation).catch(locationError);
+    };
+    if(!native)requestCurrentLocation();
+    const heartbeatTimer=!native?setInterval(requestCurrentLocation,25000):null;
     const staleTimer=setInterval(()=>{
-      if(lastLocationAtRef.current && Date.now()-lastLocationAtRef.current>60000) setLocationWarning("لم يصل تحديث موقع منذ أكثر من 60 ثانية. تحقق من GPS والاتصال.");
+      if(lastLocationAtRef.current && Date.now()-lastLocationAtRef.current>60000) {
+        setLocationWarning("لم يصل تحديث موقع منذ أكثر من 60 ثانية. تحقق من GPS والاتصال.");
+      }
     },10000);
     return ()=>{
-      if(watchRef.current!==null) navigator.geolocation.clearWatch(watchRef.current);
-      watchRef.current=null; clearInterval(heartbeatTimer);clearInterval(staleTimer);
+      active=false;
+      if(watchRef.current!==null){
+        const stop=watchRef.current;
+        watchRef.current=null;
+        void stop();
+      }
+      if(heartbeatTimer)clearInterval(heartbeatTimer);
+      clearInterval(staleTimer);
     };
-  },[courierOnline,session]);
+  },[courierOnline,session?.user?.id]);
+
+  useEffect(()=>{
+    if(!courierOnline || !isNativePlatform() || !session?.access_token)return;
+    updateCourierLocationHeaders(accessTokenRef.current).catch((error)=>setLocationWarning(errorText(error)));
+  },[courierOnline,session?.access_token]);
 
 
 
@@ -268,7 +377,7 @@ function App() {
     try {
       if(authMode==="reset"){
         const recoveryPath=getWorkspaceRecoveryPath(role);
-        const {error}=await supabase.auth.resetPasswordForEmail(email.trim(),{redirectTo:window.location.origin+recoveryPath});
+        const {error}=await supabase.auth.resetPasswordForEmail(email.trim(),{redirectTo:AUTH_REDIRECT_ORIGIN+recoveryPath});
         if(error) throw error;
         toast("إذا كان البريد مسجلاً، فسيصلك رابط آمن لإعادة تعيين كلمة المرور.");
         setAuthOpen(false);
@@ -309,7 +418,16 @@ function App() {
   }
 
   async function signOut(){
-    if(courierOnline) await supabase.rpc("courier_set_online",{p_online:false,p_latitude:null,p_longitude:null});
+    if(role==="courier"&&courier?.is_approved){
+      const {error}=await supabase.rpc("courier_set_online",{p_online:false,p_latitude:null,p_longitude:null});
+      if(error){toast(errorText(error));return;}
+    }
+    if(watchRef.current!==null){
+      const stop=watchRef.current;
+      watchRef.current=null;
+      await stop();
+    }
+    await stopCourierLocationTracking();
     const {error}=await supabase.auth.signOut();
     if(error) toast(errorText(error));
     setScreen("home");setSelectedStore(null);setCart([]);
@@ -325,44 +443,91 @@ function App() {
     setSelectedStore(store);setScreen("store");
   }
 
-  function addToCart(product){
+  function addToCart(product,selectedOptions=[]){
     setCart((current)=>{
       const sameStore=current.length===0 || current[0].store_id===selectedStore?.id;
       if(!sameStore){toast("السلة مخصصة لمتجر واحد. أفرغ السلة قبل اختيار متجر آخر.");return current;}
-      const existing=current.find((item)=>item.id===product.id);
-      return existing?current.map((item)=>item.id===product.id?{...item,quantity:Math.min(50,item.quantity+1)}:item):[...current,{...product,store_id:selectedStore.id,quantity:1}];
+      const optionIds=selectedOptions.map(option=>option.id).sort();
+      const cartKey=product.id+":"+optionIds.join(",");
+      const extra=selectedOptions.reduce((sum,option)=>sum+Number(option.price_delta_mad||0),0);
+      const existing=current.find((item)=>item.cart_key===cartKey);
+      return existing?current.map((item)=>item.cart_key===cartKey?{...item,quantity:Math.min(50,item.quantity+1)}:item):[
+        ...current,{...product,store_id:selectedStore.id,cart_key:cartKey,option_ids:optionIds,
+          selected_options:selectedOptions,customization_total_mad:extra,quantity:1}
+      ];
     });
-    toast("أُضيف المنتج إلى السلة.");
+    toast("أُضيف المنتج واختياراته إلى السلة.");
   }
-  function changeQuantity(productId,delta){
-    setCart((current)=>current.map((item)=>item.id===productId?{...item,quantity:item.quantity+delta}:item).filter((item)=>item.quantity>0));
+  function changeQuantity(cartKey,delta){
+    setCart((current)=>current.map((item)=>item.cart_key===cartKey?{...item,quantity:item.quantity+delta}:item).filter((item)=>item.quantity>0));
   }
-  const cartTotal=cart.reduce((sum,item)=>sum+Number(item.price_mad)*item.quantity,0);
+  const cartTotal=cart.reduce((sum,item)=>(sum+Number(item.price_mad)+Number(item.customization_total_mad||0))*item.quantity,0);
 
-  async function placeOrder(branchId){
+  async function placeOrder(branchId,customerPhone,address,deliveryNote,dropoff){
+    return orderSubmissionRef.current(() =>
+      placeOrderInternal(branchId,customerPhone,address,deliveryNote,dropoff)
+    );
+  }
+
+  async function placeOrderInternal(branchId,customerPhone,address,deliveryNote,dropoff){
     if(!session){setAuthOpen(true);toast("سجّل الدخول أولاً لإتمام الطلب.");return;}
     if(!selectedStore || cart.length===0){toast("السلة فارغة.");return;}
-    if(deliveryAddress.trim().length<8){toast("أدخل عنوان التوصيل بالتفصيل.");return;}
-    if(!branches.some((branch)=>branch.is_open)){toast("لا يوجد فرع مفتوح ومعتمد لهذا المتجر.");return;}
+    const addressValue=String(address??deliveryAddress).trim();
+    const phoneValue=String(customerPhone||profile?.phone||"").trim();
+    const noteValue=String(deliveryNote||"").trim().slice(0,500);
+    if(addressValue.length<8){toast("أدخل عنوان التوصيل بالتفصيل.");return;}
+    if(!isValidContactPhone(phoneValue)){toast("أدخل رقم هاتف صحيحاً للتواصل بشأن الطلب.");return;}
+    if(!dropoff || !Number.isFinite(Number(dropoff.latitude)) || !Number.isFinite(Number(dropoff.longitude)) ||
+       Number(dropoff.latitude)<-90 || Number(dropoff.latitude)>90 ||
+       Number(dropoff.longitude)<-180 || Number(dropoff.longitude)>180){
+      toast("حدد موقع التسليم من زر تحديد موقعي قبل تأكيد الطلب.");return;
+    }
+    if(!branches.some((item)=>item.is_open)){toast("لا يوجد فرع مفتوح ومعتمد لهذا المتجر.");return;}
     const branch=branches.find((item)=>item.id===branchId&&item.is_open);
     if(!branch){toast("اختر فرعاً مفتوحاً.");return;}
-    if(!navigator.geolocation){toast("يتطلب إتمام الطلب تحديد موقع التوصيل.");return;}
+    if(!customerDeliverySettings?.delivery_fee_enabled){toast("رسوم التوصيل غير مفعّلة حالياً.");return;}
     setBusy(true);
     try{
-      const position=await new Promise((resolve,reject)=>navigator.geolocation.getCurrentPosition(resolve,reject,{enableHighAccuracy:true,timeout:20000,maximumAge:30000}));
-      const {latitude,longitude}=position.coords;
-      const {data,error}=await supabase.rpc("create_order",{
+      if(String(profile?.phone||"").trim()!==phoneValue){
+        const {data:updatedProfile,error:profileError}=await supabase.from("profiles")
+          .update({phone:phoneValue}).eq("id",session.user.id)
+          .select("id,full_name,phone,avatar_url").single();
+        if(profileError)throw profileError;
+        setProfile(updatedProfile);
+        setProfilePhone(updatedProfile.phone||"");
+      }
+      const addressWithNote=[addressValue,noteValue?("ملاحظة للمندوب: "+noteValue):""].filter(Boolean).join("\n");
+      const orderItems=cart.map((item)=>({
+        product_id:item.id,quantity:item.quantity,
+        expected_price_mad:Number(item.price_mad),option_ids:item.option_ids||[]
+      }));
+      const orderRequest={
+        user_id:session.user.id,
+        branch_id:branch.id,
+        delivery_address:addressWithNote,
+        customer_phone:phoneValue,
+        customer_latitude:Number(dropoff.latitude),
+        customer_longitude:Number(dropoff.longitude),
+        expected_delivery_fee:Number(customerDeliverySettings.customer_delivery_fee_mad),
+        items:orderItems
+      };
+      let requestStorage=null;
+      try{requestStorage=window.localStorage;}catch{/* Storage may be blocked by the browser. */}
+      const requestId=getOrCreateOrderRequestId(requestStorage,orderRequest);
+      const {data:createdOrderId,error}=await supabase.rpc("create_order_idempotent",{
+        p_request_id:requestId,
         p_branch_id:branch.id,
-        p_delivery_address:deliveryAddress.trim(),
-        p_customer_latitude:latitude,
-        p_customer_longitude:longitude,
+        p_delivery_address:addressWithNote,
+        p_customer_latitude:Number(dropoff.latitude),
+        p_customer_longitude:Number(dropoff.longitude),
         p_expected_delivery_fee:Number(customerDeliverySettings.customer_delivery_fee_mad),
-        p_items:cart.map((item)=>({product_id:item.id,quantity:item.quantity,expected_price_mad:Number(item.price_mad)}))
+        p_items:orderItems
       });
       if(error) throw error;
+      clearOrderRequestId(requestStorage,requestId);
       setCart([]);setDeliveryAddress("");setScreen("orders");
-      toast("تم إرسال طلبك. ستظهر حالته في طلباتي.");
-    }catch(error){toast(error.code===1?"اسمح بالوصول إلى الموقع لإتمام الطلب.":errorText(error));}
+      toast(createdOrderId?"تم إرسال طلبك. ستظهر حالته في طلباتي.":"تمت معالجة طلبك. ستظهر حالته في طلباتي.");
+    }catch(error){toast(errorText(error));}
     finally{setBusy(false);}
   }
 
@@ -449,7 +614,7 @@ function App() {
   async function loadMerchant(){
     if(!merchantStoreId)return;
     const [{data,error},{data:productsData,error:productsError},{data:branchesData,error:branchesError}]=await Promise.all([
-      supabase.from("orders").select("id,status,subtotal_mad,delivery_fee_mad,total_mad,created_at,delivery_address,branch_id,payment_status,customer_phone,order_items(product_name_snapshot,quantity,line_total_mad)").eq("store_id",merchantStoreId).order("created_at",{ascending:false}).limit(50),
+      supabase.from("orders").select("id,status,subtotal_mad,delivery_fee_mad,total_mad,created_at,delivery_address,branch_id,payment_status,customer_phone,order_items(product_name_snapshot,quantity,line_total_mad,customization_snapshot,customization_total_mad)").eq("store_id",merchantStoreId).order("created_at",{ascending:false}).limit(50),
       supabase.from("products").select("id,name,price_mad,status,is_available").eq("store_id",merchantStoreId).order("created_at",{ascending:false}).limit(100),
       supabase.from("store_branches").select("id,name,status,is_open").eq("store_id",merchantStoreId).order("created_at",{ascending:false}).limit(50)
     ]);
@@ -461,8 +626,11 @@ function App() {
   useEffect(()=>{
     if(role!=="merchant"||!merchantStoreId)return;
     loadMerchant();
+    const channel=supabase.channel("merchant-orders-"+merchantStoreId)
+      .on("postgres_changes",{event:"*",schema:"public",table:"orders",filter:"store_id=eq."+merchantStoreId},loadMerchant)
+      .subscribe();
     const timer=setInterval(loadMerchant,15000);
-    return ()=>clearInterval(timer);
+    return ()=>{clearInterval(timer);supabase.removeChannel(channel);};
   },[role,merchantStoreId]);
 
   async function acceptMerchantOrder(orderId){
@@ -479,15 +647,28 @@ function App() {
     const [s,p,b,c,settings,settlements,allOrders]=await Promise.all([
       supabase.from("stores").select("id,name,category,city,phone,description,status,created_at").order("created_at",{ascending:false}).limit(200),
       supabase.from("products").select("id,name,store_id,status,price_mad,description,store:stores(name)").order("created_at",{ascending:false}).limit(200),
-      supabase.from("store_branches").select("id,name,store_id,status,is_open,address,city,store:stores(name)").order("created_at",{ascending:false}).limit(200),
+      supabase.from("store_branches").select("id,name,store_id,status,is_open,address,city,hours_mode,timezone,opening_hours,availability_override,store:stores(name)").order("created_at",{ascending:false}).limit(200),
       supabase.from("courier_profiles").select("user_id,legal_name,identity_document_path,kyc_status,kyc_review_note,city,vehicle_type,is_approved,is_online,last_seen_at").order("created_at",{ascending:false}).limit(200),
       supabase.from("delivery_settings").select("customer_delivery_fee_mad,delivery_fee_enabled").eq("singleton",true).maybeSingle(),
       supabase.from("courier_settlements").select("id,courier_id,period_start,period_end,delivery_earnings_mad,status,created_at,paid_at").order("created_at",{ascending:false}).limit(100),
-      supabase.from("orders").select("id,status,total_mad,created_at,customer_phone,delivery_address,payment_status,courier_id,store:stores(name),branch:store_branches!orders_branch_store_match(name,address),order_items(product_name_snapshot,quantity,line_total_mad)").order("created_at",{ascending:false}).limit(200)
+      supabase.from("orders").select("id,status,total_mad,created_at,merchant_accepted_at,courier_assigned_at,customer_phone,delivery_address,payment_status,courier_id,store:stores(name),branch:store_branches!orders_branch_store_match(name,address),order_items(product_name_snapshot,quantity,line_total_mad,customization_snapshot,customization_total_mad)").order("created_at",{ascending:false}).limit(200)
     ]);
     for(const e of [s.error,p.error,b.error,c.error,settings.error,settlements.error,allOrders.error])if(e)toast(errorText(e));
     setManagerStores(s.data||[]);setManagerProducts(p.data||[]);
-    const courierRows=await Promise.all((c.data||[]).map(async row=>{
+    const assignedCourierIds=[...new Set((allOrders.data||[])
+      .filter(order=>["assigned","picked_up"].includes(order.status)&&order.courier_id)
+      .map(order=>order.courier_id))];
+    const knownCourierIds=new Set((c.data||[]).map(row=>row.user_id));
+    const missingAssignedCourierIds=assignedCourierIds.filter(id=>!knownCourierIds.has(id));
+    let courierProfiles=c.data||[];
+    if(missingAssignedCourierIds.length){
+      const {data:additionalCouriers,error:additionalCourierError}=await supabase.from("courier_profiles")
+        .select("user_id,legal_name,identity_document_path,kyc_status,kyc_review_note,city,vehicle_type,is_approved,is_online,last_seen_at")
+        .in("user_id",missingAssignedCourierIds);
+      if(additionalCourierError)toast(errorText(additionalCourierError));
+      else courierProfiles=[...courierProfiles,...(additionalCouriers||[])];
+    }
+    const courierRows=await Promise.all(courierProfiles.map(async row=>{
       if(!row.identity_document_path)return row;
       const {data,error}=await supabase.storage.from("jib-courier-kyc").createSignedUrl(row.identity_document_path,300);
       if(error)toast(errorText(error));
@@ -503,6 +684,24 @@ function App() {
     const timer=setInterval(loadManager,15000);
     return ()=>clearInterval(timer);
   },[role,isAdmin]);
+
+  async function saveBranchHours(branchId,settings){
+    setBusy(true);
+    try{
+      const {error}=await supabase.from("store_branches").update({
+        is_open:settings.is_open,
+        hours_mode:settings.hours_mode,
+        timezone:"Africa/Casablanca",
+        opening_hours:settings.opening_hours,
+        availability_override:settings.availability_override
+      }).eq("id",branchId);
+      if(error)throw error;
+      await loadManager();
+      await loadStores();
+      toast("تم حفظ ساعات عمل الفرع وإعدادات إتاحته.");
+    }catch(error){toast(errorText(error));}
+    finally{setBusy(false);}
+  }
 
   async function reviewEntity(rpc,id,status){
     setBusy(true);
@@ -595,23 +794,34 @@ function App() {
     try{
       let latitude=null,longitude=null;
       if(next){
-        if(!navigator.geolocation)throw new Error("جهازك لا يدعم تحديد الموقع.");
-        const pos=await new Promise((resolve,reject)=>navigator.geolocation.getCurrentPosition(resolve,reject,{enableHighAccuracy:true,timeout:20000,maximumAge:0}));
-        latitude=pos.coords.latitude;longitude=pos.coords.longitude;
+        if(!hasLocationSupport())throw new Error("جهازك لا يدعم تحديد الموقع.");
+        await requestCourierLocationPermissions();
+        const position=await getCurrentPosition({enableHighAccuracy:true,timeout:20000,maximumAge:0});
+        latitude=position.coords.latitude;longitude=position.coords.longitude;
       }
       const {error}=await supabase.rpc("courier_set_online",{p_online:next,p_latitude:latitude,p_longitude:longitude});
       if(error)throw error;
+      if(!next){
+        if(watchRef.current!==null){
+          const stop=watchRef.current;
+          watchRef.current=null;
+          await stop();
+        }
+        await stopCourierLocationTracking();
+      }
       setCourierOnline(next);lastLocationAtRef.current=next?Date.now():null;lastSentAt.current=0;setLocationWarning("");
       if(!next)toast("أُوقف التتبع وحالة الاتصال.");
       else toast("أنت متصل. يبدأ إرسال الموقع أثناء حالة الاتصال فقط.");
       await loadBootstrap(session.user);
-    }catch(error){toast(error.code===1?"اسمح بإذن الموقع لتفعيل حالة الاتصال.":errorText(error));}
-    finally{setBusy(false);}
+    }catch(error){
+      const code=String(error?.code||"");
+      toast(error.code===1||code.includes("0003")||code==="NOT_AUTHORIZED"?"اسمح بإذن الموقع لتفعيل التتبع أثناء العمل.":errorText(error));
+    }finally{setBusy(false);}
   }
   async function loadCourierWork(){
     if(!session)return;
     const [jobs,wallet,summary]=await Promise.all([
-      supabase.from("orders").select("id,status,total_mad,courier_fee_mad,delivery_address,customer_phone,created_at,store_id,store:stores(name,phone),branch:store_branches!orders_branch_store_match(name,address,city),order_items(product_name_snapshot,quantity,line_total_mad)").eq("courier_id",session.user.id).in("status",["assigned","picked_up"]).order("created_at"),
+      supabase.from("orders").select("id,status,total_mad,courier_fee_mad,delivery_address,customer_phone,created_at,store_id,store:stores(name,phone),branch:store_branches!orders_branch_store_match(name,address,city),order_items(product_name_snapshot,quantity,line_total_mad,customization_snapshot,customization_total_mad)").eq("courier_id",session.user.id).in("status",["assigned","picked_up"]).order("created_at"),
       supabase.from("courier_wallet_ledger").select("id,order_id,entry_type,amount_mad,note,created_at").eq("courier_id",session.user.id).order("created_at",{ascending:false}).limit(100),
       supabase.rpc("courier_wallet_summary")
     ]);
@@ -619,7 +829,15 @@ function App() {
     if(wallet.error)toast(errorText(wallet.error));else setLedger(wallet.data||[]);
     if(summary.error)toast(errorText(summary.error));else setWalletSummary(summary.data?.[0]||{delivery_balance_mad:0,cod_held_mad:0});
   }
-  useEffect(()=>{if(role==="courier"&&session){loadCourierWork();const timer=setInterval(loadCourierWork,15000);return()=>clearInterval(timer);}},[role,session]);
+  useEffect(()=>{
+    if(role!=="courier"||!session)return;
+    loadCourierWork();
+    const channel=supabase.channel("courier-orders-"+session.user.id)
+      .on("postgres_changes",{event:"*",schema:"public",table:"orders",filter:"courier_id=eq."+session.user.id},loadCourierWork)
+      .subscribe();
+    const timer=setInterval(loadCourierWork,15000);
+    return()=>{clearInterval(timer);supabase.removeChannel(channel);};
+  },[role,session]);
 
   async function courierStep(orderId,nextStatus){
     setBusy(true);
@@ -657,17 +875,17 @@ function App() {
       <section className="content">
         {!supabaseConfigured?<SetupState/>:loading?<EmptyState title="جارٍ الاتصال" body="نجهز حسابك ونحمّل المتاجر الحقيقية المعتمدة."/>:
           role==="manager"&&!isAdmin?<EmptyState title="مساحة JIB Manager خاصة" body={session?"هذا الحساب لا يملك صلاحية إدارة JIB.":"سجّل الدخول بحساب المدير المعتمد للوصول إلى لوحة الإدارة."} action={!session?<button className="primary" onClick={()=>setAuthOpen(true)}>تسجيل الدخول</button>:null}/>:
-          role==="manager"&&isAdmin?<ManagerScreen stores={managerStores} products={managerProducts} branches={pendingBranches} couriers={managerCouriers} settlements={managerSettlements} orders={managerOrders} createSettlement={createCourierSettlement} markSettlementPaid={markCourierSettlementPaid} reconcileCOD={reconcileCOD} review={reviewEntity} busy={busy} deliveryFee={deliveryFee} setDeliveryFee={setDeliveryFee} saveDeliverySettings={saveDeliverySettings} deliveryFeeEnabled={deliveryFeeEnabled}/>:
+          role==="manager"&&isAdmin?<ManagerScreen stores={managerStores} products={managerProducts} branches={pendingBranches} couriers={managerCouriers} settlements={managerSettlements} orders={managerOrders} createSettlement={createCourierSettlement} markSettlementPaid={markCourierSettlementPaid} reconcileCOD={reconcileCOD} review={reviewEntity} busy={busy} deliveryFee={deliveryFee} setDeliveryFee={setDeliveryFee} saveDeliverySettings={saveDeliverySettings} deliveryFeeEnabled={deliveryFeeEnabled} saveBranchHours={saveBranchHours}/>:
           role==="merchant"&&!merchantStores.length?<MerchantEntry session={session} auth={()=>setAuthOpen(true)} storeForm={newStore} setStoreForm={setNewStore} submitStore={requestStore} busy={busy}/>:
           role==="merchant"&&merchantStores.length?<MerchantScreen stores={merchantStores} selectedStoreId={merchantStoreId} setSelectedStoreId={setMerchantStoreId} orders={merchantOrders} products={pendingProducts} branches={pendingBranches.filter((b)=>b.store_id===merchantStoreId)} setBranchOpen={setMerchantBranchOpen} setProductAvailable={setMerchantProductAvailable} addProduct={addProduct} addBranch={addBranch} product={newProduct} setProduct={setNewProduct} branch={newBranch} setBranch={setNewBranch} accept={acceptMerchantOrder} busy={busy}/>:
           role==="courier"&&courier&&!courier.is_approved&&courier.kyc_status==="rejected"?<CourierApply courier={courier} form={courierForm} setForm={setCourierForm} kycFile={kycFile} setKycFile={setKycFile} submit={applyCourier} busy={busy}/>:
           role==="courier"&&courier?<CourierScreen courier={courier} online={courierOnline} setOnline={setOnline} warning={locationWarning} jobs={courierJobs} ledger={ledger} walletSummary={walletSummary} step={courierStep} busy={busy}/>:
           role==="courier"&&!session?<EmptyState title="بوابة المندوب" body="سجّل الدخول أو أنشئ حساباً قبل تقديم طلب الانضمام كمندوب." action={<button className="primary" onClick={()=>setAuthOpen(true)}>تسجيل الدخول أو إنشاء حساب</button>}/>:
           role==="courier"&&!courier?<CourierApply form={courierForm} setForm={setCourierForm} kycFile={kycFile} setKycFile={setKycFile} submit={applyCourier} busy={busy}/>:
-          screen==="store"&&selectedStore?<StoreScreen store={selectedStore} branches={branches} products={products} cart={cart} add={addToCart} remove={changeQuantity} clearCart={()=>setCart([])} address={deliveryAddress} setAddress={setDeliveryAddress} total={cartTotal} deliverySettings={customerDeliverySettings} submit={placeOrder} busy={busy} back={()=>setScreen("home")}/>:
-          screen==="orders"&&session?<OrdersScreen orders={orders} cancel={async(id)=>{const {error}=await supabase.rpc("customer_cancel_order",{p_order_id:id});if(error)toast(errorText(error));else toast("تم إلغاء الطلب.");}}/>:
+          screen==="store"&&selectedStore?<StoreScreen store={selectedStore} branches={branches} products={products} cart={cart} add={addToCart} remove={changeQuantity} clearCart={()=>setCart([])} address={deliveryAddress} setAddress={setDeliveryAddress} phone={profile?.phone||profilePhone} total={cartTotal} deliverySettings={customerDeliverySettings} submit={placeOrder} busy={busy} back={()=>setScreen("home")}/>:
+          screen==="orders"&&session?<OrdersScreen orders={orders} liveLocations={liveLocations} cancel={async(id)=>{const {error}=await supabase.rpc("customer_cancel_order",{p_order_id:id});if(error)toast(errorText(error));else toast("تم إلغاء الطلب.");}}/>:
           screen==="orders"&&!session?<EmptyState title="سجّل الدخول أولاً" body="تحتاج إلى حساب لمتابعة طلباتك." action={<button className="primary" onClick={()=>setAuthOpen(true)}>تسجيل الدخول</button>}/>:
-          <>{session&&!isValidContactPhone(profile?.phone)&&<ProfilePhoneCard value={profilePhone} setValue={setProfilePhone} save={saveProfilePhone} busy={busy}/>}<CustomerHome stores={visibleStores} category={category} setCategory={setCategory} search={search} setSearch={setSearch} openStore={openStore} session={session} auth={()=>setAuthOpen(true)} requestStore={()=>window.location.assign("/merchant")} orders={()=>session?setScreen("orders"):setAuthOpen(true)} cartCount={cart.reduce((sum,item)=>sum+item.quantity,0)} cartOpen={()=>{if(selectedStore)setScreen("store");else toast("اختر متجراً أولاً لعرض السلة.");}} storeForm={newStore} setStoreForm={setNewStore} submitStore={requestStore} busy={busy}/></>
+          <>{session&&!isValidContactPhone(profile?.phone)&&<ProfilePhoneCard value={profilePhone} setValue={setProfilePhone} save={saveProfilePhone} busy={busy}/>}<CustomerHome stores={visibleStores} openStoreCount={stores.length} approvedStoreCount={approvedStoreCount} category={category} setCategory={setCategory} search={search} setSearch={setSearch} openStore={openStore} session={session} auth={()=>setAuthOpen(true)} requestStore={()=>window.location.assign("/merchant")} orders={()=>session?setScreen("orders"):setAuthOpen(true)} cartCount={cart.reduce((sum,item)=>sum+item.quantity,0)} cartTotal={cartTotal} savedCartStore={stores.find(store=>store.id===cart[0]?.store_id)||null} resumeCart={()=>{const store=stores.find(item=>item.id===cart[0]?.store_id);if(store)openStore(store);}} clearSavedCart={()=>setCart([])} cartOpen={()=>{if(selectedStore)setScreen("store");else toast("اختر المتجر الذي حفظت منه السلة أولاً.");}} storeForm={newStore} setStoreForm={setNewStore} submitStore={requestStore} busy={busy}/></>
         }
       </section>
     </main>
@@ -705,16 +923,24 @@ function MerchantEntry({session,auth,storeForm,setStoreForm,submitStore,busy}){
     <button className="primary" disabled={busy}>{busy?"جارٍ الإرسال…":"إرسال طلب إدراج المتجر"}</button>
   </form>;
 }
-function CustomerHome({stores,category,setCategory,search,setSearch,openStore,session,auth,requestStore,orders,cartCount,cartOpen}){
+function CustomerHome({stores,openStoreCount,approvedStoreCount,category,setCategory,search,setSearch,openStore,session,auth,requestStore,orders,cartCount,cartTotal,savedCartStore,resumeCart,clearSavedCart,cartOpen}){
   return <>
     <div className="customer-tools">
       <label className="searchbar"><span>⌕</span><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="ابحث عن متجر معتمد أو مدينة…" aria-label="البحث عن المتاجر"/></label>
       <div className="quick-actions">{session&&<button className="secondary" onClick={orders}>طلباتي</button>}<button className="secondary" onClick={cartOpen}>السلة ({cartCount})</button></div>
     </div>
     <div className="category-row">{CATEGORIES.map(([id,label])=><button key={id} className={category===id?"chip selected":"chip"} onClick={()=>setCategory(id)}>{label}</button>)}</div>
+    {cartCount>0&&<div className="notice-box saved-cart-notice">
+      <b>{savedCartStore?"لديك سلة محفوظة من "+savedCartStore.name:"لديك سلة محفوظة من متجر لم يعد ظاهراً"}</b>
+      <p>{cartCount} عنصر · المجموع الحالي للمنتجات {money(cartTotal)}. راجع السعر والتوفر من جديد قبل تأكيد الطلب.</p>
+      <div className="row-actions">
+        {savedCartStore&&<button className="primary" onClick={resumeCart}>متابعة السلة</button>}
+        <button className="danger" onClick={clearSavedCart}>إفراغ السلة</button>
+      </div>
+    </div>}
     <div className="promo-strip"><div><b>عروض ومتاجر JIB</b><span>لن يظهر هنا إلا المتجر الذي اجتاز موافقة الإدارة.</span></div><span className="promo-symbol">✦</span></div>
-    <div className="section-title"><div><h2>المتاجر المعتمدة</h2><p>{stores.length} متجر ظاهر وفق حالة الاعتماد في قاعدة البيانات</p></div></div>
-    {stores.length===0?<EmptyState title="لا توجد متاجر معتمدة بعد" body="سيظهر هنا المتجر الحقيقي بعد إضافته واعتماده وإضافة فرع مفتوح ومنتجات معتمدة."/>:
+    <div className="section-title"><div><h2>المتاجر المعتمدة</h2><p>{openStoreCount} متجر مفتوح الآن من أصل {approvedStoreCount} متجر معتمد</p></div></div>
+    {stores.length===0 ? (approvedStoreCount===0 ? <EmptyState title="لا توجد متاجر معتمدة بعد" body="سيظهر هنا المتجر الحقيقي بعد إضافته واعتماده وفتح فرع متاح للتوصيل."/> : openStoreCount===0 ? <EmptyState title="لا توجد متاجر مفتوحة الآن" body="المتاجر المعتمدة مغلقة حالياً أو خارج ساعات العمل. عُد بعد قليل؛ يتم تحديث حالة الفروع تلقائياً."/> : <EmptyState title="لا توجد نتائج مطابقة" body="لم نعثر على متجر يطابق بحثك أو هذا التصنيف. جرّب كلمة أو تصنيفاً آخر."/>) :
       <div className="store-grid">{stores.map(store=><button className="store-card" key={store.id} onClick={()=>openStore(store)}>
         <div className="store-art">{store.logo_url?<img src={store.logo_url} alt={store.name}/>:<span>{store.name.slice(0,1)}</span>}</div>
         <div className="store-meta"><strong>{store.name}</strong><small>{CATEGORY_LABEL[store.category]||store.category} · {store.city}</small><span>عرض المتجر ←</span></div>
@@ -723,80 +949,202 @@ function CustomerHome({stores,category,setCategory,search,setSearch,openStore,se
     {!session&&<button className="primary centered" onClick={auth}>إنشاء حساب / تسجيل الدخول</button>}
   </>;
 }
-function StoreScreen({store,branches,products,cart,add,remove,clearCart,address,setAddress,total,deliverySettings,submit,busy,back}){
+function StoreScreen({store,branches,products,cart,add,remove,clearCart,address,setAddress,phone,total,deliverySettings,submit,busy,back}){
   const [branchId,setBranchId]=useState("");
   const [activeCategory,setActiveCategory]=useState("الكل");
   const [productSearch,setProductSearch]=useState("");
+  const [checkoutOpen,setCheckoutOpen]=useState(false);
+  const [customerPhone,setCustomerPhone]=useState(phone||"");
+  const [deliveryNote,setDeliveryNote]=useState("");
+  const [dropoff,setDropoff]=useState(null);
+  const [locating,setLocating]=useState(false);
+  const [locationError,setLocationError]=useState("");
+  const [productOptionGroups,setProductOptionGroups]=useState([]);
+  const [configuringProduct,setConfiguringProduct]=useState(null);
+  const [optionSelections,setOptionSelections]=useState({});
+  const [optionLoading,setOptionLoading]=useState(false);
+  useEffect(()=>{
+    let active=true;
+    const loadOptions=async()=>{
+      const ids=products.map(product=>product.id);
+      if(!ids.length){setProductOptionGroups([]);return;}
+      setOptionLoading(true);
+      const {data:groups,error}=await supabase.from("product_option_groups")
+        .select("id,product_id,title,selection_type,is_required,min_select,max_select,display_order")
+        .in("product_id",ids).eq("is_active",true).order("display_order");
+      if(error){if(active)toast(errorText(error));setOptionLoading(false);return;}
+      const groupRows=groups||[];
+      const groupIds=groupRows.map(group=>group.id);
+      let options=[];
+      if(groupIds.length){
+        const result=await supabase.from("product_options")
+          .select("id,group_id,name,price_delta_mad,display_order")
+          .in("group_id",groupIds).eq("is_active",true).order("display_order");
+        if(result.error){if(active)toast(errorText(result.error));}
+        else options=result.data||[];
+      }
+      if(active)setProductOptionGroups(groupRows.map(group=>({...group,options:options.filter(option=>option.group_id===group.id)})));
+      if(active)setOptionLoading(false);
+    };
+    loadOptions();
+    return ()=>{active=false;};
+  },[products]);
   const openBranches=branches.filter(b=>b.is_open);
   const activeBranch=openBranches.find(b=>b.id===branchId)||openBranches[0];
-  const categoryOrder=["الأكثر طلباً","Offres exclusives","Nouveautés","Menus","Burgers & Wraps","Happy Meal","P'tites Faims","À Partager","Glaces & Desserts","Frites","Boissons","Salades"];
-  const availableCategories=categoryOrder.filter(name=>name==="الأكثر طلباً" ? products.length>0 : products.some(p=>p.category===name));
+  const captureDropoff=()=>{
+    if(!navigator.geolocation){setLocationError("هذا الجهاز لا يدعم تحديد الموقع.");return;}
+    setLocating(true);setLocationError("");
+    navigator.geolocation.getCurrentPosition(position=>{
+      setDropoff({latitude:position.coords.latitude,longitude:position.coords.longitude,accuracy:position.coords.accuracy});
+      setLocating(false);
+    },error=>{
+      setLocating(false);
+      setLocationError(error.code===1?"اسمح بالوصول إلى الموقع من إعدادات الهاتف.":"تعذر تحديد موقعك؛ تحقق من GPS والاتصال.");
+    },{enableHighAccuracy:true,timeout:20000,maximumAge:30000});
+  };
+  const availableCategories=[...new Set(products.map(product=>String(product.category||"").trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"ar"));
   const visibleProducts=products.filter(product=>{
-    const matchesCategory=activeCategory==="الكل" || (activeCategory==="الأكثر طلباً"
-      ? /big mac|big tasty|mccrispy|mcnuggets|menu duo/i.test(product.name)
-      : product.category===activeCategory);
+    const matchesCategory=activeCategory==="الكل" || product.category===activeCategory;
     const term=productSearch.trim().toLocaleLowerCase();
     const matchesSearch=!term || product.name.toLocaleLowerCase().includes(term) || String(product.description||"").toLocaleLowerCase().includes(term);
     return matchesCategory&&matchesSearch;
   });
-  const quantityFor=(id)=>cart.find(item=>item.id===id)?.quantity||0;
+  const quantityFor=(id)=>cart.filter(item=>item.id===id).reduce((sum,item)=>sum+item.quantity,0);
+  const groupsFor=(productId)=>productOptionGroups.filter(group=>group.product_id===productId&&group.options.length);
+  const beginAdd=(product)=>{
+    const groups=groupsFor(product.id);
+    if(groups.length){setConfiguringProduct(product);setOptionSelections({});return;}
+    add(product,[]);
+  };
+  const toggleOption=(group,option)=>{
+    setOptionSelections(current=>{
+      const selected=current[group.id]||[];
+      if(group.selection_type==="single")return {...current,[group.id]:selected[0]===option.id?[]:[option.id]};
+      return {...current,[group.id]:selected.includes(option.id)?selected.filter(id=>id!==option.id):selected.length>=group.max_select?selected:[...selected,option.id]};
+    });
+  };
+  const confirmConfiguration=()=>{
+    const groups=groupsFor(configuringProduct.id);
+    for(const group of groups){
+      const count=(optionSelections[group.id]||[]).length;
+      if(count<Math.max(group.min_select,group.is_required?1:0)||count>group.max_select){
+        toast("أكمل الاختيارات المطلوبة: "+group.title);return;
+      }
+    }
+    const ids=groups.flatMap(group=>optionSelections[group.id]||[]);
+    const selected=groups.flatMap(group=>group.options.filter(option=>ids.includes(option.id)));
+    add(configuringProduct,selected);
+    setConfiguringProduct(null);setOptionSelections({});
+  };
   return <>
     <button className="back-button" onClick={back}>→ العودة للمتاجر</button>
     <div className="glovo-store-hero">
-      <div className="glovo-store-logo" aria-hidden="true">M</div>
-      <div className="glovo-store-title"><h2>{store.name}</h2><p>ماكدونالدز · {store.city} · الطلب من كتالوغ موحّد</p><span className="approved-tag">متجر معتمد</span></div>
+      <div className="glovo-store-logo" aria-hidden="true">{String(store.name||"J").trim().slice(0,1)}</div>
+      <div className="glovo-store-title"><h2>{store.name}</h2><p>{store.city} · المنتجات المعتمدة والمتاحة من المتجر</p><span className="approved-tag">متجر معتمد</span></div>
     </div>
     <div className="store-purchase-tools">
-      <label className="searchbar"><span>⌕</span><input value={productSearch} onChange={e=>setProductSearch(e.target.value)} placeholder="ابحث عن منتج داخل ماكدونالدز…" aria-label="البحث عن منتج"/></label>
+      <label className="searchbar"><span>⌕</span><input value={productSearch} onChange={e=>setProductSearch(e.target.value)} placeholder={"ابحث عن منتج داخل "+store.name+"…"} aria-label="البحث عن منتج"/></label>
       <span className="store-product-count">{products.length} منتج</span>
     </div>
     <nav className="glovo-category-nav" aria-label="تصنيفات المنتجات">
       {["الكل",...availableCategories].map(name=><button key={name} className={activeCategory===name?"glovo-category active":"glovo-category"} onClick={()=>setActiveCategory(name)}>{name}</button>)}
     </nav>
-    {activeCategory==="الكل"&&products.length>0&&<div className="section-title"><div><h3>الأكثر طلباً</h3><p>اختيارات من قائمة ماكدونالدز المتاحة</p></div></div>}
+    {activeCategory==="الكل"&&products.length>0&&<div className="section-title"><div><h3>قائمة المنتجات</h3><p>اختر ما تريد من {store.name}</p></div></div>}
     {visibleProducts.length===0?<EmptyState title="لا توجد منتجات في هذا القسم" body="جرّب تصنيفاً آخر أو غيّر كلمات البحث."/>:
       <div className="glovo-product-grid">{visibleProducts.map(product=>{
         const quantity=quantityFor(product.id);
         return <article className="glovo-product-card" key={product.id}>
-          <div className="glovo-product-photo">{product.image_url?<img src={product.image_url} alt={product.name} loading="lazy" onError={event=>{event.currentTarget.style.display="none";}}/>:<span>{product.name.slice(0,1)}</span>}</div>
+          <div className="glovo-product-photo" data-fallback={product.name.slice(0,1)}>{product.image_url?<img src={product.image_url} alt={product.name} loading="lazy" decoding="async" onError={event=>{event.currentTarget.hidden=true;}}/>:<span>{product.name.slice(0,1)}</span>}</div>
           <div className="glovo-product-copy"><b>{product.name}</b>{product.description&&<small>{product.description}</small>}
             <div className="glovo-product-buy"><strong>{money(product.price_mad)}</strong>
-              {quantity===0?<button className="glovo-add" onClick={()=>add(product)} aria-label={"إضافة "+product.name+" إلى السلة"}>+</button>:
-                <div className="glovo-quantity"><button onClick={()=>remove(product.id,-1)} aria-label="نقص الكمية">−</button><b>{quantity}</b><button onClick={()=>remove(product.id,1)} aria-label="زيادة الكمية">+</button></div>}
+              {quantity===0?<button className="glovo-add glovo-add-label" onClick={()=>beginAdd(product)} aria-label={"أضف "+product.name+" إلى السلة"}><span>{groupsFor(product.id).length?"خصّص الوجبة":"أضف للسلة"}</span><b>+</b></button>:
+                <div className="glovo-quantity"><button onClick={()=>{const line=cart.find(item=>item.id===product.id);if(line)remove(line.cart_key||line.id,-1);}} aria-label="نقص الكمية">−</button><b>{quantity}</b><button onClick={()=>beginAdd(product)} aria-label="إضافة نسخة أخرى من المنتج">+</button></div>}
             </div>
           </div>
         </article>;
       })}</div>}
-    <section className="glovo-cart-panel">
-      <div className="glovo-cart-heading"><div><h3>سلة الطلب</h3><p>{cart.reduce((sum,item)=>sum+item.quantity,0)} عنصر · ماكدونالدز</p></div><span className="cart-bag-icon">▣</span></div>
+    {cart.length>0&&<button type="button" className="glovo-sticky-basket" onClick={()=>document.getElementById("jib-cart-panel")?.scrollIntoView({behavior:"smooth",block:"start"})}>
+      <span className="glovo-sticky-count">{cart.reduce((sum,item)=>sum+item.quantity,0)}</span>
+      <span className="glovo-sticky-label">عرض السلة وإتمام الطلب</span>
+      <strong>{money(total)}</strong>
+      <span aria-hidden="true">←</span>
+    </button>}
+    {configuringProduct&&<div className="modal-backdrop" role="presentation" onMouseDown={event=>{if(event.target===event.currentTarget)setConfiguringProduct(null);}}>
+      <section className="modal product-config-modal" role="dialog" aria-modal="true" aria-labelledby="product-config-title">
+        <button type="button" className="modal-close" aria-label="إغلاق" onClick={()=>setConfiguringProduct(null)}>×</button>
+        <h2 id="product-config-title">خصّص طلبك</h2>
+        <div className="config-product-heading"><b>{configuringProduct.name}</b><span>{money(configuringProduct.price_mad)}</span></div>
+        {optionLoading?<p>جارٍ تحميل الاختيارات…</p>:groupsFor(configuringProduct.id).map(group=><fieldset className="config-group" key={group.id}>
+          <legend>{group.title} {group.is_required&&<small>مطلوب</small>}</legend>
+          <p>{group.selection_type==="single"?"اختر اختياراً واحداً":"يمكنك اختيار حتى "+group.max_select+" اختيارات"}</p>
+          {group.options.map(option=><label className="config-option" key={option.id}>
+            <input type={group.selection_type==="single"?"radio":"checkbox"} name={group.id}
+              checked={(optionSelections[group.id]||[]).includes(option.id)} onChange={()=>toggleOption(group,option)}/>
+            <span>{option.name}</span><b>{Number(option.price_delta_mad)>0?"+"+money(option.price_delta_mad):"بدون زيادة"}</b>
+          </label>)}
+        </fieldset>)}
+        <div className="config-total"><span>السعر بعد الاختيارات</span><b>{money(Number(configuringProduct.price_mad)+groupsFor(configuringProduct.id).flatMap(group=>group.options.filter(option=>(optionSelections[group.id]||[]).includes(option.id))).reduce((sum,option)=>sum+Number(option.price_delta_mad||0),0))}</b></div>
+        <button type="button" className="primary full" onClick={confirmConfiguration}>إضافة إلى السلة</button>
+      </section>
+    </div>}
+    <section className="glovo-cart-panel" id="jib-cart-panel">
+      <div className="glovo-cart-heading"><div><h3>سلة الطلب</h3><p>{cart.reduce((sum,item)=>sum+item.quantity,0)} عنصر · {store.name}</p></div><span className="cart-bag-icon">▣</span></div>
       {cart.length===0?<p className="muted-note">أضف المنتجات التي تريدها، وستظهر هنا مع إمكانية تعديل الكمية.</p>:<>
         <div className="cart-actions"><button className="danger" onClick={clearCart}>إفراغ السلة</button></div>
-        {cart.map(item=><div className="glovo-cart-line" key={item.id}>
-          <div className="glovo-cart-item"><b>{item.name}</b><small>{money(item.price_mad)} للوحدة</small></div>
-          <div className="glovo-quantity"><button onClick={()=>remove(item.id,-1)} aria-label="نقص الكمية">−</button><b>{item.quantity}</b><button onClick={()=>remove(item.id,1)} aria-label="زيادة الكمية">+</button></div>
-          <strong>{money(item.price_mad*item.quantity)}</strong>
+        {cart.map(item=><div className="glovo-cart-line" key={item.cart_key||item.id}>
+          <div className="glovo-cart-item"><b>{item.name}</b><small>{money(Number(item.price_mad)+Number(item.customization_total_mad||0))} للوحدة</small>
+            {(item.selected_options||[]).length>0&&<small>{item.selected_options.map(option=>option.name).join(" · ")}</small>}</div>
+          <div className="glovo-quantity"><button onClick={()=>remove(item.cart_key||item.id,-1)} aria-label="نقص الكمية">−</button><b>{item.quantity}</b><button onClick={()=>remove(item.cart_key||item.id,1)} aria-label="زيادة الكمية">+</button></div>
+          <strong>{money((Number(item.price_mad)+Number(item.customization_total_mad||0))*item.quantity)}</strong>
         </div>)}
       </>}
       <div className="cart-total"><span>مجموع المنتجات</span><b>{money(total)}</b></div>
-      <div className="cart-total"><span>رسوم التوصيل</span><b>{deliverySettings?.delivery_fee_enabled?money(deliverySettings.customer_delivery_fee_mad):"لم يحددها المدير بعد"}</b></div>
-      <div className="cart-total total-due"><span>الإجمالي عند الاستلام</span><b>{deliverySettings?.delivery_fee_enabled?money(total+Number(deliverySettings.customer_delivery_fee_mad)):"غير متاح قبل تحديد الرسوم"}</b></div>
-      <label className="address-label">عنوان التوصيل<textarea value={address} onChange={e=>setAddress(e.target.value)} placeholder="الحي، الشارع، رقم المنزل، أقرب معلم…" rows="2"/></label>
+      <div className="cart-total"><span>رسوم التوصيل</span><b>{deliverySettings?.delivery_fee_enabled?money(deliverySettings.customer_delivery_fee_mad):"غير محددة حالياً"}</b></div>
+      <div className="cart-total total-due"><span>الإجمالي التقديري</span><b>{deliverySettings?.delivery_fee_enabled?money(total+Number(deliverySettings.customer_delivery_fee_mad)):"غير متاح حالياً"}</b></div>
       <div className="checkout-branch">
-        <b>التوصيل داخل الرباط</b>
-        {openBranches.length===0?<p className="muted-note">الطلب غير متاح حالياً لعدم وجود فرع مفتوح ومعتمد. سيظهر خيار التأكيد بعد ربط فرع تشغيلي حقيقي.</p>:
-          <p>سيعالج JIB الطلب داخلياً عبر الفرع التشغيلي المتاح، دون عرض قائمة الفروع للزبون.</p>}
+        <b>منطقة التوصيل: {activeBranch?.city||store.city}</b>
+        {openBranches.length===0?<p>الطلب غير متاح حالياً لعدم وجود فرع مفتوح ومعتمد.</p>:<p>سيختار النظام نقطة التشغيل المتاحة لهذا المتجر.</p>}
       </div>
-      <p className="muted-note">الدفع نقداً عند الاستلام. سيُطلب إذن الموقع عند التأكيد لتحديد عنوان التوصيل.</p>
-      <button className="primary full" disabled={busy||!cart.length||!activeBranch||!deliverySettings?.delivery_fee_enabled||address.trim().length<8} onClick={()=>submit(activeBranch?.id)}>{busy?"جارٍ إرسال الطلب…":"تأكيد الطلب — الدفع نقداً عند الاستلام"}</button>
+      {checkoutOpen?<div className="glovo-checkout">
+        <div className="glovo-checkout-heading"><div><span>الخطوة الأخيرة</span><h3>تأكيد بيانات التوصيل</h3></div><button type="button" className="secondary" onClick={()=>setCheckoutOpen(false)}>العودة للسلة</button></div>
+        <div className="checkout-steps"><span className="done">1. السلة</span><span className="active">2. العنوان والدفع</span><span>3. التأكيد</span></div>
+        <label className="checkout-field">رقم الهاتف للتواصل<input type="tel" inputMode="tel" autoComplete="tel" value={customerPhone} onChange={event=>setCustomerPhone(event.target.value)} placeholder="+212 6…"/></label>
+        <label className="checkout-field">عنوان التوصيل بالتفصيل<textarea value={address} onChange={event=>setAddress(event.target.value)} autoComplete="street-address" placeholder="الحي، الشارع، رقم المنزل، الطابق، الشقة…" rows="3"/></label>
+        <label className="checkout-field">ملاحظة للمندوب (اختياري)<textarea value={deliveryNote} onChange={event=>setDeliveryNote(event.target.value)} placeholder="مثلاً: اتصل بي عند الوصول، أو اترك الطلب عند البوابة…" rows="2"/></label>
+        <div className="checkout-location"><div><b>موقع التسليم</b><small>{dropoff?("تم تحديد الموقع · دقة تقريبية "+Math.round(dropoff.accuracy||0)+" متر"):"حدد موقعك لتوجيه المندوب إلى نقطة التسليم."}</small></div><button type="button" className={dropoff?"secondary":"primary"} disabled={locating} onClick={captureDropoff}>{locating?"جارٍ تحديد الموقع…":dropoff?"تحديث موقعي":"تحديد موقعي"}</button></div>
+        {locationError&&<p className="checkout-error" role="alert">{locationError}</p>}
+        <div className="checkout-payment"><b>طريقة الدفع</b><div><span className="cash-icon">د.م</span><span><strong>نقداً عند الاستلام</strong><small>تدفع للمندوب عند استلام الطلب.</small></span><span className="payment-selected">✓</span></div></div>
+        <div className="checkout-final-total"><span>المجموع النهائي عند الاستلام</span><strong>{deliverySettings?.delivery_fee_enabled?money(total+Number(deliverySettings.customer_delivery_fee_mad)):"غير متاح"}</strong></div>
+        <button className="primary full checkout-submit" disabled={busy||!cart.length||!activeBranch||!deliverySettings?.delivery_fee_enabled||address.trim().length<8||!isValidContactPhone(customerPhone)||!dropoff} onClick={()=>submit(activeBranch?.id,customerPhone,address,deliveryNote,dropoff)}>{busy?"جارٍ إرسال الطلب…":"تأكيد الطلب وإرساله إلى المتجر"}</button>
+        <small className="checkout-terms">بالتأكيد، ترسل طلبك إلى المتجر وتوافق على استخدام موقعك لتوصيله.</small>
+      </div>:<button className="primary full checkout-start" disabled={!cart.length||!activeBranch||!deliverySettings?.delivery_fee_enabled} onClick={()=>setCheckoutOpen(true)}>متابعة إلى بيانات التوصيل <span>←</span></button>}
     </section>
   </>;
 }
-function OrdersScreen({orders,cancel}){
+function OrderProgress({status}){
+  const progress=getOrderProgress(status);
+  if(progress.cancelled)return <div className="order-cancelled-banner" role="status">أُلغي هذا الطلب. إذا تم تحصيل أي مبلغ، تواصل مع دعم JIB.</div>;
+  if(progress.currentIndex<0)return <p className="muted-note">حالة الطلب الحالية: {STATUS_LABEL[status]||status}</p>;
+  return <div className="order-progress-wrap">
+    <ol className="order-progress" aria-label="مراحل تجهيز وتوصيل الطلب">
+      {ORDER_PROGRESS_STEPS.map((step,index)=><li key={step.status} className={"order-progress-step"+(index<=progress.currentIndex?" is-complete":"")+(index===progress.currentIndex?" is-current":"")} aria-current={index===progress.currentIndex?"step":undefined}>
+        <span className="order-progress-dot">{index<progress.currentIndex?"✓":index+1}</span><span className="order-progress-label">{step.label}</span>
+      </li>)}
+    </ol>
+    <p className="order-progress-message">{progress.currentStep.message}</p>
+  </div>;
+}
+function OrdersScreen({orders,cancel,liveLocations=[]}){
   if(!orders.length)return <EmptyState title="لا توجد طلبات بعد" body="ستظهر هنا الطلبات التي أرسلتها من حسابك."/>
-  return <><div className="section-title"><div><h2>طلباتي</h2><p>تُحدّث الحالة تلقائياً كل 15 ثانية</p></div></div><div className="order-list">{orders.map(order=><article className="order-card" key={order.id}>
+  return <><div className="section-title"><div><h2>طلباتي</h2><p>تُحدّث الحالة تلقائياً كل 15 ثانية · تابع كل مرحلة حتى الاستلام</p></div></div><div className="order-list">{orders.map(order=><article className="order-card" key={order.id}>
     <div className="row-between"><b>طلب #{order.id.slice(0,8).toUpperCase()}</b><span className={"status status-"+order.status}>{STATUS_LABEL[order.status]||order.status}</span></div>
+    <OrderProgress status={order.status}/>
+    {liveLocations.find(location=>location.order_id===order.id)&&<div className="live-courier-location">
+      <span><b>موقع المندوب مباشر</b><small>آخر تحديث: {new Date(liveLocations.find(location=>location.order_id===order.id).updated_at).toLocaleTimeString("ar-MA")}</small></span>
+      <a href={"https://www.google.com/maps?q="+liveLocations.find(location=>location.order_id===order.id).latitude+","+liveLocations.find(location=>location.order_id===order.id).longitude} target="_blank" rel="noopener noreferrer">عرض على الخريطة ↗</a>
+    </div>}
     <div className="order-details"><span>{new Date(order.created_at).toLocaleString("ar-MA")} · المنتجات {money(order.subtotal_mad)} · التوصيل {money(order.delivery_fee_mad)}</span><strong>المجموع {money(order.total_mad)}</strong></div>
-    <p>{order.delivery_address}</p><div className="item-snapshot">{(order.order_items||[]).map((item,i)=><span key={i}>{item.product_name_snapshot} × {item.quantity} — {money(item.line_total_mad)}</span>)}</div><small>الدفع نقداً عند الاستلام · {order.payment_status==="reconciled"?"تم تسليم COD إلى إدارة JIB":order.payment_status==="collected"?"تم التحصيل من الزبون":"لم يتم التحصيل بعد"}</small>
+    <p>{order.delivery_address}</p><div className="item-snapshot">{(order.order_items||[]).map((item,i)=><span key={i}>{item.product_name_snapshot} × {item.quantity} — {money(item.line_total_mad)}{(item.customization_snapshot||[]).length>0?" · "+item.customization_snapshot.map(choice=>choice.option_name).join("، "):""}</span>)}</div><small>الدفع نقداً عند الاستلام · {order.payment_status==="reconciled"?"تم تسليم COD إلى إدارة JIB":order.payment_status==="collected"?"تم التحصيل من الزبون":"لم يتم التحصيل بعد"}</small>
     {order.status==="placed"&&<button className="danger small-button" onClick={()=>cancel(order.id)}>إلغاء الطلب</button>}
   </article>)}</div></>;
 }
@@ -834,7 +1182,7 @@ function MerchantScreen({stores,selectedStoreId,setSelectedStoreId,orders,produc
         <div className="row-between"><b>طلب #{order.id.slice(0,8).toUpperCase()}</b><span className={"status status-"+order.status}>{STATUS_LABEL[order.status]}</span></div>
         <div className="order-details"><span>{new Date(order.created_at).toLocaleString("ar-MA")} · قيمة المنتجات {money(order.subtotal_mad)} · التوصيل {money(order.delivery_fee_mad)}</span><strong>إجمالي الزبون {money(order.total_mad)}</strong></div>
         <p>{order.delivery_address} · هاتف الزبون: {order.customer_phone||"—"}</p>
-        <div className="item-snapshot">{(order.order_items||[]).map((item,i)=><span key={i}>{item.product_name_snapshot} × {item.quantity} — {money(item.line_total_mad)}</span>)}</div>
+        <div className="item-snapshot">{(order.order_items||[]).map((item,i)=><span key={i}>{item.product_name_snapshot} × {item.quantity} — {money(item.line_total_mad)}{(item.customization_snapshot||[]).length>0?" · "+item.customization_snapshot.map(choice=>choice.option_name).join("، "):""}</span>)}</div>
         {order.status==="placed"&&<button className="primary small-button" disabled={busy} onClick={()=>accept(order.id)}>قبول الطلب وإسناد مندوب تلقائياً</button>}
       </article>)}</div>}
   </>;
@@ -866,7 +1214,7 @@ function CourierScreen({courier,online,setOnline,warning,jobs,ledger,walletSumma
         <div className="pickup-details"><b>الاستلام من: {job.store?.name||"المتجر"}</b><span>{job.branch?.name||""} · {job.branch?.address||"عنوان الفرع غير متوفر"}</span></div>
         <div className="order-details"><span>التوصيل إلى: {job.delivery_address}</span><strong>مستحقك: {money(job.courier_fee_mad)}</strong></div>
         <p>هاتف الزبون: <a href={job.customer_phone?"tel:"+job.customer_phone:undefined}>{job.customer_phone||"غير متوفر"}</a></p>
-        <div className="item-snapshot">{(job.order_items||[]).map((item,i)=><span key={i}>{item.product_name_snapshot} × {item.quantity}</span>)}</div>
+        <div className="item-snapshot">{(job.order_items||[]).map((item,i)=><span key={i}>{item.product_name_snapshot} × {item.quantity}{(item.customization_snapshot||[]).length>0?" · "+item.customization_snapshot.map(choice=>choice.option_name).join("، "):""}</span>)}</div>
         {job.status==="assigned"&&<button className="primary small-button" disabled={busy} onClick={()=>step(job.id,"picked_up")}>تأكيد استلام الطلب</button>}
         {job.status==="picked_up"&&<button className="primary small-button" disabled={busy} onClick={()=>step(job.id,"delivered")}>تأكيد التسليم والتحصيل النقدي</button>}
       </article>)}</div>}
@@ -875,12 +1223,65 @@ function CourierScreen({courier,online,setOnline,warning,jobs,ledger,walletSumma
     <div className="simple-list">{ledger.map(row=><div className="list-row" key={row.id}><span>{row.entry_type==="delivery_fee_earned"?"أجرة توصيل مستحقة":row.entry_type==="cod_collected"?"COD محصل من الزبون":row.entry_type==="cod_remitted"?"COD مسلّم إلى JIB":row.entry_type==="settlement"?"تسوية مدفوعة":row.entry_type}</span><b>{money(row.amount_mad)}</b><small>{new Date(row.created_at).toLocaleDateString("ar-MA")}</small></div>)}</div>
   </>;
 }
-function ManagerScreen({stores,products,branches,couriers,settlements,orders,createSettlement,markSettlementPaid,reconcileCOD,review,busy,deliveryFee,setDeliveryFee,saveDeliverySettings,deliveryFeeEnabled}){
+function BranchHoursPanel({branches,save,busy}){
+  const [drafts,setDrafts]=useState({});
+  const getDraft=(branch)=>drafts[branch.id]||{
+    is_open:branch.is_open,
+    hours_mode:branch.hours_mode||"automatic",
+    availability_override:branch.availability_override||"schedule",
+    opening_hours:branch.opening_hours||DEFAULT_OPENING_HOURS
+  };
+  const patch=(branch,changes)=>setDrafts(current=>({...current,[branch.id]:{...getDraft(branch),...changes}}));
+  return <section className="branch-hours-panel">
+    <div className="section-title"><div><h3>ساعات عمل الفروع</h3><p>كل فرع مستقل. الإغلاق التلقائي يطبق الجدول بتوقيت المغرب، ويمكن اختيار 24/24 أو فرض الفتح/الإغلاق يدوياً.</p></div></div>
+    {!branches.length?<p className="muted-note">لا توجد فروع معتمدة لإعداد ساعات عملها.</p>:branches.map(branch=>{
+      const draft=getDraft(branch),hours=draft.opening_hours||DEFAULT_OPENING_HOURS;
+      return <form className="branch-hours-card" key={branch.id} onSubmit={event=>{event.preventDefault();save(branch.id,draft);}}>
+        <div className="row-between"><b>{branch.store?.name||"متجر"} — {branch.name}</b><span className={"status "+(branch.is_open?"status-approved":"status-rejected")}>{branch.is_open?"مفعّل إدارياً":"معطّل إدارياً"}</span></div>
+        <label className="branch-enable"><input type="checkbox" checked={draft.is_open} onChange={event=>patch(branch,{is_open:event.target.checked})}/> السماح لهذا الفرع باستقبال الطلبات</label>
+        <div className="branch-hours-controls">
+          <label>نظام العمل<select value={draft.hours_mode} onChange={event=>patch(branch,{hours_mode:event.target.value})}><option value="automatic">إغلاق تلقائي حسب الجدول</option><option value="always_open">مفتوح 24 ساعة / 7 أيام</option></select></label>
+          <label>استثناء يدوي<select value={draft.availability_override} onChange={event=>patch(branch,{availability_override:event.target.value})}><option value="schedule">اتباع الجدول</option><option value="open">فتح استثنائي الآن</option><option value="closed">إغلاق استثنائي الآن</option></select></label>
+        </div>
+        {draft.hours_mode==="automatic"&&<div className="branch-week-grid">{WEEK_DAYS.map(([day,label])=>{
+          const slot=hours[day]||{open:"08:00",close:"01:00",closed:false};
+          return <div className="branch-day-row" key={day}><b>{label}</b><label><input type="checkbox" checked={!slot.closed} onChange={event=>patch(branch,{opening_hours:{...hours,[day]:{...slot,closed:!event.target.checked}}})}/> مفتوح</label><label>من <input type="time" value={slot.open||"08:00"} disabled={slot.closed} onChange={event=>patch(branch,{opening_hours:{...hours,[day]:{...slot,open:event.target.value}}})}/></label><label>إلى <input type="time" value={slot.close||"01:00"} disabled={slot.closed} onChange={event=>patch(branch,{opening_hours:{...hours,[day]:{...slot,close:event.target.value}}})}/></label></div>;
+        })}</div>}
+        <div className="row-between"><small>المنطقة الزمنية: Africa/Casablanca</small><button className="primary" disabled={busy}>حفظ إعدادات هذا الفرع</button></div>
+      </form>;
+    })}
+  </section>;
+}
+
+function ManagerScreen({stores,products,branches,couriers,settlements,orders,createSettlement,markSettlementPaid,reconcileCOD,review,busy,deliveryFee,setDeliveryFee,saveDeliverySettings,deliveryFeeEnabled,saveBranchHours}){
+  const metrics=getManagerDashboardMetrics({stores,products,branches,couriers,orders});
+  const attentionOrders=getManagerAttentionOrders(orders,{couriers});
+  const attentionAge=(milliseconds)=>{
+    const minutes=Math.max(1,Math.floor(milliseconds/60000));
+    return minutes>=60?Math.floor(minutes/60)+" س "+(minutes%60)+" د":minutes+" د";
+  };
   return <>
-    <div className="section-title"><div><h2>JIB Manager</h2><p>لوحة المدير المعتمد — موافقة المتاجر والفروع والمنتجات والمندوبين.</p></div></div>
-    <div className="stats-grid"><div className="stat-card"><span>المتاجر</span><strong>{stores.length}</strong></div><div className="stat-card"><span>المنتجات</span><strong>{products.length}</strong></div><div className="stat-card"><span>المندوبون</span><strong>{couriers.length}</strong></div></div>
+    <div className="section-title"><div><h2>JIB Manager</h2><p>مركز قيادة JIB — مراقبة الطلبات والتغطية والموارد والتنبيهات التشغيلية.</p></div></div>
+    <div className="stats-grid">
+      <div className="stat-card"><span>الطلبات النشطة</span><strong>{metrics.activeOrders}</strong><small>جديدة أو قيد التنفيذ</small></div>
+      <div className="stat-card"><span>تنتظر قبول المتجر</span><strong>{metrics.waitingMerchant}</strong><small>طلبات وصلت للمتجر</small></div>
+      <div className="stat-card"><span>تنتظر مندوباً</span><strong>{metrics.waitingCourier}</strong><small>تم قبولها ولم تُسند</small></div>
+      <div className="stat-card"><span>في طريقها للعميل</span><strong>{metrics.inDelivery}</strong><small>مُسندة أو تم استلامها</small></div>
+      <div className="stat-card"><span>المندوبون المتصلون</span><strong>{metrics.onlineCouriers}</strong><small>نبض موقع خلال 60 ثانية</small></div>
+      <div className="stat-card"><span>الفروع المفعلة إدارياً</span><strong>{metrics.enabledApprovedBranches}</strong><small>من أصل الفروع المحمّلة</small></div>
+      <div className="stat-card"><span>منتجات متاحة ومعتمدة</span><strong>{metrics.availableApprovedProducts}</strong><small>من أصل المنتجات المحمّلة</small></div>
+      <div className="stat-card"><span>مراجعات معلقة</span><strong>{metrics.pendingReviews}</strong><small>متاجر وفروع ومنتجات ومندوبون</small></div>
+      <div className="stat-card"><span>COD ينتظر التسليم إلى JIB</span><strong>{money(metrics.codAwaitingRemittance)}</strong><small>مبالغ محصلة ولم تتم مطابقتها</small></div>
+    </div>
+    <p className="muted-note">هذه المؤشرات محسوبة من أحدث السجلات التي حمّلتها اللوحة (حتى 200 سجل لكل قائمة)، وليست بديلاً عن تقارير تاريخية إجمالية من قاعدة البيانات.</p>
+    <div className="section-title"><div><h3>تنبيهات تحتاج تدخلاً</h3><p>تنبيه بعد دقيقتين دون قبول المتجر، أو دقيقة دون إسناد مندوب، أو انقطاع نبض مندوب الطلب النشط لأكثر من 60 ثانية.</p></div><a href="#manager-orders">عرض الطلبات</a></div>
+    {!attentionOrders.length?<EmptyState title="لا توجد طلبات متأخرة حسب حدود التنبيه الحالية" body="ستظهر هنا الطلبات التي تتجاوز وقت الانتظار المحدد، اعتماداً على السجلات المحمّلة."/>:
+      <div className="simple-list">{attentionOrders.map(order=><div className="list-row" key={order.id}>
+        <div><b>طلب #{order.id.slice(0,8).toUpperCase()} · {order.store?.name||"متجر"}</b><small>{order.attentionLabel} · منذ {attentionAge(order.attentionAgeMs)} · {order.customer_phone||"لا يوجد هاتف"}</small></div>
+        <span className="status status-pending">{order.attentionCode==="merchant_response_overdue"?"بانتظار المتجر":order.attentionCode==="courier_assignment_overdue"?"بانتظار مندوب":"انقطاع اتصال المندوب"}</span>
+      </div>)}</div>}
     <form className="pricing-card" onSubmit={saveDeliverySettings}><div><b>رسوم التوصيل للزبون</b><p>لا يمكن تأكيد الطلب حتى يتم ضبط هذه القيمة.</p></div><label>الرسوم بالدرهم<input type="number" min="0" step="0.5" required value={deliveryFee} onChange={e=>setDeliveryFee(e.target.value)}/></label><button className="primary" disabled={busy}>{deliveryFeeEnabled?"تحديث الرسوم":"تفعيل الرسوم"}</button></form>
-    <div className="section-title"><div><h3>مراقبة الطلبات ودفتر COD</h3><p>تأكيد استلام COD بعد استلام النقدية فعلياً من المندوب.</p></div></div>
+    <div className="section-title" id="manager-orders"><div><h3>مراقبة الطلبات ودفتر COD</h3><p>تأكيد استلام COD بعد استلام النقدية فعلياً من المندوب.</p></div></div>
     {!orders.length?<EmptyState title="لا توجد طلبات" body="ستظهر الطلبات الحقيقية هنا بعد بدء استقبال الطلبات."/>:
       <div className="order-list">{orders.map(order=><article className="order-card" key={order.id}>
         <div className="row-between"><b>طلب #{order.id.slice(0,8).toUpperCase()} · {order.store?.name||"متجر"}</b><span className={"status status-"+order.status}>{STATUS_LABEL[order.status]||order.status}</span></div>
@@ -892,8 +1293,10 @@ function ManagerScreen({stores,products,branches,couriers,settlements,orders,cre
         </div>
       </article>)}</div>}
     <ReviewList title="متاجر تنتظر المراجعة" rows={stores} getName={x=>x.name} getExtra={x=>(CATEGORY_LABEL[x.category]||x.category)+" · "+x.city+" · "+(x.phone||"بدون هاتف")+(x.description?" · "+x.description:"")} review={(id,status)=>review("admin_review_store",id,status)} busy={busy}/>
+    <BranchHoursPanel branches={branches.filter(branch=>branch.status==="approved")} save={saveBranchHours} busy={busy}/>
     <ReviewList title="فروع تنتظر المراجعة" rows={branches} getName={x=>x.name} getExtra={x=>(x.store?.name||"متجر")+" · "+x.city+" · "+x.address+" · "+STATUS_LABEL[x.status]} review={(id,status)=>review("admin_review_branch",id,status)} busy={busy}/>
     <ReviewList title="منتجات تنتظر المراجعة" rows={products} getName={x=>x.name} getExtra={x=>(x.store?.name||"متجر")+" · "+money(x.price_mad)+(x.description?" · "+x.description:"")} review={(id,status)=>review("admin_review_product",id,status)} busy={busy}/>
+    <ProductOptionsManager products={products.filter(product=>product.status==="approved")}/>
     <div className="section-title"><div><h3>طلبات اعتماد المندوبين</h3><p>تتبع الموقع لا يبدأ إلا بعد الموافقة وبدء العمل.</p></div></div>
     {!couriers.length?<EmptyState title="لا توجد طلبات مندوبين" body="ستظهر هنا طلبات الانضمام."/>:<div className="simple-list">{couriers.map(c=><div className="list-row" key={c.user_id}><div><b>{c.legal_name||"مقدم طلب جديد"}</b><small>{c.user_id.slice(0,8)} · {c.city} · {c.vehicle_type}</small>{c.identity_document_url&&<a href={c.identity_document_url} target="_blank" rel="noopener noreferrer">فتح وثيقة الهوية (رابط مؤقت)</a>}</div><span className={"status "+(c.is_approved?"status-approved":c.kyc_status==="rejected"?"status-rejected":"status-pending")}>{c.is_approved?"معتمد":c.kyc_status==="rejected"?"مرفوض":"قيد المراجعة"}</span>{!c.is_approved&&<div className="row-actions"><button className="secondary" disabled={busy||!c.identity_document_url} onClick={()=>review("admin_review_courier",c.user_id,"approved")}>اعتماد</button><button className="danger" disabled={busy} onClick={()=>review("admin_review_courier",c.user_id,"rejected")}>رفض</button></div>}</div>)}</div>}
     <div className="section-title"><div><h3>التسويات كل 15 يوماً</h3><p>أنشئ كشفاً لفترة 15 يوماً، ثم سجّل الدفع بعد تحويل المستحق فعلياً.</p></div></div>
@@ -903,6 +1306,101 @@ function ManagerScreen({stores,products,branches,couriers,settlements,orders,cre
     <div className="notice-box"><b>حساب المدير لا يُنشأ من شاشة التسجيل</b><p>إضافة أول مدير تتم يدوياً من SQL بعد التسجيل، ولا يستطيع المستخدم منح نفسه دور الإدارة أو التاجر أو المندوب.</p></div>
   </>;
 }
+
+function ProductOptionsManager({products}){
+  const [productId,setProductId]=useState(products[0]?.id||"");
+  const [groups,setGroups]=useState([]);
+  const [options,setOptions]=useState([]);
+  const [groupForm,setGroupForm]=useState({title:"",selection_type:"single",is_required:true,max_select:1});
+  const [optionForm,setOptionForm]=useState({group_id:"",name:"",price_delta_mad:"0"});
+  const [saving,setSaving]=useState(false);
+  const [message,setMessage]=useState("");
+  useEffect(()=>{if(!products.some(product=>product.id===productId))setProductId(products[0]?.id||"");},[products,productId]);
+  const load=useCallback(async()=>{
+    if(!productId){setGroups([]);setOptions([]);return;}
+    const {data:groupRows,error:groupError}=await supabase.from("product_option_groups")
+      .select("id,product_id,title,selection_type,is_required,min_select,max_select,is_active,display_order")
+      .eq("product_id",productId).order("display_order");
+    if(groupError){setMessage(errorText(groupError));return;}
+    const ids=(groupRows||[]).map(group=>group.id);
+    let optionRows=[];
+    if(ids.length){
+      const result=await supabase.from("product_options").select("id,group_id,name,price_delta_mad,is_active,display_order")
+        .in("group_id",ids).order("display_order");
+      if(result.error){setMessage(errorText(result.error));return;}
+      optionRows=result.data||[];
+    }
+    setGroups(groupRows||[]);setOptions(optionRows);
+    setOptionForm(current=>({...current,group_id:current.group_id&&ids.includes(current.group_id)?current.group_id:(ids[0]||"")}));
+  },[productId]);
+  useEffect(()=>{load();},[load]);
+  const createGroup=async(event)=>{
+    event.preventDefault();if(!productId)return;
+    setSaving(true);setMessage("");
+    const max=Number(groupForm.max_select)||1;
+    const min=groupForm.is_required?1:0;
+    const {error}=await supabase.from("product_option_groups").insert({
+      product_id:productId,title:groupForm.title.trim(),selection_type:groupForm.selection_type,
+      is_required:groupForm.is_required,min_select:min,max_select:groupForm.selection_type==="single"?1:max,
+      is_active:false,display_order:groups.length
+    });
+    if(error)setMessage(errorText(error));else{setGroupForm({title:"",selection_type:"single",is_required:true,max_select:1});setMessage("تم إنشاء مجموعة الاختيارات، وهي متوقفة حتى مراجعة الخيارات والأسعار.");await load();}
+    setSaving(false);
+  };
+  const createOption=async(event)=>{
+    event.preventDefault();if(!optionForm.group_id)return;
+    setSaving(true);setMessage("");
+    const {error}=await supabase.from("product_options").insert({
+      group_id:optionForm.group_id,name:optionForm.name.trim(),price_delta_mad:Number(optionForm.price_delta_mad||0),is_active:true,display_order:options.filter(option=>option.group_id===optionForm.group_id).length
+    });
+    if(error)setMessage(errorText(error));else{setOptionForm(current=>({...current,name:"",price_delta_mad:"0"}));setMessage("تمت إضافة الاختيار. راجع السعر مع المتجر قبل تفعيل المجموعة.");await load();}
+    setSaving(false);
+  };
+  const toggleGroup=async group=>{
+    setSaving(true);setMessage("");
+    const count=options.filter(option=>option.group_id===group.id&&option.is_active).length;
+    if(!group.is_active&&count===0){setMessage("أضف اختيارات فعلية قبل تفعيل المجموعة.");setSaving(false);return;}
+    const {error}=await supabase.from("product_option_groups").update({is_active:!group.is_active}).eq("id",group.id);
+    if(error)setMessage(errorText(error));else await load();
+    setSaving(false);
+  };
+  const selectedProduct=products.find(product=>product.id===productId);
+  return <section className="option-admin-panel">
+    <div className="section-title"><div><h3>تخصيص المنتجات والوجبات</h3><p>إعداد الأحجام والمشروبات والإضافات من لوحة JIB Manager. المجموعات الجديدة متوقفة افتراضياً حتى تأكيدها من المتجر.</p></div></div>
+    {!products.length?<p className="muted-note">لا توجد منتجات معتمدة لتخصيصها.</p>:<>
+      <label className="checkout-field">المنتج
+        <select value={productId} onChange={event=>setProductId(event.target.value)}>
+          {products.map(product=><option key={product.id} value={product.id}>{product.name} · {money(product.price_mad)}</option>)}
+        </select>
+      </label>
+      {selectedProduct&&<p className="muted-note">السعر الأساسي: {money(selectedProduct.price_mad)}. الزيادات تضاف إلى السعر الأساسي ويعيد الخادم التحقق منها عند الطلب.</p>}
+      <form className="option-admin-form" onSubmit={createGroup}>
+        <b>إنشاء مجموعة اختيار</b>
+        <label>اسم المجموعة<input required maxLength="80" value={groupForm.title} onChange={event=>setGroupForm({...groupForm,title:event.target.value})} placeholder="مثلاً: حجم الوجبة أو المشروب"/></label>
+        <div className="split-fields">
+          <label>نوع الاختيار<select value={groupForm.selection_type} onChange={event=>setGroupForm({...groupForm,selection_type:event.target.value,max_select:event.target.value==="single"?1:2})}><option value="single">اختيار واحد</option><option value="multiple">عدة اختيارات</option></select></label>
+          <label>الحد الأقصى<input type="number" min="1" max="20" disabled={groupForm.selection_type==="single"} value={groupForm.max_select} onChange={event=>setGroupForm({...groupForm,max_select:event.target.value})}/></label>
+        </div>
+        <label className="inline-check"><input type="checkbox" checked={groupForm.is_required} onChange={event=>setGroupForm({...groupForm,is_required:event.target.checked})}/> الاختيار إجباري</label>
+        <button className="primary" disabled={saving}>إنشاء المجموعة</button>
+      </form>
+      <div className="option-admin-groups">{groups.map(group=><article className="option-admin-group" key={group.id}>
+        <div className="row-between"><b>{group.title}</b><button type="button" className={group.is_active?"danger":"secondary"} disabled={saving} onClick={()=>toggleGroup(group)}>{group.is_active?"إيقاف":"تفعيل بعد التأكيد"}</button></div>
+        <small>{group.selection_type==="single"?"اختيار واحد":"اختيارات متعددة"} · {group.is_required?"إجباري":"اختياري"} · {options.filter(option=>option.group_id===group.id).length} اختيار</small>
+        {options.filter(option=>option.group_id===group.id).map(option=><div className="option-admin-option" key={option.id}><span>{option.name}</span><b>{Number(option.price_delta_mad)>0?"+"+money(option.price_delta_mad):money(0)}</b></div>)}
+      </article>)}</div>
+      {groups.length>0&&<form className="option-admin-form" onSubmit={createOption}>
+        <b>إضافة اختيار للمجموعة</b>
+        <label>المجموعة<select required value={optionForm.group_id} onChange={event=>setOptionForm({...optionForm,group_id:event.target.value})}>{groups.map(group=><option key={group.id} value={group.id}>{group.title}</option>)}</select></label>
+        <label>اسم الاختيار<input required maxLength="100" value={optionForm.name} onChange={event=>setOptionForm({...optionForm,name:event.target.value})} placeholder="مثلاً: Coca-Cola"/></label>
+        <label>الزيادة على السعر (درهم)<input type="number" min="0" step="0.5" required value={optionForm.price_delta_mad} onChange={event=>setOptionForm({...optionForm,price_delta_mad:event.target.value})}/></label>
+        <button className="primary" disabled={saving}>إضافة الاختيار</button>
+      </form>}
+    </>}
+    {message&&<p className="muted-note" role="status">{message}</p>}
+  </section>;
+}
+
 function ReviewList({title,rows,getName,getExtra,review,busy}){
   const pending=rows.filter(row=>row.status==="pending");
   return <div className="review-section"><div className="section-title"><div><h3>{title}</h3><p>{pending.length} قيد المراجعة</p></div></div>

@@ -182,12 +182,19 @@ begin
     raise exception 'Customer GPS coordinates must not be exposed through order reads';
   end if;
 
-  v_function := to_regprocedure('public.create_order(uuid,text,double precision,double precision,numeric,jsonb)');
+  v_function := to_regprocedure('public.create_order_idempotent(uuid,uuid,text,double precision,double precision,numeric,jsonb)');
   if v_function is null or not has_function_privilege('authenticated',v_function,'EXECUTE') then
-    raise exception 'Authenticated create_order RPC is missing';
+    raise exception 'Authenticated idempotent create_order RPC is missing';
   end if;
   if has_function_privilege('anon',v_function,'EXECUTE') then
     raise exception 'Anonymous users must not create orders';
+  end if;
+  if has_function_privilege('authenticated','public.create_order(uuid,text,double precision,double precision,numeric,jsonb)','EXECUTE') then
+    raise exception 'Legacy non-idempotent order RPC must not remain callable';
+  end if;
+  if has_table_privilege('anon','private.order_request_keys','SELECT')
+     or has_table_privilege('authenticated','private.order_request_keys','SELECT') then
+    raise exception 'Order request keys must not be readable through client roles';
   end if;
 
   v_function := to_regprocedure('public.courier_resubmit_kyc(text,text,text,text)');
@@ -242,19 +249,22 @@ begin
   end if;
 
   v_function := to_regprocedure('public.courier_heartbeat(double precision,double precision,double precision)');
-  if v_function is null
-     or position('15 seconds' in pg_get_functiondef(v_function)) = 0
-     or position('is_approved = true' in pg_get_functiondef(v_function)) = 0
-     or position('is_online = true' in pg_get_functiondef(v_function)) = 0 then
+  if v_function is null then
+    raise exception 'Courier GPS heartbeat function is missing';
+  end if;
+  if position('15seconds' in lower(regexp_replace(pg_get_functiondef(v_function),'[[:space:]]+','','g'))) = 0
+     or position('is_approved=true' in lower(regexp_replace(pg_get_functiondef(v_function),'[[:space:]]+','','g'))) = 0
+     or position('is_online=true' in lower(regexp_replace(pg_get_functiondef(v_function),'[[:space:]]+','','g'))) = 0 then
     raise exception 'GPS heartbeat must be approved/online-only and server-throttled';
   end if;
 
   v_function := to_regprocedure('public.courier_set_online(boolean,double precision,double precision)');
   if v_function is null
      or position('COURIER_ALREADY_ONLINE' in pg_get_functiondef(v_function)) = 0
+     or position('COURIER_HAS_ACTIVE_ORDERS' in pg_get_functiondef(v_function)) = 0
      or position('for update' in lower(pg_get_functiondef(v_function))) = 0
      or has_function_privilege('anon',v_function,'EXECUTE') then
-    raise exception 'Courier online transition must be locked, idempotent, and authenticated-only';
+    raise exception 'Courier online transition must be locked, authenticated-only, and protect active deliveries';
   end if;
 end;
 $jib$;
@@ -348,8 +358,43 @@ begin
     get stacked diagnostics v_error = message_text;
     if v_error not like '%ORDER_NOT_CANCELLABLE%' then raise; end if;
   end;
+  if has_function_privilege('anon','public.create_order_idempotent(uuid,uuid,text,double precision,double precision,numeric,jsonb)','EXECUTE') then
+    raise exception 'Anonymous users must not create idempotent orders';
+  end if;
+  if not has_function_privilege('authenticated','public.create_order_idempotent(uuid,uuid,text,double precision,double precision,numeric,jsonb)','EXECUTE') then
+    raise exception 'Authenticated idempotent order RPC is missing';
+  end if;
+  if has_function_privilege('authenticated','public.create_order(uuid,text,double precision,double precision,numeric,jsonb)','EXECUTE') then
+    raise exception 'Legacy non-idempotent order RPC must not remain callable';
+  end if;
+  if has_table_privilege('anon','private.order_request_keys','SELECT')
+     or has_table_privilege('authenticated','private.order_request_keys','SELECT') then
+    raise exception 'Order request keys must not be readable through client roles';
+  end if;
+
+  begin
+    perform public.create_order_idempotent(null,null,null,null,null,null,'[]'::jsonb);
+    raise exception 'ORDER_REQUEST_KEY_UNEXPECTEDLY_ACCEPTED';
+  exception when others then
+    get stacked diagnostics v_error = message_text;
+    if v_error <> 'ORDER_REQUEST_KEY_REQUIRED' then
+      raise;
+    end if;
+  end;
 end;
 $jibtest$;
 
 reset role;
+
+do $courier_fee_test$
+begin
+  if private.courier_fee_for_distance(5) <> 10
+     or private.courier_fee_for_distance(5.01) <> 20
+     or private.courier_fee_for_distance(13) <> 20
+     or private.courier_fee_for_distance(13.01) <> 25 then
+    raise exception 'Courier compensation bands must be 10/20/25 MAD at 5/13 km thresholds';
+  end if;
+end;
+$courier_fee_test$;
+
 rollback;
