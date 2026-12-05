@@ -908,7 +908,7 @@ function StoreScreen({store,branches,products,cart,add,remove,clearCart,address,
           <div className="glovo-product-copy"><b>{product.name}</b>{product.description&&<small>{product.description}</small>}
             <div className="glovo-product-buy"><strong>{money(product.price_mad)}</strong>
               {quantity===0?<button className="glovo-add glovo-add-label" onClick={()=>beginAdd(product)} aria-label={"أضف "+product.name+" إلى السلة"}><span>{groupsFor(product.id).length?"خصّص الوجبة":"أضف للسلة"}</span><b>+</b></button>:
-                <div className="glovo-quantity"><button onClick={()=>remove(product.id,-1)} aria-label="نقص الكمية">−</button><b>{quantity}</b><button onClick={()=>remove(product.id,1)} aria-label="زيادة الكمية">+</button></div>}
+                <div className="glovo-quantity"><button onClick={()=>{const line=cart.find(item=>item.id===product.id);if(line)remove(line.cart_key||line.id,-1);}} aria-label="نقص الكمية">−</button><b>{quantity}</b><button onClick={()=>beginAdd(product)} aria-label="إضافة نسخة أخرى من المنتج">+</button></div>}
             </div>
           </div>
         </article>;
