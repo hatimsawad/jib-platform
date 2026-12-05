@@ -6,6 +6,7 @@ import { branchIsOpenNow, getOpenStoreIds, WEEK_DAYS } from "./lib/branch-availa
 import { getOrderProgress, ORDER_PROGRESS_STEPS } from "./lib/order-tracking.js";
 import { restoreCart } from "./lib/cart-storage.js";
 import { getManagerAttentionOrders, getManagerDashboardMetrics } from "./lib/manager-dashboard.js";
+import { createSingleFlight } from "./lib/single-flight.js";
 import "./styles.css";
 
 const CATEGORIES = [
@@ -113,6 +114,8 @@ function App() {
   const lastLocationAtRef = useRef(null);
   const watchRef = useRef(null);
   const noticeTimer = useRef(null);
+  const orderSubmissionRef = useRef(null);
+  if (orderSubmissionRef.current === null) orderSubmissionRef.current = createSingleFlight();
 
   useEffect(() => {
     try {
@@ -401,6 +404,12 @@ function App() {
   const cartTotal=cart.reduce((sum,item)=>(sum+Number(item.price_mad)+Number(item.customization_total_mad||0))*item.quantity,0);
 
   async function placeOrder(branchId,customerPhone,address,deliveryNote,dropoff){
+    return orderSubmissionRef.current(() =>
+      placeOrderInternal(branchId,customerPhone,address,deliveryNote,dropoff)
+    );
+  }
+
+  async function placeOrderInternal(branchId,customerPhone,address,deliveryNote,dropoff){
     if(!session){setAuthOpen(true);toast("سجّل الدخول أولاً لإتمام الطلب.");return;}
     if(!selectedStore || cart.length===0){toast("السلة فارغة.");return;}
     const addressValue=String(address??deliveryAddress).trim();
