@@ -773,7 +773,7 @@ function App() {
           screen==="store"&&selectedStore?<StoreScreen store={selectedStore} branches={branches} products={products} cart={cart} add={addToCart} remove={changeQuantity} clearCart={()=>setCart([])} address={deliveryAddress} setAddress={setDeliveryAddress} phone={profile?.phone||profilePhone} total={cartTotal} deliverySettings={customerDeliverySettings} submit={placeOrder} busy={busy} back={()=>setScreen("home")}/>:
           screen==="orders"&&session?<OrdersScreen orders={orders} liveLocations={liveLocations} cancel={async(id)=>{const {error}=await supabase.rpc("customer_cancel_order",{p_order_id:id});if(error)toast(errorText(error));else toast("تم إلغاء الطلب.");}}/>:
           screen==="orders"&&!session?<EmptyState title="سجّل الدخول أولاً" body="تحتاج إلى حساب لمتابعة طلباتك." action={<button className="primary" onClick={()=>setAuthOpen(true)}>تسجيل الدخول</button>}/>:
-          <>{session&&!isValidContactPhone(profile?.phone)&&<ProfilePhoneCard value={profilePhone} setValue={setProfilePhone} save={saveProfilePhone} busy={busy}/>}<CustomerHome stores={visibleStores} approvedStoreCount={approvedStoreCount} category={category} setCategory={setCategory} search={search} setSearch={setSearch} openStore={openStore} session={session} auth={()=>setAuthOpen(true)} requestStore={()=>window.location.assign("/merchant")} orders={()=>session?setScreen("orders"):setAuthOpen(true)} cartCount={cart.reduce((sum,item)=>sum+item.quantity,0)} cartTotal={cartTotal} savedCartStore={stores.find(store=>store.id===cart[0]?.store_id)||null} resumeCart={()=>{const store=stores.find(item=>item.id===cart[0]?.store_id);if(store)openStore(store);}} clearSavedCart={()=>setCart([])} cartOpen={()=>{if(selectedStore)setScreen("store");else toast("اختر المتجر الذي حفظت منه السلة أولاً.");}} storeForm={newStore} setStoreForm={setNewStore} submitStore={requestStore} busy={busy}/></>
+          <>{session&&!isValidContactPhone(profile?.phone)&&<ProfilePhoneCard value={profilePhone} setValue={setProfilePhone} save={saveProfilePhone} busy={busy}/>}<CustomerHome stores={visibleStores} openStoreCount={stores.length} approvedStoreCount={approvedStoreCount} category={category} setCategory={setCategory} search={search} setSearch={setSearch} openStore={openStore} session={session} auth={()=>setAuthOpen(true)} requestStore={()=>window.location.assign("/merchant")} orders={()=>session?setScreen("orders"):setAuthOpen(true)} cartCount={cart.reduce((sum,item)=>sum+item.quantity,0)} cartTotal={cartTotal} savedCartStore={stores.find(store=>store.id===cart[0]?.store_id)||null} resumeCart={()=>{const store=stores.find(item=>item.id===cart[0]?.store_id);if(store)openStore(store);}} clearSavedCart={()=>setCart([])} cartOpen={()=>{if(selectedStore)setScreen("store");else toast("اختر المتجر الذي حفظت منه السلة أولاً.");}} storeForm={newStore} setStoreForm={setNewStore} submitStore={requestStore} busy={busy}/></>
         }
       </section>
     </main>
@@ -811,7 +811,7 @@ function MerchantEntry({session,auth,storeForm,setStoreForm,submitStore,busy}){
     <button className="primary" disabled={busy}>{busy?"جارٍ الإرسال…":"إرسال طلب إدراج المتجر"}</button>
   </form>;
 }
-function CustomerHome({stores,approvedStoreCount,category,setCategory,search,setSearch,openStore,session,auth,requestStore,orders,cartCount,cartTotal,savedCartStore,resumeCart,clearSavedCart,cartOpen}){
+function CustomerHome({stores,openStoreCount,approvedStoreCount,category,setCategory,search,setSearch,openStore,session,auth,requestStore,orders,cartCount,cartTotal,savedCartStore,resumeCart,clearSavedCart,cartOpen}){
   return <>
     <div className="customer-tools">
       <label className="searchbar"><span>⌕</span><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="ابحث عن متجر معتمد أو مدينة…" aria-label="البحث عن المتاجر"/></label>
@@ -827,8 +827,8 @@ function CustomerHome({stores,approvedStoreCount,category,setCategory,search,set
       </div>
     </div>}
     <div className="promo-strip"><div><b>عروض ومتاجر JIB</b><span>لن يظهر هنا إلا المتجر الذي اجتاز موافقة الإدارة.</span></div><span className="promo-symbol">✦</span></div>
-    <div className="section-title"><div><h2>المتاجر المعتمدة</h2><p>{stores.length} متجر مفتوح الآن من أصل {approvedStoreCount} متجر معتمد</p></div></div>
-    {stores.length===0 ? (approvedStoreCount>0 ? <EmptyState title="لا توجد متاجر مفتوحة الآن" body="المتاجر المعتمدة مغلقة حالياً أو خارج ساعات العمل. عُد بعد قليل؛ يتم تحديث حالة الفروع تلقائياً."/> : <EmptyState title="لا توجد متاجر معتمدة بعد" body="سيظهر هنا المتجر الحقيقي بعد إضافته واعتماده وفتح فرع متاح للتوصيل."/>) :
+    <div className="section-title"><div><h2>المتاجر المعتمدة</h2><p>{openStoreCount} متجر مفتوح الآن من أصل {approvedStoreCount} متجر معتمد</p></div></div>
+    {stores.length===0 ? (approvedStoreCount===0 ? <EmptyState title="لا توجد متاجر معتمدة بعد" body="سيظهر هنا المتجر الحقيقي بعد إضافته واعتماده وفتح فرع متاح للتوصيل."/> : openStoreCount===0 ? <EmptyState title="لا توجد متاجر مفتوحة الآن" body="المتاجر المعتمدة مغلقة حالياً أو خارج ساعات العمل. عُد بعد قليل؛ يتم تحديث حالة الفروع تلقائياً."/> : <EmptyState title="لا توجد نتائج مطابقة" body="لم نعثر على متجر يطابق بحثك أو هذا التصنيف. جرّب كلمة أو تصنيفاً آخر."/>) :
       <div className="store-grid">{stores.map(store=><button className="store-card" key={store.id} onClick={()=>openStore(store)}>
         <div className="store-art">{store.logo_url?<img src={store.logo_url} alt={store.name}/>:<span>{store.name.slice(0,1)}</span>}</div>
         <div className="store-meta"><strong>{store.name}</strong><small>{CATEGORY_LABEL[store.category]||store.category} · {store.city}</small><span>عرض المتجر ←</span></div>
