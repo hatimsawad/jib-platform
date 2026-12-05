@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { supabase, supabaseConfigured } from "./lib/supabase.js";
 import { canManageStoreCatalog, getWorkspaceRecoveryPath, isValidContactPhone, resolveWorkspace } from "./lib/workspaces.js";
 import { getOrderProgress, ORDER_PROGRESS_STEPS } from "./lib/order-tracking.js";
+import { restoreCart } from "./lib/cart-storage.js";
 import { getManagerAttentionOrders, getManagerDashboardMetrics } from "./lib/manager-dashboard.js";
 import "./styles.css";
 
@@ -93,7 +94,14 @@ function App() {
   const [selectedStore,setSelectedStore] = useState(null);
   const [branches,setBranches] = useState([]);
   const [products,setProducts] = useState([]);
-  const [cart,setCart] = useState([]);
+  const [cart,setCart] = useState(() => {
+    if (typeof window === "undefined") return [];
+    try {
+      return restoreCart(window.localStorage.getItem("jib-cart-v1"));
+    } catch {
+      return [];
+    }
+  });
   const [deliveryAddress,setDeliveryAddress] = useState("");
   const [customerDeliverySettings,setCustomerDeliverySettings] = useState(null);
   const [orders,setOrders] = useState([]);
@@ -123,6 +131,15 @@ function App() {
   const lastLocationAtRef = useRef(null);
   const watchRef = useRef(null);
   const noticeTimer = useRef(null);
+
+  useEffect(() => {
+    try {
+      if (cart.length) window.localStorage.setItem("jib-cart-v1", JSON.stringify(cart));
+      else window.localStorage.removeItem("jib-cart-v1");
+    } catch {
+      // Private browsing or storage quota errors must not block ordering.
+    }
+  }, [cart]);
 
   const toast = useCallback((message) => {
     setNotice(message);
