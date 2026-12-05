@@ -20,6 +20,36 @@ const saturdayDay = {
   sun: { open: "09:00", close: "18:00", closed: true }
 };
 
+function casablancaDate(day, hour, minute) {
+  const targetWallClock = Date.UTC(2026, 11, day, hour, minute);
+  const formatter = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Africa/Casablanca",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23"
+  });
+  let candidate = targetWallClock;
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    const parts = Object.fromEntries(
+      formatter.formatToParts(new Date(candidate)).map((part) => [part.type, part.value])
+    );
+    const observedWallClock = Date.UTC(
+      Number(parts.year),
+      Number(parts.month) - 1,
+      Number(parts.day),
+      Number(parts.hour),
+      Number(parts.minute)
+    );
+    const adjustment = targetWallClock - observedWallClock;
+    if (adjustment === 0) break;
+    candidate += adjustment;
+  }
+  return new Date(candidate);
+}
+
 test("branch must be administratively enabled and approved before hours are considered", () => {
   const now = new Date("2026-12-05T10:00:00Z");
   assert.equal(branchIsOpenNow({ ...approved, is_open: false, availability_override: "open" }, now), false);
@@ -44,9 +74,9 @@ test("always-open branches remain open throughout the day", () => {
 
 test("automatic schedule opens at the start and closes at the exact end", () => {
   const branch = { ...approved, opening_hours: saturdayDay };
-  assert.equal(branchIsOpenNow(branch, new Date("2026-12-05T08:00:00Z")), true);
-  assert.equal(branchIsOpenNow(branch, new Date("2026-12-05T16:59:00Z")), true);
-  assert.equal(branchIsOpenNow(branch, new Date("2026-12-05T17:00:00Z")), false);
+  assert.equal(branchIsOpenNow(branch, casablancaDate(5, 9, 0)), true);
+  assert.equal(branchIsOpenNow(branch, casablancaDate(5, 17, 59)), true);
+  assert.equal(branchIsOpenNow(branch, casablancaDate(5, 18, 0)), false);
 });
 
 test("overnight hours remain open after midnight using the previous day's schedule", () => {
@@ -56,9 +86,10 @@ test("overnight hours remain open after midnight using the previous day's schedu
     sun: { open: "09:00", close: "18:00", closed: true }
   };
   const branch = { ...approved, opening_hours: openingHours };
-  assert.equal(branchIsOpenNow(branch, new Date("2026-12-05T23:30:00Z")), true);
-  assert.equal(branchIsOpenNow(branch, new Date("2026-12-05T23:50:00Z")), true);
-  assert.equal(branchIsOpenNow(branch, new Date("2026-12-06T00:00:00Z")), false);
+  assert.equal(branchIsOpenNow(branch, casablancaDate(5, 23, 30)), true);
+  assert.equal(branchIsOpenNow(branch, casablancaDate(5, 23, 50)), true);
+  assert.equal(branchIsOpenNow(branch, casablancaDate(6, 0, 30)), true);
+  assert.equal(branchIsOpenNow(branch, casablancaDate(6, 1, 0)), false);
 });
 
 test("invalid schedules and time zones fail closed", () => {
@@ -89,7 +120,7 @@ test("3000 deterministic branch availability scenarios match expected open/close
     const branch = { ...approved, opening_hours: openingHours };
     const localHour = 8 + (scenario % 11);
     const localMinute = (scenario * 23) % 60;
-    const now = new Date(Date.UTC(2026, 11, 5, localHour - 1, localMinute));
+    const now = casablancaDate(5, localHour, localMinute);
     const localClock = new Intl.DateTimeFormat("en-GB", {
       timeZone: "Africa/Casablanca", hour: "2-digit", minute: "2-digit", hourCycle: "h23"
     }).formatToParts(now);
