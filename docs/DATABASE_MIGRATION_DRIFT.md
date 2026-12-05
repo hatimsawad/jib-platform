@@ -29,15 +29,16 @@ The remote migration history and the SQL files tracked in this repository are no
 
 The tracked `20261204180000_branch_hours_management.sql` file is not present as a same-version remote migration, although the corresponding branch-hours columns/function are present in the live schema. Its original application path needs to be established before migration history is repaired.
 
-## Newly reconciled migrations
+## Tracked migrations applied to the linked project
 
-These four migrations were applied to the linked project and committed with matching versioned files in this branch:
+These migrations were applied to the linked project and committed with matching versioned files in this branch:
 
 - `20261205112010_server_side_order_idempotency`
 - `20261205112018_fix_order_idempotency_rpc_grants`
 - `20261205113336_align_courier_compensation_distance_bands`
 - `20261205113532_prevent_courier_disconnect_with_active_order`
 - `20261205171816_jib_native_location_idempotency_and_default_privileges`
+- `20261205173500_jib_clamp_future_courier_location_timestamps`
 
 ## Safe next step
 
