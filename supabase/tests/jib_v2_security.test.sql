@@ -182,12 +182,19 @@ begin
     raise exception 'Customer GPS coordinates must not be exposed through order reads';
   end if;
 
-  v_function := to_regprocedure('public.create_order(uuid,text,double precision,double precision,numeric,jsonb)');
+  v_function := to_regprocedure('public.create_order_idempotent(uuid,uuid,text,double precision,double precision,numeric,jsonb)');
   if v_function is null or not has_function_privilege('authenticated',v_function,'EXECUTE') then
-    raise exception 'Authenticated create_order RPC is missing';
+    raise exception 'Authenticated idempotent create_order RPC is missing';
   end if;
   if has_function_privilege('anon',v_function,'EXECUTE') then
     raise exception 'Anonymous users must not create orders';
+  end if;
+  if has_function_privilege('authenticated','public.create_order(uuid,text,double precision,double precision,numeric,jsonb)','EXECUTE') then
+    raise exception 'Legacy non-idempotent order RPC must not remain callable';
+  end if;
+  if has_table_privilege('anon','private.order_request_keys','SELECT')
+     or has_table_privilege('authenticated','private.order_request_keys','SELECT') then
+    raise exception 'Order request keys must not be readable through client roles';
   end if;
 
   v_function := to_regprocedure('public.courier_resubmit_kyc(text,text,text,text)');
