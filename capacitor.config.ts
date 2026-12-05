@@ -4,6 +4,7 @@ const apps = {
   customer: { appId: "ma.jib.customer", appName: "JIB — جيب" },
   merchant: { appId: "ma.jib.merchant", appName: "JIB Merchant" },
   courier: { appId: "ma.jib.courier", appName: "JIB Livreur" },
+  manager: { appId: "ma.jib.manager", appName: "JIB Manager" },
 } as const;
 
 const requestedWorkspace = process.env.JIB_APP_WORKSPACE ?? "customer";

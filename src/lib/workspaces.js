@@ -12,7 +12,7 @@ const RECOVERY_PATH_BY_WORKSPACE = Object.freeze({
   courier: "/courier"
 });
 
-const NATIVE_APP_WORKSPACES = new Set(["customer", "merchant", "courier"]);
+const NATIVE_APP_WORKSPACES = new Set(["customer", "merchant", "courier", "manager"]);
 
 export function resolveWorkspace(pathname = "/", buildWorkspace = null) {
   if (NATIVE_APP_WORKSPACES.has(buildWorkspace)) return buildWorkspace;

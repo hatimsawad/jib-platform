@@ -37,6 +37,9 @@ jobs:
           - workspace: courier
             label: Courier
             app_id: ma.jib.courier
+          - workspace: manager
+            label: Manager
+            app_id: ma.jib.manager
     env:
       VITE_SUPABASE_URL: https://eqktaqqkyubsiikelagl.supabase.co
       VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_FghHI61YWSf3leSG0GvnRA_AU1tNUU-

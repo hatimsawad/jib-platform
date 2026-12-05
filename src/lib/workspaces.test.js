@@ -48,6 +48,7 @@ test("native app build selects its configured workspace regardless of web route"
   assert.equal(resolveWorkspace("/", "customer"), "customer");
   assert.equal(resolveWorkspace("/", "merchant"), "merchant");
   assert.equal(resolveWorkspace("/", "courier"), "courier");
+  assert.equal(resolveWorkspace("/", "manager"), "manager");
   assert.equal(resolveWorkspace("/manager", "courier"), "courier");
 });
 
