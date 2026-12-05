@@ -367,30 +367,46 @@ function App() {
   }
   const cartTotal=cart.reduce((sum,item)=>sum+Number(item.price_mad)*item.quantity,0);
 
-  async function placeOrder(branchId){
+  async function placeOrder(branchId,customerPhone,address,deliveryNote,dropoff){
     if(!session){setAuthOpen(true);toast("سجّل الدخول أولاً لإتمام الطلب.");return;}
     if(!selectedStore || cart.length===0){toast("السلة فارغة.");return;}
-    if(deliveryAddress.trim().length<8){toast("أدخل عنوان التوصيل بالتفصيل.");return;}
-    if(!branches.some((branch)=>branch.is_open)){toast("لا يوجد فرع مفتوح ومعتمد لهذا المتجر.");return;}
+    const addressValue=String(address??deliveryAddress).trim();
+    const phoneValue=String(customerPhone||profile?.phone||"").trim();
+    const noteValue=String(deliveryNote||"").trim().slice(0,500);
+    if(addressValue.length<8){toast("أدخل عنوان التوصيل بالتفصيل.");return;}
+    if(!isValidContactPhone(phoneValue)){toast("أدخل رقم هاتف صحيحاً للتواصل بشأن الطلب.");return;}
+    if(!dropoff || !Number.isFinite(Number(dropoff.latitude)) || !Number.isFinite(Number(dropoff.longitude)) ||
+       Number(dropoff.latitude)<-90 || Number(dropoff.latitude)>90 ||
+       Number(dropoff.longitude)<-180 || Number(dropoff.longitude)>180){
+      toast("حدد موقع التسليم من زر تحديد موقعي قبل تأكيد الطلب.");return;
+    }
+    if(!branches.some((item)=>item.is_open)){toast("لا يوجد فرع مفتوح ومعتمد لهذا المتجر.");return;}
     const branch=branches.find((item)=>item.id===branchId&&item.is_open);
     if(!branch){toast("اختر فرعاً مفتوحاً.");return;}
-    if(!navigator.geolocation){toast("يتطلب إتمام الطلب تحديد موقع التوصيل.");return;}
+    if(!customerDeliverySettings?.delivery_fee_enabled){toast("رسوم التوصيل غير مفعّلة حالياً.");return;}
     setBusy(true);
     try{
-      const position=await new Promise((resolve,reject)=>navigator.geolocation.getCurrentPosition(resolve,reject,{enableHighAccuracy:true,timeout:20000,maximumAge:30000}));
-      const {latitude,longitude}=position.coords;
-      const {data,error}=await supabase.rpc("create_order",{
+      if(String(profile?.phone||"").trim()!==phoneValue){
+        const {data:updatedProfile,error:profileError}=await supabase.from("profiles")
+          .update({phone:phoneValue}).eq("id",session.user.id)
+          .select("id,full_name,phone,avatar_url").single();
+        if(profileError)throw profileError;
+        setProfile(updatedProfile);
+        setProfilePhone(updatedProfile.phone||"");
+      }
+      const addressWithNote=[addressValue,noteValue?("ملاحظة للمندوب: "+noteValue):""].filter(Boolean).join("\\n");
+      const {error}=await supabase.rpc("create_order",{
         p_branch_id:branch.id,
-        p_delivery_address:deliveryAddress.trim(),
-        p_customer_latitude:latitude,
-        p_customer_longitude:longitude,
+        p_delivery_address:addressWithNote,
+        p_customer_latitude:Number(dropoff.latitude),
+        p_customer_longitude:Number(dropoff.longitude),
         p_expected_delivery_fee:Number(customerDeliverySettings.customer_delivery_fee_mad),
         p_items:cart.map((item)=>({product_id:item.id,quantity:item.quantity,expected_price_mad:Number(item.price_mad)}))
       });
       if(error) throw error;
       setCart([]);setDeliveryAddress("");setScreen("orders");
       toast("تم إرسال طلبك. ستظهر حالته في طلباتي.");
-    }catch(error){toast(error.code===1?"اسمح بالوصول إلى الموقع لإتمام الطلب.":errorText(error));}
+    }catch(error){toast(errorText(error));}
     finally{setBusy(false);}
   }
 
@@ -710,7 +726,7 @@ function App() {
           role==="courier"&&courier?<CourierScreen courier={courier} online={courierOnline} setOnline={setOnline} warning={locationWarning} jobs={courierJobs} ledger={ledger} walletSummary={walletSummary} step={courierStep} busy={busy}/>:
           role==="courier"&&!session?<EmptyState title="بوابة المندوب" body="سجّل الدخول أو أنشئ حساباً قبل تقديم طلب الانضمام كمندوب." action={<button className="primary" onClick={()=>setAuthOpen(true)}>تسجيل الدخول أو إنشاء حساب</button>}/>:
           role==="courier"&&!courier?<CourierApply form={courierForm} setForm={setCourierForm} kycFile={kycFile} setKycFile={setKycFile} submit={applyCourier} busy={busy}/>:
-          screen==="store"&&selectedStore?<StoreScreen store={selectedStore} branches={branches} products={products} cart={cart} add={addToCart} remove={changeQuantity} clearCart={()=>setCart([])} address={deliveryAddress} setAddress={setDeliveryAddress} total={cartTotal} deliverySettings={customerDeliverySettings} submit={placeOrder} busy={busy} back={()=>setScreen("home")}/>:
+          screen==="store"&&selectedStore?<StoreScreen store={selectedStore} branches={branches} products={products} cart={cart} add={addToCart} remove={changeQuantity} clearCart={()=>setCart([])} address={deliveryAddress} setAddress={setDeliveryAddress} phone={profile?.phone||profilePhone} total={cartTotal} deliverySettings={customerDeliverySettings} submit={placeOrder} busy={busy} back={()=>setScreen("home")}/>:
           screen==="orders"&&session?<OrdersScreen orders={orders} cancel={async(id)=>{const {error}=await supabase.rpc("customer_cancel_order",{p_order_id:id});if(error)toast(errorText(error));else toast("تم إلغاء الطلب.");}}/>:
           screen==="orders"&&!session?<EmptyState title="سجّل الدخول أولاً" body="تحتاج إلى حساب لمتابعة طلباتك." action={<button className="primary" onClick={()=>setAuthOpen(true)}>تسجيل الدخول</button>}/>:
           <>{session&&!isValidContactPhone(profile?.phone)&&<ProfilePhoneCard value={profilePhone} setValue={setProfilePhone} save={saveProfilePhone} busy={busy}/>}<CustomerHome stores={visibleStores} category={category} setCategory={setCategory} search={search} setSearch={setSearch} openStore={openStore} session={session} auth={()=>setAuthOpen(true)} requestStore={()=>window.location.assign("/merchant")} orders={()=>session?setScreen("orders"):setAuthOpen(true)} cartCount={cart.reduce((sum,item)=>sum+item.quantity,0)} cartOpen={()=>{if(selectedStore)setScreen("store");else toast("اختر متجراً أولاً لعرض السلة.");}} storeForm={newStore} setStoreForm={setNewStore} submitStore={requestStore} busy={busy}/></>
