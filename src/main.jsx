@@ -7,6 +7,7 @@ import { getOrderProgress, ORDER_PROGRESS_STEPS } from "./lib/order-tracking.js"
 import { restoreCart } from "./lib/cart-storage.js";
 import { getManagerAttentionOrders, getManagerDashboardMetrics } from "./lib/manager-dashboard.js";
 import { createSingleFlight } from "./lib/single-flight.js";
+import { getCurrentPosition, hasLocationSupport, isNativePlatform, requestCourierLocationPermissions, startCourierLocationTracking, stopCourierLocationTracking, updateCourierLocationHeaders } from "./lib/location.js";
 import { getOrCreateOrderRequestId, clearOrderRequestId } from "./lib/order-idempotency.js";
 import "./styles.css";
 
@@ -44,6 +45,10 @@ const errorText = (error) => {
     LEGAL_NAME_REQUIRED:"أدخل الاسم الكامل كما يظهر في الوثيقة.",
     OWN_KYC_DOCUMENT_PATH_REQUIRED:"مسار وثيقة الهوية غير صالح.",
     COURIER_NOT_ONLINE:"فعّل حالة الاتصال قبل إرسال الموقع.",
+    LOCATION_PERMISSION_REQUIRED:"اسمح للتطبيق باستخدام موقعك لتفعيل التوصيل.",
+    BACKGROUND_LOCATION_PERMISSION_REQUIRED:"فعّل إذن الموقع طوال الوقت من إعدادات Android.",
+    LOCATION_NOTIFICATION_PERMISSION_REQUIRED:"اسمح بإشعارات JIB حتى يستمر التتبع أثناء العمل.",
+    LOCATION_AUTH_CONFIGURATION_MISSING:"إعدادات التتبع غير مكتملة؛ أعد المحاولة لاحقاً.",
     ORDER_NOT_AVAILABLE_TO_MERCHANT:"الطلب غير متاح أو سبق أن عالجه المتجر.",
     ORDER_NOT_ASSIGNED_TO_YOU:"هذا الطلب غير مسند إلى حسابك.",
     INVALID_ORDER_STATE_TRANSITION:"حالة الطلب لا تسمح بهذه الخطوة."
@@ -51,10 +56,13 @@ const errorText = (error) => {
   const key = Object.keys(known).find((candidate) => message.includes(candidate));
   return key ? known[key] : message.replace(/^.*?ERROR:\s*/,"");
 };
-const ROUTE_ROLE = resolveWorkspace(window.location.pathname);
+const ROUTE_ROLE = resolveWorkspace(window.location.pathname, import.meta.env.VITE_JIB_WORKSPACE);
+const AUTH_REDIRECT_ORIGIN = import.meta.env.VITE_JIB_AUTH_ORIGIN?.trim() || window.location.origin;
 
 function App() {
   const [session,setSession] = useState(null);
+  const accessTokenRef = useRef(null);
+  accessTokenRef.current = session?.access_token ?? null;
   const [profile,setProfile] = useState(null);
   const [isAdmin,setIsAdmin] = useState(false);
   const [merchantStores,setMerchantStores] = useState([]);
@@ -290,34 +298,75 @@ function App() {
 
   useEffect(() => {
     if (!courierOnline || !session || !supabaseConfigured) return;
-    if (!("geolocation" in navigator)) { setLocationWarning("هذا الجهاز لا يتيح تحديد الموقع."); return; }
+    if (!hasLocationSupport()) { setLocationWarning("هذا الجهاز لا يتيح تحديد الموقع."); return; }
+    let active=true;
+    const native=isNativePlatform();
     setLocationWarning("");
+
     const reportLocation = async (position) => {
+      lastLocationAtRef.current=Date.now();
+      if(native){if(active)setLocationWarning("");return;}
       const now=Date.now();
-      lastLocationAtRef.current=now;
-      if (now-lastSentAt.current<20000) return;
+      if(now-lastSentAt.current<20000) return;
       lastSentAt.current=now;
       const {latitude,longitude,accuracy}=position.coords;
       const {error}=await supabase.rpc("courier_heartbeat",{p_latitude:latitude,p_longitude:longitude,p_accuracy_m:accuracy ?? null});
+      if(!active)return;
       if(error) setLocationWarning(errorText(error));
       else setLocationWarning("");
     };
     const locationError = (error) => {
-      setLocationWarning(error.code===1?"لم تسمح بإذن الموقع؛ أوقفنا التتبع.": "تعذر تحديث موقع المندوب.");
+      if(!active)return;
+      const code=String(error?.code||"");
+      const denied=error?.code===1 || code.includes("0003") || code==="NOT_AUTHORIZED";
+      setLocationWarning(denied?"اسمح بإذن الموقع طوال الوقت والإشعارات لتفعيل التتبع أثناء العمل.":"تعذر تحديث موقع المندوب.");
     };
-    navigator.geolocation.getCurrentPosition(reportLocation,locationError,{enableHighAccuracy:true,maximumAge:0,timeout:20000});
-    watchRef.current=navigator.geolocation.watchPosition(reportLocation,locationError,{enableHighAccuracy:true,maximumAge:10000,timeout:20000});
-    const heartbeatTimer=setInterval(()=>{
-      navigator.geolocation.getCurrentPosition(reportLocation,locationError,{enableHighAccuracy:true,maximumAge:0,timeout:15000});
-    },25000);
+
+    const startTracking=async()=>{
+      const stop=await startCourierLocationTracking({
+        accessToken:accessTokenRef.current,
+        onPosition:reportLocation,
+        onError:locationError
+      });
+      await updateCourierLocationHeaders(accessTokenRef.current);
+      if(!active) await stop();
+      else watchRef.current=stop;
+    };
+    void startTracking().catch(async(error)=>{
+      if(!active)return;
+      setLocationWarning(errorText(error));
+      const {error:offlineError}=await supabase.rpc("courier_set_online",{p_online:false,p_latitude:null,p_longitude:null});
+      if(offlineError)setLocationWarning(errorText(offlineError));
+      setCourierOnline(false);
+    });
+
+    const requestCurrentLocation=()=>{
+      getCurrentPosition({enableHighAccuracy:true,maximumAge:0,timeout:15000})
+        .then(reportLocation).catch(locationError);
+    };
+    if(!native)requestCurrentLocation();
+    const heartbeatTimer=!native?setInterval(requestCurrentLocation,25000):null;
     const staleTimer=setInterval(()=>{
-      if(lastLocationAtRef.current && Date.now()-lastLocationAtRef.current>60000) setLocationWarning("لم يصل تحديث موقع منذ أكثر من 60 ثانية. تحقق من GPS والاتصال.");
+      if(lastLocationAtRef.current && Date.now()-lastLocationAtRef.current>60000) {
+        setLocationWarning("لم يصل تحديث موقع منذ أكثر من 60 ثانية. تحقق من GPS والاتصال.");
+      }
     },10000);
     return ()=>{
-      if(watchRef.current!==null) navigator.geolocation.clearWatch(watchRef.current);
-      watchRef.current=null; clearInterval(heartbeatTimer);clearInterval(staleTimer);
+      active=false;
+      if(watchRef.current!==null){
+        const stop=watchRef.current;
+        watchRef.current=null;
+        void stop();
+      }
+      if(heartbeatTimer)clearInterval(heartbeatTimer);
+      clearInterval(staleTimer);
     };
-  },[courierOnline,session]);
+  },[courierOnline,session?.user?.id]);
+
+  useEffect(()=>{
+    if(!courierOnline || !isNativePlatform() || !session?.access_token)return;
+    updateCourierLocationHeaders(accessTokenRef.current).catch((error)=>setLocationWarning(errorText(error)));
+  },[courierOnline,session?.access_token]);
 
 
 
@@ -327,7 +376,7 @@ function App() {
     try {
       if(authMode==="reset"){
         const recoveryPath=getWorkspaceRecoveryPath(role);
-        const {error}=await supabase.auth.resetPasswordForEmail(email.trim(),{redirectTo:window.location.origin+recoveryPath});
+        const {error}=await supabase.auth.resetPasswordForEmail(email.trim(),{redirectTo:AUTH_REDIRECT_ORIGIN+recoveryPath});
         if(error) throw error;
         toast("إذا كان البريد مسجلاً، فسيصلك رابط آمن لإعادة تعيين كلمة المرور.");
         setAuthOpen(false);
@@ -368,7 +417,16 @@ function App() {
   }
 
   async function signOut(){
-    if(courierOnline) await supabase.rpc("courier_set_online",{p_online:false,p_latitude:null,p_longitude:null});
+    if(courierOnline){
+      const {error}=await supabase.rpc("courier_set_online",{p_online:false,p_latitude:null,p_longitude:null});
+      if(error)toast(errorText(error));
+    }
+    if(watchRef.current!==null){
+      const stop=watchRef.current;
+      watchRef.current=null;
+      await stop();
+    }
+    await stopCourierLocationTracking();
     const {error}=await supabase.auth.signOut();
     if(error) toast(errorText(error));
     setScreen("home");setSelectedStore(null);setCart([]);
@@ -722,18 +780,29 @@ function App() {
     try{
       let latitude=null,longitude=null;
       if(next){
-        if(!navigator.geolocation)throw new Error("جهازك لا يدعم تحديد الموقع.");
-        const pos=await new Promise((resolve,reject)=>navigator.geolocation.getCurrentPosition(resolve,reject,{enableHighAccuracy:true,timeout:20000,maximumAge:0}));
-        latitude=pos.coords.latitude;longitude=pos.coords.longitude;
+        if(!hasLocationSupport())throw new Error("جهازك لا يدعم تحديد الموقع.");
+        await requestCourierLocationPermissions();
+        const position=await getCurrentPosition({enableHighAccuracy:true,timeout:20000,maximumAge:0});
+        latitude=position.coords.latitude;longitude=position.coords.longitude;
       }
       const {error}=await supabase.rpc("courier_set_online",{p_online:next,p_latitude:latitude,p_longitude:longitude});
       if(error)throw error;
+      if(!next){
+        if(watchRef.current!==null){
+          const stop=watchRef.current;
+          watchRef.current=null;
+          await stop();
+        }
+        await stopCourierLocationTracking();
+      }
       setCourierOnline(next);lastLocationAtRef.current=next?Date.now():null;lastSentAt.current=0;setLocationWarning("");
       if(!next)toast("أُوقف التتبع وحالة الاتصال.");
       else toast("أنت متصل. يبدأ إرسال الموقع أثناء حالة الاتصال فقط.");
       await loadBootstrap(session.user);
-    }catch(error){toast(error.code===1?"اسمح بإذن الموقع لتفعيل حالة الاتصال.":errorText(error));}
-    finally{setBusy(false);}
+    }catch(error){
+      const code=String(error?.code||"");
+      toast(error.code===1||code.includes("0003")||code==="NOT_AUTHORIZED"?"اسمح بإذن الموقع لتفعيل التتبع أثناء العمل.":errorText(error));
+    }finally{setBusy(false);}
   }
   async function loadCourierWork(){
     if(!session)return;

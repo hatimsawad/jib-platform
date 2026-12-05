@@ -12,7 +12,10 @@ const RECOVERY_PATH_BY_WORKSPACE = Object.freeze({
   courier: "/courier"
 });
 
-export function resolveWorkspace(pathname = "/") {
+const NATIVE_APP_WORKSPACES = new Set(["customer", "merchant", "courier"]);
+
+export function resolveWorkspace(pathname = "/", buildWorkspace = null) {
+  if (NATIVE_APP_WORKSPACES.has(buildWorkspace)) return buildWorkspace;
   const normalized = String(pathname || "/").replace(/\/+$/, "") || "/";
   return WORKSPACE_BY_PATH[normalized] || "customer";
 }
