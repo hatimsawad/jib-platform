@@ -25,3 +25,5 @@ Both views use `security_invoker = true` and retain the underlying RLS policies.
 Imported directory records are browse-only. The customer app does not add imported products to the live cart and does not submit orders against an import record. A live order still requires an operational store and branch, a current merchant-approved menu/price, an enabled delivery-fee policy, and an approved courier. At the current snapshot there are no operational orders and no approved courier profiles.
 
 No operational branch rows were invented from category-listing URLs or brand names. No delivery-fee, settlement, courier or live operating settings were changed by this catalog publication.
+
+Operational product-image note: all 113 live product image URLs currently point to Glovo-hosted domains (109 `glovo.dhmedia.io`, 4 `glovoapp.com`). The operational `products` table has no image-rights status field, so URL presence is not proof that the branch's approval covers reuse of Glovo-hosted photography. Confirm that permission or replace these with merchant-supplied official images before production.
