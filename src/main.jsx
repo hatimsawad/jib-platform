@@ -1373,6 +1373,7 @@ function StoreScreen({store,branches,products,cart,add,remove,clearCart,address,
       <div className="cart-total"><span>مجموع المنتجات</span><b>{money(total)}</b></div>
       <div className="cart-total"><span>رسوم التوصيل</span><b>{!deliverySettings?.delivery_fee_enabled?"غير مفعّلة":quoteLoading?"جارٍ الحساب…":deliveryQuote?money(deliveryQuote.customer_delivery_fee_mad):"حدد موقعك لحساب الرسوم"}</b></div>
       <div className="cart-total total-due"><span>الإجمالي التقديري</span><b>{deliveryQuote?money(total+Number(deliveryQuote.customer_delivery_fee_mad)):"يظهر بعد تحديد الموقع"}</b></div>
+      <p className="muted-note">يُحتسب نطاق السعر حالياً حسب المسافة المباشرة بين الفرع وموقع التسليم، وليس مسافة الطريق الفعلية.</p>
       <div className="checkout-branch">
         <b>منطقة التوصيل: {activeBranch?.city||store.city}</b>
         {openBranches.length===0?<p>الطلب غير متاح حالياً لعدم وجود فرع مفتوح ومعتمد.</p>:<p>سيختار النظام نقطة التشغيل المتاحة لهذا المتجر.</p>}
