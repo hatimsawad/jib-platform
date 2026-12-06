@@ -852,10 +852,10 @@ function App() {
       const {data:existing,error:lookupError}=await supabase.from("catalog_import_stores").select("id").eq("external_key",externalKey).limit(1);
       if(lookupError)throw lookupError;
       if(existing?.length){toast("هذا المتجر أو الفرع موجود بالفعل في سجل الدليل.");return;}
-      const {data:batch,error:batchError}=await supabase.from("catalog_import_batches").insert({
+      const {data:batch,error:batchError}=await supabase.from("catalog_import_batches").upsert({
         source_app:"jib_manager",city_scope:city+" - "+area,source_url:sourceUrl,completeness:"store_list",
         notes:"Manual directory entry created by JIB Manager; public listing remains pending manual approval."
-      }).select("id").single();
+      },{onConflict:"source_app,city_scope,source_url"}).select("id").single();
       if(batchError)throw batchError;
       const {error}=await supabase.from("catalog_import_stores").insert({
         batch_id:batch.id,external_key:externalKey,store_name:storeName,category:form.category||"other",
