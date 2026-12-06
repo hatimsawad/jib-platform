@@ -89,3 +89,8 @@ This additive view-only migration keeps `customer_catalog_products` as `SECURITY
 | 20261206221224 | secure_catalog_price_columns | `20261206221224_secure_catalog_price_columns.sql` |
 
 This follow-up closes direct base-table access to unpublished prices: anonymous users cannot SELECT either raw price column, and authenticated direct reads of `catalog_import_products` are admin-only. The public `customer_catalog_products` view remains `SECURITY INVOKER` and obtains only approved/public or merchant-confirmed price values through a narrowly scoped security-definer function. Verified with role-switched SQL: 823 public-view rows, zero `not_public` price leaks, anon raw-price column access false, and non-admin authenticated base-table rows zero.
+
+
+| 20261206221419 | move_catalog_price_helper_private | `20261206221419_move_catalog_price_helper_private.sql` |
+
+The price helper now lives in the unexposed `private` schema, not the public PostgREST API. The public view still returns sanitized prices, and the public SECURITY DEFINER RPC was dropped. The Supabase advisor no longer reports an anonymous-executable SECURITY DEFINER function for this helper.
