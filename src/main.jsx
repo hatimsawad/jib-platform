@@ -1399,14 +1399,14 @@ function MerchantScreen({stores,selectedStoreId,setSelectedStoreId,orders,produc
     <div className="simple-list">{products.map(item=><div className="list-row" key={item.id}><span>{item.name}</span><span>{money(item.price_mad)}</span><span className={"status status-"+item.status}>{STATUS_LABEL[item.status]}</span>{canManageStoreCatalog(activeStore?.status)&&item.status==="approved"&&<button className={item.is_available?"danger":"secondary"} disabled={busy} onClick={()=>setProductAvailable(item.id,!item.is_available)}>{item.is_available?"إيقاف البيع":"تفعيل البيع"}</button>}</div>)}</div>
     <div className="section-title"><div><h3>الفروع</h3><p>الفروع المعتمدة والمقدمة</p></div></div>
     <div className="simple-list">{branches.map(item=><div className="list-row" key={item.id}><span>{item.name}</span><span className={"status status-"+item.status}>{STATUS_LABEL[item.status]}</span>{canManageStoreCatalog(activeStore?.status)&&item.status==="approved"?<button className={item.is_open?"danger":"secondary"} disabled={busy} onClick={()=>setBranchOpen(item.id,!item.is_open)}>{item.is_open?"إغلاق الفرع":"فتح الفرع"}</button>:<span>مغلق حتى الاعتماد</span>}</div>)}</div>
-    <div className="section-title"><div><h3>الطلبات</h3><p>يتم إسناد المندوب آلياً بعد قبول المتجر</p></div></div>
+    <div className="section-title"><div><h3>الطلبات</h3><p>بعد قبول المتجر، ينتظر الطلب اختيارك للمندوب من لوحة JIB Manager</p></div></div>
     {!orders.length?<EmptyState title="لا توجد طلبات" body="ستظهر الطلبات الجديدة الخاصة بمتجرك هنا."/>:
       <div className="order-list">{orders.map(order=><article className="order-card" key={order.id}>
         <div className="row-between"><b>طلب #{order.id.slice(0,8).toUpperCase()}</b><span className={"status status-"+order.status}>{STATUS_LABEL[order.status]}</span></div>
         <div className="order-details"><span>{new Date(order.created_at).toLocaleString("ar-MA")} · قيمة المنتجات {money(order.subtotal_mad)} · التوصيل {money(order.delivery_fee_mad)}</span><strong>إجمالي الزبون {money(order.total_mad)}</strong></div>
         <p>{order.delivery_address} · هاتف الزبون: {order.customer_phone||"—"}</p>
         <div className="item-snapshot">{(order.order_items||[]).map((item,i)=><span key={i}>{item.product_name_snapshot} × {item.quantity} — {money(item.line_total_mad)}{(item.customization_snapshot||[]).length>0?" · "+item.customization_snapshot.map(choice=>choice.option_name).join("، "):""}</span>)}</div>
-        {order.status==="placed"&&<button className="primary small-button" disabled={busy} onClick={()=>accept(order.id)}>قبول الطلب وإسناد مندوب تلقائياً</button>}
+        {order.status==="placed"&&<button className="primary small-button" disabled={busy} onClick={()=>accept(order.id)}>قبول الطلب وإرساله إلى الإدارة للإسناد اليدوي</button>}
       </article>)}</div>}
   </>;
 }
@@ -1426,7 +1426,7 @@ function CourierScreen({courier,online,setOnline,warning,jobs,ledger,walletSumma
   const cod=Number(walletSummary?.cod_held_mad||0);
   if(!courier.is_approved)return <EmptyState title="طلبك قيد المراجعة" body="لم تعتمد الإدارة حساب المندوب بعد. لن يمكنك الاتصال أو استقبال الطلبات قبل الموافقة."/>
   return <>
-    <div className="section-title"><div><h2>مساحة المندوب</h2><p>الإسناد تلقائي؛ لا يوجد قبول أو رفض يدوي للطلبات المسندة.</p></div></div>
+    <div className="section-title"><div><h2>مساحة المندوب</h2><p>يُسند مدير JIB الطلبات يدوياً؛ لا يوجد قبول أو رفض يدوي للطلبات المسندة.</p></div></div>
     <div className="courier-status"><div><b>{online?"أنت متصل":"أنت غير متصل"}</b><p>{online?"يتم إرسال موقعك أثناء الاتصال فقط.":"لن يتم إرسال موقعك حتى تفعّل الاتصال."}</p></div><button className={online?"danger":"primary"} disabled={busy} onClick={()=>setOnline(!online)}>{online?"إيقاف الاتصال":"بدء العمل"}</button></div>
     {warning&&<div className="warning-box">{warning}</div>}
     <div className="stats-grid"><div className="stat-card"><span>رصيد مستحقات التوصيل المتبقي</span><strong>{money(earned)}</strong></div><div className="stat-card"><span>COD المتبقي لتسليمه إلى JIB</span><strong>{money(cod)}</strong></div><div className="stat-card"><span>الطلبات النشطة</span><strong>{jobs.length}</strong></div></div>
