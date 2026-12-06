@@ -1,0 +1,29 @@
+# JIB catalog and dispatch safety
+
+Updated: 2026-12-06
+
+## Imported catalog
+
+Imported store and product records are a browse-only directory until each brand is mapped to a real operational branch with verified address, coordinates, operating hours, menu and merchant-confirmed prices. Public listing prices are reference values, not merchant confirmations. Product photos are not shown until image rights are documented.
+
+The customer UI must not submit imported catalog products as orders. The legacy `create_catalog_order` RPC is revoked because it creates rows that are not connected to `orders`, branch coordinates, delivery fees, courier assignment, COD accounting, or courier tracking.
+
+Operational checkout remains available only through approved operational stores and branches using `create_order_idempotent`.
+
+## Automatic dispatch
+
+Dispatch is triggered server-side:
+- When a merchant changes an order to `accepted`.
+- When an approved courier becomes online or recovers from a stale GPS heartbeat.
+
+Candidates must be approved, online, in the same city, have a GPS heartbeat newer than 60 seconds, and have fewer than three active deliveries. New deliveries are grouped only when the same-city destinations are within 4 km by straight-line distance. This is a proximity heuristic, not road-network route optimization.
+
+JIB Manager can manually reorder assigned, not-yet-picked-up deliveries using `admin_reorder_courier_order`. It does not manually assign a courier in the normal workflow.
+
+## Safety gates
+
+- No imported catalog order is dispatchable.
+- No prices or delivery fees are enabled automatically.
+- No real courier accounts or test orders are created by this change.
+- Automatic dispatch does nothing until a real approved courier is online and a valid operational order is accepted.
+- Native Android background GPS still requires physical-device verification.
