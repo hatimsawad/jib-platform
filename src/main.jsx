@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { supabase, supabaseConfigured } from "./lib/supabase.js";
+import { publicSupabase, supabase, supabaseConfigured } from "./lib/supabase.js";
 import { canManageStoreCatalog, getWorkspaceRecoveryPath, isValidContactPhone, resolveWorkspace } from "./lib/workspaces.js";
 import { branchIsOpenNow, getOpenStoreIds, WEEK_DAYS } from "./lib/branch-availability.js";
 import { getOrderProgress, ORDER_PROGRESS_STEPS } from "./lib/order-tracking.js";
@@ -160,7 +160,7 @@ function App() {
 
   const loadCustomerDeliverySettings = useCallback(async () => {
     if (!supabaseConfigured) return;
-    const {data,error}=await supabase.from("delivery_settings")
+    const {data,error}=await publicSupabase.from("delivery_settings")
       .select("customer_delivery_fee_mad,delivery_fee_enabled").eq("singleton",true).maybeSingle();
     if(error){toast(errorText(error));setCustomerDeliverySettings(null);}
     else setCustomerDeliverySettings(data||null);
@@ -172,7 +172,7 @@ function App() {
       supabase.from("stores")
         .select("id,name,category,description,city,logo_url,status")
         .eq("status","approved").order("name").limit(100),
-      supabase.from("customer_store_branches")
+      publicSupabase.from("customer_store_branches")
         .select("store_id,status,is_open,hours_mode,timezone,opening_hours,availability_override")
         .eq("status","approved").eq("is_open",true).limit(500)
     ]);
@@ -190,7 +190,7 @@ function App() {
 
   const loadCustomerCatalog = useCallback(async () => {
     if (!supabaseConfigured) return;
-    const {data,error}=await supabase.from("customer_catalog_stores")
+    const {data,error}=await publicSupabase.from("customer_catalog_stores")
       .select("id,store_name,category")
       .order("store_name").limit(500);
     if(error){toast(errorText(error));setCatalogStores([]);return;}
@@ -286,7 +286,7 @@ function App() {
     if (!selectedStore || !supabaseConfigured) { setBranches([]); setProducts([]); return; }
     let active = true;
     Promise.all([
-      supabase.from("customer_store_branches").select("id,name,city,is_open,status,hours_mode,timezone,opening_hours,availability_override").eq("store_id",selectedStore.id).eq("status","approved").order("name"),
+      publicSupabase.from("customer_store_branches").select("id,name,city,is_open,status,hours_mode,timezone,opening_hours,availability_override").eq("store_id",selectedStore.id).eq("status","approved").order("name"),
       supabase.from("products").select("id,name,description,category,price_mad,image_url,is_available").eq("store_id",selectedStore.id).eq("status","approved").eq("is_available",true).order("name")
     ]).then(([b,p])=>{
       if (!active) return;
@@ -295,7 +295,7 @@ function App() {
       setCart((current)=>current.filter((item)=>item.store_id===selectedStore.id));
     });
     const availabilityTimer=setInterval(async()=>{
-      const {data,error}=await supabase.from("customer_store_branches").select("id,name,city,is_open,status,hours_mode,timezone,opening_hours,availability_override").eq("store_id",selectedStore.id).eq("status","approved").order("name");
+      const {data,error}=await publicSupabase.from("customer_store_branches").select("id,name,city,is_open,status,hours_mode,timezone,opening_hours,availability_override").eq("store_id",selectedStore.id).eq("status","approved").order("name");
       if(active&&!error)setBranches((data||[]).map(branch=>({...branch,is_open:branchIsOpenNow(branch)})));
     },60000);
     return ()=>{active=false;clearInterval(availabilityTimer);};
@@ -524,7 +524,7 @@ function App() {
     setCatalogProducts([]);
     setCatalogProductsLoading(true);
     setScreen("catalog-store");
-    const {data,error}=await supabase.from("customer_catalog_products")
+    const {data,error}=await publicSupabase.from("customer_catalog_products")
       .select("id,import_store_id,product_name,category,observed_price_mad,jib_price_mad,price_source_status")
       .eq("import_store_id",store.id).order("product_name").limit(1000);
     if(requestId!==catalogLoadSequenceRef.current)return;
@@ -739,7 +739,7 @@ function App() {
       supabase.from("products").select("id,name,store_id,status,price_mad,description,store:stores(name)").order("created_at",{ascending:false}).limit(200),
       supabase.from("store_branches").select("id,name,store_id,status,is_open,address,city,hours_mode,timezone,opening_hours,availability_override,store:stores(name)").order("created_at",{ascending:false}).limit(200),
       supabase.from("courier_profiles").select("user_id,legal_name,identity_document_path,kyc_status,kyc_review_note,city,vehicle_type,is_approved,is_online,current_latitude,current_longitude,last_seen_at").order("created_at",{ascending:false}).limit(200),
-      supabase.from("delivery_settings").select("customer_delivery_fee_mad,delivery_fee_enabled").eq("singleton",true).maybeSingle(),
+      publicSupabase.from("delivery_settings").select("customer_delivery_fee_mad,delivery_fee_enabled").eq("singleton",true).maybeSingle(),
       supabase.from("courier_settlements").select("id,courier_id,period_start,period_end,delivery_earnings_mad,status,created_at,paid_at").order("created_at",{ascending:false}).limit(100),
       supabase.from("orders").select("id,status,total_mad,created_at,merchant_accepted_at,courier_assigned_at,customer_phone,delivery_address,payment_status,courier_id,courier_route_sequence,customer_latitude,customer_longitude,store:stores(name),branch:store_branches!orders_branch_store_match(name,address),order_items(product_name_snapshot,quantity,line_total_mad,customization_snapshot,customization_total_mad)").order("created_at",{ascending:false}).limit(200),
       supabase.from("catalog_import_stores").select("id,store_name,category,city,area,external_key,coverage_status,partnership_status,approval_status,source_url,evidence").order("store_name").limit(500),
@@ -917,7 +917,7 @@ function App() {
   async function saveDeliverySettings(event){
     event.preventDefault();setBusy(true);
     try{
-      const {error}=await supabase.from("delivery_settings").update({customer_delivery_fee_mad:Number(deliveryFee),delivery_fee_enabled:true}).eq("singleton",true);
+      const {error}=await publicSupabase.from("delivery_settings").update({customer_delivery_fee_mad:Number(deliveryFee),delivery_fee_enabled:true}).eq("singleton",true);
       if(error)throw error;
       setDeliveryFeeEnabled(true);toast("تم حفظ رسوم التوصيل. لا تُحتسب أجرة المندوب كخصم من مستحقه.");
     }catch(error){toast(errorText(error));}

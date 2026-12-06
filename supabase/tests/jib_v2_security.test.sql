@@ -94,6 +94,33 @@ begin
     raise exception 'Customer branch view must omit branch address and coordinates';
   end if;
   if not exists (
+    select 1 from pg_class c
+    join pg_namespace n on n.oid=c.relnamespace
+    where n.nspname='public' and c.relname='customer_store_branches'
+      and c.reloptions @> array['security_barrier=true','security_invoker=true']
+  ) then
+    raise exception 'Customer branch view must be SECURITY INVOKER and SECURITY BARRIER';
+  end if;
+  if has_table_privilege('authenticated','public.customer_store_branches','SELECT') then
+    raise exception 'Authenticated customers must use the isolated anon client for public branch data';
+  end if;
+  if not has_column_privilege('anon','public.store_branches','name','SELECT')
+     or not has_column_privilege('anon','public.store_branches','hours_mode','SELECT')
+     or has_column_privilege('anon','public.store_branches','address','SELECT')
+     or has_column_privilege('anon','public.store_branches','latitude','SELECT')
+     or has_column_privilege('anon','public.store_branches','longitude','SELECT') then
+    raise exception 'Anonymous branch grants must expose only safe public fields';
+  end if;
+  if not exists (
+    select 1 from pg_policies
+    where schemaname='public' and tablename='store_branches'
+      and policyname='branches_read_public_anon'
+      and roles @> array['anon']::name[]
+  ) then
+    raise exception 'Public anonymous branch policy is missing';
+  end if;
+
+  if not exists (
     select 1 from pg_policies
     where schemaname='public' and tablename='store_branches'
       and policyname='branches_read_admin_member_assigned_courier'

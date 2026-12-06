@@ -35,3 +35,7 @@ The public browse-only catalog views use `security_invoker=true` and `security_b
 ## Branch privacy and opening-hours controls
 
 Customer-facing store discovery reads from `public.customer_store_branches`, a security-barrier projection that contains only branch identity, city, availability and opening-hours fields. It deliberately omits street address and coordinates. Anonymous users cannot read `store_branches` directly. Direct authenticated reads are restricted by RLS to administrators, the store's members, and couriers with an assigned order. Administrative schedule changes go through `admin_update_branch_hours`, which requires the admin guard; clients do not receive direct UPDATE privileges on schedule columns.
+
+## Customer branch view execution context
+
+The public branch projection is `SECURITY INVOKER` and `SECURITY BARRIER`, not SECURITY DEFINER. Anonymous read is limited by a dedicated RLS policy and column-level grants that omit street address and coordinates. The customer app uses a separate Supabase client with session persistence disabled for public catalog, branch, and delivery-settings reads; authenticated actions continue through the session-bearing client. This keeps a signed-in customer from inheriting merchant/admin/courier access when loading public branch data.
