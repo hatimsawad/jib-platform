@@ -796,7 +796,7 @@ function App() {
   async function inviteCourier(event){
     event.preventDefault();
     const inviteEmail=courierInviteEmail.trim();
-    if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(inviteEmail)){toast("أدخل بريداً إلكترونياً صحيحاً للمندوب.");return;}
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(inviteEmail)){toast("أدخل بريداً إلكترونياً صحيحاً للمندوب.");return;}
     setBusy(true);
     try{
       const {data,error}=await supabase.functions.invoke("admin-invite-courier",{body:{email:inviteEmail}});
