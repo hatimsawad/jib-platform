@@ -93,9 +93,6 @@ function App() {
   const [selectedCatalogStore,setSelectedCatalogStore] = useState(null);
   const [catalogProducts,setCatalogProducts] = useState([]);
   const [catalogProductsLoading,setCatalogProductsLoading] = useState(false);
-  const [catalogCart,setCatalogCart] = useState([]);
-  const [catalogOrders,setCatalogOrders] = useState([]);
-  const [managerCatalogOrders,setManagerCatalogOrders] = useState([]);
   const [category,setCategory] = useState("all");
   const [search,setSearch] = useState("");
   const [selectedStore,setSelectedStore] = useState(null);
@@ -737,7 +734,7 @@ function App() {
   }
 
   async function loadManager(){
-    const [s,p,b,c,settings,settlements,allOrders,importStores,importProducts,catalogOrderRows]=await Promise.all([
+    const [s,p,b,c,settings,settlements,allOrders,importStores,importProducts]=await Promise.all([
       supabase.from("stores").select("id,name,category,city,phone,description,status,created_at").order("created_at",{ascending:false}).limit(200),
       supabase.from("products").select("id,name,store_id,status,price_mad,description,store:stores(name)").order("created_at",{ascending:false}).limit(200),
       supabase.from("store_branches").select("id,name,store_id,status,is_open,address,city,hours_mode,timezone,opening_hours,availability_override,store:stores(name)").order("created_at",{ascending:false}).limit(200),
@@ -746,12 +743,11 @@ function App() {
       supabase.from("courier_settlements").select("id,courier_id,period_start,period_end,delivery_earnings_mad,status,created_at,paid_at").order("created_at",{ascending:false}).limit(100),
       supabase.from("orders").select("id,status,total_mad,created_at,merchant_accepted_at,courier_assigned_at,customer_phone,delivery_address,payment_status,courier_id,courier_route_sequence,customer_latitude,customer_longitude,store:stores(name),branch:store_branches!orders_branch_store_match(name,address),order_items(product_name_snapshot,quantity,line_total_mad,customization_snapshot,customization_total_mad)").order("created_at",{ascending:false}).limit(200),
       supabase.from("catalog_import_stores").select("id,store_name,category,city,area,external_key,coverage_status,partnership_status,approval_status,source_url,evidence").order("store_name").limit(500),
-      supabase.from("catalog_import_products").select("id,import_store_id,product_name,category,observed_price_mad,jib_price_mad,price_source_status,image_url,image_rights_status,approval_status,source_url").order("product_name").limit(1000),
-      supabase.from("catalog_orders").select("id,status,customer_phone,delivery_address,delivery_city,customer_note,subtotal_mad,created_at,catalog_order_items(store_name_snapshot,product_name_snapshot,unit_price_mad,quantity,line_total_mad)").order("created_at",{ascending:false}).limit(200)
+      supabase.from("catalog_import_products").select("id,import_store_id,product_name,category,observed_price_mad,jib_price_mad,price_source_status,image_url,image_rights_status,approval_status,source_url").order("product_name").limit(1000)
     ]);
-    for(const e of [s.error,p.error,b.error,c.error,settings.error,settlements.error,allOrders.error,importStores.error,importProducts.error,catalogOrderRows.error])if(e)toast(errorText(e));
+    for(const e of [s.error,p.error,b.error,c.error,settings.error,settlements.error,allOrders.error,importStores.error,importProducts.error])if(e)toast(errorText(e));
     setManagerStores(s.data||[]);setManagerProducts(p.data||[]);
-    setCatalogImportStores(importStores.data||[]);setCatalogImportProducts(importProducts.data||[]);setManagerCatalogOrders(catalogOrderRows.data||[]);
+    setCatalogImportStores(importStores.data||[]);setCatalogImportProducts(importProducts.data||[]);
     const assignedCourierIds=[...new Set((allOrders.data||[])
       .filter(order=>["assigned","picked_up"].includes(order.status)&&order.courier_id)
       .map(order=>order.courier_id))];
@@ -790,18 +786,6 @@ function App() {
     finally{setBusy(false);}
   }
 
-  async function assignOrderCourier(orderId,courierId){
-    if(!courierId){toast("اختر مندوباً متصلاً وموقعه محدث.");return;}
-    setBusy(true);
-    try{
-      const {error}=await supabase.rpc("admin_assign_order",{p_order_id:orderId,p_courier_id:courierId});
-      if(error)throw error;
-      await loadManager();
-      toast("تم إسناد الطلب للمندوب المحدد يدوياً.");
-    }catch(error){toast(errorText(error));}
-    finally{setBusy(false);}
-  }
-
   async function reorderCourierOrder(orderId,newSequence){
     setBusy(true);
     try{
@@ -831,7 +815,6 @@ function App() {
     const price=form.price===""?null:Number(form.price);if(!form.storeId||form.name.trim().length<2||(price!==null&&(!Number.isFinite(price)||price<=0))){toast("تحقق من العلامة واسم المنتج والسعر.");return;}
     setBusy(true);try{const {error}=await supabase.from("catalog_import_products").insert({import_store_id:form.storeId,external_key:"manual:"+crypto.randomUUID(),product_name:form.name.trim(),category:form.category.trim()||null,jib_price_mad:price,price_source_status:price===null?"not_public":"merchant_confirmed",approval_status:"approved_for_import",source_url:"manual://jib-manager"});if(error)throw error;await loadManager();toast("تمت إضافة المنتج.");}catch(error){toast(errorText(error));}finally{setBusy(false);}
   }
-  async function updateCatalogOrderStatus(orderId,status){setBusy(true);try{const {error}=await supabase.rpc("admin_update_catalog_order_status",{p_order_id:orderId,p_status:status,p_note:null});if(error)throw error;await loadManager();toast("تم تحديث حالة الطلب.");}catch(error){toast(errorText(error));}finally{setBusy(false);}}
   async function reviewCatalogStore(storeId,approved){
     setBusy(true);
     try{
