@@ -172,7 +172,7 @@ function App() {
       supabase.from("stores")
         .select("id,name,category,description,city,logo_url,status")
         .eq("status","approved").order("name").limit(100),
-      supabase.from("store_branches")
+      supabase.from("customer_store_branches")
         .select("store_id,status,is_open,hours_mode,timezone,opening_hours,availability_override")
         .eq("status","approved").eq("is_open",true).limit(500)
     ]);
@@ -286,7 +286,7 @@ function App() {
     if (!selectedStore || !supabaseConfigured) { setBranches([]); setProducts([]); return; }
     let active = true;
     Promise.all([
-      supabase.from("store_branches").select("id,name,address,city,is_open,status,hours_mode,timezone,opening_hours,availability_override").eq("store_id",selectedStore.id).eq("status","approved").order("name"),
+      supabase.from("customer_store_branches").select("id,name,city,is_open,status,hours_mode,timezone,opening_hours,availability_override").eq("store_id",selectedStore.id).eq("status","approved").order("name"),
       supabase.from("products").select("id,name,description,category,price_mad,image_url,is_available").eq("store_id",selectedStore.id).eq("status","approved").eq("is_available",true).order("name")
     ]).then(([b,p])=>{
       if (!active) return;
@@ -295,7 +295,7 @@ function App() {
       setCart((current)=>current.filter((item)=>item.store_id===selectedStore.id));
     });
     const availabilityTimer=setInterval(async()=>{
-      const {data,error}=await supabase.from("store_branches").select("id,name,address,city,is_open,status,hours_mode,timezone,opening_hours,availability_override").eq("store_id",selectedStore.id).eq("status","approved").order("name");
+      const {data,error}=await supabase.from("customer_store_branches").select("id,name,city,is_open,status,hours_mode,timezone,opening_hours,availability_override").eq("store_id",selectedStore.id).eq("status","approved").order("name");
       if(active&&!error)setBranches((data||[]).map(branch=>({...branch,is_open:branchIsOpenNow(branch)})));
     },60000);
     return ()=>{active=false;clearInterval(availabilityTimer);};
@@ -856,13 +856,13 @@ function App() {
   async function saveBranchHours(branchId,settings){
     setBusy(true);
     try{
-      const {error}=await supabase.from("store_branches").update({
-        is_open:settings.is_open,
-        hours_mode:settings.hours_mode,
-        timezone:"Africa/Casablanca",
-        opening_hours:settings.opening_hours,
-        availability_override:settings.availability_override
-      }).eq("id",branchId);
+      const {error}=await supabase.rpc("admin_update_branch_hours",{
+        p_branch_id:branchId,
+        p_is_open:settings.is_open,
+        p_hours_mode:settings.hours_mode,
+        p_opening_hours:settings.opening_hours,
+        p_availability_override:settings.availability_override
+      });
       if(error)throw error;
       await loadManager();
       await loadStores();

@@ -76,6 +76,43 @@ begin
   ) then
     raise exception 'New store requests must automatically create an owner membership';
   end if;
+  if to_regclass('public.customer_store_branches') is null
+     or not has_table_privilege('anon','public.customer_store_branches','SELECT') then
+    raise exception 'Safe public customer branch view is missing or unreadable';
+  end if;
+  if has_table_privilege('anon','public.store_branches','SELECT')
+     or has_column_privilege('anon','public.store_branches','address','SELECT')
+     or has_column_privilege('anon','public.store_branches','latitude','SELECT')
+     or has_column_privilege('anon','public.store_branches','longitude','SELECT') then
+    raise exception 'Anonymous users must not read internal branch rows or address/coordinates';
+  end if;
+  if exists (
+    select 1 from information_schema.columns
+    where table_schema='public' and table_name='customer_store_branches'
+      and column_name in ('address','latitude','longitude')
+  ) then
+    raise exception 'Customer branch view must omit branch address and coordinates';
+  end if;
+  if not exists (
+    select 1 from pg_policies
+    where schemaname='public' and tablename='store_branches'
+      and policyname='branches_read_admin_member_assigned_courier'
+      and roles @> array['authenticated']::name[]
+  ) then
+    raise exception 'Direct branch reads must be restricted to admins, store members, and assigned couriers';
+  end if;
+  if has_column_privilege('authenticated','public.store_branches','hours_mode','UPDATE')
+     or has_column_privilege('authenticated','public.store_branches','opening_hours','UPDATE')
+     or has_column_privilege('authenticated','public.store_branches','availability_override','UPDATE') then
+    raise exception 'Branch schedule changes must use the admin-only hours RPC';
+  end if;
+  v_function := to_regprocedure('public.admin_update_branch_hours(uuid,boolean,text,jsonb,text)');
+  if v_function is null
+     or not has_function_privilege('authenticated',v_function,'EXECUTE')
+     or has_function_privilege('anon',v_function,'EXECUTE') then
+    raise exception 'Admin-only branch hours RPC is missing or has unsafe grants';
+  end if;
+
   if not exists (
     select 1 from pg_policies
     where schemaname='public' and tablename='products'
@@ -310,6 +347,18 @@ begin
   if exists (select 1 from public.admin_users) then
     raise exception 'RLS exposed another user''s manager membership';
   end if;
+
+  if exists (select 1 from public.store_branches) then
+    raise exception 'Non-admin authenticated users must not read internal branch rows';
+  end if;
+
+  begin
+    perform public.admin_update_branch_hours(gen_random_uuid(),true,'automatic','{}'::jsonb,'schedule');
+    raise exception 'NON_ADMIN_BRANCH_HOURS_UNEXPECTEDLY_ALLOWED';
+  exception when others then
+    get stacked diagnostics v_error = message_text;
+    if v_error not like '%ADMIN_REQUIRED%' then raise; end if;
+  end;
 
   begin
     perform public.admin_review_store(gen_random_uuid(),'approved');

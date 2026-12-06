@@ -31,3 +31,7 @@ JIB Manager can manually reorder assigned, not-yet-picked-up deliveries using `a
 ## Public catalog view permissions
 
 The public browse-only catalog views use `security_invoker=true` and `security_barrier=true`. Anonymous users receive column-level SELECT only for the fields required by those views and their RLS predicates; table-wide SELECT is not granted. The underlying RLS policies continue to restrict rows to approved, authorized imported listings. This is tracked by `20261206134238_grant_anon_column_read_for_catalog_views.sql`.
+
+## Branch privacy and opening-hours controls
+
+Customer-facing store discovery reads from `public.customer_store_branches`, a security-barrier projection that contains only branch identity, city, availability and opening-hours fields. It deliberately omits street address and coordinates. Anonymous users cannot read `store_branches` directly. Direct authenticated reads are restricted by RLS to administrators, the store's members, and couriers with an assigned order. Administrative schedule changes go through `admin_update_branch_hours`, which requires the admin guard; clients do not receive direct UPDATE privileges on schedule columns.

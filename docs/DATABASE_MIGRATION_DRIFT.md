@@ -53,6 +53,10 @@ The first migration reclassified all 676 URL-sourced imported prices as `public_
 
 This migration grants anon only the columns required by the two public browse-only catalog views and their RLS predicates. It does not grant table-wide SELECT; the existing anon RLS policies continue to limit visible rows to approved and authorized listings. The migration was validated in a rolled-back transaction before application. A post-application anon-role read of the views returned catalog records successfully.
 
+| 20261206134918 | restrict_branch_detail_access_and_secure_hours_updates | `20261206134918_restrict_branch_detail_access_and_secure_hours_updates.sql` |
+
+This migration creates a safe customer branch view without street addresses or coordinates, removes anonymous direct access to branch rows, restricts authenticated branch reads to admins/store members/assigned couriers, and adds an admin-guarded hours-update RPC. It was validated in a rolled-back transaction before application and then verified with anon and non-admin authenticated roles.
+
 ## Safe next step
 
 Recover the missing SQL from the original change records or a trusted backup, compare it with the live schema, then reconcile migration filenames/history in a dedicated reviewed change. No automatic migration repair was performed during this audit.
