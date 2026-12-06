@@ -26,9 +26,25 @@ jobs:
           package-manager-cache: false
       - name: Install dependencies
         run: npm install --no-audit --no-fund
+      - name: Audit dependency tree
+        continue-on-error: true
+        run: |
+          npm audit --json > npm-audit.json || true
+          node --input-type=commonjs -e 'const fs=require("node:fs");try{const a=JSON.parse(fs.readFileSync("npm-audit.json","utf8"));console.log("NPM_AUDIT_SUMMARY "+JSON.stringify(a.metadata?.vulnerabilities||{}));for(const [name,v] of Object.entries(a.vulnerabilities||{}))console.log("NPM_AUDIT_FINDING "+JSON.stringify({name,severity:v.severity,isDirect:v.isDirect,range:v.range,fixAvailable:v.fixAvailable}));}catch(e){console.log("NPM_AUDIT_UNAVAILABLE "+e.message)}'
       - name: Verify workspace and recovery tests, then build
         run: npm run check
       - name: Install Playwright Chromium
         run: npx playwright install --with-deps chromium
       - name: Run mobile workspace browser smoke tests
         run: npm run test:e2e
+
+      - name: Upload dependency audit and generated lockfile
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: jib-dependency-audit-and-lock
+          path: |
+            package-lock.json
+            npm-audit.json
+          if-no-files-found: warn
+          retention-days: 7
