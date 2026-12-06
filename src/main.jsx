@@ -167,7 +167,7 @@ function App() {
     else setCustomerDeliverySettings(data||null);
   },[toast]);
 
-remove quote RPC callback  const loadStores = useCallback(async () => {
+  const loadStores = useCallback(async () => {
     if (!supabaseConfigured) return;
     const [storesResult,branchesResult] = await Promise.all([
       supabase.from("stores")
