@@ -51,7 +51,18 @@ Deno.serve(async (req: Request) => {
   const admin = createClient(supabaseUrl, serviceRoleKey, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
-  const redirectTo = Deno.env.get("JIB_COURIER_INVITE_REDIRECT_URL");
+  const configuredRedirect = Deno.env.get("JIB_COURIER_INVITE_REDIRECT_URL");
+  const requestOrigin = req.headers.get("origin");
+  let requestRedirect: string | undefined;
+  if (requestOrigin) {
+    try {
+      const origin = new URL(requestOrigin);
+      if (origin.protocol === "https:" || origin.hostname === "localhost") {
+        requestRedirect = new URL("/courier", origin).toString();
+      }
+    } catch { /* Ignore malformed Origin headers; Supabase uses its configured Site URL. */ }
+  }
+  const redirectTo = configuredRedirect || requestRedirect;
   const { data, error } = await admin.auth.admin.inviteUserByEmail(email, {
     ...(redirectTo ? { redirectTo } : {}),
     data: { invited_for: "jib_courier" },
