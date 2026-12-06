@@ -1,4 +1,4 @@
--- Add Maps-confirmed Marjane Market and bakery locations in the Route des Zaers / Hay Riad corridor.
+
 DO $$
 DECLARE v_batch uuid; v_lemacaron uuid;
 BEGIN
