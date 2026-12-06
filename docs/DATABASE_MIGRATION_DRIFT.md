@@ -84,3 +84,8 @@ This additive view-only migration keeps `customer_catalog_products` as `SECURITY
 ## Pending, not applied
 
 `20261206170000_customer_delivery_distance_pricing.sql` exists on the feature branch but was intentionally not applied. It introduces customer delivery-fee tiers of 12/22/30/50 MAD by straight-line distance and changes the server order-pricing function. The approved operating model currently uses an explicit manager-configured fixed customer delivery fee; the live setting remains disabled at 0.00 MAD. Do not apply this draft until the user explicitly approves a customer-fee policy.
+
+
+| 20261206221224 | secure_catalog_price_columns | `20261206221224_secure_catalog_price_columns.sql` |
+
+This follow-up closes direct base-table access to unpublished prices: anonymous users cannot SELECT either raw price column, and authenticated direct reads of `catalog_import_products` are admin-only. The public `customer_catalog_products` view remains `SECURITY INVOKER` and obtains only approved/public or merchant-confirmed price values through a narrowly scoped security-definer function. Verified with role-switched SQL: 823 public-view rows, zero `not_public` price leaks, anon raw-price column access false, and non-admin authenticated base-table rows zero.
