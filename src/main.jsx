@@ -187,7 +187,7 @@ function App() {
   const loadCustomerCatalog = useCallback(async () => {
     if (!supabaseConfigured) return;
     const {data,error}=await supabase.from("customer_catalog_stores")
-      .select("id,store_name,category,city,area,coverage_status")
+      .select("id,store_name,category")
       .order("store_name").limit(500);
     if(error){toast(errorText(error));setCatalogStores([]);return;}
     setCatalogStores(data||[]);
@@ -1071,31 +1071,26 @@ function CustomerHome({stores,openStoreCount,approvedStoreCount,catalogStores,op
         <div className="store-art">{store.logo_url?<img src={store.logo_url} alt={store.name}/>:<span>{store.name.slice(0,1)}</span>}</div>
         <div className="store-meta"><strong>{store.name}</strong><small>{CATEGORY_LABEL[store.category]||store.category} · {store.city}</small><span>عرض المتجر ←</span></div>
       </button>)}</div>}
-    <div className="section-title catalog-section-title"><div><h2>كل المتاجر والعلامات المعتمدة</h2><p>{catalogStores.length} سجل متجر متاح للزبائن للاستعراض والبحث</p></div><span className="catalog-directory-tag">كتالوج JIB</span></div>
+    <div className="section-title catalog-section-title"><div><h2>العلامات التجارية ومنتجاتها</h2><p>{catalogStores.length} علامة ومتجر متاح للاستعراض</p></div><span className="catalog-directory-tag">كتالوج JIB</span></div>
     {catalogStores.length===0?<EmptyState title="جارٍ تحميل كتالوج المتاجر" body="سيظهر هنا كل سجل متجر حصل على موافقة الاستيراد."/>:
       <div className="store-grid catalog-store-grid">{catalogStores.map(store=><button type="button" className="store-card catalog-store-card" key={store.id} onClick={()=>openCatalogStore(store)}>
         <div className="store-art catalog-store-art"><span>{String(store.store_name||"J").trim().slice(0,1)}</span></div>
-        <div className="store-meta"><strong>{store.store_name}</strong><small>{CATEGORY_LABEL[store.category]||store.category||"متجر"} · {store.city||"الرباط"}</small><span>{getCatalogStoreCoverageLabel(store.coverage_status)}</span></div>
+        <div className="store-meta"><strong>{store.store_name}</strong><small>{CATEGORY_LABEL[store.category]||store.category||"متجر"}</small><span>عرض المنتجات ←</span></div>
       </button>)}</div>}
     {session&&<div className="merchant-cta"><div><b>هل تملك متجراً؟</b><p>بوابة التاجر مستقلة عن تطبيق الزبون.</p></div><button className="primary" onClick={requestStore}>بوابة التاجر</button></div>}
     {!session&&<button className="primary centered" onClick={auth}>إنشاء حساب / تسجيل الدخول</button>}
   </>;
 }
 function ImportedCatalogStoreScreen({store,products,loading,back}){
-  const branchCoverage=getCatalogStoreCoverageLabel(store.coverage_status);
   return <>
-    <button className="back-button" onClick={back}>→ العودة إلى المتاجر</button>
+    <button className="back-button" onClick={back}>→ العودة إلى العلامات</button>
     <div className="glovo-store-hero">
       <div className="glovo-store-logo" aria-hidden="true">{String(store.store_name||"J").trim().slice(0,1)}</div>
-      <div className="glovo-store-title"><h2>{store.store_name}</h2><p>{CATEGORY_LABEL[store.category]||store.category||"متجر"} · {store.city||"الرباط"}</p><span className="approved-tag">موافق للعرض</span></div>
+      <div className="glovo-store-title"><h2>{store.store_name}</h2><p>{CATEGORY_LABEL[store.category]||store.category||"متجر"}</p><span className="approved-tag">العلامة متاحة للاستعراض</span></div>
     </div>
-    <div className="catalog-info-panel">
-      <b>{branchCoverage}</b>
-      <p>يمكنك استعراض المنتجات المسجلة لهذا المتجر. هذا السجل لا يثبت أن الفرع مفتوح أو أن الأسعار الحالية مؤكدة، لذلك لا يتيح الشراء حتى ربط الفرع التشغيلي والتحقق من الأسعار.</p>
-    </div>
-    <div className="section-title"><div><h3>منتجات المتجر</h3><p>{products.length} منتج مرتبط بسجل الاستيراد</p></div></div>
-    {loading?<EmptyState title="جارٍ تحميل المنتجات" body="نحمّل المنتجات المعتمدة لهذا المتجر."/>:
-      products.length===0?<EmptyState title="لا توجد منتجات مدرجة بعد" body="المتجر معتمد للعرض، لكن لم يتم إدراج منتجات في سجل الاستيراد الخاص به."/>:
+    <div className="section-title"><div><h3>المنتجات</h3><p>{products.length} منتج</p></div></div>
+    {loading?<EmptyState title="جارٍ تحميل المنتجات" body="نحمّل منتجات العلامة."/>:
+      products.length===0?<EmptyState title="لا توجد منتجات مدرجة بعد" body="لم تُدرج منتجات لهذه العلامة بعد."/>:
       <div className="glovo-product-grid catalog-product-grid">{products.map(product=>{
         const price=getCatalogPricePresentation(product);
         return <article className="glovo-product-card catalog-product-card" key={product.id}>
@@ -1110,10 +1105,7 @@ function ImportedCatalogStoreScreen({store,products,loading,back}){
           </div>
         </article>;
       })}</div>}
-    <div className="catalog-info-panel catalog-info-muted">
-      <b>حالة الشراء: غير مفعّلة لهذا السجل</b>
-      <p>لن يتم إنشاء طلب أو احتساب مبلغ على منتج قبل ربطه بفرع فعلي مفتوح واعتماد السعر المحلي من التاجر.</p>
-    </div>
+    <p className="muted-note">عرض المنتجات متاح؛ الطلب من هذه العلامة سيُفعّل بعد ربط الفرع والتأكد من الأسعار.</p>
   </>;
 }
 
