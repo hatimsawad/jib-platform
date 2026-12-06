@@ -11,7 +11,7 @@ import { getCurrentPosition, hasLocationSupport, isNativePlatform, requestCourie
 import { BackgroundGeolocation } from "@capgo/background-geolocation";
 import { syncFailedLocationLog } from "./lib/location-log.js";
 import { getOrCreateOrderRequestId, clearOrderRequestId } from "./lib/order-idempotency.js";
-import { getCatalogPricePresentation, getCatalogStoreCoverageLabel } from "./lib/customer-catalog.js";
+import { getCatalogBrandNameForBranch, getCatalogPricePresentation, getCatalogStoreCoverageLabel } from "./lib/customer-catalog.js";
 import { DELIVERY_PRICING_TIERS } from "./lib/delivery-pricing.js";
 import "./styles.css";
 
@@ -531,8 +531,7 @@ function App() {
     const requestId=++catalogLoadSequenceRef.current;
     const isBranchListing=store.listing_type==="branch_listing";
     const branchBrandName=isBranchListing?String(store.store_name||"").split(" - ")[0].trim():"";
-    const branchBrandAliases={"Marjane":"Marjane Hyper","Marjane Market":"Marjane Market","Yatout":"Yatout Home"};
-    const normalizedBrandName=branchBrandAliases[branchBrandName]||branchBrandName;
+    const normalizedBrandName=getCatalogBrandNameForBranch(branchBrandName);
     let productStore=isBranchListing
       ?catalogStores.find(item=>item.listing_type==="brand_listing"&&String(item.store_name||"").trim().toLocaleLowerCase()===normalizedBrandName.toLocaleLowerCase())
       :store;
@@ -1194,11 +1193,13 @@ function CustomerHome({
     const nearbyRouteStores = /^(marjane - hay riad|paul - marjane hay riad|paul - prestigia|marjane market - rabat champion|marjane market - hay riad|le roissant - avenue riad|lemacaron maitre artisan - marjane hay riad|aswak assalam - avenue mehdi ben barka|carrefour market - mehdi ben barka|electroplanet - marjane hay riad|orange - marjane hay riad|nys collection eyewear - marjane hay riad|marwa - marjane hay riad|yves rocher - marjane hay riad|king jouet - marjane hay riad|nespresso - point de vente hay riad)$/i.test(String(store.store_name||"").trim());
     return selectedCorridor || nearbyRouteStores;
   });
-  const branchBrandAliases={"Marjane":"Marjane Hyper","Marjane Market":"Marjane Hyper","Yatout":"Yatout Home"};
   const corridorBrandNames=new Set();
   branchListings.forEach(branch=>{
     const brandName=String(branch.store_name||"").split(" - ")[0].trim();
-    if(brandName){corridorBrandNames.add(normalizeDirectoryText(brandName));const alias=branchBrandAliases[brandName];if(alias)corridorBrandNames.add(normalizeDirectoryText(alias));}
+    if(brandName){
+      corridorBrandNames.add(normalizeDirectoryText(brandName));
+      corridorBrandNames.add(normalizeDirectoryText(getCatalogBrandNameForBranch(brandName)));
+    }
   });
   const brandCandidates=catalogStores.filter(store=>{
     if(store.listing_type!=="brand_listing")return false;
