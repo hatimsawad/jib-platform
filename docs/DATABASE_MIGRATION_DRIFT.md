@@ -71,3 +71,16 @@ Recover the missing SQL from the original change records or a trusted backup, co
 | 20261206135847 | publish_all_authorized_catalog_and_branch_directory | `20261206135847_publish_all_authorized_catalog_and_branch_directory_reapply.sql` |
 
 These idempotent view/grant migrations expose all already-authorized import records through the public browse directory: 236 brand listings and 55 branch listings. They retain `approved_for_import` and `authorized` gates and do not promote candidate branch listings into operational `store_branches`. Public branch listings omit street addresses and coordinates. The customer can browse the 676 imported products; none are made orderable by these migrations.
+
+
+## Follow-up migration applied on 2026-12-06
+
+| Remote version | Remote migration name | Repository file |
+|---|---|---|
+| 20261206220842 | mask_unpublished_catalog_prices | `20261206220842_mask_unpublished_catalog_prices.sql` |
+
+This additive view-only migration keeps `customer_catalog_products` as `SECURITY INVOKER` and returns `observed_price_mad` and `jib_price_mad` only when the source status is `public_listing` or `merchant_confirmed`. An anonymous-role dry-run confirmed 823 visible products and zero exposed prices for `not_public` records.
+
+## Pending, not applied
+
+`20261206170000_customer_delivery_distance_pricing.sql` exists on the feature branch but was intentionally not applied. It introduces customer delivery-fee tiers of 12/22/30/50 MAD by straight-line distance and changes the server order-pricing function. The approved operating model currently uses an explicit manager-configured fixed customer delivery fee; the live setting remains disabled at 0.00 MAD. Do not apply this draft until the user explicitly approves a customer-fee policy.
