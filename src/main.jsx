@@ -109,6 +109,8 @@ function App() {
   const [managerCouriers,setManagerCouriers] = useState([]);
   const [managerStores,setManagerStores] = useState([]);
   const [managerProducts,setManagerProducts] = useState([]);
+  const [catalogImportStores,setCatalogImportStores] = useState([]);
+  const [catalogImportProducts,setCatalogImportProducts] = useState([]);
   const [managerSettlements,setManagerSettlements] = useState([]);
   const [managerOrders,setManagerOrders] = useState([]);
   const [deliveryFee,setDeliveryFee] = useState("0");
@@ -698,17 +700,20 @@ function App() {
   }
 
   async function loadManager(){
-    const [s,p,b,c,settings,settlements,allOrders]=await Promise.all([
+    const [s,p,b,c,settings,settlements,allOrders,importStores,importProducts]=await Promise.all([
       supabase.from("stores").select("id,name,category,city,phone,description,status,created_at").order("created_at",{ascending:false}).limit(200),
       supabase.from("products").select("id,name,store_id,status,price_mad,description,store:stores(name)").order("created_at",{ascending:false}).limit(200),
       supabase.from("store_branches").select("id,name,store_id,status,is_open,address,city,hours_mode,timezone,opening_hours,availability_override,store:stores(name)").order("created_at",{ascending:false}).limit(200),
       supabase.from("courier_profiles").select("user_id,legal_name,identity_document_path,kyc_status,kyc_review_note,city,vehicle_type,is_approved,is_online,last_seen_at").order("created_at",{ascending:false}).limit(200),
       supabase.from("delivery_settings").select("customer_delivery_fee_mad,delivery_fee_enabled").eq("singleton",true).maybeSingle(),
       supabase.from("courier_settlements").select("id,courier_id,period_start,period_end,delivery_earnings_mad,status,created_at,paid_at").order("created_at",{ascending:false}).limit(100),
-      supabase.from("orders").select("id,status,total_mad,created_at,merchant_accepted_at,courier_assigned_at,customer_phone,delivery_address,payment_status,courier_id,store:stores(name),branch:store_branches!orders_branch_store_match(name,address),order_items(product_name_snapshot,quantity,line_total_mad,customization_snapshot,customization_total_mad)").order("created_at",{ascending:false}).limit(200)
+      supabase.from("orders").select("id,status,total_mad,created_at,merchant_accepted_at,courier_assigned_at,customer_phone,delivery_address,payment_status,courier_id,store:stores(name),branch:store_branches!orders_branch_store_match(name,address),order_items(product_name_snapshot,quantity,line_total_mad,customization_snapshot,customization_total_mad)").order("created_at",{ascending:false}).limit(200),
+      supabase.from("catalog_import_stores").select("id,store_name,category,city,area,coverage_status,partnership_status,approval_status,source_url,evidence").order("store_name").limit(500),
+      supabase.from("catalog_import_products").select("id,import_store_id,product_name,category,observed_price_mad,jib_price_mad,price_source_status,image_url,image_rights_status,approval_status,source_url").order("product_name").limit(1000)
     ]);
-    for(const e of [s.error,p.error,b.error,c.error,settings.error,settlements.error,allOrders.error])if(e)toast(errorText(e));
+    for(const e of [s.error,p.error,b.error,c.error,settings.error,settlements.error,allOrders.error,importStores.error,importProducts.error])if(e)toast(errorText(e));
     setManagerStores(s.data||[]);setManagerProducts(p.data||[]);
+    setCatalogImportStores(importStores.data||[]);setCatalogImportProducts(importProducts.data||[]);
     const assignedCourierIds=[...new Set((allOrders.data||[])
       .filter(order=>["assigned","picked_up"].includes(order.status)&&order.courier_id)
       .map(order=>order.courier_id))];
@@ -732,6 +737,37 @@ function App() {
     setPendingBranches(b.data||[]);setManagerSettlements(settlements.data||[]);setManagerOrders(allOrders.data||[]);
     if(settings.data){setDeliveryFee(String(settings.data.customer_delivery_fee_mad));setDeliveryFeeEnabled(settings.data.delivery_fee_enabled);}
   }
+  async function reviewCatalogStore(storeId,approved){
+    setBusy(true);
+    try{
+      const row=catalogImportStores.find(item=>item.id===storeId);
+      const changes={
+        approval_status:approved?"approved_for_import":"pending",
+        partnership_status:approved?"authorized":"unverified"
+      };
+      if(approved&&row){
+        changes.evidence=[row.evidence,"JIB owner confirmed partnership/branch approvals in chat on 2026-12-06. This is import-stage authorization only; live branch addresses, coordinates, opening hours and operations remain separate verification items."].filter(Boolean).join("\n");
+      }
+      const {error}=await supabase.from("catalog_import_stores").update(changes).eq("id",storeId);
+      if(error)throw error;
+      await loadManager();
+      toast(approved?"تم تسجيل تفويض المتجر داخل سجل الاستيراد فقط.":"أُعيد المتجر إلى قائمة المراجعة.");
+    }catch(error){toast(errorText(error));}
+    finally{setBusy(false);}
+  }
+
+  async function reviewCatalogProduct(productId,approved){
+    setBusy(true);
+    try{
+      const {error}=await supabase.from("catalog_import_products")
+        .update({approval_status:approved?"approved_for_import":"pending"}).eq("id",productId);
+      if(error)throw error;
+      await loadManager();
+      toast(approved?"تم اعتماد سجل المنتج للاستيراد الداخلي؛ لم يُنشر للزبائن.":"أُعيد المنتج إلى قائمة المراجعة.");
+    }catch(error){toast(errorText(error));}
+    finally{setBusy(false);}
+  }
+
   useEffect(()=>{
     if(role!=="manager"||!isAdmin)return;
     loadManager();
@@ -929,7 +965,7 @@ function App() {
       <section className="content">
         {!supabaseConfigured?<SetupState/>:loading?<EmptyState title="جارٍ الاتصال" body="نجهز حسابك ونحمّل المتاجر الحقيقية المعتمدة."/>:
           role==="manager"&&!isAdmin?<EmptyState title="مساحة JIB Manager خاصة" body={session?"هذا الحساب لا يملك صلاحية إدارة JIB.":"سجّل الدخول بحساب المدير المعتمد للوصول إلى لوحة الإدارة."} action={!session?<button className="primary" onClick={()=>setAuthOpen(true)}>تسجيل الدخول</button>:null}/>:
-          role==="manager"&&isAdmin?<ManagerScreen stores={managerStores} products={managerProducts} branches={pendingBranches} couriers={managerCouriers} settlements={managerSettlements} orders={managerOrders} createSettlement={createCourierSettlement} markSettlementPaid={markCourierSettlementPaid} reconcileCOD={reconcileCOD} review={reviewEntity} busy={busy} deliveryFee={deliveryFee} setDeliveryFee={setDeliveryFee} saveDeliverySettings={saveDeliverySettings} deliveryFeeEnabled={deliveryFeeEnabled} saveBranchHours={saveBranchHours}/>:
+          role==="manager"&&isAdmin?<ManagerScreen stores={managerStores} products={managerProducts} branches={pendingBranches} couriers={managerCouriers} settlements={managerSettlements} orders={managerOrders} catalogStores={catalogImportStores} catalogProducts={catalogImportProducts} reviewCatalogStore={reviewCatalogStore} reviewCatalogProduct={reviewCatalogProduct} createSettlement={createCourierSettlement} markSettlementPaid={markCourierSettlementPaid} reconcileCOD={reconcileCOD} review={reviewEntity} busy={busy} deliveryFee={deliveryFee} setDeliveryFee={setDeliveryFee} saveDeliverySettings={saveDeliverySettings} deliveryFeeEnabled={deliveryFeeEnabled} saveBranchHours={saveBranchHours}/>:
           role==="merchant"&&!merchantStores.length?<MerchantEntry session={session} auth={()=>setAuthOpen(true)} storeForm={newStore} setStoreForm={setNewStore} submitStore={requestStore} busy={busy}/>:
           role==="merchant"&&merchantStores.length?<MerchantScreen stores={merchantStores} selectedStoreId={merchantStoreId} setSelectedStoreId={setMerchantStoreId} orders={merchantOrders} products={pendingProducts} branches={pendingBranches.filter((b)=>b.store_id===merchantStoreId)} setBranchOpen={setMerchantBranchOpen} setProductAvailable={setMerchantProductAvailable} addProduct={addProduct} addBranch={addBranch} product={newProduct} setProduct={setNewProduct} branch={newBranch} setBranch={setNewBranch} accept={acceptMerchantOrder} busy={busy}/>:
           role==="courier"&&courier&&!courier.is_approved&&courier.kyc_status==="rejected"?<CourierApply courier={courier} form={courierForm} setForm={setCourierForm} kycFile={kycFile} setKycFile={setKycFile} submit={applyCourier} busy={busy}/>:
@@ -1307,7 +1343,7 @@ function BranchHoursPanel({branches,save,busy}){
   </section>;
 }
 
-function ManagerScreen({stores,products,branches,couriers,settlements,orders,createSettlement,markSettlementPaid,reconcileCOD,review,busy,deliveryFee,setDeliveryFee,saveDeliverySettings,deliveryFeeEnabled,saveBranchHours}){
+function ManagerScreen({stores,products,branches,couriers,settlements,orders,catalogStores,catalogProducts,reviewCatalogStore,reviewCatalogProduct,createSettlement,markSettlementPaid,reconcileCOD,review,busy,deliveryFee,setDeliveryFee,saveDeliverySettings,deliveryFeeEnabled,saveBranchHours}){
   const metrics=getManagerDashboardMetrics({stores,products,branches,couriers,orders});
   const attentionOrders=getManagerAttentionOrders(orders,{couriers});
   const attentionAge=(milliseconds)=>{
@@ -1350,6 +1386,7 @@ function ManagerScreen({stores,products,branches,couriers,settlements,orders,cre
     <BranchHoursPanel branches={branches.filter(branch=>branch.status==="approved")} save={saveBranchHours} busy={busy}/>
     <ReviewList title="فروع تنتظر المراجعة" rows={branches} getName={x=>x.name} getExtra={x=>(x.store?.name||"متجر")+" · "+x.city+" · "+x.address+" · "+STATUS_LABEL[x.status]} review={(id,status)=>review("admin_review_branch",id,status)} busy={busy}/>
     <ReviewList title="منتجات تنتظر المراجعة" rows={products} getName={x=>x.name} getExtra={x=>(x.store?.name||"متجر")+" · "+money(x.price_mad)+(x.description?" · "+x.description:"")} review={(id,status)=>review("admin_review_product",id,status)} busy={busy}/>
+    <CatalogImportManager stores={catalogStores} products={catalogProducts} reviewStore={reviewCatalogStore} reviewProduct={reviewCatalogProduct} busy={busy}/>
     <ProductOptionsManager products={products.filter(product=>product.status==="approved")}/>
     <div className="section-title"><div><h3>طلبات اعتماد المندوبين</h3><p>تتبع الموقع لا يبدأ إلا بعد الموافقة وبدء العمل.</p></div></div>
     {!couriers.length?<EmptyState title="لا توجد طلبات مندوبين" body="ستظهر هنا طلبات الانضمام."/>:<div className="simple-list">{couriers.map(c=><div className="list-row" key={c.user_id}><div><b>{c.legal_name||"مقدم طلب جديد"}</b><small>{c.user_id.slice(0,8)} · {c.city} · {c.vehicle_type}</small>{c.identity_document_url&&<a href={c.identity_document_url} target="_blank" rel="noopener noreferrer">فتح وثيقة الهوية (رابط مؤقت)</a>}</div><span className={"status "+(c.is_approved?"status-approved":c.kyc_status==="rejected"?"status-rejected":"status-pending")}>{c.is_approved?"معتمد":c.kyc_status==="rejected"?"مرفوض":"قيد المراجعة"}</span>{!c.is_approved&&<div className="row-actions"><button className="secondary" disabled={busy||!c.identity_document_url} onClick={()=>review("admin_review_courier",c.user_id,"approved")}>اعتماد</button><button className="danger" disabled={busy} onClick={()=>review("admin_review_courier",c.user_id,"rejected")}>رفض</button></div>}</div>)}</div>}
@@ -1359,6 +1396,81 @@ function ManagerScreen({stores,products,branches,couriers,settlements,orders,cre
     <p className="muted-note">كشف التسوية يحتسب أجور التوصيل المسجلة في الفترة فقط. مبالغ COD تظهر في بند مستقل ولا تخصم من أجرة المندوب. زر «سجّل الدفع» يجب استخدامه بعد الدفع الفعلي فقط.</p>
     <div className="notice-box"><b>حساب المدير لا يُنشأ من شاشة التسجيل</b><p>إضافة أول مدير تتم يدوياً من SQL بعد التسجيل، ولا يستطيع المستخدم منح نفسه دور الإدارة أو التاجر أو المندوب.</p></div>
   </>;
+}
+
+
+function CatalogImportManager({stores,products,reviewStore,reviewProduct,busy}){
+  const [tab,setTab]=useState("stores");
+  const [query,setQuery]=useState("");
+  const [showAll,setShowAll]=useState(false);
+  const storeNames=new Map(stores.map(store=>[store.id,store.store_name]));
+  const needle=query.trim().toLocaleLowerCase();
+  const matchingStores=stores.filter(store=>[store.store_name,store.category,store.city,store.area].filter(Boolean).join(" ").toLocaleLowerCase().includes(needle));
+  const matchingProducts=products.filter(product=>[product.product_name,product.category,storeNames.get(product.import_store_id)].filter(Boolean).join(" ").toLocaleLowerCase().includes(needle));
+  const visibleStores=matchingStores.slice(0,showAll?matchingStores.length:40);
+  const visibleProducts=matchingProducts.slice(0,showAll?matchingProducts.length:40);
+  const authorizedStores=stores.filter(store=>store.partnership_status==="authorized").length;
+  const importApprovedStores=stores.filter(store=>store.approval_status==="approved_for_import").length;
+  const importApprovedProducts=products.filter(product=>product.approval_status==="approved_for_import").length;
+  const unresolvedBranches=stores.filter(store=>store.coverage_status==="brand_list_only").length;
+  const imageRightsPending=products.filter(product=>!["licensed","merchant_supplied"].includes(product.image_rights_status)).length;
+  const merchantPrices=products.filter(product=>product.price_source_status==="merchant_confirmed").length;
+  return <section className="catalog-import-panel">
+    <div className="section-title"><div><h3>كتالوج المتاجر والمنتجات — سجل الاستيراد</h3><p>مراجعة 236 متجرًا و676 منتجًا قبل ربطها بالمتاجر والفروع التشغيلية</p></div><span className="catalog-stage-tag">غير منشور للزبائن</span></div>
+    <div className="catalog-import-stats">
+      <div><b>{stores.length}</b><span>سجلات المتاجر</span></div>
+      <div><b>{authorizedStores}</b><span>تفويضات مسجلة</span></div>
+      <div><b>{importApprovedStores}</b><span>متاجر موافق عليها للاستيراد</span></div>
+      <div><b>{products.length}</b><span>سجلات المنتجات</span></div>
+      <div><b>{importApprovedProducts}</b><span>منتجات موافق عليها للاستيراد</span></div>
+    </div>
+    <div className="catalog-import-warning">
+      <b>مهم قبل النشر التجاري</b>
+      <p>موافقة الشراكة مسجلة وفق تأكيدك، لكنها لا تنشئ فرعًا فعليًا تلقائيًا. ما زالت {unresolvedBranches} علامة بلا دليل فرع محلي في سجل الاستيراد. كذلك لا توجد صور منتجات مصرح بها ({imageRightsPending} سجل يحتاج صورة أصلية أو مرخصة)، ولم يُؤكد أي سعر من التاجر ({merchantPrices} سعرًا مؤكدًا من أصل {products.length}). لا يتم نسخ هذه السجلات تلقائيًا إلى كتالوج الزبائن.</p>
+    </div>
+    <div className="catalog-import-controls">
+      <div className="catalog-tabs">
+        <button type="button" className={tab==="stores"?"active":""} onClick={()=>{setTab("stores");setShowAll(false);}}>المتاجر ({stores.length})</button>
+        <button type="button" className={tab==="products"?"active":""} onClick={()=>{setTab("products");setShowAll(false);}}>المنتجات ({products.length})</button>
+      </div>
+      <input aria-label="بحث في سجل الاستيراد" placeholder="ابحث بالاسم أو التصنيف أو المدينة..." value={query} onChange={event=>{setQuery(event.target.value);setShowAll(false);}}/>
+    </div>
+    {tab==="stores"?<>
+      <div className="catalog-import-list">
+        {!visibleStores.length?<p className="muted-note">لا توجد متاجر تطابق البحث.</p>:visibleStores.map(store=><article className="catalog-import-row" key={store.id}>
+          <div className="catalog-import-copy">
+            <b>{store.store_name}</b>
+            <small>{store.category||"بدون تصنيف"} · {store.city||"مدينة غير محددة"} · {store.area||"لا توجد منطقة/بيانات فرع"}</small>
+            <small>{store.coverage_status==="verified_listing"?"ظهور عام في قائمة محلية":"اسم علامة فقط — الفرع المحلي غير مثبت"} · {store.partnership_status==="authorized"?"التفويض مؤكد من مالك JIB":"التفويض غير مسجل"}</small>
+            {store.source_url&&<a href={store.source_url} target="_blank" rel="noopener noreferrer">فتح مصدر القائمة</a>}
+          </div>
+          <div className="catalog-import-actions">
+            <span className={"status "+(store.approval_status==="approved_for_import"?"status-approved":"status-pending")}>{store.approval_status==="approved_for_import"?"موافق للاستيراد":store.approval_status==="rejected"?"مرفوض":"قيد المراجعة"}</span>
+            <button type="button" className={store.approval_status==="approved_for_import"?"danger":"secondary"} disabled={busy} onClick={()=>reviewStore(store.id,store.approval_status!=="approved_for_import")}>{store.approval_status==="approved_for_import"?"إرجاع للمراجعة":"اعتماد للاستيراد"}</button>
+          </div>
+        </article>)}
+      </div>
+      {matchingStores.length>40&&<button type="button" className="secondary catalog-more" onClick={()=>setShowAll(!showAll)}>{showAll?"عرض أقل":"عرض كل المتاجر المتبقية ("+(matchingStores.length-40)+")"}</button>}
+    </>:<>
+      <div className="catalog-import-list">
+        {!visibleProducts.length?<p className="muted-note">لا توجد منتجات تطابق البحث.</p>:visibleProducts.map(product=><article className="catalog-import-row" key={product.id}>
+          <div className="catalog-import-copy">
+            <b>{product.product_name}</b>
+            <small>{storeNames.get(product.import_store_id)||"متجر غير محدد"} · {product.category||"بدون تصنيف"}</small>
+            <small>سعر JIB المدرج: {product.jib_price_mad==null?"غير محدد":money(product.jib_price_mad)} · المصدر: {product.price_source_status==="merchant_confirmed"?"مؤكد من التاجر":"قائمة عامة غير مؤكدة"}</small>
+            <small>{product.image_url?"يوجد رابط صورة؛ يلزم فحص الترخيص":"لا توجد صورة"} · {product.image_rights_status==="licensed"||product.image_rights_status==="merchant_supplied"?"حالة الصورة مقبولة":"يلزم أصل مرئي أو صورة مرخصة"}</small>
+            {product.source_url&&<a href={product.source_url} target="_blank" rel="noopener noreferrer">مصدر السعر/القائمة</a>}
+          </div>
+          <div className="catalog-import-actions">
+            <span className={"status "+(product.approval_status==="approved_for_import"?"status-approved":"status-pending")}>{product.approval_status==="approved_for_import"?"موافق للاستيراد":"قيد المراجعة"}</span>
+            <button type="button" className={product.approval_status==="approved_for_import"?"danger":"secondary"} disabled={busy} onClick={()=>reviewProduct(product.id,product.approval_status!=="approved_for_import")}>{product.approval_status==="approved_for_import"?"إرجاع للمراجعة":"اعتماد للاستيراد"}</button>
+          </div>
+        </article>)}
+      </div>
+      {matchingProducts.length>40&&<button type="button" className="secondary catalog-more" onClick={()=>setShowAll(!showAll)}>{showAll?"عرض أقل":"عرض كل المنتجات المتبقية ("+(matchingProducts.length-40)+")"}</button>}
+    </>}
+    <p className="muted-note">حالة «موافق للاستيراد» داخل هذا السجل لا تعني أن المنتج أو الفرع ظاهر في تطبيق الزبون. النشر يتطلب فرعًا حقيقيًا مع عنوان وإحداثيات، وسعرًا مؤكدًا من التاجر، وصورة يملك المتجر أو JIB حق استخدامها.</p>
+  </section>;
 }
 
 function ProductOptionsManager({products}){
