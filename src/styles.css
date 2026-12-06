@@ -46,7 +46,7 @@ footer{border-top:1px solid var(--line);background:#fff;padding:15px max(18px,ca
 .glovo-product-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:10px 0 20px}
 .glovo-product-card{background:#fff;border:1px solid #e8eee9;border-radius:15px;overflow:hidden;min-width:0;box-shadow:0 3px 12px #12291a08}
 .glovo-product-photo{height:145px;background:#f5f7f5;display:grid;place-items:center;overflow:hidden}
-.glovo-product-photo img{width:100%;height:100%;object-fit:cover}
+.glovo-product-photo > img:not(.jib-product-watermark){width:100%;height:100%;object-fit:cover}
 .glovo-product-photo span{font-size:35px;font-weight:900;color:#a5b3a9}
 .glovo-product-copy{padding:11px;display:flex;flex-direction:column;gap:7px;min-height:104px}
 .glovo-product-copy>b{font-size:12px;line-height:1.5;min-height:35px}
@@ -120,7 +120,7 @@ footer{border-top:1px solid var(--line);background:#fff;padding:15px max(18px,ca
 
 /* Full product photography: show the entire image without cropping */
 .glovo-product-photo{height:clamp(150px,24vw,220px);padding:10px;background:#fff;overflow:hidden;display:grid;place-items:center}
-.glovo-product-photo img{display:block;width:100%;height:100%;max-width:100%;max-height:100%;object-fit:contain;object-position:center;background:#fff}
+.glovo-product-photo > img:not(.jib-product-watermark){display:block;width:100%;height:100%;max-width:100%;max-height:100%;object-fit:contain;object-position:center;background:#fff}
 .glovo-product-photo[data-fallback]:has(img[hidden])::after{content:attr(data-fallback);display:grid;place-items:center;width:100%;height:100%;color:#9aa79f;font-size:34px;font-weight:900}
 .glovo-checkout{margin-top:16px;padding:15px;border:1px solid #dfe9e1;border-radius:16px;background:#fbfdfb;display:flex;flex-direction:column;gap:13px}
 .glovo-checkout-heading{display:flex;justify-content:space-between;align-items:center;gap:10px}
@@ -295,3 +295,8 @@ footer{border-top:1px solid var(--line);background:#fff;padding:15px max(18px,ca
 .route-order-controls>small{font-size:11px;color:var(--muted);font-weight:700}
 .route-order-controls .row-actions{display:flex;flex-wrap:wrap;gap:8px}
 .route-order-controls .small-button{min-height:34px}
+
+
+/* Small JIB mark displayed over confirmed product photography */
+.glovo-product-photo{position:relative}
+.glovo-product-watermark{position:absolute;right:10px;bottom:10px;z-index:3;width:26px;height:26px;max-width:26px;max-height:26px;object-fit:contain;border-radius:7px;opacity:.92;box-shadow:0 2px 8px rgba(0,0,0,.16);pointer-events:none}
