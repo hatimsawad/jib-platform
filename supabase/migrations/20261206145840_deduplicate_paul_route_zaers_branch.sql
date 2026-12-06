@@ -1,4 +1,4 @@
--- Keep one PAUL record for the Route des Zaërs / Label'Gallery location.
+
 UPDATE public.catalog_import_stores
 SET store_name='PAUL - Route des Zaërs',
     area='Km 3.5, Route des Zaërs, Label''Gallery, Rabat',
@@ -16,7 +16,6 @@ WHERE external_key='branch:paul-route-zaers'
       AND city_scope='Rabat - Route des Zaërs and El Menzeh'
   );
 
--- The detailed official Yoka menu is the current source for this listed price.
 UPDATE public.catalog_import_products
 SET observed_price_mad=55
 WHERE external_key='yoka:rouleaux-printemps-exotique'
