@@ -1084,38 +1084,24 @@ function MerchantEntry({session,auth,storeForm,setStoreForm,submitStore,busy}){
     <button className="primary" disabled={busy}>{busy?"جارٍ الإرسال…":"إرسال طلب إدراج المتجر"}</button>
   </form>;
 }
-function CustomerHome({stores,openStoreCount,approvedStoreCount,catalogStores,openCatalogStore,catalogOrders,category,setCategory,search,setSearch,openStore,session,auth,requestStore,orders,cartCount,cartTotal,savedCartStore,resumeCart,clearSavedCart,cartOpen}){
+function CustomerHome({catalogStores,openCatalogStore,catalogOrders,category,setCategory,search,setSearch,session,auth}){
   return <>
     <div className="customer-tools">
-      <label className="searchbar"><span>⌕</span><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="ابحث عن متجر معتمد أو مدينة…" aria-label="البحث عن المتاجر"/></label>
-      <div className="quick-actions">{session&&<button className="secondary" onClick={orders}>طلباتي</button>}{session&&<button className="secondary" onClick={catalogOrders}>طلبات العلامات</button>}<button className="secondary" onClick={cartOpen}>السلة ({cartCount})</button></div>
+      <label className="searchbar"><span>⌕</span><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="ابحث عن علامة تجارية…" aria-label="البحث عن العلامات التجارية"/></label>
+      <div className="quick-actions">{session&&<button className="secondary" onClick={catalogOrders}>طلباتي</button>}</div>
     </div>
     <div className="category-row">{CATEGORIES.map(([id,label])=><button key={id} className={category===id?"chip selected":"chip"} onClick={()=>setCategory(id)}>{label}</button>)}</div>
-    {cartCount>0&&<div className="notice-box saved-cart-notice">
-      <b>{savedCartStore?"لديك سلة محفوظة من "+savedCartStore.name:"لديك سلة محفوظة من متجر لم يعد ظاهراً"}</b>
-      <p>{cartCount} عنصر · المجموع الحالي للمنتجات {money(cartTotal)}. راجع السعر والتوفر من جديد قبل تأكيد الطلب.</p>
-      <div className="row-actions">
-        {savedCartStore&&<button className="primary" onClick={resumeCart}>متابعة السلة</button>}
-        <button className="danger" onClick={clearSavedCart}>إفراغ السلة</button>
-      </div>
-    </div>}
-    <div className="promo-strip"><div><b>عروض ومتاجر JIB</b><span>لن يظهر هنا إلا المتجر الذي اجتاز موافقة الإدارة.</span></div><span className="promo-symbol">✦</span></div>
-    <div className="section-title"><div><h2>المتاجر المعتمدة</h2><p>{openStoreCount} متجر مفتوح الآن من أصل {approvedStoreCount} متجر معتمد</p></div></div>
-    {stores.length===0 ? (approvedStoreCount===0 ? <EmptyState title="لا توجد متاجر معتمدة بعد" body="سيظهر هنا المتجر الحقيقي بعد إضافته واعتماده وفتح فرع متاح للتوصيل."/> : openStoreCount===0 ? <EmptyState title="لا توجد متاجر مفتوحة الآن" body="المتاجر المعتمدة مغلقة حالياً أو خارج ساعات العمل. عُد بعد قليل؛ يتم تحديث حالة الفروع تلقائياً."/> : <EmptyState title="لا توجد نتائج مطابقة" body="لم نعثر على متجر يطابق بحثك أو هذا التصنيف. جرّب كلمة أو تصنيفاً آخر."/>) :
-      <div className="store-grid">{stores.map(store=><button className="store-card" key={store.id} onClick={()=>openStore(store)}>
-        <div className="store-art">{store.logo_url?<img src={store.logo_url} alt={store.name}/>:<span>{store.name.slice(0,1)}</span>}</div>
-        <div className="store-meta"><strong>{store.name}</strong><small>{CATEGORY_LABEL[store.category]||store.category} · {store.city}</small><span>عرض المتجر ←</span></div>
-      </button>)}</div>}
-    <div className="section-title catalog-section-title"><div><h2>العلامات التجارية ومنتجاتها</h2><p>{catalogStores.length} علامة ومتجر متاح للاستعراض</p></div><span className="catalog-directory-tag">كتالوج JIB</span></div>
-    {catalogStores.length===0?<EmptyState title="جارٍ تحميل كتالوج المتاجر" body="سيظهر هنا كل سجل متجر حصل على موافقة الاستيراد."/>:
+    <div className="promo-strip"><div><b>كل ما تحتاجه في مكان واحد</b><span>اختر العلامة التجارية، تصفح منتجاتها، وأرسل طلبك إلى JIB.</span></div><span className="promo-symbol">✦</span></div>
+    <div className="section-title catalog-section-title"><div><h2>العلامات التجارية ومنتجاتها</h2><p>{catalogStores.length} علامة متاحة في JIB</p></div><span className="catalog-directory-tag">كتالوج JIB</span></div>
+    {catalogStores.length===0?<EmptyState title="جارٍ تحميل العلامات التجارية" body="سيظهر هنا كتالوج العلامات المعتمدة."/>:
       <div className="store-grid catalog-store-grid">{catalogStores.map(store=><button type="button" className="store-card catalog-store-card" key={store.id} onClick={()=>openCatalogStore(store)}>
         <div className="store-art catalog-store-art"><span>{String(store.store_name||"J").trim().slice(0,1)}</span></div>
         <div className="store-meta"><strong>{store.store_name}</strong><small>{CATEGORY_LABEL[store.category]||store.category||"متجر"}</small><span>عرض المنتجات ←</span></div>
       </button>)}</div>}
-    {session&&<div className="merchant-cta"><div><b>هل تملك متجراً؟</b><p>بوابة التاجر مستقلة عن تطبيق الزبون.</p></div><button className="primary" onClick={requestStore}>بوابة التاجر</button></div>}
     {!session&&<button className="primary centered" onClick={auth}>إنشاء حساب / تسجيل الدخول</button>}
   </>;
 }
+
 function ImportedCatalogStoreScreen({store,products,loading,cart,add,changeQuantity,checkout,back}){
   return <>
     <button className="back-button" onClick={back}>→ العودة إلى العلامات</button>
