@@ -94,3 +94,8 @@ This follow-up closes direct base-table access to unpublished prices: anonymous 
 | 20261206221419 | move_catalog_price_helper_private | `20261206221419_move_catalog_price_helper_private.sql` |
 
 The price helper now lives in the unexposed `private` schema, not the public PostgREST API. The public view still returns sanitized prices, and the public SECURITY DEFINER RPC was dropped. The Supabase advisor no longer reports an anonymous-executable SECURITY DEFINER function for this helper.
+
+
+| 20261206225259 | grant_order_detail_read_columns | `20261206225259_grant_order_detail_read_columns.sql` |
+
+This migration grants authenticated users SELECT only on the order-item customization snapshot fields, courier route sequence, and courier current GPS columns. Existing row-level policies still restrict order items/orders to participants and courier profiles to the courier themself or JIB admins. The manager order query no longer requests customer latitude/longitude directly; those private coordinates remain ungranted to authenticated clients.
