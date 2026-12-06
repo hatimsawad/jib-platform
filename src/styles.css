@@ -289,3 +289,9 @@ footer{border-top:1px solid var(--line);background:#fff;padding:15px max(18px,ca
 .courier-invite-form small{font-size:10px;color:var(--muted);line-height:1.7}
 .courier-invite-form input{min-width:0;width:100%;border:1px solid #dfe8e2;border-radius:10px;padding:10px;background:#fff;font-size:12px}
 @media(max-width:680px){.courier-invite-form{grid-template-columns:1fr}.courier-invite-form button{width:100%}}
+
+/* Automatic courier dispatch: manager route sequence controls */
+.route-order-controls{display:flex;flex-direction:column;gap:8px;margin:10px 0;padding:10px;border:1px solid #dcece1;border-radius:12px;background:#f7fbf8}
+.route-order-controls>small{font-size:11px;color:var(--muted);font-weight:700}
+.route-order-controls .row-actions{display:flex;flex-wrap:wrap;gap:8px}
+.route-order-controls .small-button{min-height:34px}
