@@ -32,3 +32,6 @@ Operational product-image note: all 113 live product image URLs currently point 
 ## Raw price access verification (2026-12-06)
 
 The customer catalog view is the only non-admin path to imported product prices. Anonymous users have no direct SELECT privilege on the raw `observed_price_mad` or `jib_price_mad` columns. Authenticated direct reads of `catalog_import_products` are restricted by RLS to JIB admins; customer browsing uses the sanitized `customer_catalog_products` view. The view calls a narrow security-definer function that returns prices only for approved products whose source is `public_listing` or `merchant_confirmed`. Role-switched SQL checks passed: 823 rows visible through the public view, 0 prices exposed for `not_public` products, no anon raw-price column access, and 0 base-table rows for a non-admin authenticated role.
+
+
+The price-returning helper is located in the unexposed `private` schema with a fixed empty search path and only returns prices for approved public-listing or merchant-confirmed records. It is not exposed as a public PostgREST RPC. The public customer view remains the only anonymous path to these prices.
