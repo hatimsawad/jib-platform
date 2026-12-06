@@ -115,6 +115,7 @@ function App() {
   const [pendingProducts,setPendingProducts] = useState([]);
   const [pendingBranches,setPendingBranches] = useState([]);
   const [managerCouriers,setManagerCouriers] = useState([]);
+  const [managerCourierRoutes,setManagerCourierRoutes] = useState({});
   const [managerStores,setManagerStores] = useState([]);
   const [managerProducts,setManagerProducts] = useState([]);
   const [catalogImportStores,setCatalogImportStores] = useState([]);
@@ -747,7 +748,7 @@ function App() {
     try{
       const {data,error}=await supabase.rpc("merchant_accept_order",{p_order_id:orderId});
       if(error)throw error;
-      await loadMerchant();toast(data==="assigned"?"قُبل الطلب وأُسند تلقائياً إلى مندوب متاح.":"قُبل الطلب؛ ينتظر إسناد مندوب متاح تلقائياً.");
+      await loadMerchant();toast(data==="accepted"?"قُبل الطلب وأصبح بانتظار إسنادك اليدوي لمندوب.":"تم تحديث الطلب.");
     }catch(error){toast(errorText(error));}
     finally{setBusy(false);}
   }
@@ -757,7 +758,7 @@ function App() {
       supabase.from("stores").select("id,name,category,city,phone,description,status,created_at").order("created_at",{ascending:false}).limit(200),
       supabase.from("products").select("id,name,store_id,status,price_mad,description,store:stores(name)").order("created_at",{ascending:false}).limit(200),
       supabase.from("store_branches").select("id,name,store_id,status,is_open,address,city,hours_mode,timezone,opening_hours,availability_override,store:stores(name)").order("created_at",{ascending:false}).limit(200),
-      supabase.from("courier_profiles").select("user_id,legal_name,identity_document_path,kyc_status,kyc_review_note,city,vehicle_type,is_approved,is_online,last_seen_at").order("created_at",{ascending:false}).limit(200),
+      supabase.from("courier_profiles").select("user_id,legal_name,identity_document_path,kyc_status,kyc_review_note,city,vehicle_type,is_approved,is_online,current_latitude,current_longitude,last_seen_at").order("created_at",{ascending:false}).limit(200),
       supabase.from("delivery_settings").select("customer_delivery_fee_mad,delivery_fee_enabled").eq("singleton",true).maybeSingle(),
       supabase.from("courier_settlements").select("id,courier_id,period_start,period_end,delivery_earnings_mad,status,created_at,paid_at").order("created_at",{ascending:false}).limit(100),
       supabase.from("orders").select("id,status,total_mad,created_at,merchant_accepted_at,courier_assigned_at,customer_phone,delivery_address,payment_status,courier_id,store:stores(name),branch:store_branches!orders_branch_store_match(name,address),order_items(product_name_snapshot,quantity,line_total_mad,customization_snapshot,customization_total_mad)").order("created_at",{ascending:false}).limit(200),
@@ -791,6 +792,28 @@ function App() {
     setPendingBranches(b.data||[]);setManagerSettlements(settlements.data||[]);setManagerOrders(allOrders.data||[]);
     if(settings.data){setDeliveryFee(String(settings.data.customer_delivery_fee_mad));setDeliveryFeeEnabled(settings.data.delivery_fee_enabled);}
   }
+  async function assignOrderCourier(orderId,courierId){
+    if(!courierId){toast("اختر مندوباً متصلاً وموقعه محدث.");return;}
+    setBusy(true);
+    try{
+      const {error}=await supabase.rpc("admin_assign_order",{p_order_id:orderId,p_courier_id:courierId});
+      if(error)throw error;
+      await loadManager();
+      toast("تم إسناد الطلب للمندوب المحدد يدوياً.");
+    }catch(error){toast(errorText(error));}
+    finally{setBusy(false);}
+  }
+
+  async function loadCourierRoute(courierId){
+    const since=new Date(Date.now()-90*24*60*60*1000).toISOString();
+    const {data,error}=await supabase.from("courier_location_events")
+      .select("id,latitude,longitude,accuracy_m,recorded_at")
+      .eq("courier_id",courierId).gte("recorded_at",since)
+      .order("recorded_at",{ascending:false}).limit(500);
+    if(error){toast(errorText(error));return;}
+    setManagerCourierRoutes(current=>({...current,[courierId]:data||[]}));
+  }
+
   async function saveCatalogPrice(productId,rawPrice){
     const price=Number(rawPrice);if(!Number.isFinite(price)||price<=0){toast("أدخل سعراً أكبر من صفر.");return;}
     setBusy(true);try{const {error}=await supabase.from("catalog_import_products").update({jib_price_mad:price,price_source_status:"merchant_confirmed",approval_status:"approved_for_import"}).eq("id",productId);if(error)throw error;await loadManager();toast("تم حفظ السعر.");}catch(error){toast(errorText(error));}finally{setBusy(false);}
@@ -1033,7 +1056,7 @@ function App() {
       <section className="content">
         {!supabaseConfigured?<SetupState/>:loading?<EmptyState title="جارٍ الاتصال" body="نجهز حسابك ونحمّل المتاجر الحقيقية المعتمدة."/>:
           role==="manager"&&!isAdmin?<EmptyState title="مساحة JIB Manager خاصة" body={session?"هذا الحساب لا يملك صلاحية إدارة JIB.":"سجّل الدخول بحساب المدير المعتمد للوصول إلى لوحة الإدارة."} action={!session?<button className="primary" onClick={()=>setAuthOpen(true)}>تسجيل الدخول</button>:null}/>:
-          role==="manager"&&isAdmin?<ManagerScreen stores={managerStores} products={managerProducts} branches={pendingBranches} couriers={managerCouriers} settlements={managerSettlements} orders={managerOrders} catalogOrders={managerCatalogOrders} updateCatalogOrder={updateCatalogOrderStatus} catalogStores={catalogImportStores} catalogProducts={catalogImportProducts} reviewCatalogStore={reviewCatalogStore} reviewCatalogProduct={reviewCatalogProduct} saveCatalogPrice={saveCatalogPrice} addCatalogProduct={addCatalogProduct} createSettlement={createCourierSettlement} markSettlementPaid={markCourierSettlementPaid} reconcileCOD={reconcileCOD} review={reviewEntity} busy={busy} deliveryFee={deliveryFee} setDeliveryFee={setDeliveryFee} saveDeliverySettings={saveDeliverySettings} deliveryFeeEnabled={deliveryFeeEnabled} saveBranchHours={saveBranchHours}/>:
+          role==="manager"&&isAdmin?<ManagerScreen stores={managerStores} products={managerProducts} branches={pendingBranches} couriers={managerCouriers} courierRoutes={managerCourierRoutes} loadCourierRoute={loadCourierRoute} assignOrder={assignOrderCourier} settlements={managerSettlements} orders={managerOrders} catalogOrders={managerCatalogOrders} updateCatalogOrder={updateCatalogOrderStatus} catalogStores={catalogImportStores} catalogProducts={catalogImportProducts} reviewCatalogStore={reviewCatalogStore} reviewCatalogProduct={reviewCatalogProduct} saveCatalogPrice={saveCatalogPrice} addCatalogProduct={addCatalogProduct} createSettlement={createCourierSettlement} markSettlementPaid={markCourierSettlementPaid} reconcileCOD={reconcileCOD} review={reviewEntity} busy={busy} deliveryFee={deliveryFee} setDeliveryFee={setDeliveryFee} saveDeliverySettings={saveDeliverySettings} deliveryFeeEnabled={deliveryFeeEnabled} saveBranchHours={saveBranchHours}/>:
           role==="merchant"&&!merchantStores.length?<MerchantEntry session={session} auth={()=>setAuthOpen(true)} storeForm={newStore} setStoreForm={setNewStore} submitStore={requestStore} busy={busy}/>:
           role==="merchant"&&merchantStores.length?<MerchantScreen stores={merchantStores} selectedStoreId={merchantStoreId} setSelectedStoreId={setMerchantStoreId} orders={merchantOrders} products={pendingProducts} branches={pendingBranches.filter((b)=>b.store_id===merchantStoreId)} setBranchOpen={setMerchantBranchOpen} setProductAvailable={setMerchantProductAvailable} addProduct={addProduct} addBranch={addBranch} product={newProduct} setProduct={setNewProduct} branch={newBranch} setBranch={setNewBranch} accept={acceptMerchantOrder} busy={busy}/>:
           role==="courier"&&courier&&!courier.is_approved&&courier.kyc_status==="rejected"?<CourierApply courier={courier} form={courierForm} setForm={setCourierForm} kycFile={kycFile} setKycFile={setKycFile} submit={applyCourier} busy={busy}/>:
@@ -1453,7 +1476,9 @@ function BranchHoursPanel({branches,save,busy}){
   </section>;
 }
 
-function ManagerScreen({stores,products,branches,couriers,settlements,orders,catalogOrders,updateCatalogOrder,catalogStores,catalogProducts,reviewCatalogStore,reviewCatalogProduct,saveCatalogPrice,addCatalogProduct,createSettlement,markSettlementPaid,reconcileCOD,review,busy,deliveryFee,setDeliveryFee,saveDeliverySettings,deliveryFeeEnabled,saveBranchHours}){
+function ManagerScreen({stores,products,branches,couriers,courierRoutes,loadCourierRoute,assignOrder,settlements,orders,catalogOrders,updateCatalogOrder,catalogStores,catalogProducts,reviewCatalogStore,reviewCatalogProduct,saveCatalogPrice,addCatalogProduct,createSettlement,markSettlementPaid,reconcileCOD,review,busy,deliveryFee,setDeliveryFee,saveDeliverySettings,deliveryFeeEnabled,saveBranchHours}){
+  const [assignmentDrafts,setAssignmentDrafts]=useState({});
+  const availableCouriers=couriers.filter(c=>c.is_approved&&c.is_online&&c.last_seen_at&&Date.now()-new Date(c.last_seen_at).getTime()<=60000&&c.current_latitude!==null&&c.current_longitude!==null);
   const metrics=getManagerDashboardMetrics({stores,products,branches,couriers,orders});
   const attentionOrders=getManagerAttentionOrders(orders,{couriers});
   const attentionAge=(milliseconds)=>{
@@ -1504,6 +1529,8 @@ function ManagerScreen({stores,products,branches,couriers,settlements,orders,cat
         <div className="row-between"><b>طلب #{order.id.slice(0,8).toUpperCase()} · {order.store?.name||"متجر"}</b><span className={"status status-"+order.status}>{STATUS_LABEL[order.status]||order.status}</span></div>
         <div className="order-details"><span>{order.customer_phone} · {order.branch?.address||""}</span><strong>{money(order.total_mad)}</strong></div>
         <p>{order.delivery_address}</p>
+        {order.status==="accepted"&&!order.courier_id&&<div className="manual-assignment-row"><select value={assignmentDrafts[order.id]||""} onChange={e=>setAssignmentDrafts(current=>({...current,[order.id]:e.target.value}))}><option value="">اختر مندوباً متصلاً</option>{availableCouriers.map(c=><option key={c.user_id} value={c.user_id}>{c.legal_name} · {c.city} · GPS متصل</option>)}</select><button className="primary small-button" disabled={busy||!assignmentDrafts[order.id]} onClick={()=>assignOrder(order.id,assignmentDrafts[order.id])}>إسناد يدوياً</button></div>}
+        {order.courier_id&&<small className="muted-note">المندوب المسند: {couriers.find(c=>c.user_id===order.courier_id)?.legal_name||order.courier_id.slice(0,8)}</small>}
         <div className="item-snapshot">{(order.order_items||[]).map((item,i)=><span key={i}>{item.product_name_snapshot} × {item.quantity}</span>)}</div>
         <div className="row-between"><small>COD: {order.payment_status==="reconciled"?"تم تسليمه إلى JIB":order.payment_status==="collected"?"محصل من الزبون — بانتظار تسليمه":"بانتظار التحصيل"}</small>
           {order.payment_status==="collected"&&<button className="primary small-button" disabled={busy} onClick={()=>reconcileCOD(order.id)}>تأكيد استلام COD من المندوب</button>}
@@ -1515,8 +1542,15 @@ function ManagerScreen({stores,products,branches,couriers,settlements,orders,cat
     <ReviewList title="منتجات تنتظر المراجعة" rows={products} getName={x=>x.name} getExtra={x=>(x.store?.name||"متجر")+" · "+money(x.price_mad)+(x.description?" · "+x.description:"")} review={(id,status)=>review("admin_review_product",id,status)} busy={busy}/>
     <CatalogImportManager stores={catalogStores} products={catalogProducts} reviewStore={reviewCatalogStore} reviewProduct={reviewCatalogProduct} savePrice={saveCatalogPrice} addProduct={addCatalogProduct} busy={busy}/>
     <ProductOptionsManager products={products.filter(product=>product.status==="approved")}/>
-    <div className="section-title"><div><h3>طلبات اعتماد المندوبين</h3><p>تتبع الموقع لا يبدأ إلا بعد الموافقة وبدء العمل.</p></div></div>
-    {!couriers.length?<EmptyState title="لا توجد طلبات مندوبين" body="ستظهر هنا طلبات الانضمام."/>:<div className="simple-list">{couriers.map(c=><div className="list-row" key={c.user_id}><div><b>{c.legal_name||"مقدم طلب جديد"}</b><small>{c.user_id.slice(0,8)} · {c.city} · {c.vehicle_type}</small>{c.identity_document_url&&<a href={c.identity_document_url} target="_blank" rel="noopener noreferrer">فتح وثيقة الهوية (رابط مؤقت)</a>}</div><span className={"status "+(c.is_approved?"status-approved":c.kyc_status==="rejected"?"status-rejected":"status-pending")}>{c.is_approved?"معتمد":c.kyc_status==="rejected"?"مرفوض":"قيد المراجعة"}</span>{!c.is_approved&&<div className="row-actions"><button className="secondary" disabled={busy||!c.identity_document_url} onClick={()=>review("admin_review_courier",c.user_id,"approved")}>اعتماد</button><button className="danger" disabled={busy} onClick={()=>review("admin_review_courier",c.user_id,"rejected")}>رفض</button></div>}</div>)}</div>}
+    <div className="section-title"><div><h3>إدارة المندوبين والتتبع المباشر</h3><p>تظهر هنا مواقع جميع المندوبين المعتمدين لك وحدك. يُعد الموقع متأخراً عند غياب التحديث لأكثر من 60 ثانية.</p></div></div>
+    {!couriers.length?<EmptyState title="لا توجد حسابات مندوبين" body="بعد إنشاء المندوب لحسابه وإرسال وثائقه سيظهر هنا لاعتماده."/>:<div className="courier-tracking-grid">{couriers.map(c=>{const fresh=Boolean(c.is_online&&c.last_seen_at&&Date.now()-new Date(c.last_seen_at).getTime()<=60000);const points=courierRoutes?.[c.user_id]||[];return <article className="courier-admin-card" key={c.user_id}>
+      <div className="row-between"><b>{c.legal_name||"مقدم طلب جديد"}</b><span className={"status "+(c.is_approved?"status-approved":c.kyc_status==="rejected"?"status-rejected":"status-pending")}>{c.is_approved?"معتمد":c.kyc_status==="rejected"?"مرفوض":"قيد المراجعة"}</span></div>
+      <small>{c.user_id.slice(0,8)} · {c.city} · {c.vehicle_type}</small>
+      {c.identity_document_url&&<a href={c.identity_document_url} target="_blank" rel="noopener noreferrer">فتح وثيقة الهوية (رابط مؤقت)</a>}
+      {c.is_approved&&<div className="courier-gps-status"><b>{fresh?"متصل — GPS حديث":c.is_online?"تنبيه: لم يصل تحديث GPS خلال 60 ثانية":"غير متصل"}</b>{c.last_seen_at&&<small>آخر نبض: {new Date(c.last_seen_at).toLocaleString("ar-MA")}</small>}{c.current_latitude!==null&&c.current_longitude!==null&&<a href={"https://www.google.com/maps?q="+c.current_latitude+","+c.current_longitude} target="_blank" rel="noopener noreferrer">فتح الموقع الحالي على الخريطة</a>}</div>}
+      <div className="row-actions">{!c.is_approved&&<><button className="secondary" disabled={busy||!c.identity_document_url} onClick={()=>review("admin_review_courier",c.user_id,"approved")}>اعتماد</button><button className="danger" disabled={busy} onClick={()=>review("admin_review_courier",c.user_id,"rejected")}>رفض</button></>}<button className="secondary" type="button" onClick={()=>loadCourierRoute(c.user_id)}>سجل المسار (90 يوماً)</button></div>
+      {points.length>0&&<div className="courier-route-points"><b>{points.length} نقطة محفوظة — الأحدث أولاً</b>{points.slice(0,12).map(point=><a key={point.id} href={"https://www.google.com/maps?q="+point.latitude+","+point.longitude} target="_blank" rel="noopener noreferrer">{new Date(point.recorded_at).toLocaleString("ar-MA")} · فتح النقطة على الخريطة</a>)}</div>}
+    </article>;})}</div>}
     <div className="section-title"><div><h3>التسويات كل 15 يوماً</h3><p>أنشئ كشفاً لفترة 15 يوماً، ثم سجّل الدفع بعد تحويل المستحق فعلياً.</p></div></div>
     <div className="simple-list">{couriers.filter(c=>c.is_approved).map(c=><div className="list-row" key={c.user_id}><span>مندوب {c.user_id.slice(0,8)} · {c.city}</span><button className="secondary" disabled={busy} onClick={()=>createSettlement(c.user_id)}>إنشاء كشف آخر 15 يوماً</button></div>)}</div>
     <div className="simple-list settlement-list">{settlements.map(item=><div className="list-row" key={item.id}><div><b>مندوب {item.courier_id.slice(0,8)}</b><small>{item.period_start} — {item.period_end}</small></div><strong>{money(item.delivery_earnings_mad)}</strong><span className={"status "+(item.status==="paid"?"status-approved":"status-pending")}>{item.status==="paid"?"مدفوعة":"بانتظار الدفع"}</span>{item.status==="pending"&&<button className="primary" disabled={busy} onClick={()=>markSettlementPaid(item.id)}>سجّل الدفع</button>}</div>)}</div>
