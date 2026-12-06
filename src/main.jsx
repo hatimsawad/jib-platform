@@ -11,11 +11,12 @@ import { getCurrentPosition, hasLocationSupport, isNativePlatform, requestCourie
 import { BackgroundGeolocation } from "@capgo/background-geolocation";
 import { syncFailedLocationLog } from "./lib/location-log.js";
 import { getOrCreateOrderRequestId, clearOrderRequestId } from "./lib/order-idempotency.js";
+import { getCatalogPricePresentation, getCatalogStoreCoverageLabel } from "./lib/customer-catalog.js";
 import "./styles.css";
 
 const CATEGORIES = [
   ["all","الكل"],["restaurant","مطاعم"],["cafe","مقاهي"],["grocery","بقالة"],["bakery","مخبزة"],
-  ["pharmacy","صيدلية"],["retail","متاجر"],["other","أخرى"]
+  ["pharmacy","صيدلية"],["parapharmacy","بارافارماسي"],["beauty","تجميل"],["retail","متاجر"],["fashion","ملابس وأزياء"],["electronics","إلكترونيات"],["electronics_accessories","إكسسوارات إلكترونية"],["electronics_games","ألعاب إلكترونية"],["home","المنزل"],["home_improvement","تحسين المنزل"],["flowers","زهور"],["optics","بصريات"],["pet_supplies","مستلزمات الحيوانات"],["sports","رياضة"],["toys","ألعاب"],["other","أخرى"]
 ];
 const CATEGORY_LABEL = Object.fromEntries(CATEGORIES);
 
@@ -86,6 +87,10 @@ function App() {
   const [screen,setScreen] = useState("home");
   const [stores,setStores] = useState([]);
   const [approvedStoreCount,setApprovedStoreCount] = useState(0);
+  const [catalogStores,setCatalogStores] = useState([]);
+  const [selectedCatalogStore,setSelectedCatalogStore] = useState(null);
+  const [catalogProducts,setCatalogProducts] = useState([]);
+  const [catalogProductsLoading,setCatalogProductsLoading] = useState(false);
   const [category,setCategory] = useState("all");
   const [search,setSearch] = useState("");
   const [selectedStore,setSelectedStore] = useState(null);
@@ -131,6 +136,7 @@ function App() {
   const watchRef = useRef(null);
   const noticeTimer = useRef(null);
   const orderSubmissionRef = useRef(null);
+  const catalogLoadSequenceRef = useRef(0);
   if (orderSubmissionRef.current === null) orderSubmissionRef.current = createSingleFlight();
 
   useEffect(() => {
@@ -178,16 +184,25 @@ function App() {
     setStores(approvedStores.filter(store => openStoreIds.has(store.id)));
   },[toast]);
 
+  const loadCustomerCatalog = useCallback(async () => {
+    if (!supabaseConfigured) return;
+    const {data,error}=await supabase.from("customer_catalog_stores")
+      .select("id,store_name,category,city,area,coverage_status")
+      .order("store_name").limit(500);
+    if(error){toast(errorText(error));setCatalogStores([]);return;}
+    setCatalogStores(data||[]);
+  },[toast]);
+
   useEffect(() => {
     if (role !== "customer" || screen !== "home" || !supabaseConfigured) return;
-    const timer = setInterval(loadStores, 60_000);
+    const timer = setInterval(()=>{loadStores();loadCustomerCatalog();}, 60_000);
     return () => clearInterval(timer);
-  },[role,screen,loadStores]);
+  },[role,screen,loadStores,loadCustomerCatalog]);
 
   const loadBootstrap = useCallback(async (user) => {
     if (!supabaseConfigured || !user) {
       setProfile(null); setProfilePhone(""); setIsAdmin(false); setMerchantStores([]); setCourier(null);
-      setCourierOnline(false); await Promise.all([loadStores(),loadCustomerDeliverySettings()]); return;
+      setCourierOnline(false); await Promise.all([loadStores(),loadCustomerDeliverySettings(),loadCustomerCatalog()]); return;
     }
     const [p,a,m,c] = await Promise.all([
       supabase.from("profiles").select("id,full_name,phone,avatar_url").eq("id",user.id).maybeSingle(),
@@ -213,8 +228,8 @@ function App() {
       vehicle_type:c.data.vehicle_type || current.vehicle_type
     }));
     setCourierOnline(Boolean(c.data?.is_online));
-    await Promise.all([loadStores(),loadCustomerDeliverySettings()]);
-  },[loadStores,loadCustomerDeliverySettings,toast]);
+    await Promise.all([loadStores(),loadCustomerDeliverySettings(),loadCustomerCatalog()]);
+  },[loadStores,loadCustomerDeliverySettings,loadCustomerCatalog,toast]);
 
   async function refreshWorkspaceStatus(){
     if(!session||!supabaseConfigured)return;
@@ -497,6 +512,21 @@ function App() {
       return;
     }
     setSelectedStore(store);setScreen("store");
+  }
+
+  async function openCatalogStore(store){
+    const requestId=++catalogLoadSequenceRef.current;
+    setSelectedCatalogStore(store);
+    setCatalogProducts([]);
+    setCatalogProductsLoading(true);
+    setScreen("catalog-store");
+    const {data,error}=await supabase.from("customer_catalog_products")
+      .select("id,import_store_id,product_name,category,observed_price_mad,jib_price_mad,price_source_status")
+      .eq("import_store_id",store.id).order("product_name").limit(1000);
+    if(requestId!==catalogLoadSequenceRef.current)return;
+    if(error)toast(errorText(error));
+    setCatalogProducts(data||[]);
+    setCatalogProductsLoading(false);
   }
 
   function addToCart(product,selectedOptions=[]){
@@ -939,6 +969,11 @@ function App() {
 
   const visibleStores=stores.filter((store)=>(category==="all"||store.category===category)&&
     (store.name.toLocaleLowerCase("ar").includes(search.toLocaleLowerCase("ar"))||store.city.toLocaleLowerCase("ar").includes(search.toLocaleLowerCase("ar"))));
+  const catalogSearch=search.toLocaleLowerCase("ar");
+  const visibleCatalogStores=catalogStores.filter(store=>
+    (category==="all"||store.category===category)&&
+    [store.store_name,store.city,store.area].some(value=>String(value||"").toLocaleLowerCase("ar").includes(catalogSearch))
+  );
   return <div className="app-shell">
     <header className="topbar">
       <div className="brand" aria-label="JIB">
@@ -972,10 +1007,11 @@ function App() {
           role==="courier"&&courier?<CourierScreen courier={courier} online={courierOnline} setOnline={setOnline} warning={locationWarning} jobs={courierJobs} ledger={ledger} walletSummary={walletSummary} step={courierStep} busy={busy}/>:
           role==="courier"&&!session?<EmptyState title="بوابة المندوب" body="سجّل الدخول أو أنشئ حساباً قبل تقديم طلب الانضمام كمندوب." action={<button className="primary" onClick={()=>setAuthOpen(true)}>تسجيل الدخول أو إنشاء حساب</button>}/>:
           role==="courier"&&!courier?<CourierApply form={courierForm} setForm={setCourierForm} kycFile={kycFile} setKycFile={setKycFile} submit={applyCourier} busy={busy}/>:
+          screen==="catalog-store"&&selectedCatalogStore?<ImportedCatalogStoreScreen store={selectedCatalogStore} products={catalogProducts} loading={catalogProductsLoading} back={()=>setScreen("home")}/>:
           screen==="store"&&selectedStore?<StoreScreen store={selectedStore} branches={branches} products={products} cart={cart} add={addToCart} remove={changeQuantity} clearCart={()=>setCart([])} address={deliveryAddress} setAddress={setDeliveryAddress} phone={profile?.phone||profilePhone} total={cartTotal} deliverySettings={customerDeliverySettings} submit={placeOrder} busy={busy} back={()=>setScreen("home")}/>:
           screen==="orders"&&session?<OrdersScreen orders={orders} liveLocations={liveLocations} cancel={async(id)=>{const {error}=await supabase.rpc("customer_cancel_order",{p_order_id:id});if(error)toast(errorText(error));else toast("تم إلغاء الطلب.");}}/>:
           screen==="orders"&&!session?<EmptyState title="سجّل الدخول أولاً" body="تحتاج إلى حساب لمتابعة طلباتك." action={<button className="primary" onClick={()=>setAuthOpen(true)}>تسجيل الدخول</button>}/>:
-          <>{session&&!isValidContactPhone(profile?.phone)&&<ProfilePhoneCard value={profilePhone} setValue={setProfilePhone} save={saveProfilePhone} busy={busy}/>}<CustomerHome stores={visibleStores} openStoreCount={stores.length} approvedStoreCount={approvedStoreCount} category={category} setCategory={setCategory} search={search} setSearch={setSearch} openStore={openStore} session={session} auth={()=>setAuthOpen(true)} requestStore={()=>window.location.assign("/merchant")} orders={()=>session?setScreen("orders"):setAuthOpen(true)} cartCount={cart.reduce((sum,item)=>sum+item.quantity,0)} cartTotal={cartTotal} savedCartStore={stores.find(store=>store.id===cart[0]?.store_id)||null} resumeCart={()=>{const store=stores.find(item=>item.id===cart[0]?.store_id);if(store)openStore(store);}} clearSavedCart={()=>setCart([])} cartOpen={()=>{if(selectedStore)setScreen("store");else toast("اختر المتجر الذي حفظت منه السلة أولاً.");}} storeForm={newStore} setStoreForm={setNewStore} submitStore={requestStore} busy={busy}/></>
+          <>{session&&!isValidContactPhone(profile?.phone)&&<ProfilePhoneCard value={profilePhone} setValue={setProfilePhone} save={saveProfilePhone} busy={busy}/>}<CustomerHome stores={visibleStores} openStoreCount={stores.length} approvedStoreCount={approvedStoreCount} catalogStores={visibleCatalogStores} openCatalogStore={openCatalogStore} category={category} setCategory={setCategory} search={search} setSearch={setSearch} openStore={openStore} session={session} auth={()=>setAuthOpen(true)} requestStore={()=>window.location.assign("/merchant")} orders={()=>session?setScreen("orders"):setAuthOpen(true)} cartCount={cart.reduce((sum,item)=>sum+item.quantity,0)} cartTotal={cartTotal} savedCartStore={stores.find(store=>store.id===cart[0]?.store_id)||null} resumeCart={()=>{const store=stores.find(item=>item.id===cart[0]?.store_id);if(store)openStore(store);}} clearSavedCart={()=>setCart([])} cartOpen={()=>{if(selectedStore)setScreen("store");else toast("اختر المتجر الذي حفظت منه السلة أولاً.");}} storeForm={newStore} setStoreForm={setNewStore} submitStore={requestStore} busy={busy}/></>
         }
       </section>
     </main>
@@ -1013,7 +1049,7 @@ function MerchantEntry({session,auth,storeForm,setStoreForm,submitStore,busy}){
     <button className="primary" disabled={busy}>{busy?"جارٍ الإرسال…":"إرسال طلب إدراج المتجر"}</button>
   </form>;
 }
-function CustomerHome({stores,openStoreCount,approvedStoreCount,category,setCategory,search,setSearch,openStore,session,auth,requestStore,orders,cartCount,cartTotal,savedCartStore,resumeCart,clearSavedCart,cartOpen}){
+function CustomerHome({stores,openStoreCount,approvedStoreCount,catalogStores,openCatalogStore,category,setCategory,search,setSearch,openStore,session,auth,requestStore,orders,cartCount,cartTotal,savedCartStore,resumeCart,clearSavedCart,cartOpen}){
   return <>
     <div className="customer-tools">
       <label className="searchbar"><span>⌕</span><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="ابحث عن متجر معتمد أو مدينة…" aria-label="البحث عن المتاجر"/></label>
@@ -1035,10 +1071,52 @@ function CustomerHome({stores,openStoreCount,approvedStoreCount,category,setCate
         <div className="store-art">{store.logo_url?<img src={store.logo_url} alt={store.name}/>:<span>{store.name.slice(0,1)}</span>}</div>
         <div className="store-meta"><strong>{store.name}</strong><small>{CATEGORY_LABEL[store.category]||store.category} · {store.city}</small><span>عرض المتجر ←</span></div>
       </button>)}</div>}
+    <div className="section-title catalog-section-title"><div><h2>كل المتاجر والعلامات المعتمدة</h2><p>{catalogStores.length} سجل متجر متاح للزبائن للاستعراض والبحث</p></div><span className="catalog-directory-tag">كتالوج JIB</span></div>
+    {catalogStores.length===0?<EmptyState title="جارٍ تحميل كتالوج المتاجر" body="سيظهر هنا كل سجل متجر حصل على موافقة الاستيراد."/>:
+      <div className="store-grid catalog-store-grid">{catalogStores.map(store=><button type="button" className="store-card catalog-store-card" key={store.id} onClick={()=>openCatalogStore(store)}>
+        <div className="store-art catalog-store-art"><span>{String(store.store_name||"J").trim().slice(0,1)}</span></div>
+        <div className="store-meta"><strong>{store.store_name}</strong><small>{CATEGORY_LABEL[store.category]||store.category||"متجر"} · {store.city||"الرباط"}</small><span>{getCatalogStoreCoverageLabel(store.coverage_status)}</span></div>
+      </button>)}</div>}
     {session&&<div className="merchant-cta"><div><b>هل تملك متجراً؟</b><p>بوابة التاجر مستقلة عن تطبيق الزبون.</p></div><button className="primary" onClick={requestStore}>بوابة التاجر</button></div>}
     {!session&&<button className="primary centered" onClick={auth}>إنشاء حساب / تسجيل الدخول</button>}
   </>;
 }
+function ImportedCatalogStoreScreen({store,products,loading,back}){
+  const branchCoverage=getCatalogStoreCoverageLabel(store.coverage_status);
+  return <>
+    <button className="back-button" onClick={back}>→ العودة إلى المتاجر</button>
+    <div className="glovo-store-hero">
+      <div className="glovo-store-logo" aria-hidden="true">{String(store.store_name||"J").trim().slice(0,1)}</div>
+      <div className="glovo-store-title"><h2>{store.store_name}</h2><p>{CATEGORY_LABEL[store.category]||store.category||"متجر"} · {store.city||"الرباط"}</p><span className="approved-tag">موافق للعرض</span></div>
+    </div>
+    <div className="catalog-info-panel">
+      <b>{branchCoverage}</b>
+      <p>يمكنك استعراض المنتجات المسجلة لهذا المتجر. هذا السجل لا يثبت أن الفرع مفتوح أو أن الأسعار الحالية مؤكدة، لذلك لا يتيح الشراء حتى ربط الفرع التشغيلي والتحقق من الأسعار.</p>
+    </div>
+    <div className="section-title"><div><h3>منتجات المتجر</h3><p>{products.length} منتج مرتبط بسجل الاستيراد</p></div></div>
+    {loading?<EmptyState title="جارٍ تحميل المنتجات" body="نحمّل المنتجات المعتمدة لهذا المتجر."/>:
+      products.length===0?<EmptyState title="لا توجد منتجات مدرجة بعد" body="المتجر معتمد للعرض، لكن لم يتم إدراج منتجات في سجل الاستيراد الخاص به."/>:
+      <div className="glovo-product-grid catalog-product-grid">{products.map(product=>{
+        const price=getCatalogPricePresentation(product);
+        return <article className="glovo-product-card catalog-product-card" key={product.id}>
+          <div className="glovo-product-photo catalog-product-photo"><span>{String(product.product_name||"J").trim().slice(0,1)}</span></div>
+          <div className="glovo-product-copy">
+            <b>{product.product_name}</b>
+            <small>{product.category||"بدون تصنيف"}</small>
+            <div className="catalog-product-price">
+              <strong>{price.amount===null?"السعر غير متوفر":money(price.amount)}</strong>
+              <span className={price.merchantConfirmed?"catalog-price-confirmed":"catalog-price-reference"}>{price.label}</span>
+            </div>
+          </div>
+        </article>;
+      })}</div>}
+    <div className="catalog-info-panel catalog-info-muted">
+      <b>حالة الشراء: غير مفعّلة لهذا السجل</b>
+      <p>لن يتم إنشاء طلب أو احتساب مبلغ على منتج قبل ربطه بفرع فعلي مفتوح واعتماد السعر المحلي من التاجر.</p>
+    </div>
+  </>;
+}
+
 function StoreScreen({store,branches,products,cart,add,remove,clearCart,address,setAddress,phone,total,deliverySettings,submit,busy,back}){
   const [branchId,setBranchId]=useState("");
   const [activeCategory,setActiveCategory]=useState("الكل");
