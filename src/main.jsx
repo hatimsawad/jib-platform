@@ -1159,8 +1159,8 @@ function CustomerHome({
     if (store.listing_type !== "branch_listing") return false;
     const listingText = `${store.store_name||""} ${store.area||""}`.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
     const selectedCorridor = /agdal|menzeh|zaer|takaddoum|label.?gallery/.test(listingText);
-    const nearbyMarjanePaul = /^(marjane - hay riad|paul - marjane hay riad)$/i.test(String(store.store_name||"").trim());
-    return selectedCorridor || nearbyMarjanePaul;
+    const nearbyRouteStores = /^(marjane - hay riad|paul - marjane hay riad|paul - prestigia|marjane market - rabat champion|marjane market - hay riad|le roissant - avenue riad|lemacaron maitre artisan - marjane hay riad|aswak assalam - avenue mehdi ben barka)$/i.test(String(store.store_name||"").trim());
+    return selectedCorridor || nearbyRouteStores;
   });
   return <>
     <div className="customer-tools">
@@ -1189,7 +1189,7 @@ function CustomerHome({
         <div className="store-meta"><strong>{store.name}</strong><small>{CATEGORY_LABEL[store.category]||store.category||"متجر"} · {store.city||"الرباط"}</small><span>فرع معتمد · متاح للطلب ←</span></div>
       </button>)}</div>}
 
-    <div className="section-title catalog-section-title"><div><h2>الفروع المدرجة القريبة أو المركزية</h2><p>{branchListings.length} فرعاً في أكدال والمنزه وطريق زعير، مع فرعي PAUL وMarjane في محيط حي الرياض. التوصيل مستهدف لجميع أحياء الرباط؛ فرع التقدم لم يوثق بعد.</p></div><span className="catalog-directory-tag">دليل الفروع</span></div>
+    <div className="section-title catalog-section-title"><div><h2>الفروع المدرجة القريبة أو المركزية</h2><p>{branchListings.length} فرعاً في أكدال والمنزه وطريق زعير، إضافة إلى فروع مرجان وبول في حي الرياض ومحور المهدي بن بركة. التوصيل مستهدف لجميع أحياء الرباط؛ فرع التقدم نفسه لم يوثق بعد.</p></div><span className="catalog-directory-tag">دليل الفروع</span></div>
     {branchListings.length===0?<EmptyState title="لا توجد فروع مطابقة حالياً" body="سيظهر هنا فقط ما تم توثيقه في أكدال والمنزه وطريق زعير."/>:
       <div className="store-grid catalog-store-grid">{branchListings.map(store=><button type="button" className="store-card catalog-store-card" key={store.id} onClick={()=>openCatalogStore(store)}>
         <div className="store-art catalog-store-art"><span>{String(store.store_name||"J").trim().slice(0,1)}</span></div>
