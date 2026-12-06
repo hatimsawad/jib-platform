@@ -521,26 +521,6 @@ function App() {
     setSelectedStore(store);setScreen("store");
   }
 
-  function addCatalogProduct(product){
-    if(product.jib_price_mad==null||product.price_source_status!=="merchant_confirmed"){toast("هذا المنتج يحتاج إلى تحديد سعره من لوحة الإدارة أولاً.");return;}
-    setCatalogCart(current=>{
-      if(current.length&&current[0].import_store_id!==product.import_store_id){toast("السلة مخصصة لعلامة واحدة. أفرغ السلة قبل اختيار علامة أخرى.");return current;}
-      const found=current.find(item=>item.id===product.id);
-      return found?current.map(item=>item.id===product.id?{...item,quantity:Math.min(50,item.quantity+1)}:item):[...current,{...product,quantity:1,store_name:selectedCatalogStore?.store_name||"JIB"}];
-    });toast("أُضيف المنتج إلى سلة JIB.");
-  }
-  function changeCatalogQuantity(id,delta){setCatalogCart(current=>current.map(item=>item.id===id?{...item,quantity:item.quantity+delta}:item).filter(item=>item.quantity>0));}
-  const catalogCartTotal=catalogCart.reduce((sum,item)=>sum+Number(item.jib_price_mad||0)*item.quantity,0);
-  async function loadCatalogOrders(){if(!session)return;const {data,error}=await supabase.from("catalog_orders").select("id,status,customer_phone,delivery_address,delivery_city,customer_note,subtotal_mad,created_at,catalog_order_items(store_name_snapshot,product_name_snapshot,unit_price_mad,quantity,line_total_mad)").eq("customer_id",session.user.id).order("created_at",{ascending:false}).limit(50);if(error)toast(errorText(error));else setCatalogOrders(data||[]);}
-  async function placeCatalogOrder(event,form){
-    event.preventDefault();if(!session){setAuthOpen(true);return;}if(!catalogCart.length){toast("السلة فارغة.");return;}
-    if(!isValidContactPhone(form.phone)||form.address.trim().length<8){toast("تحقق من رقم الهاتف وعنوان التوصيل.");return;}
-    setBusy(true);try{
-      if(String(profile?.phone||"").trim()!==form.phone.trim()){const {data,error}=await supabase.from("profiles").update({phone:form.phone.trim()}).eq("id",session.user.id).select("id,full_name,phone,avatar_url").single();if(error)throw error;setProfile(data);setProfilePhone(data.phone||"");}
-      const {error}=await supabase.rpc("create_catalog_order",{p_customer_phone:form.phone.trim(),p_delivery_address:form.address.trim(),p_delivery_city:form.city.trim()||"Rabat",p_customer_note:form.note.trim(),p_items:catalogCart.map(item=>({product_id:item.id,quantity:item.quantity}))});if(error)throw error;
-      setCatalogCart([]);await loadCatalogOrders();setScreen("catalog-orders");toast("وصل طلبك إلى إدارة JIB لتأكيده وترتيب التوصيل.");
-    }catch(error){toast(errorText(error));}finally{setBusy(false);}
-  }
   async function openCatalogStore(store){
     const requestId=++catalogLoadSequenceRef.current;
     setSelectedCatalogStore(store);
@@ -757,8 +737,6 @@ function App() {
   }
 
   async function loadManager(){
-    const {error:autoDispatchError}=await supabase.rpc("admin_auto_assign_orders");
-    if(autoDispatchError)toast(errorText(autoDispatchError));
     const [s,p,b,c,settings,settlements,allOrders,importStores,importProducts,catalogOrderRows]=await Promise.all([
       supabase.from("stores").select("id,name,category,city,phone,description,status,created_at").order("created_at",{ascending:false}).limit(200),
       supabase.from("products").select("id,name,store_id,status,price_mad,description,store:stores(name)").order("created_at",{ascending:false}).limit(200),
@@ -1087,20 +1065,18 @@ function App() {
       <section className="content">
         {!supabaseConfigured?<SetupState/>:loading?<EmptyState title="جارٍ الاتصال" body="نجهز حسابك ونحمّل المتاجر الحقيقية المعتمدة."/>:
           role==="manager"&&!isAdmin?<EmptyState title="مساحة JIB Manager خاصة" body={session?"هذا الحساب لا يملك صلاحية إدارة JIB.":"سجّل الدخول بحساب المدير المعتمد للوصول إلى لوحة الإدارة."} action={!session?<button className="primary" onClick={()=>setAuthOpen(true)}>تسجيل الدخول</button>:null}/>:
-          role==="manager"&&isAdmin?<ManagerScreen stores={managerStores} products={managerProducts} branches={pendingBranches} couriers={managerCouriers} courierRoutes={managerCourierRoutes} loadCourierRoute={loadCourierRoute} reorderOrder={reorderCourierOrder} inviteCourier={inviteCourier} courierInviteEmail={courierInviteEmail} setCourierInviteEmail={setCourierInviteEmail} assignOrder={assignOrderCourier} settlements={managerSettlements} orders={managerOrders} catalogOrders={managerCatalogOrders} updateCatalogOrder={updateCatalogOrderStatus} catalogStores={catalogImportStores} catalogProducts={catalogImportProducts} reviewCatalogStore={reviewCatalogStore} reviewCatalogProduct={reviewCatalogProduct} saveCatalogPrice={saveCatalogPrice} addCatalogProduct={addCatalogProduct} createSettlement={createCourierSettlement} markSettlementPaid={markCourierSettlementPaid} reconcileCOD={reconcileCOD} review={reviewEntity} busy={busy} deliveryFee={deliveryFee} setDeliveryFee={setDeliveryFee} saveDeliverySettings={saveDeliverySettings} deliveryFeeEnabled={deliveryFeeEnabled} saveBranchHours={saveBranchHours}/>:
+          role==="manager"&&isAdmin?<ManagerScreen stores={managerStores} products={managerProducts} branches={pendingBranches} couriers={managerCouriers} courierRoutes={managerCourierRoutes} loadCourierRoute={loadCourierRoute} reorderOrder={reorderCourierOrder} inviteCourier={inviteCourier} courierInviteEmail={courierInviteEmail} setCourierInviteEmail={setCourierInviteEmail} settlements={managerSettlements} orders={managerOrders} catalogStores={catalogImportStores} catalogProducts={catalogImportProducts} reviewCatalogStore={reviewCatalogStore} reviewCatalogProduct={reviewCatalogProduct} saveCatalogPrice={saveCatalogPrice} addCatalogProduct={addCatalogProduct} createSettlement={createCourierSettlement} markSettlementPaid={markCourierSettlementPaid} reconcileCOD={reconcileCOD} review={reviewEntity} busy={busy} deliveryFee={deliveryFee} setDeliveryFee={setDeliveryFee} saveDeliverySettings={saveDeliverySettings} deliveryFeeEnabled={deliveryFeeEnabled} saveBranchHours={saveBranchHours}/>:
           role==="merchant"&&!merchantStores.length?<MerchantEntry session={session} auth={()=>setAuthOpen(true)} storeForm={newStore} setStoreForm={setNewStore} submitStore={requestStore} busy={busy}/>:
           role==="merchant"&&merchantStores.length?<MerchantScreen stores={merchantStores} selectedStoreId={merchantStoreId} setSelectedStoreId={setMerchantStoreId} orders={merchantOrders} products={pendingProducts} branches={pendingBranches.filter((b)=>b.store_id===merchantStoreId)} setBranchOpen={setMerchantBranchOpen} setProductAvailable={setMerchantProductAvailable} addProduct={addProduct} addBranch={addBranch} product={newProduct} setProduct={setNewProduct} branch={newBranch} setBranch={setNewBranch} accept={acceptMerchantOrder} busy={busy}/>:
           role==="courier"&&courier&&!courier.is_approved&&courier.kyc_status==="rejected"?<CourierApply courier={courier} form={courierForm} setForm={setCourierForm} kycFile={kycFile} setKycFile={setKycFile} submit={applyCourier} busy={busy}/>:
           role==="courier"&&courier?<CourierScreen courier={courier} online={courierOnline} setOnline={setOnline} warning={locationWarning} jobs={courierJobs} ledger={ledger} walletSummary={walletSummary} step={courierStep} busy={busy}/>:
           role==="courier"&&!session?<EmptyState title="بوابة المندوب" body="سجّل الدخول أو أنشئ حساباً قبل تقديم طلب الانضمام كمندوب." action={<button className="primary" onClick={()=>setAuthOpen(true)}>تسجيل الدخول أو إنشاء حساب</button>}/>:
           role==="courier"&&!courier?<CourierApply form={courierForm} setForm={setCourierForm} kycFile={kycFile} setKycFile={setKycFile} submit={applyCourier} busy={busy}/>:
-          screen==="catalog-checkout"?<CatalogCheckoutScreen cart={catalogCart} total={catalogCartTotal} phone={profile?.phone||profilePhone} busy={busy} back={()=>setScreen("catalog-store")} submit={placeCatalogOrder}/>:
-          screen==="catalog-orders"&&session?<CatalogOrdersScreen orders={catalogOrders} back={()=>setScreen("home")}/>:
-          screen==="catalog-store"&&selectedCatalogStore?<ImportedCatalogStoreScreen store={selectedCatalogStore} products={catalogProducts} loading={catalogProductsLoading} cart={catalogCart} add={addCatalogProduct} changeQuantity={changeCatalogQuantity} checkout={()=>session?setScreen("catalog-checkout"):(setAuthOpen(true),toast("سجّل الدخول لمتابعة الطلب."))} back={()=>setScreen("home")}/>:
+          screen==="catalog-store"&&selectedCatalogStore?<ImportedCatalogStoreScreen store={selectedCatalogStore} products={catalogProducts} loading={catalogProductsLoading} back={()=>setScreen("home")}/>:
           screen==="store"&&selectedStore?<StoreScreen store={selectedStore} branches={branches} products={products} cart={cart} add={addToCart} remove={changeQuantity} clearCart={()=>setCart([])} address={deliveryAddress} setAddress={setDeliveryAddress} phone={profile?.phone||profilePhone} total={cartTotal} deliverySettings={customerDeliverySettings} submit={placeOrder} busy={busy} back={()=>setScreen("home")}/>:
           screen==="orders"&&session?<OrdersScreen orders={orders} liveLocations={liveLocations} cancel={async(id)=>{const {error}=await supabase.rpc("customer_cancel_order",{p_order_id:id});if(error)toast(errorText(error));else toast("تم إلغاء الطلب.");}}/>:
           screen==="orders"&&!session?<EmptyState title="سجّل الدخول أولاً" body="تحتاج إلى حساب لمتابعة طلباتك." action={<button className="primary" onClick={()=>setAuthOpen(true)}>تسجيل الدخول</button>}/>:
-          <>{session&&!isValidContactPhone(profile?.phone)&&<ProfilePhoneCard value={profilePhone} setValue={setProfilePhone} save={saveProfilePhone} busy={busy}/>}<CustomerHome stores={visibleStores} openStoreCount={stores.length} approvedStoreCount={approvedStoreCount} catalogStores={visibleCatalogStores} openCatalogStore={openCatalogStore} catalogOrders={()=>{if(!session){setAuthOpen(true);return;}loadCatalogOrders();setScreen("catalog-orders");}} category={category} setCategory={setCategory} search={search} setSearch={setSearch} openStore={openStore} session={session} auth={()=>setAuthOpen(true)} requestStore={()=>window.location.assign("/merchant")} orders={()=>session?setScreen("orders"):setAuthOpen(true)} cartCount={cart.reduce((sum,item)=>sum+item.quantity,0)} cartTotal={cartTotal} savedCartStore={stores.find(store=>store.id===cart[0]?.store_id)||null} resumeCart={()=>{const store=stores.find(item=>item.id===cart[0]?.store_id);if(store)openStore(store);}} clearSavedCart={()=>setCart([])} cartOpen={()=>{if(selectedStore)setScreen("store");else toast("اختر المتجر الذي حفظت منه السلة أولاً.");}} storeForm={newStore} setStoreForm={setNewStore} submitStore={requestStore} busy={busy}/></>
+          <>{session&&!isValidContactPhone(profile?.phone)&&<ProfilePhoneCard value={profilePhone} setValue={setProfilePhone} save={saveProfilePhone} busy={busy}/>}<CustomerHome stores={visibleStores} openStoreCount={stores.length} approvedStoreCount={approvedStoreCount} catalogStores={visibleCatalogStores} openCatalogStore={openCatalogStore} category={category} setCategory={setCategory} search={search} setSearch={setSearch} openStore={openStore} session={session} auth={()=>setAuthOpen(true)} requestStore={()=>window.location.assign("/merchant")} orders={()=>session?setScreen("orders"):setAuthOpen(true)} cartCount={cart.reduce((sum,item)=>sum+item.quantity,0)} cartTotal={cartTotal} savedCartStore={stores.find(store=>store.id===cart[0]?.store_id)||null} resumeCart={()=>{const store=stores.find(item=>item.id===cart[0]?.store_id);if(store)openStore(store);}} clearSavedCart={()=>setCart([])} cartOpen={()=>{if(selectedStore)setScreen("store");else toast("اختر المتجر الذي حفظت منه السلة أولاً.");}} storeForm={newStore} setStoreForm={setNewStore} submitStore={requestStore} busy={busy}/></>
         }
       </section>
     </main>
@@ -1138,44 +1114,41 @@ function MerchantEntry({session,auth,storeForm,setStoreForm,submitStore,busy}){
     <button className="primary" disabled={busy}>{busy?"جارٍ الإرسال…":"إرسال طلب إدراج المتجر"}</button>
   </form>;
 }
-function CustomerHome({catalogStores,openCatalogStore,catalogOrders,category,setCategory,search,setSearch,session,auth}){
+function CustomerHome({catalogStores,openCatalogStore,category,setCategory,search,setSearch,session,auth,orders}){
   return <>
     <div className="customer-tools">
       <label className="searchbar"><span>⌕</span><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="ابحث عن علامة تجارية…" aria-label="البحث عن العلامات التجارية"/></label>
-      <div className="quick-actions">{session&&<button className="secondary" onClick={catalogOrders}>طلباتي</button>}</div>
+      <div className="quick-actions">{session&&<button className="secondary" onClick={orders}>طلباتي</button>}</div>
     </div>
     <div className="category-row">{CATEGORIES.map(([id,label])=><button key={id} className={category===id?"chip selected":"chip"} onClick={()=>setCategory(id)}>{label}</button>)}</div>
-    <div className="promo-strip"><div><b>كل ما تحتاجه في مكان واحد</b><span>اختر العلامة التجارية، تصفح منتجاتها، وأرسل طلبك إلى JIB.</span></div><span className="promo-symbol">✦</span></div>
-    <div className="section-title catalog-section-title"><div><h2>العلامات التجارية ومنتجاتها</h2><p>{catalogStores.length} علامة متاحة في JIB</p></div><span className="catalog-directory-tag">كتالوج JIB</span></div>
-    {catalogStores.length===0?<EmptyState title="جارٍ تحميل العلامات التجارية" body="سيظهر هنا كتالوج العلامات المعتمدة."/>:
+    <div className="promo-strip"><div><b>كل ما تحتاجه في مكان واحد</b><span>تصفح العلامات والمنتجات. الطلب متاح فقط من الفروع التشغيلية المعتمدة في JIB.</span></div><span className="promo-symbol">✦</span></div>
+    <div className="section-title catalog-section-title"><div><h2>العلامات التجارية ومنتجاتها</h2><p>{catalogStores.length} سجلاً في دليل JIB — لا يعني توفر فرع للتوصيل</p></div><span className="catalog-directory-tag">دليل العلامات</span></div>
+    {catalogStores.length===0?<EmptyState title="جارٍ تحميل العلامات التجارية" body="سيظهر هنا كتالوج العلامات المسجلة."/>:
       <div className="store-grid catalog-store-grid">{catalogStores.map(store=><button type="button" className="store-card catalog-store-card" key={store.id} onClick={()=>openCatalogStore(store)}>
         <div className="store-art catalog-store-art"><span>{String(store.store_name||"J").trim().slice(0,1)}</span></div>
-        <div className="store-meta"><strong>{store.store_name}</strong><small>{CATEGORY_LABEL[store.category]||store.category||"متجر"}</small><span>عرض المنتجات ←</span></div>
+        <div className="store-meta"><strong>{store.store_name}</strong><small>{CATEGORY_LABEL[store.category]||store.category||"متجر"}</small><span>{store.coverage_status==="verified_listing"?"مدرج في دليل محلي — الفرع غير مربوط":"اسم علامة — الفرع المحلي غير مثبت"} · عرض المنتجات ←</span></div>
       </button>)}</div>}
     {!session&&<button className="primary centered" onClick={auth}>إنشاء حساب / تسجيل الدخول</button>}
   </>;
 }
 
-function ImportedCatalogStoreScreen({store,products,loading,cart,add,changeQuantity,checkout,back}){
+function ImportedCatalogStoreScreen({store,products,loading,back}){
   return <>
     <button className="back-button" onClick={back}>→ العودة إلى العلامات</button>
-    <div className="glovo-store-hero"><div className="glovo-store-logo" aria-hidden="true">{String(store.store_name||"J").trim().slice(0,1)}</div><div className="glovo-store-title"><h2>{store.store_name}</h2><p>{CATEGORY_LABEL[store.category]||store.category||"متجر"}</p><span className="approved-tag">متاح للطلب</span></div></div>
-    <div className="section-title"><div><h3>المنتجات</h3><p>{products.length} منتج</p></div></div>
-    {loading?<EmptyState title="جارٍ تحميل المنتجات" body="نحمّل منتجات العلامة."/>:products.length===0?<EmptyState title="لا توجد منتجات مدرجة بعد" body="لم تُدرج منتجات لهذه العلامة بعد."/>:
+    <div className="glovo-store-hero"><div className="glovo-store-logo" aria-hidden="true">{String(store.store_name||"J").trim().slice(0,1)}</div><div className="glovo-store-title"><h2>{store.store_name}</h2><p>{CATEGORY_LABEL[store.category]||store.category||"متجر"}</p><span className="catalog-directory-tag">دليل فقط — غير متاح للطلب</span></div></div>
+    <div className="catalog-import-warning"><b>معلومة مهمة قبل الطلب</b><p>هذا سجل دليل مستورد، وليس فرعاً تشغيلياً مؤكداً في JIB. لا يمكن إرسال طلب أو وعدك بالتوصيل من هذه الصفحة. ستصبح العلامة قابلة للطلب بعد ربط فرع حقيقي والتحقق من قائمته وأسعاره ورسوم التوصيل.</p></div>
+    <div className="section-title"><div><h3>المنتجات المدرجة</h3><p>{products.length} منتجاً — الأسعار المرجعية ليست عرضاً مؤكداً من التاجر</p></div></div>
+    {loading?<EmptyState title="جارٍ تحميل المنتجات" body="نحمّل بيانات الدليل."/>:products.length===0?<EmptyState title="لا توجد منتجات مدرجة بعد" body="لم تُدرج منتجات لهذه العلامة بعد."/>:
       <div className="glovo-product-grid catalog-product-grid">{products.map(product=>{
         const price=getCatalogPricePresentation(product);
         return <article className="glovo-product-card catalog-product-card" key={product.id}>
           <div className="glovo-product-photo catalog-product-photo"><span>{String(product.product_name||"J").trim().slice(0,1)}</span></div>
           <div className="glovo-product-copy"><b>{product.product_name}</b><small>{product.category||"بدون تصنيف"}</small>
-            <div className="catalog-product-price"><strong>{price.amount===null?"السعر غير متوفر":money(price.amount)}</strong><span className={price.merchantConfirmed?"catalog-price-confirmed":"catalog-price-reference"}>{price.label}</span></div>
-            <button className="primary small-button" disabled={price.amount===null||!price.merchantConfirmed} onClick={()=>add(product)}>{price.amount===null?"السعر غير متوفر":"أضف إلى السلة"}</button>
+            <div className="catalog-product-price"><strong>{price.amount===null?"السعر غير متوفر":money(price.amount)}</strong><span className={price.merchantConfirmed?"catalog-price-confirmed":"catalog-price-reference"}>{price.merchantConfirmed?"قيمة محفوظة في JIB":price.label}</span></div>
           </div>
         </article>;
       })}</div>}
-    {cart.length>0&&<section className="catalog-cart-panel"><div className="row-between"><b>سلة {store.store_name}</b><strong>{money(cart.reduce((sum,item)=>sum+Number(item.jib_price_mad||0)*item.quantity,0))}</strong></div>
-      {cart.map(item=><div className="list-row" key={item.id}><span>{item.product_name}</span><div className="quantity-control"><button type="button" onClick={()=>changeQuantity(item.id,-1)}>−</button><b>{item.quantity}</b><button type="button" onClick={()=>changeQuantity(item.id,1)}>+</button></div></div>)}
-      <button className="primary full" onClick={checkout}>متابعة وتأكيد الطلب</button></section>}
-    <p className="muted-note">يصل الطلب إلى إدارة JIB لتأكيده والتنسيق معك حول التوصيل. رسوم التوصيل تُحدد عند التأكيد.</p>
+    <p className="muted-note">لن يتم قبول طلب من هذا الدليل حتى يثبت JIB الفرع التشغيلي ومصدر السعر وموقع التسليم.</p>
   </>;
 }
 function CatalogCheckoutScreen({cart,total,phone,busy,back,submit}){
@@ -1507,9 +1480,7 @@ function BranchHoursPanel({branches,save,busy}){
   </section>;
 }
 
-function ManagerScreen({stores,products,branches,couriers,courierRoutes,loadCourierRoute,reorderOrder,inviteCourier,courierInviteEmail,setCourierInviteEmail,assignOrder,settlements,orders,catalogOrders,updateCatalogOrder,catalogStores,catalogProducts,reviewCatalogStore,reviewCatalogProduct,saveCatalogPrice,addCatalogProduct,createSettlement,markSettlementPaid,reconcileCOD,review,busy,deliveryFee,setDeliveryFee,saveDeliverySettings,deliveryFeeEnabled,saveBranchHours}){
-  const [assignmentDrafts,setAssignmentDrafts]=useState({});
-  const availableCouriers=couriers.filter(c=>c.is_approved&&c.is_online&&c.last_seen_at&&Date.now()-new Date(c.last_seen_at).getTime()<=60000&&c.current_latitude!==null&&c.current_longitude!==null);
+function ManagerScreen({stores,products,branches,couriers,courierRoutes,loadCourierRoute,reorderOrder,inviteCourier,courierInviteEmail,setCourierInviteEmail,settlements,orders,catalogStores,catalogProducts,reviewCatalogStore,reviewCatalogProduct,saveCatalogPrice,addCatalogProduct,createSettlement,markSettlementPaid,reconcileCOD,review,busy,deliveryFee,setDeliveryFee,saveDeliverySettings,deliveryFeeEnabled,saveBranchHours}){
   const metrics=getManagerDashboardMetrics({stores,products,branches,couriers,orders});
   const attentionOrders=getManagerAttentionOrders(orders,{couriers});
   const attentionAge=(milliseconds)=>{
@@ -1531,21 +1502,8 @@ function ManagerScreen({stores,products,branches,couriers,courierRoutes,loadCour
     </div>
     <p className="muted-note">هذه المؤشرات محسوبة من أحدث السجلات التي حمّلتها اللوحة (حتى 200 سجل لكل قائمة)، وليست بديلاً عن تقارير تاريخية إجمالية من قاعدة البيانات.</p>
     <section className="catalog-orders-admin">
-      <div className="section-title"><div><h3>طلبات كتالوج العلامات</h3><p>طلبات الكتالوج تحتاج موقع تسليم دقيقاً قبل تفعيل إسناد المندوب الآلي.</p></div><span className="catalog-directory-tag">{catalogOrders.length} طلب</span></div>
-      {!catalogOrders.length?<EmptyState title="لا توجد طلبات واردة" body="ستظهر هنا طلبات الزبائن من العلامات التجارية."/>:<div className="order-list">{catalogOrders.map(order=><article className="order-card" key={order.id}>
-        <div className="row-between"><b>طلب #{order.id.slice(0,8).toUpperCase()} · {order.customer_phone}</b><span className={"status status-"+order.status}>{CATALOG_ORDER_STATUS[order.status]||order.status}</span></div>
-        <p>{order.delivery_city} · {order.delivery_address}</p>{order.customer_note&&<p>ملاحظة: {order.customer_note}</p>}
-        <div className="item-snapshot">{(order.catalog_order_items||[]).map((item,i)=><span key={i}>{item.store_name_snapshot} — {item.product_name_snapshot} × {item.quantity} · {money(item.line_total_mad)}</span>)}</div>
-        <div className="row-between"><strong>{money(order.subtotal_mad)}</strong><small>{new Date(order.created_at).toLocaleString("ar-MA")}</small></div>
-        <div className="row-actions">
-          {order.status==="placed"&&<button className="primary small-button" disabled={busy} onClick={()=>updateCatalogOrder(order.id,"confirmed")}>تأكيد الطلب</button>}
-          {order.status==="confirmed"&&<button className="secondary small-button" disabled={busy} onClick={()=>updateCatalogOrder(order.id,"preparing")}>بدء التجهيز</button>}
-          {order.status==="preparing"&&<button className="secondary small-button" disabled={busy} onClick={()=>updateCatalogOrder(order.id,"ready_for_pickup")}>جاهز للاستلام</button>}
-          {order.status==="ready_for_pickup"&&<button className="primary small-button" disabled={busy} onClick={()=>updateCatalogOrder(order.id,"out_for_delivery")}>خرج للتوصيل</button>}
-          {order.status==="out_for_delivery"&&<button className="primary small-button" disabled={busy} onClick={()=>updateCatalogOrder(order.id,"delivered")}>تأكيد التسليم</button>}
-          {!["delivered","cancelled"].includes(order.status)&&<button className="danger small-button" disabled={busy} onClick={()=>updateCatalogOrder(order.id,"cancelled")}>إلغاء</button>}
-        </div>
-      </article>)}</div>}
+      <div className="section-title"><div><h3>طلبات دليل العلامات</h3><p>تم إيقاف الطلب من السجلات المستوردة حتى يتم ربطها بفروع تشغيلية وأسعار مؤكدة ومسار توصيل واحد.</p></div></div>
+      <div className="catalog-import-warning"><b>لا توجد دورة توصيل للطلبات المستوردة حالياً</b><p>لا نعرض أزرار تأكيد أو خرج للتوصيل أو تسليم لهذا النوع من السجلات. الطلبات الحقيقية تظهر في مراقبة الطلبات أدناه بعد إنشائها من فرع تشغيلي.</p></div>
     </section>
     <div className="section-title"><div><h3>تنبيهات تحتاج تدخلاً</h3><p>تنبيه بعد دقيقتين دون قبول المتجر، أو دقيقة دون إسناد مندوب، أو انقطاع نبض مندوب الطلب النشط لأكثر من 60 ثانية.</p></div><a href="#manager-orders">عرض الطلبات</a></div>
     {!attentionOrders.length?<EmptyState title="لا توجد طلبات متأخرة حسب حدود التنبيه الحالية" body="ستظهر هنا الطلبات التي تتجاوز وقت الانتظار المحدد، اعتماداً على السجلات المحمّلة."/>:
@@ -1560,7 +1518,7 @@ function ManagerScreen({stores,products,branches,couriers,courierRoutes,loadCour
         <div className="row-between"><b>طلب #{order.id.slice(0,8).toUpperCase()} · {order.store?.name||"متجر"}</b><span className={"status status-"+order.status}>{STATUS_LABEL[order.status]||order.status}</span></div>
         <div className="order-details"><span>{order.customer_phone} · {order.branch?.address||""}</span><strong>{money(order.total_mad)}</strong></div>
         <p>{order.delivery_address}</p>
-        {order.status==="accepted"&&!order.courier_id&&<div className="manual-assignment-row"><select value={assignmentDrafts[order.id]||""} onChange={e=>setAssignmentDrafts(current=>({...current,[order.id]:e.target.value}))}><option value="">اختر مندوباً متصلاً</option>{availableCouriers.map(c=><option key={c.user_id} value={c.user_id}>{c.legal_name} · {c.city} · GPS متصل</option>)}</select><button className="primary small-button" disabled={busy||!assignmentDrafts[order.id]} onClick={()=>assignOrder(order.id,assignmentDrafts[order.id])}>إسناد يدوياً</button></div>}
+        {order.status==="accepted"&&!order.courier_id&&<p className="muted-note">بانتظار الإسناد الآلي إلى مندوب معتمد ومتصل وموقعه حديث.</p>}
         {order.courier_id&&<div className="route-order-controls"><small>المندوب: {couriers.find(c=>c.user_id===order.courier_id)?.legal_name||order.courier_id.slice(0,8)} · ترتيب المسار: {order.courier_route_sequence||"—"}</small>{order.status==="assigned"&&<div className="row-actions"><button type="button" className="secondary small-button" disabled={busy||orders.filter(x=>x.courier_id===order.courier_id&&x.status==="assigned").sort((a,b)=>(a.courier_route_sequence||0)-(b.courier_route_sequence||0)).findIndex(x=>x.id===order.id)<=0} onClick={()=>reorderOrder(order.id,(order.courier_route_sequence||1)-1)}>↑ تقديم في المسار</button><button type="button" className="secondary small-button" disabled={busy||orders.filter(x=>x.courier_id===order.courier_id&&x.status==="assigned").sort((a,b)=>(a.courier_route_sequence||0)-(b.courier_route_sequence||0)).findIndex(x=>x.id===order.id)>=orders.filter(x=>x.courier_id===order.courier_id&&x.status==="assigned").length-1} onClick={()=>reorderOrder(order.id,(order.courier_route_sequence||1)+1)}>↓ تأخير في المسار</button></div>}</div>}
         <div className="item-snapshot">{(order.order_items||[]).map((item,i)=><span key={i}>{item.product_name_snapshot} × {item.quantity}</span>)}</div>
         <div className="row-between"><small>COD: {order.payment_status==="reconciled"?"تم تسليمه إلى JIB":order.payment_status==="collected"?"محصل من الزبون — بانتظار تسليمه":"بانتظار التحصيل"}</small>
@@ -1611,7 +1569,7 @@ function CatalogImportManager({stores,products,reviewStore,reviewProduct,savePri
   const imageRightsPending=products.filter(product=>!["licensed","merchant_supplied"].includes(product.image_rights_status)).length;
   const merchantPrices=products.filter(product=>product.price_source_status==="merchant_confirmed").length;
   return <section className="catalog-import-panel">
-    <div className="section-title"><div><h3>إدارة العلامات والمنتجات</h3><p>تحكم في الكتالوج والأسعار والمنتجات الإضافية من مكان واحد</p></div><span className="catalog-stage-tag">إدارة JIB</span></div>
+    <div className="section-title"><div><h3>إدارة العلامات والمنتجات</h3><p>تحكم في سجلات العلامات والمنتجات والأسعار المرجعية من مكان واحد</p></div><span className="catalog-stage-tag">إدارة JIB</span></div>
     <div className="catalog-import-stats">
       <div><b>{stores.length}</b><span>سجلات المتاجر</span></div>
       <div><b>{authorizedStores}</b><span>تفويضات مسجلة</span></div>
@@ -1619,7 +1577,7 @@ function CatalogImportManager({stores,products,reviewStore,reviewProduct,savePri
       <div><b>{products.length}</b><span>سجلات المنتجات</span></div>
       <div><b>{importApprovedProducts}</b><span>منتجات موافق عليها للاستيراد</span></div>
     </div>
-    <div className="catalog-import-warning"><b>إدارة التشغيل الأولية</b><p>تم اعتماد الأسعار الحالية التي تتوفر لها قيمة في JIB. يمكنك تعديلها أو إضافة منتجات وأسعار ناقصة يدوياً. الطلبات الجديدة تصل إلى لوحة JIB Manager لتأكيدها والتنسيق معك حول التسليم.</p></div>
+    <div className="catalog-import-warning"><b>إدارة التشغيل الأولية</b><p>الأسعار المستوردة من قوائم عامة هي أسعار مرجعية وليست مؤكدة من التاجر. لا تجعل أي منتج قابلاً للطلب قبل تأكيد سعره وربطه بفرع تشغيلي حقيقي. يمكنك إدخال سعر مؤكد يدوياً بعد التحقق منه.</p></div>
     <div className="catalog-import-controls">
       <div className="catalog-tabs">
         <button type="button" className={tab==="stores"?"active":""} onClick={()=>{setTab("stores");setShowAll(false);}}>المتاجر ({stores.length})</button>
