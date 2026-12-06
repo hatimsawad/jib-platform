@@ -300,3 +300,11 @@ footer{border-top:1px solid var(--line);background:#fff;padding:15px max(18px,ca
 /* Small JIB mark displayed over confirmed product photography */
 .glovo-product-photo{position:relative}
 .glovo-product-watermark{position:absolute;right:10px;bottom:10px;z-index:3;width:26px;height:26px;max-width:26px;max-height:26px;object-fit:contain;border-radius:7px;opacity:.92;box-shadow:0 2px 8px rgba(0,0,0,.16);pointer-events:none}
+
+/* JIB manager: explicit fixed customer fee, separate from courier compensation */
+.pricing-card .pricing-config{display:flex;flex-direction:column;gap:11px;min-width:240px}
+.pricing-card .fee-amount{width:190px;max-width:100%}
+.pricing-card .fee-toggle{display:flex;flex-direction:row;align-items:center;gap:9px;width:auto}
+.pricing-card .fee-toggle input{width:auto;flex:none}
+.pricing-card .courier-fee-bands{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+@media(max-width:560px){.pricing-card .pricing-config{flex-basis:100%}.pricing-card .courier-fee-bands{grid-template-columns:1fr}}

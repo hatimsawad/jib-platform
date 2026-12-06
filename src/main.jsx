@@ -12,7 +12,7 @@ import { BackgroundGeolocation } from "@capgo/background-geolocation";
 import { syncFailedLocationLog } from "./lib/location-log.js";
 import { getOrCreateOrderRequestId, clearOrderRequestId } from "./lib/order-idempotency.js";
 import { getCatalogBrandNameForBranch, getCatalogPricePresentation, getCatalogStoreCoverageLabel } from "./lib/customer-catalog.js";
-import { DELIVERY_PRICING_TIERS } from "./lib/delivery-pricing.js";
+import { COURIER_COMPENSATION_BANDS, parseCustomerDeliveryFee } from "./lib/delivery-pricing.js";
 import "./styles.css";
 
 const CATEGORIES = [
@@ -995,11 +995,23 @@ function App() {
   }
 
   async function saveDeliverySettings(event){
-    event.preventDefault();setBusy(true);
+    event.preventDefault();
+    if(!session||!isAdmin){toast("هذا الإجراء متاح لمدير JIB المعتمد فقط.");return;}
+    let fee;
+    try{fee=parseCustomerDeliveryFee(deliveryFee);}
+    catch{toast("أدخل رسماً ثابتاً صحيحاً بالدرهم، حتى منزلتين عشريتين.");return;}
+    if(deliveryFeeEnabled&&fee===0&&!window.confirm("هل تريد تفعيل التوصيل المجاني صراحةً؟ سيصبح بإمكان الزبائن إرسال الطلبات دون رسوم توصيل."))return;
+    setBusy(true);
     try{
-      const {error}=await publicSupabase.from("delivery_settings").update({customer_delivery_fee_mad:12,delivery_fee_enabled:true}).eq("singleton",true);
+      const {data,error}=await supabase.from("delivery_settings")
+        .update({customer_delivery_fee_mad:fee,delivery_fee_enabled:Boolean(deliveryFeeEnabled)})
+        .eq("singleton",true).select("singleton").maybeSingle();
       if(error)throw error;
-      setDeliveryFee("12");setDeliveryFeeEnabled(true);toast("تم تفعيل التسعيرة المتدرجة حسب المسافة. أجر المندوب يبقى منفصلاً.");
+      if(!data)throw new Error("ADMIN_REQUIRED");
+      setDeliveryFee(fee.toFixed(2));
+      setDeliveryFeeEnabled(Boolean(deliveryFeeEnabled));
+      await loadCustomerDeliverySettings();
+      toast(deliveryFeeEnabled?"تم حفظ رسوم التوصيل وتفعيل استقبال الطلبات.":"تم حفظ الرسوم دون تفعيل استقبال الطلبات.");
     }catch(error){toast(errorText(error));}
     finally{setBusy(false);}
   }
@@ -1631,7 +1643,20 @@ function ManagerScreen({stores,products,branches,couriers,courierRoutes,loadCour
         <div><b>طلب #{order.id.slice(0,8).toUpperCase()} · {order.store?.name||"متجر"}</b><small>{order.attentionLabel} · منذ {attentionAge(order.attentionAgeMs)} · {order.customer_phone||"لا يوجد هاتف"}</small></div>
         <span className="status status-pending">{order.attentionCode==="merchant_response_overdue"?"بانتظار المتجر":order.attentionCode==="courier_assignment_overdue"?"بانتظار مندوب":"انقطاع اتصال المندوب"}</span>
       </div>)}</div>}
-    <form className="pricing-card" onSubmit={saveDeliverySettings}><div><b>تسعيرة توصيل الزبون حسب المسافة</b><p>يحسب الخادم المسافة من الفرع إلى موقع الزبون. أجر المندوب مستقل عن رسوم الزبون.</p><div className="simple-list">{DELIVERY_PRICING_TIERS.map(tier=><div className="list-row" key={tier.label}><span>{tier.label}</span><b>الزبون {money(tier.customerFee)} · المندوب {money(tier.courierFee)}</b></div>)}</div></div><button className="primary" disabled={busy}>{deliveryFeeEnabled?"التسعيرة مفعّلة":"تفعيل التسعيرة"}</button></form>
+    <form className="pricing-card" onSubmit={saveDeliverySettings}>
+      <div className="pricing-config">
+        <div><b>رسوم التوصيل التي يدفعها الزبون</b><p>مبلغ ثابت تحدده إدارة JIB بالدرهم. لن تُقبل الطلبات قبل حفظ المبلغ وتفعيل استقبال الطلبات صراحةً.</p></div>
+        <label className="fee-amount">رسوم التوصيل (درهم)
+          <input type="number" min="0" step="0.01" inputMode="decimal" required value={deliveryFee} onChange={event=>setDeliveryFee(event.target.value)} aria-label="رسوم التوصيل بالدرهم"/>
+        </label>
+        <label className="fee-toggle"><input type="checkbox" checked={deliveryFeeEnabled} onChange={event=>setDeliveryFeeEnabled(event.target.checked)}/><span>تفعيل استقبال الطلبات بهذه الرسوم</span></label>
+        <div><b>أجرة المندوب — مستقلة تماماً عن رسوم الزبون</b>
+          <div className="simple-list">{COURIER_COMPENSATION_BANDS.map(band=><div className="list-row" key={band.label}><span>{band.label}</span><b>{money(band.courierFee)}</b></div>)}</div>
+          <p className="muted-note">حساب المسافة الحالي تقديري بخط مستقيم وليس مسافة الطريق. لا تخصم JIB مبالغ COD من أجرة المندوب.</p>
+        </div>
+      </div>
+      <button className="primary" disabled={busy}>{deliveryFeeEnabled?"حفظ وتفعيل الرسوم":"حفظ الرسوم دون تفعيل الطلبات"}</button>
+    </form>
     <div className="section-title" id="manager-orders"><div><h3>مراقبة الطلبات ودفتر COD</h3><p>تأكيد استلام COD بعد استلام النقدية فعلياً من المندوب.</p></div></div>
     {!orders.length?<EmptyState title="لا توجد طلبات" body="ستظهر الطلبات الحقيقية هنا بعد بدء استقبال الطلبات."/>:
       <div className="order-list">{orders.map(order=><article className="order-card" key={order.id}>
