@@ -531,7 +531,7 @@ function App() {
     const requestId=++catalogLoadSequenceRef.current;
     const isBranchListing=store.listing_type==="branch_listing";
     const branchBrandName=isBranchListing?String(store.store_name||"").split(" - ")[0].trim():"";
-    const branchBrandAliases={"Marjane":"Marjane Hyper","Marjane Market":"Marjane Hyper","Yatout":"Yatout Home"};
+    const branchBrandAliases={"Marjane":"Marjane Hyper","Yatout":"Yatout Home"};
     const parentNames=[branchBrandName].filter(Boolean).map(value=>value.toLocaleLowerCase());
     const preferredProductStore=branchBrandAliases[branchBrandName]
       ?catalogStores.find(item=>item.listing_type==="brand_listing"&&String(item.store_name||"").trim().toLocaleLowerCase()===branchBrandAliases[branchBrandName].toLocaleLowerCase())
