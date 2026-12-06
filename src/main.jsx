@@ -1175,12 +1175,25 @@ function CustomerHome({
     const brandName=String(branch.store_name||"").split(" - ")[0].trim();
     if(brandName){corridorBrandNames.add(normalizeDirectoryText(brandName));const alias=branchBrandAliases[brandName];if(alias)corridorBrandNames.add(normalizeDirectoryText(alias));}
   });
-  const brandListings=catalogStores.filter(store=>{
+  const brandCandidates=catalogStores.filter(store=>{
     if(store.listing_type!=="brand_listing")return false;
     const name=normalizeDirectoryText(store.store_name);
     const listingText=normalizeDirectoryText(`${store.store_name||""} ${store.area||""}`);
     return corridorBrandNames.has(name)||/agdal|menzeh|zaer|takaddoum|label.?gallery/.test(listingText);
   });
+  const uniqueBrandListings=new Map();
+  brandCandidates.forEach(store=>{
+    const rawName=String(store.store_name||"").trim();
+    const baseName=/^(paul|marjane market)\s+el menzeh$/i.test(rawName)
+      ?rawName.replace(/\s+el menzeh$/i,"")
+      :rawName.split(" - ")[0].trim();
+    const key=normalizeDirectoryText(baseName);
+    const existing=uniqueBrandListings.get(key);
+    const isParent=normalizeDirectoryText(rawName)===key;
+    const existingIsParent=existing&&normalizeDirectoryText(existing.store_name)===key;
+    if(!existing||(isParent&&!existingIsParent)||(store.partnership_status==="authorized"&&existing.partnership_status!=="authorized"))uniqueBrandListings.set(key,store);
+  });
+  const brandListings=[...uniqueBrandListings.values()];
   return <>
     <div className="customer-tools">
       <label className="searchbar"><span>⌕</span><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="ابحث عن متجر أو علامة تجارية…" aria-label="البحث عن متجر أو علامة تجارية"/></label>
