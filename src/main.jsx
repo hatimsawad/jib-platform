@@ -545,7 +545,7 @@ function App() {
     setScreen("catalog-store");
     if(!productStore){setCatalogProductsLoading(false);return;}
     const {data,error}=await publicSupabase.from("customer_catalog_products")
-      .select("id,import_store_id,product_name,category,observed_price_mad,jib_price_mad,price_source_status")
+      .select("id,import_store_id,product_name,category,observed_price_mad,jib_price_mad,price_source_status,image_url")
       .eq("import_store_id",productStore.id).order("product_name").limit(1000);
     if(requestId!==catalogLoadSequenceRef.current)return;
     if(error)toast(errorText(error));
@@ -1250,7 +1250,7 @@ function ImportedCatalogStoreScreen({store,products,loading,back}){
       <div className="glovo-product-grid catalog-product-grid">{products.map(product=>{
         const price=getCatalogPricePresentation(product);
         return <article className="glovo-product-card catalog-product-card" key={product.id}>
-          <div className="glovo-product-photo catalog-product-photo"><span>{String(product.product_name||"J").trim().slice(0,1)}</span></div>
+          <div className="glovo-product-photo catalog-product-photo">{product.image_url&&<img src={product.image_url} alt={product.product_name} loading="lazy" decoding="async" onError={event=>{event.currentTarget.hidden=true;if(event.currentTarget.nextElementSibling)event.currentTarget.nextElementSibling.hidden=false;}}/>}<span hidden={Boolean(product.image_url)}>{String(product.product_name||"J").trim().slice(0,1)}</span></div>
           <div className="glovo-product-copy"><b>{product.product_name}</b><small>{product.category||"بدون تصنيف"}</small>
             <div className="catalog-product-price"><strong>{price.amount===null?"السعر غير متوفر":money(price.amount)}</strong><span className={price.merchantConfirmed?"catalog-price-confirmed":"catalog-price-reference"}>{price.merchantConfirmed?"قيمة محفوظة في JIB":price.label}</span></div>
           </div>
