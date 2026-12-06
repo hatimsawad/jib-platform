@@ -530,41 +530,47 @@ function App() {
   async function openCatalogStore(store){
     const requestId=++catalogLoadSequenceRef.current;
     const isBranchListing=store.listing_type==="branch_listing";
-    const branchBrandName=isBranchListing?String(store.store_name||"").split(" - ")[0].trim():"";
+    const branchBrandName=isBranchListing?String(store.store_name||"").split(" - ")[0].trim():String(store.store_name||"").trim();
     const normalizedBrandName=getCatalogBrandNameForBranch(branchBrandName);
-    let productStore=isBranchListing
-      ?catalogStores.find(item=>item.listing_type==="brand_listing"&&String(item.store_name||"").trim().toLocaleLowerCase()===normalizedBrandName.toLocaleLowerCase())
-      :store;
+    let productStores=(isBranchListing||store.listing_type==="brand_listing")
+      ?catalogStores.filter(item=>item.listing_type==="brand_listing"&&String(item.store_name||"").trim().toLocaleLowerCase()===normalizedBrandName.toLocaleLowerCase())
+      :[];
 
-    setSelectedCatalogStore({...store,product_source_name:productStore?.store_name||null});
+    setSelectedCatalogStore({...store,product_source_name:productStores[0]?.store_name||null});
     setCatalogProducts([]);
     setCatalogProductsLoading(true);
     setScreen("catalog-store");
 
     try{
-      // The customer can open a branch before the directory request finishes.
-      // Resolve its exact parent brand from the public view instead of silently
-      // showing an empty catalogue because the in-memory list is not ready yet.
-      if(isBranchListing&&!productStore&&normalizedBrandName){
+      // Resolve every exact brand record, not just the first duplicate. Some
+      // imports contain an empty brand row beside the row that owns products.
+      if((isBranchListing||store.listing_type==="brand_listing")&&!productStores.length&&normalizedBrandName){
         const {data,error}=await publicSupabase.from("customer_catalog_stores")
           .select("id,store_name,listing_type")
           .eq("listing_type","brand_listing")
-          .ilike("store_name",normalizedBrandName)
-          .limit(1)
-          .maybeSingle();
+          .ilike("store_name",normalizedBrandName);
         if(error)throw error;
-        productStore=data||null;
+        productStores=data||[];
       }
       if(requestId!==catalogLoadSequenceRef.current)return;
-      const sourceStore=productStore||(isBranchListing?store:null);
-      setSelectedCatalogStore({...store,product_source_name:productStore?.store_name||null});
-      if(!sourceStore)return;
+      const sourceStoreIds=productStores.length
+        ?[...new Set(productStores.map(item=>item.id))]
+        :isBranchListing?[store.id]:[store.id];
+      const sourceNames=[...new Set(productStores.map(item=>item.store_name).filter(Boolean))];
+      setSelectedCatalogStore({...store,product_source_name:sourceNames.join("، ")||null});
       const {data,error}=await publicSupabase.from("customer_catalog_products")
         .select("id,import_store_id,product_name,category,observed_price_mad,jib_price_mad,price_source_status,image_url")
-        .eq("import_store_id",sourceStore.id).order("product_name").limit(1000);
+        .in("import_store_id",sourceStoreIds).order("product_name").limit(1000);
       if(error)throw error;
       if(requestId!==catalogLoadSequenceRef.current)return;
-      setCatalogProducts(data||[]);
+      const uniqueProducts=new Map();
+      for(const product of data||[]){
+        const key=(String(product.product_name||"").trim().toLocaleLowerCase()+"|"+String(product.category||"").trim().toLocaleLowerCase());
+        const existing=uniqueProducts.get(key);
+        const score=row=>row?.price_source_status==="merchant_confirmed"?3:row?.jib_price_mad!=null?2:row?.observed_price_mad!=null?1:0;
+        if(!existing||score(product)>score(existing))uniqueProducts.set(key,product);
+      }
+      setCatalogProducts([...uniqueProducts.values()].sort((a,b)=>String(a.product_name||"").localeCompare(String(b.product_name||""),"ar")));
     }catch(error){
       if(requestId===catalogLoadSequenceRef.current){
         toast(errorText(error));
