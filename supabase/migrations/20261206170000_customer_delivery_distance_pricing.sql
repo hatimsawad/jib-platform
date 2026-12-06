@@ -57,7 +57,7 @@ $old$;
   end if;
 
 $new$;
-  v_anchor text := $anchor$  v_courier_fee := private.courier_fee_for_distance(v_distance); $anchor$;
+  v_anchor text := $anchor$  v_courier_fee := private.courier_fee_for_distance(v_distance);$anchor$;
   v_replacement text := $replacement$
   v_delivery_fee := private.customer_delivery_fee_for_distance(v_distance);
   if p_expected_delivery_fee is null or p_expected_delivery_fee<>v_delivery_fee then
