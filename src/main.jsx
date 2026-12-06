@@ -837,7 +837,9 @@ function App() {
     if(!form.storeId||form.name.trim().length<2||(price!==null&&(!Number.isFinite(price)||price<=0))){toast("تحقق من العلامة واسم المنتج والسعر.");return false;}
     setBusy(true);
     try{
-      const {error}=await supabase.from("catalog_import_products").insert({import_store_id:form.storeId,external_key:"manual:"+crypto.randomUUID(),product_name:form.name.trim(),category:form.category.trim()||null,observed_price_mad:price,jib_price_mad:null,price_source_status:price===null?"not_public":"public_listing",approval_status:"pending",source_url:"manual://jib-manager"});
+      const sourceUrl=String(form.sourceUrl||"").trim()||"manual://jib-manager";
+      const imageUrl=String(form.imageUrl||"").trim()||null;
+      const {error}=await supabase.from("catalog_import_products").insert({import_store_id:form.storeId,external_key:"manual:"+crypto.randomUUID(),product_name:form.name.trim(),category:form.category.trim()||null,observed_price_mad:price,jib_price_mad:null,price_source_status:price===null?"not_public":"public_listing",source_url:sourceUrl,image_url:imageUrl,image_rights_status:imageUrl?"merchant_supplied":"original_required",approval_status:"pending"});
       if(error)throw error;
       await loadManager();toast("أُضيف المنتج إلى قائمة المراجعة؛ لن يظهر قبل اعتماده.");return true;
     }catch(error){toast(errorText(error));return false;}
@@ -1674,7 +1676,7 @@ function CatalogImportManager({stores,products,reviewStore,reviewProduct,savePri
   const [query,setQuery]=useState("");
   const [showAll,setShowAll]=useState(false);
   const [priceDrafts,setPriceDrafts]=useState({});
-  const [newProduct,setNewProduct]=useState({storeId:"",name:"",category:"",price:""});
+  const [newProduct,setNewProduct]=useState({storeId:"",name:"",category:"",price:"",sourceUrl:"",imageUrl:""});
   const [newStore,setNewStore]=useState({type:"branch",brandName:"",branchName:"",category:"restaurant",city:"Rabat",area:"",sourceUrl:""});
   const storeNames=new Map(stores.map(store=>[store.id,store.store_name]));
   const needle=query.trim().toLocaleLowerCase();
@@ -1719,13 +1721,16 @@ function CatalogImportManager({stores,products,reviewStore,reviewProduct,savePri
       <button className="primary" disabled={busy}>إضافة إلى قائمة المراجعة</button>
       <small>الإضافة لا تعني الشراكة أو التفعيل. سيبقى الإدراج مخفياً عن الزبائن حتى اعتماده يدوياً.</small>
     </form>}
-    {tab==="products"&&<form className="catalog-manual-product-form" onSubmit={async event=>{event.preventDefault();const added=await addProduct(newProduct);if(added)setNewProduct({storeId:"",name:"",category:"",price:""});}}>
+    {tab==="products"&&<form className="catalog-manual-product-form" onSubmit={async event=>{event.preventDefault();const added=await addProduct(newProduct);if(added)setNewProduct({storeId:"",name:"",category:"",price:"",sourceUrl:"",imageUrl:""});}}>
       <b>إضافة منتج يدوياً</b>
       <select required value={newProduct.storeId} onChange={e=>setNewProduct(v=>({...v,storeId:e.target.value}))}><option value="">اختر العلامة</option>{stores.filter(store=>!String(store.external_key||"").startsWith("branch:")).map(store=><option key={store.id} value={store.id}>{store.store_name}</option>)}</select>
       <input required minLength="2" placeholder="اسم المنتج" value={newProduct.name} onChange={e=>setNewProduct(v=>({...v,name:e.target.value}))}/>
       <input placeholder="التصنيف (اختياري)" value={newProduct.category} onChange={e=>setNewProduct(v=>({...v,category:e.target.value}))}/>
-      <input type="number" min="0" step="0.5" placeholder="السعر بالدرهم (اختياري)" value={newProduct.price} onChange={e=>setNewProduct(v=>({...v,price:e.target.value}))}/>
-      <button className="primary" disabled={busy}>إضافة المنتج</button>
+      <input type="number" min="0" step="0.5" placeholder="السعر المرجعي بالدرهم (اختياري)" value={newProduct.price} onChange={e=>setNewProduct(v=>({...v,price:e.target.value}))}/>
+      <input type="url" placeholder="رابط المصدر الرسمي أو قائمة التاجر (اختياري)" value={newProduct.sourceUrl} onChange={e=>setNewProduct(v=>({...v,sourceUrl:e.target.value}))}/>
+      <input type="url" placeholder="رابط صورة مقدمة من التاجر أو مرخصة (اختياري)" value={newProduct.imageUrl} onChange={e=>setNewProduct(v=>({...v,imageUrl:e.target.value}))}/>
+      <small>سيبقى المنتج قيد المراجعة حتى اعتماده يدوياً. لا تضف صورة إلا إذا كانت مقدمة من التاجر أو مرخصة للاستخدام.</small>
+      <button className="primary" disabled={busy}>إضافة المنتج إلى المراجعة</button>
     </form>}
     {tab==="stores"?<>
       <div className="catalog-import-list">
