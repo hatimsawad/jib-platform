@@ -1,0 +1,25 @@
+export function getCatalogStoreCoverageLabel(coverageStatus) {
+  if (coverageStatus === "verified_listing") {
+    return "مدرج في قائمة عامة محلية؛ بيانات الفرع الفعلي لم تُربط بعد";
+  }
+  return "اسم علامة تجارية؛ وجود فرع محلي غير مثبت في سجل JIB";
+}
+
+export function getCatalogPricePresentation(product = {}) {
+  const rawPrice = product.jib_price_mad ?? product.observed_price_mad;
+  const parsedPrice = rawPrice === null || rawPrice === undefined || rawPrice === ""
+    ? null
+    : Number(rawPrice);
+  const amount = Number.isFinite(parsedPrice) && parsedPrice >= 0 ? parsedPrice : null;
+  const merchantConfirmed = amount !== null && product.price_source_status === "merchant_confirmed";
+
+  return {
+    amount,
+    merchantConfirmed,
+    label: merchantConfirmed
+      ? "سعر مؤكد من التاجر"
+      : amount === null
+        ? "السعر غير متوفر"
+        : "سعر مرجعي علني غير مؤكد"
+  };
+}

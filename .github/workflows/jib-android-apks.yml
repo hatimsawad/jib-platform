@@ -1,0 +1,102 @@
+name: JIB Android APKs
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [feat/customer-order-experience]
+    paths:
+      - "src/**"
+      - "scripts/**"
+      - "supabase/functions/**"
+      - "public/jib-mark.svg"
+      - "assets/**"
+      - "package.json"
+      - "capacitor.config.ts"
+      - "index.html"
+      - ".github/workflows/jib-android-apks.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build JIB ${{ matrix.label }} APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        include:
+          - workspace: customer
+            label: Customer
+            app_id: ma.jib.customer
+          - workspace: merchant
+            label: Merchant
+            app_id: ma.jib.merchant
+          - workspace: courier
+            label: Courier
+            app_id: ma.jib.courier
+          - workspace: manager
+            label: Manager
+            app_id: ma.jib.manager
+    env:
+      VITE_SUPABASE_URL: https://eqktaqqkyubsiikelagl.supabase.co
+      VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_FghHI61YWSf3leSG0GvnRA_AU1tNUU-
+      VITE_JIB_AUTH_ORIGIN: https://jib-git-jib-v2-clean-hatilswad-7642.vercel.app
+      VITE_JIB_WORKSPACE: ${{ matrix.workspace }}
+      JIB_APP_WORKSPACE: ${{ matrix.workspace }}
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: "22"
+      - name: Set up Java
+        uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: gradle
+          cache-dependency-path: package.json
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407
+        with:
+          accept-android-sdk-licenses: true
+          packages: "platforms;android-36 build-tools;36.0.0"
+          log-accepted-android-sdk-licenses: false
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Run unit tests
+        run: npm test
+      - name: Build workspace-specific web bundle
+        run: npm run build
+      - name: Generate Android project
+        run: npx cap add android
+      - name: Sync native plugin configuration
+        run: npx cap sync android
+      - name: Add background location and notification permissions
+        run: node scripts/patch-android-manifest.mjs
+      - name: Generate branded Android icons and splash screens
+        run: npx capacitor-assets generate --android --iconBackgroundColor "#df2535" --splashBackgroundColor "#ffffff"
+      - name: Build installable debug APK
+        run: |
+          cd android
+          for attempt in 1 2 3; do
+            if ./gradlew --no-daemon --max-workers=2 assembleDebug; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then sleep $((attempt * 30)); fi
+          done
+          exit 1
+      - name: Verify APK package identity
+        run: |
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging android/app/build/outputs/apk/debug/app-debug.apk | grep -F "package: name='${{ matrix.app_id }}'"
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: JIB-${{ matrix.label }}-Android-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14

@@ -6,3 +6,8 @@ export const supabase = supabaseConfigured ? createClient(url, publishableKey, {
   auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: "pkce" },
   global: { headers: { "X-Client-Info": "jib-web" } }
 }) : null;
+
+export const publicSupabase = supabaseConfigured ? createClient(url, publishableKey, {
+  auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+  global: { headers: { "X-Client-Info": "jib-web-public" } }
+}) : null;
