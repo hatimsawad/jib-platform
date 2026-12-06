@@ -47,3 +47,5 @@ The customer browse view currently contains 340 approved-for-import directory re
 The public product view contains 823 approved imported products: 820 `public_listing` price records and 3 `not_public` records. The view masks both price fields for `not_public` products. All 823 imported product rows have image URLs and are marked `licensed`; the URL values have not all been HTTP/rendering-tested.
 
 The live operational catalog is separate: 1 approved store (McDonald's), 1 operational branch, and 113 approved/available products. The database currently has 0 operational orders, 0 courier profiles, 0 courier wallet entries, 0 courier settlements, and 0 catalog orders. Imported directory records cannot be checked out or dispatched.
+
+Operational product-image note: all 113 live product image URLs currently point to Glovo-hosted domains (109 `glovo.dhmedia.io`, 4 `glovoapp.com`). The operational `products` table has no image-rights status field, so URL presence is not proof that the branch's approval covers reuse of Glovo-hosted photography. Confirm that permission or replace these with merchant-supplied official images before production.
