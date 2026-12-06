@@ -761,7 +761,7 @@ function App() {
       supabase.from("delivery_settings").select("customer_delivery_fee_mad,delivery_fee_enabled").eq("singleton",true).maybeSingle(),
       supabase.from("courier_settlements").select("id,courier_id,period_start,period_end,delivery_earnings_mad,status,created_at,paid_at").order("created_at",{ascending:false}).limit(100),
       supabase.from("orders").select("id,status,total_mad,created_at,merchant_accepted_at,courier_assigned_at,customer_phone,delivery_address,payment_status,courier_id,store:stores(name),branch:store_branches!orders_branch_store_match(name,address),order_items(product_name_snapshot,quantity,line_total_mad,customization_snapshot,customization_total_mad)").order("created_at",{ascending:false}).limit(200),
-      supabase.from("catalog_import_stores").select("id,store_name,category,city,area,coverage_status,partnership_status,approval_status,source_url,evidence").order("store_name").limit(500),
+      supabase.from("catalog_import_stores").select("id,store_name,category,city,area,external_key,coverage_status,partnership_status,approval_status,source_url,evidence").order("store_name").limit(500),
       supabase.from("catalog_import_products").select("id,import_store_id,product_name,category,observed_price_mad,jib_price_mad,price_source_status,image_url,image_rights_status,approval_status,source_url").order("product_name").limit(1000),
       supabase.from("catalog_orders").select("id,status,customer_phone,delivery_address,delivery_city,customer_note,subtotal_mad,created_at,catalog_order_items(store_name_snapshot,product_name_snapshot,unit_price_mad,quantity,line_total_mad)").order("created_at",{ascending:false}).limit(200)
     ]);
@@ -1033,7 +1033,7 @@ function App() {
       <section className="content">
         {!supabaseConfigured?<SetupState/>:loading?<EmptyState title="جارٍ الاتصال" body="نجهز حسابك ونحمّل المتاجر الحقيقية المعتمدة."/>:
           role==="manager"&&!isAdmin?<EmptyState title="مساحة JIB Manager خاصة" body={session?"هذا الحساب لا يملك صلاحية إدارة JIB.":"سجّل الدخول بحساب المدير المعتمد للوصول إلى لوحة الإدارة."} action={!session?<button className="primary" onClick={()=>setAuthOpen(true)}>تسجيل الدخول</button>:null}/>:
-          role==="manager"&&isAdmin?<ManagerScreen stores={managerStores} products={managerProducts} branches={pendingBranches} couriers={managerCouriers} settlements={managerSettlements} orders={managerOrders} catalogStores={catalogImportStores} catalogProducts={catalogImportProducts} reviewCatalogStore={reviewCatalogStore} reviewCatalogProduct={reviewCatalogProduct} createSettlement={createCourierSettlement} markSettlementPaid={markCourierSettlementPaid} reconcileCOD={reconcileCOD} review={reviewEntity} busy={busy} deliveryFee={deliveryFee} setDeliveryFee={setDeliveryFee} saveDeliverySettings={saveDeliverySettings} deliveryFeeEnabled={deliveryFeeEnabled} saveBranchHours={saveBranchHours}/>:
+          role==="manager"&&isAdmin?<ManagerScreen stores={managerStores} products={managerProducts} branches={pendingBranches} couriers={managerCouriers} settlements={managerSettlements} orders={managerOrders} catalogOrders={managerCatalogOrders} updateCatalogOrder={updateCatalogOrderStatus} catalogStores={catalogImportStores} catalogProducts={catalogImportProducts} reviewCatalogStore={reviewCatalogStore} reviewCatalogProduct={reviewCatalogProduct} saveCatalogPrice={saveCatalogPrice} addCatalogProduct={addCatalogProduct} createSettlement={createCourierSettlement} markSettlementPaid={markCourierSettlementPaid} reconcileCOD={reconcileCOD} review={reviewEntity} busy={busy} deliveryFee={deliveryFee} setDeliveryFee={setDeliveryFee} saveDeliverySettings={saveDeliverySettings} deliveryFeeEnabled={deliveryFeeEnabled} saveBranchHours={saveBranchHours}/>:
           role==="merchant"&&!merchantStores.length?<MerchantEntry session={session} auth={()=>setAuthOpen(true)} storeForm={newStore} setStoreForm={setNewStore} submitStore={requestStore} busy={busy}/>:
           role==="merchant"&&merchantStores.length?<MerchantScreen stores={merchantStores} selectedStoreId={merchantStoreId} setSelectedStoreId={setMerchantStoreId} orders={merchantOrders} products={pendingProducts} branches={pendingBranches.filter((b)=>b.store_id===merchantStoreId)} setBranchOpen={setMerchantBranchOpen} setProductAvailable={setMerchantProductAvailable} addProduct={addProduct} addBranch={addBranch} product={newProduct} setProduct={setNewProduct} branch={newBranch} setBranch={setNewBranch} accept={acceptMerchantOrder} busy={busy}/>:
           role==="courier"&&courier&&!courier.is_approved&&courier.kyc_status==="rejected"?<CourierApply courier={courier} form={courierForm} setForm={setCourierForm} kycFile={kycFile} setKycFile={setKycFile} submit={applyCourier} busy={busy}/>:
@@ -1467,7 +1467,7 @@ function BranchHoursPanel({branches,save,busy}){
   </section>;
 }
 
-function ManagerScreen({stores,products,branches,couriers,settlements,orders,catalogStores,catalogProducts,reviewCatalogStore,reviewCatalogProduct,createSettlement,markSettlementPaid,reconcileCOD,review,busy,deliveryFee,setDeliveryFee,saveDeliverySettings,deliveryFeeEnabled,saveBranchHours}){
+function ManagerScreen({stores,products,branches,couriers,settlements,orders,catalogOrders,updateCatalogOrder,catalogStores,catalogProducts,reviewCatalogStore,reviewCatalogProduct,saveCatalogPrice,addCatalogProduct,createSettlement,markSettlementPaid,reconcileCOD,review,busy,deliveryFee,setDeliveryFee,saveDeliverySettings,deliveryFeeEnabled,saveBranchHours}){
   const metrics=getManagerDashboardMetrics({stores,products,branches,couriers,orders});
   const attentionOrders=getManagerAttentionOrders(orders,{couriers});
   const attentionAge=(milliseconds)=>{
@@ -1488,6 +1488,23 @@ function ManagerScreen({stores,products,branches,couriers,settlements,orders,cat
       <div className="stat-card"><span>COD ينتظر التسليم إلى JIB</span><strong>{money(metrics.codAwaitingRemittance)}</strong><small>مبالغ محصلة ولم تتم مطابقتها</small></div>
     </div>
     <p className="muted-note">هذه المؤشرات محسوبة من أحدث السجلات التي حمّلتها اللوحة (حتى 200 سجل لكل قائمة)، وليست بديلاً عن تقارير تاريخية إجمالية من قاعدة البيانات.</p>
+    <section className="catalog-orders-admin">
+      <div className="section-title"><div><h3>طلبات كتالوج العلامات</h3><p>الطلبات التي ستتولى الإدارة تأكيدها والتنسيق مع المندوب والتسليم يدوياً</p></div><span className="catalog-directory-tag">{catalogOrders.length} طلب</span></div>
+      {!catalogOrders.length?<EmptyState title="لا توجد طلبات واردة" body="ستظهر هنا طلبات الزبائن من العلامات التجارية."/>:<div className="order-list">{catalogOrders.map(order=><article className="order-card" key={order.id}>
+        <div className="row-between"><b>طلب #{order.id.slice(0,8).toUpperCase()} · {order.customer_phone}</b><span className={"status status-"+order.status}>{CATALOG_ORDER_STATUS[order.status]||order.status}</span></div>
+        <p>{order.delivery_city} · {order.delivery_address}</p>{order.customer_note&&<p>ملاحظة: {order.customer_note}</p>}
+        <div className="item-snapshot">{(order.catalog_order_items||[]).map((item,i)=><span key={i}>{item.store_name_snapshot} — {item.product_name_snapshot} × {item.quantity} · {money(item.line_total_mad)}</span>)}</div>
+        <div className="row-between"><strong>{money(order.subtotal_mad)}</strong><small>{new Date(order.created_at).toLocaleString("ar-MA")}</small></div>
+        <div className="row-actions">
+          {order.status==="placed"&&<button className="primary small-button" disabled={busy} onClick={()=>updateCatalogOrder(order.id,"confirmed")}>تأكيد الطلب</button>}
+          {order.status==="confirmed"&&<button className="secondary small-button" disabled={busy} onClick={()=>updateCatalogOrder(order.id,"preparing")}>بدء التجهيز</button>}
+          {order.status==="preparing"&&<button className="secondary small-button" disabled={busy} onClick={()=>updateCatalogOrder(order.id,"ready_for_pickup")}>جاهز للاستلام</button>}
+          {order.status==="ready_for_pickup"&&<button className="primary small-button" disabled={busy} onClick={()=>updateCatalogOrder(order.id,"out_for_delivery")}>خرج للتوصيل</button>}
+          {order.status==="out_for_delivery"&&<button className="primary small-button" disabled={busy} onClick={()=>updateCatalogOrder(order.id,"delivered")}>تأكيد التسليم</button>}
+          {!["delivered","cancelled"].includes(order.status)&&<button className="danger small-button" disabled={busy} onClick={()=>updateCatalogOrder(order.id,"cancelled")}>إلغاء</button>}
+        </div>
+      </article>)}</div>}
+    </section>
     <div className="section-title"><div><h3>تنبيهات تحتاج تدخلاً</h3><p>تنبيه بعد دقيقتين دون قبول المتجر، أو دقيقة دون إسناد مندوب، أو انقطاع نبض مندوب الطلب النشط لأكثر من 60 ثانية.</p></div><a href="#manager-orders">عرض الطلبات</a></div>
     {!attentionOrders.length?<EmptyState title="لا توجد طلبات متأخرة حسب حدود التنبيه الحالية" body="ستظهر هنا الطلبات التي تتجاوز وقت الانتظار المحدد، اعتماداً على السجلات المحمّلة."/>:
       <div className="simple-list">{attentionOrders.map(order=><div className="list-row" key={order.id}>
@@ -1510,7 +1527,7 @@ function ManagerScreen({stores,products,branches,couriers,settlements,orders,cat
     <BranchHoursPanel branches={branches.filter(branch=>branch.status==="approved")} save={saveBranchHours} busy={busy}/>
     <ReviewList title="فروع تنتظر المراجعة" rows={branches} getName={x=>x.name} getExtra={x=>(x.store?.name||"متجر")+" · "+x.city+" · "+x.address+" · "+STATUS_LABEL[x.status]} review={(id,status)=>review("admin_review_branch",id,status)} busy={busy}/>
     <ReviewList title="منتجات تنتظر المراجعة" rows={products} getName={x=>x.name} getExtra={x=>(x.store?.name||"متجر")+" · "+money(x.price_mad)+(x.description?" · "+x.description:"")} review={(id,status)=>review("admin_review_product",id,status)} busy={busy}/>
-    <CatalogImportManager stores={catalogStores} products={catalogProducts} reviewStore={reviewCatalogStore} reviewProduct={reviewCatalogProduct} busy={busy}/>
+    <CatalogImportManager stores={catalogStores} products={catalogProducts} reviewStore={reviewCatalogStore} reviewProduct={reviewCatalogProduct} savePrice={saveCatalogPrice} addProduct={addCatalogProduct} busy={busy}/>
     <ProductOptionsManager products={products.filter(product=>product.status==="approved")}/>
     <div className="section-title"><div><h3>طلبات اعتماد المندوبين</h3><p>تتبع الموقع لا يبدأ إلا بعد الموافقة وبدء العمل.</p></div></div>
     {!couriers.length?<EmptyState title="لا توجد طلبات مندوبين" body="ستظهر هنا طلبات الانضمام."/>:<div className="simple-list">{couriers.map(c=><div className="list-row" key={c.user_id}><div><b>{c.legal_name||"مقدم طلب جديد"}</b><small>{c.user_id.slice(0,8)} · {c.city} · {c.vehicle_type}</small>{c.identity_document_url&&<a href={c.identity_document_url} target="_blank" rel="noopener noreferrer">فتح وثيقة الهوية (رابط مؤقت)</a>}</div><span className={"status "+(c.is_approved?"status-approved":c.kyc_status==="rejected"?"status-rejected":"status-pending")}>{c.is_approved?"معتمد":c.kyc_status==="rejected"?"مرفوض":"قيد المراجعة"}</span>{!c.is_approved&&<div className="row-actions"><button className="secondary" disabled={busy||!c.identity_document_url} onClick={()=>review("admin_review_courier",c.user_id,"approved")}>اعتماد</button><button className="danger" disabled={busy} onClick={()=>review("admin_review_courier",c.user_id,"rejected")}>رفض</button></div>}</div>)}</div>}
@@ -1523,10 +1540,12 @@ function ManagerScreen({stores,products,branches,couriers,settlements,orders,cat
 }
 
 
-function CatalogImportManager({stores,products,reviewStore,reviewProduct,busy}){
+function CatalogImportManager({stores,products,reviewStore,reviewProduct,savePrice,addProduct,busy}){
   const [tab,setTab]=useState("stores");
   const [query,setQuery]=useState("");
   const [showAll,setShowAll]=useState(false);
+  const [priceDrafts,setPriceDrafts]=useState({});
+  const [newProduct,setNewProduct]=useState({storeId:"",name:"",category:"",price:""});
   const storeNames=new Map(stores.map(store=>[store.id,store.store_name]));
   const needle=query.trim().toLocaleLowerCase();
   const matchingStores=stores.filter(store=>[store.store_name,store.category,store.city,store.area].filter(Boolean).join(" ").toLocaleLowerCase().includes(needle));
@@ -1540,7 +1559,7 @@ function CatalogImportManager({stores,products,reviewStore,reviewProduct,busy}){
   const imageRightsPending=products.filter(product=>!["licensed","merchant_supplied"].includes(product.image_rights_status)).length;
   const merchantPrices=products.filter(product=>product.price_source_status==="merchant_confirmed").length;
   return <section className="catalog-import-panel">
-    <div className="section-title"><div><h3>كتالوج المتاجر والمنتجات — سجل الاستيراد</h3><p>مراجعة 236 متجرًا و676 منتجًا قبل ربطها بالمتاجر والفروع التشغيلية</p></div><span className="catalog-stage-tag">غير منشور للزبائن</span></div>
+    <div className="section-title"><div><h3>إدارة العلامات والمنتجات</h3><p>تحكم في الكتالوج والأسعار والمنتجات الإضافية من مكان واحد</p></div><span className="catalog-stage-tag">إدارة JIB</span></div>
     <div className="catalog-import-stats">
       <div><b>{stores.length}</b><span>سجلات المتاجر</span></div>
       <div><b>{authorizedStores}</b><span>تفويضات مسجلة</span></div>
@@ -1548,10 +1567,7 @@ function CatalogImportManager({stores,products,reviewStore,reviewProduct,busy}){
       <div><b>{products.length}</b><span>سجلات المنتجات</span></div>
       <div><b>{importApprovedProducts}</b><span>منتجات موافق عليها للاستيراد</span></div>
     </div>
-    <div className="catalog-import-warning">
-      <b>مهم قبل النشر التجاري</b>
-      <p>موافقة الشراكة مسجلة وفق تأكيدك، لكنها لا تنشئ فرعًا فعليًا تلقائيًا. ما زالت {unresolvedBranches} علامة بلا دليل فرع محلي في سجل الاستيراد. كذلك لا توجد صور منتجات مصرح بها ({imageRightsPending} سجل يحتاج صورة أصلية أو مرخصة)، ولم يُؤكد أي سعر من التاجر ({merchantPrices} سعرًا مؤكدًا من أصل {products.length}). لا يتم نسخ هذه السجلات تلقائيًا إلى كتالوج الزبائن.</p>
-    </div>
+    <div className="catalog-import-warning"><b>إدارة التشغيل الأولية</b><p>تم اعتماد الأسعار الحالية التي تتوفر لها قيمة في JIB. يمكنك تعديلها أو إضافة منتجات وأسعار ناقصة يدوياً. الطلبات الجديدة تصل إلى لوحة JIB Manager لتأكيدها والتنسيق معك حول التسليم.</p></div>
     <div className="catalog-import-controls">
       <div className="catalog-tabs">
         <button type="button" className={tab==="stores"?"active":""} onClick={()=>{setTab("stores");setShowAll(false);}}>المتاجر ({stores.length})</button>
@@ -1559,6 +1575,14 @@ function CatalogImportManager({stores,products,reviewStore,reviewProduct,busy}){
       </div>
       <input aria-label="بحث في سجل الاستيراد" placeholder="ابحث بالاسم أو التصنيف أو المدينة..." value={query} onChange={event=>{setQuery(event.target.value);setShowAll(false);}}/>
     </div>
+    {tab==="products"&&<form className="catalog-manual-product-form" onSubmit={event=>{event.preventDefault();addProduct(newProduct);setNewProduct({storeId:"",name:"",category:"",price:""});}}>
+      <b>إضافة منتج يدوياً</b>
+      <select required value={newProduct.storeId} onChange={e=>setNewProduct(v=>({...v,storeId:e.target.value}))}><option value="">اختر العلامة</option>{stores.filter(store=>!String(store.external_key||"").startsWith("branch:")).map(store=><option key={store.id} value={store.id}>{store.store_name}</option>)}</select>
+      <input required minLength="2" placeholder="اسم المنتج" value={newProduct.name} onChange={e=>setNewProduct(v=>({...v,name:e.target.value}))}/>
+      <input placeholder="التصنيف (اختياري)" value={newProduct.category} onChange={e=>setNewProduct(v=>({...v,category:e.target.value}))}/>
+      <input type="number" min="0" step="0.5" placeholder="السعر بالدرهم (اختياري)" value={newProduct.price} onChange={e=>setNewProduct(v=>({...v,price:e.target.value}))}/>
+      <button className="primary" disabled={busy}>إضافة المنتج</button>
+    </form>}
     {tab==="stores"?<>
       <div className="catalog-import-list">
         {!visibleStores.length?<p className="muted-note">لا توجد متاجر تطابق البحث.</p>:visibleStores.map(store=><article className="catalog-import-row" key={store.id}>
@@ -1586,6 +1610,8 @@ function CatalogImportManager({stores,products,reviewStore,reviewProduct,busy}){
             {product.source_url&&<a href={product.source_url} target="_blank" rel="noopener noreferrer">مصدر السعر/القائمة</a>}
           </div>
           <div className="catalog-import-actions">
+            <label className="catalog-price-editor">سعر JIB (DH)<input type="number" min="0" step="0.5" value={priceDrafts[product.id]??(product.jib_price_mad??"")} onChange={e=>setPriceDrafts(v=>({...v,[product.id]:e.target.value}))}/></label>
+            <button type="button" className="primary small-button" disabled={busy||String(priceDrafts[product.id]??product.jib_price_mad??"")===""} onClick={()=>savePrice(product.id,priceDrafts[product.id]??product.jib_price_mad)}>حفظ السعر</button>
             <span className={"status "+(product.approval_status==="approved_for_import"?"status-approved":"status-pending")}>{product.approval_status==="approved_for_import"?"موافق للاستيراد":"قيد المراجعة"}</span>
             <button type="button" className={product.approval_status==="approved_for_import"?"danger":"secondary"} disabled={busy} onClick={()=>reviewProduct(product.id,product.approval_status!=="approved_for_import")}>{product.approval_status==="approved_for_import"?"إرجاع للمراجعة":"اعتماد للاستيراد"}</button>
           </div>
@@ -1593,7 +1619,7 @@ function CatalogImportManager({stores,products,reviewStore,reviewProduct,busy}){
       </div>
       {matchingProducts.length>40&&<button type="button" className="secondary catalog-more" onClick={()=>setShowAll(!showAll)}>{showAll?"عرض أقل":"عرض كل المنتجات المتبقية ("+(matchingProducts.length-40)+")"}</button>}
     </>}
-    <p className="muted-note">حالة «موافق للاستيراد» داخل هذا السجل لا تعني أن المنتج أو الفرع ظاهر في تطبيق الزبون. النشر يتطلب فرعًا حقيقيًا مع عنوان وإحداثيات، وسعرًا مؤكدًا من التاجر، وصورة يملك المتجر أو JIB حق استخدامها.</p>
+    <p className="muted-note">المنتجات ذات السعر المعتمد تظهر للزبون ويمكن طلبها. المنتجات التي لم تحدد سعرها بعد لا يمكن إضافتها إلى السلة. بيانات الفروع ومواقعها تبقى داخلية.</p>
   </section>;
 }
 
