@@ -167,15 +167,7 @@ function App() {
     else setCustomerDeliverySettings(data||null);
   },[toast]);
 
-  const quoteDeliveryFee = useCallback(async (branchId,dropoff) => {
-    const {data,error}=await publicSupabase.rpc("get_delivery_quote",{
-      p_branch_id:branchId,p_customer_latitude:Number(dropoff.latitude),p_customer_longitude:Number(dropoff.longitude)
-    });
-    if(error)throw error;
-    return Array.isArray(data)?data[0]||null:data||null;
-  },[]);
-
-  const loadStores = useCallback(async () => {
+remove quote RPC callback  const loadStores = useCallback(async () => {
     if (!supabaseConfigured) return;
     const [storesResult,branchesResult] = await Promise.all([
       supabase.from("stores")
@@ -624,7 +616,7 @@ function App() {
     const branch=branches.find((item)=>item.id===branchId&&item.is_open);
     if(!branch){toast("اختر فرعاً مفتوحاً.");return;}
     if(!customerDeliverySettings?.delivery_fee_enabled){toast("رسوم التوصيل غير مفعّلة حالياً.");return;}
-    if(!deliveryQuote?.customer_delivery_fee_mad || deliveryQuote.branch_id!==branch.id){toast("حدد موقع التسليم وانتظر حساب رسوم التوصيل قبل التأكيد.");return;}
+    if(!deliveryQuote || !Number.isFinite(Number(deliveryQuote.customer_delivery_fee_mad)) || Number(deliveryQuote.customer_delivery_fee_mad)<0 || deliveryQuote.branch_id!==branch.id){toast("رسوم التوصيل غير متاحة حالياً؛ راجع إعدادات JIB Manager.");return;}
     setBusy(true);
     try{
       if(String(profile?.phone||"").trim()!==phoneValue){
@@ -1144,7 +1136,7 @@ function App() {
           role==="courier"&&!session?<EmptyState title="بوابة المندوب" body="سجّل الدخول أو أنشئ حساباً قبل تقديم طلب الانضمام كمندوب." action={<button className="primary" onClick={()=>setAuthOpen(true)}>تسجيل الدخول أو إنشاء حساب</button>}/>:
           role==="courier"&&!courier?<CourierApply form={courierForm} setForm={setCourierForm} kycFile={kycFile} setKycFile={setKycFile} submit={applyCourier} busy={busy}/>:
           screen==="catalog-store"&&selectedCatalogStore?<ImportedCatalogStoreScreen store={selectedCatalogStore} products={catalogProducts} loading={catalogProductsLoading} back={()=>setScreen("home")}/>:
-          screen==="store"&&selectedStore?<StoreScreen store={selectedStore} branches={branches} products={products} cart={cart} add={addToCart} remove={changeQuantity} clearCart={()=>setCart([])} address={deliveryAddress} setAddress={setDeliveryAddress} phone={profile?.phone||profilePhone} total={cartTotal} deliverySettings={customerDeliverySettings} quoteDeliveryFee={quoteDeliveryFee} submit={placeOrder} busy={busy} back={()=>setScreen("home")}/>:
+          screen==="store"&&selectedStore?<StoreScreen store={selectedStore} branches={branches} products={products} cart={cart} add={addToCart} remove={changeQuantity} clearCart={()=>setCart([])} address={deliveryAddress} setAddress={setDeliveryAddress} phone={profile?.phone||profilePhone} total={cartTotal} deliverySettings={customerDeliverySettings} submit={placeOrder} busy={busy} back={()=>setScreen("home")}/>:
           screen==="orders"&&session?<OrdersScreen orders={orders} liveLocations={liveLocations} cancel={async(id)=>{const {error}=await supabase.rpc("customer_cancel_order",{p_order_id:id});if(error)toast(errorText(error));else toast("تم إلغاء الطلب.");}}/>:
           screen==="orders"&&!session?<EmptyState title="سجّل الدخول أولاً" body="تحتاج إلى حساب لمتابعة طلباتك." action={<button className="primary" onClick={()=>setAuthOpen(true)}>تسجيل الدخول</button>}/>:
           <>{session&&!isValidContactPhone(profile?.phone)&&<ProfilePhoneCard value={profilePhone} setValue={setProfilePhone} save={saveProfilePhone} busy={busy}/>}<CustomerHome stores={visibleStores} openStoreCount={stores.length} approvedStoreCount={approvedStoreCount} catalogStores={visibleCatalogStores} openCatalogStore={openCatalogStore} category={category} setCategory={setCategory} search={search} setSearch={setSearch} openStore={openStore} session={session} auth={()=>setAuthOpen(true)} requestStore={()=>window.location.assign("/merchant")} orders={()=>session?setScreen("orders"):setAuthOpen(true)} cartCount={cart.reduce((sum,item)=>sum+item.quantity,0)} cartTotal={cartTotal} savedCartStore={stores.find(store=>store.id===cart[0]?.store_id)||null} resumeCart={()=>{const store=stores.find(item=>item.id===cart[0]?.store_id);if(store)openStore(store);}} clearSavedCart={()=>setCart([])} cartOpen={()=>{if(selectedStore)setScreen("store");else toast("اختر المتجر الذي حفظت منه السلة أولاً.");}} storeForm={newStore} setStoreForm={setNewStore} submitStore={requestStore} busy={busy}/></>
@@ -1297,7 +1289,7 @@ function CatalogOrdersScreen({orders,back}){
     </article>)}</div>}</section>;
 }
 
-function StoreScreen({store,branches,products,cart,add,remove,clearCart,address,setAddress,phone,total,deliverySettings,quoteDeliveryFee,submit,busy,back}){
+function StoreScreen({store,branches,products,cart,add,remove,clearCart,address,setAddress,phone,total,deliverySettings,submit,busy,back}){
   const [branchId,setBranchId]=useState("");
   const [activeCategory,setActiveCategory]=useState("الكل");
   const [productSearch,setProductSearch]=useState("");
@@ -1305,8 +1297,6 @@ function StoreScreen({store,branches,products,cart,add,remove,clearCart,address,
   const [customerPhone,setCustomerPhone]=useState(phone||"");
   const [deliveryNote,setDeliveryNote]=useState("");
   const [dropoff,setDropoff]=useState(null);
-  const [deliveryQuote,setDeliveryQuote]=useState(null);
-  const [quoteLoading,setQuoteLoading]=useState(false);
   const [locating,setLocating]=useState(false);
   const [locationError,setLocationError]=useState("");
   const [productOptionGroups,setProductOptionGroups]=useState([]);
@@ -1341,16 +1331,12 @@ function StoreScreen({store,branches,products,cart,add,remove,clearCart,address,
   },[products]);
   const openBranches=branches.filter(b=>b.is_open);
   const activeBranch=openBranches.find(b=>b.id===branchId)||openBranches[0];
-  useEffect(()=>{
-    let active=true;
-    setDeliveryQuote(null);
-    if(!dropoff||!activeBranch||!deliverySettings?.delivery_fee_enabled){setQuoteLoading(false);return ()=>{active=false;};}
-    setQuoteLoading(true);
-    quoteDeliveryFee(activeBranch.id,dropoff).then(quote=>{if(active)setDeliveryQuote(quote);})
-      .catch(()=>{if(active)setDeliveryQuote(null);})
-      .finally(()=>{if(active)setQuoteLoading(false);});
-    return ()=>{active=false;};
-  },[dropoff?.latitude,dropoff?.longitude,activeBranch?.id,deliverySettings?.delivery_fee_enabled,quoteDeliveryFee]);
+  const rawDeliveryFee=deliverySettings?.customer_delivery_fee_mad;
+  const configuredDeliveryFee=rawDeliveryFee===null||rawDeliveryFee===undefined||rawDeliveryFee===""?NaN:Number(rawDeliveryFee);
+  const deliveryFeeReady=Boolean(deliverySettings?.delivery_fee_enabled)&&Number.isFinite(configuredDeliveryFee)&&configuredDeliveryFee>=0;
+  const deliveryQuote=deliveryFeeReady&&activeBranch
+    ?{branch_id:activeBranch.id,customer_delivery_fee_mad:configuredDeliveryFee}
+    :null;
   const captureDropoff=()=>{
     if(!navigator.geolocation){setLocationError("هذا الجهاز لا يدعم تحديد الموقع.");return;}
     setLocating(true);setLocationError("");
@@ -1459,9 +1445,9 @@ function StoreScreen({store,branches,products,cart,add,remove,clearCart,address,
         </div>)}
       </>}
       <div className="cart-total"><span>مجموع المنتجات</span><b>{money(total)}</b></div>
-      <div className="cart-total"><span>رسوم التوصيل</span><b>{!deliverySettings?.delivery_fee_enabled?"غير مفعّلة":quoteLoading?"جارٍ الحساب…":deliveryQuote?money(deliveryQuote.customer_delivery_fee_mad):"حدد موقعك لحساب الرسوم"}</b></div>
-      <div className="cart-total total-due"><span>الإجمالي التقديري</span><b>{deliveryQuote?money(total+Number(deliveryQuote.customer_delivery_fee_mad)):"يظهر بعد تحديد الموقع"}</b></div>
-      <p className="muted-note">يُحتسب نطاق السعر حالياً حسب المسافة المباشرة بين الفرع وموقع التسليم، وليس مسافة الطريق الفعلية.</p>
+      <div className="cart-total"><span>رسوم التوصيل</span><b>{!deliverySettings?.delivery_fee_enabled?"غير مفعّلة":deliveryFeeReady?money(configuredDeliveryFee):"راجع إعدادات الرسوم"}</b></div>
+      <div className="cart-total total-due"><span>الإجمالي التقديري</span><b>{deliveryQuote?money(total+configuredDeliveryFee):"غير متاح قبل تحديد الرسوم"}</b></div>
+      <p className="muted-note">رسوم التوصيل يحددها مدير JIB وتظهر قبل التأكيد؛ ويحسب الخادم أجرة المندوب وفق المسافة الجغرافية المسجلة.</p>
       <div className="checkout-branch">
         <b>منطقة التوصيل: {activeBranch?.city||store.city}</b>
         {openBranches.length===0?<p>الطلب غير متاح حالياً لعدم وجود فرع مفتوح ومعتمد.</p>:<p>سيختار النظام نقطة التشغيل المتاحة لهذا المتجر.</p>}
@@ -1476,7 +1462,7 @@ function StoreScreen({store,branches,products,cart,add,remove,clearCart,address,
         {locationError&&<p className="checkout-error" role="alert">{locationError}</p>}
         <div className="checkout-payment"><b>طريقة الدفع</b><div><span className="cash-icon">د.م</span><span><strong>نقداً عند الاستلام</strong><small>تدفع للمندوب عند استلام الطلب.</small></span><span className="payment-selected">✓</span></div></div>
         <div className="checkout-final-total"><span>المجموع النهائي عند الاستلام</span><strong>{deliveryQuote?money(total+Number(deliveryQuote.customer_delivery_fee_mad)):"حدد موقعك لحساب الإجمالي"}</strong></div>
-        <button className="primary full checkout-submit" disabled={busy||quoteLoading||!deliveryQuote||!cart.length||!activeBranch||!deliverySettings?.delivery_fee_enabled||address.trim().length<8||!isValidContactPhone(customerPhone)||!dropoff} onClick={()=>submit(activeBranch?.id,customerPhone,address,deliveryNote,dropoff,deliveryQuote)}>{busy?"جارٍ إرسال الطلب…":"تأكيد الطلب وإرساله إلى المتجر"}</button>
+        <button className="primary full checkout-submit" disabled={busy||!deliveryQuote||!cart.length||!activeBranch||!deliverySettings?.delivery_fee_enabled||address.trim().length<8||!isValidContactPhone(customerPhone)||!dropoff} onClick={()=>submit(activeBranch?.id,customerPhone,address,deliveryNote,dropoff,deliveryQuote)}>{busy?"جارٍ إرسال الطلب…":"تأكيد الطلب وإرساله إلى المتجر"}</button>
         <small className="checkout-terms">بالتأكيد، ترسل طلبك إلى المتجر وتوافق على استخدام موقعك لتوصيله.</small>
       </div>:<button className="primary full checkout-start" disabled={!cart.length||!activeBranch||!deliverySettings?.delivery_fee_enabled} onClick={()=>setCheckoutOpen(true)}>متابعة إلى بيانات التوصيل <span>←</span></button>}
     </section>
