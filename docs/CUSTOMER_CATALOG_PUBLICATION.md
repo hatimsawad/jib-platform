@@ -9,19 +9,19 @@ The customer app reads two narrowly scoped, read-only Supabase views:
 - `public.customer_catalog_stores`
 - `public.customer_catalog_products`
 
-Both views use `security_invoker = true`, retain the underlying RLS policies, and return only rows marked `approved_for_import` with an authorized store record. The anonymous role receives column-level SELECT access only to the approved public fields required by the views. Internal evidence and product image URLs are not exposed through these views.
+Both views use `security_invoker = true` and retain the underlying RLS policies. They return records marked `approved_for_import`; partnership status is exposed separately so unverified listings are clearly labelled and remain browse-only. The anonymous role receives limited SELECT access to the fields required by the views. Internal evidence and source URLs are not exposed; product image URLs are exposed only when the image-rights status is `licensed` or `merchant_supplied`.
 
-## Current catalog snapshot
+## Current catalog snapshot (2026-12-06)
 
-- 236 approved store records are visible in the customer directory.
-- 218 records are tagged `verified_listing`: a public local listing was found, but the import record does not itself contain a verified delivery branch address, hours or operating state.
-- 18 records are tagged `brand_list_only`: brand identity is present, but a local Rabat branch is not verified by the source record.
-- 676 approved product records are visible under 37 store records.
-- The imported product prices are public-listing reference values, not merchant-confirmed prices.
-- No imported product image currently has a usable image record in the import table.
+- 340 directory records are visible in the public browse view because they are marked `approved_for_import`.
+- 290 records have `partnership_status = authorized`; 50 remain `unverified` and are labelled as such in the customer UI.
+- 302 records are tagged `verified_listing` (272 authorized and 30 unverified); 38 are `brand_list_only` (18 authorized and 20 unverified). A listing is not proof of an operational delivery branch.
+- 823 approved imported products are visible. 820 have `public_listing` price sources; 3 are `not_public`. The public view now masks both price columns for `not_public` rows.
+- 823 imported product rows have an image URL and are marked `licensed` in the import table. URL presence and rights metadata were checked; successful HTTP loading/rendering of every image has not yet been verified.
+- The separate operational catalog contains 1 approved store (McDonald's), 1 branch, and 113 approved/available products with price and image URL fields. Only operational stores/branches can receive orders.
 
 ## Purchase safety
 
-Imported directory records are browse-only. The customer app does not add imported products to the live cart and does not submit orders against an import record. A live order still requires an operational store and branch, a current merchant-confirmed menu/price, an enabled delivery-fee policy, and an approved courier.
+Imported directory records are browse-only. The customer app does not add imported products to the live cart and does not submit orders against an import record. A live order still requires an operational store and branch, a current merchant-approved menu/price, an enabled delivery-fee policy, and an approved courier. At the current snapshot there are no operational orders and no approved courier profiles.
 
 No operational branch rows were invented from category-listing URLs or brand names. No delivery-fee, settlement, courier or live operating settings were changed by this catalog publication.
