@@ -1,3 +1,14 @@
+const BRANCH_BRAND_ALIASES = {
+  "Marjane": "Marjane Hyper",
+  "Marjane Market": "Marjane Market",
+  "Yatout": "Yatout Home"
+};
+
+export function getCatalogBrandNameForBranch(branchName) {
+  const name = String(branchName || "").trim();
+  return BRANCH_BRAND_ALIASES[name] || name;
+}
+
 export function getCatalogStoreCoverageLabel(coverageStatus) {
   if (coverageStatus === "verified_listing") {
     return "مدرج في قائمة عامة محلية؛ بيانات الفرع الفعلي لم تُربط بعد";
