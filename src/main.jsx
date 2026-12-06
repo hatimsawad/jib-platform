@@ -833,8 +833,15 @@ function App() {
     setBusy(true);try{const {error}=await supabase.from("catalog_import_products").update({jib_price_mad:price,price_source_status:"merchant_confirmed"}).eq("id",productId);if(error)throw error;await loadManager();toast("تم حفظ السعر المؤكد؛ اعتماد ظهور المنتج يتم بشكل منفصل.");}catch(error){toast(errorText(error));}finally{setBusy(false);}
   }
   async function addCatalogProduct(form){
-    const price=form.price===""?null:Number(form.price);if(!form.storeId||form.name.trim().length<2||(price!==null&&(!Number.isFinite(price)||price<=0))){toast("تحقق من العلامة واسم المنتج والسعر.");return;}
-    setBusy(true);try{const {error}=await supabase.from("catalog_import_products").insert({import_store_id:form.storeId,external_key:"manual:"+crypto.randomUUID(),product_name:form.name.trim(),category:form.category.trim()||null,observed_price_mad:price,jib_price_mad:null,price_source_status:price===null?"not_public":"public_listing",approval_status:"pending",source_url:"manual://jib-manager"});if(error)throw error;await loadManager();toast("أُضيف المنتج إلى قائمة المراجعة؛ لن يظهر قبل اعتماده.");}catch(error){toast(errorText(error));}finally{setBusy(false);}
+    const price=form.price===""?null:Number(form.price);
+    if(!form.storeId||form.name.trim().length<2||(price!==null&&(!Number.isFinite(price)||price<=0))){toast("تحقق من العلامة واسم المنتج والسعر.");return false;}
+    setBusy(true);
+    try{
+      const {error}=await supabase.from("catalog_import_products").insert({import_store_id:form.storeId,external_key:"manual:"+crypto.randomUUID(),product_name:form.name.trim(),category:form.category.trim()||null,observed_price_mad:price,jib_price_mad:null,price_source_status:price===null?"not_public":"public_listing",approval_status:"pending",source_url:"manual://jib-manager"});
+      if(error)throw error;
+      await loadManager();toast("أُضيف المنتج إلى قائمة المراجعة؛ لن يظهر قبل اعتماده.");return true;
+    }catch(error){toast(errorText(error));return false;}
+    finally{setBusy(false);}
   }
   async function addCatalogStore(form){
     const brandName=String(form.brandName||"").trim();
@@ -842,7 +849,7 @@ function App() {
     const city=String(form.city||"Rabat").trim();
     const area=String(form.area||"").trim();
     const sourceUrl=String(form.sourceUrl||"").trim();
-    if(brandName.length<2||(form.type==="branch"&&branchName.length<2)||area.length<3||!sourceUrl){toast("أدخل اسم العلامة والمنطقة ورابط مصدر عام صالح.");return;}
+    if(brandName.length<2||(form.type==="branch"&&branchName.length<2)||area.length<3||!sourceUrl){toast("أدخل اسم العلامة والمنطقة ورابط مصدر عام صالح.");return false;}
     const normalizeSlug=value=>value.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
     const slug=normalizeSlug(form.type==="branch"?brandName+"-"+branchName:brandName)||crypto.randomUUID();
     const externalKey=form.type==="branch"?"branch:manual-"+slug:"manual-brand:"+slug;
@@ -851,7 +858,7 @@ function App() {
     try{
       const {data:existing,error:lookupError}=await supabase.from("catalog_import_stores").select("id").eq("external_key",externalKey).limit(1);
       if(lookupError)throw lookupError;
-      if(existing?.length){toast("هذا المتجر أو الفرع موجود بالفعل في سجل الدليل.");return;}
+      if(existing?.length){toast("هذا المتجر أو الفرع موجود بالفعل في سجل الدليل.");return false;}
       const {data:batch,error:batchError}=await supabase.from("catalog_import_batches").upsert({
         source_app:"jib_manager",city_scope:city+" - "+area,source_url:sourceUrl,completeness:"store_list",
         notes:"Manual directory entry created by JIB Manager; public listing remains pending manual approval."
@@ -865,9 +872,8 @@ function App() {
         partnership_status:"unverified",approval_status:"pending"
       });
       if(error)throw error;
-      await loadManager();
-      toast("أُضيف المتجر إلى قائمة المراجعة؛ لن يظهر للزبائن قبل اعتماد الإدراج.");
-    }catch(error){toast(errorText(error));}
+      await loadManager();toast("أُضيف المتجر إلى قائمة المراجعة؛ لن يظهر للزبائن قبل اعتماد الإدراج.");return true;
+    }catch(error){toast(errorText(error));return false;}
     finally{setBusy(false);}
   }
   async function reviewCatalogStore(storeId,approved){
@@ -1675,7 +1681,7 @@ function CatalogImportManager({stores,products,reviewStore,reviewProduct,savePri
       </div>
       <input aria-label="بحث في سجل الاستيراد" placeholder="ابحث بالاسم أو التصنيف أو المدينة..." value={query} onChange={event=>{setQuery(event.target.value);setShowAll(false);}}/>
     </div>
-    {tab==="stores"&&<form className="catalog-manual-product-form" onSubmit={event=>{event.preventDefault();addStore(newStore);setNewStore({type:"branch",brandName:"",branchName:"",category:"restaurant",city:"Rabat",area:"",sourceUrl:""});}}>
+    {tab==="stores"&&<form className="catalog-manual-product-form" onSubmit={async event=>{event.preventDefault();const added=await addStore(newStore);if(added)setNewStore({type:"branch",brandName:"",branchName:"",category:"restaurant",city:"Rabat",area:"",sourceUrl:""});}}>
       <b>إضافة علامة أو فرع يدوياً</b>
       <select value={newStore.type} onChange={event=>setNewStore(v=>({...v,type:event.target.value}))}><option value="branch">فرع تابع لعلامة</option><option value="brand">علامة تجارية فقط</option></select>
       <input required minLength="2" placeholder="اسم العلامة التجارية" value={newStore.brandName} onChange={event=>setNewStore(v=>({...v,brandName:event.target.value}))}/>
@@ -1687,7 +1693,7 @@ function CatalogImportManager({stores,products,reviewStore,reviewProduct,savePri
       <button className="primary" disabled={busy}>إضافة إلى قائمة المراجعة</button>
       <small>الإضافة لا تعني الشراكة أو التفعيل. سيبقى الإدراج مخفياً عن الزبائن حتى اعتماده يدوياً.</small>
     </form>}
-    {tab==="products"&&<form className="catalog-manual-product-form" onSubmit={event=>{event.preventDefault();addProduct(newProduct);setNewProduct({storeId:"",name:"",category:"",price:""});}}>
+    {tab==="products"&&<form className="catalog-manual-product-form" onSubmit={async event=>{event.preventDefault();const added=await addProduct(newProduct);if(added)setNewProduct({storeId:"",name:"",category:"",price:""});}}>
       <b>إضافة منتج يدوياً</b>
       <select required value={newProduct.storeId} onChange={e=>setNewProduct(v=>({...v,storeId:e.target.value}))}><option value="">اختر العلامة</option>{stores.filter(store=>!String(store.external_key||"").startsWith("branch:")).map(store=><option key={store.id} value={store.id}>{store.store_name}</option>)}</select>
       <input required minLength="2" placeholder="اسم المنتج" value={newProduct.name} onChange={e=>setNewProduct(v=>({...v,name:e.target.value}))}/>
