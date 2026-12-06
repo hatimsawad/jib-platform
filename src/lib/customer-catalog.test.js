@@ -41,6 +41,16 @@ test("missing and invalid prices never become zero-value prices", () => {
   assert.equal(getCatalogPricePresentation({ jib_price_mad: -10 }).amount, null);
 });
 
+test("does not expose a stored JIB price when the source is not public", () => {
+  const result = getCatalogPricePresentation({
+    jib_price_mad: "12.00",
+    observed_price_mad: null,
+    price_source_status: "not_public"
+  });
+  assert.equal(result.amount, null);
+  assert.equal(result.label, "السعر غير متوفر");
+});
+
 test("branch brand mapping keeps Marjane Market separate from Marjane Hyper", () => {
   assert.equal(getCatalogBrandNameForBranch("Marjane"), "Marjane Hyper");
   assert.equal(getCatalogBrandNameForBranch("Marjane Market"), "Marjane Market");
