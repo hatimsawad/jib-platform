@@ -1161,12 +1161,25 @@ function CustomerHome({
   session,auth,orders,cartCount,cartTotal,savedCartStore,resumeCart,clearSavedCart,
   requestStore
 }){
+  const normalizeDirectoryText=value=>String(value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
   const branchListings = catalogStores.filter(store => {
     if (store.listing_type !== "branch_listing") return false;
-    const listingText = `${store.store_name||""} ${store.area||""}`.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+    const listingText = normalizeDirectoryText(`${store.store_name||""} ${store.area||""}`);
     const selectedCorridor = /agdal|menzeh|zaer|takaddoum|label.?gallery/.test(listingText);
     const nearbyRouteStores = /^(marjane - hay riad|paul - marjane hay riad|paul - prestigia|marjane market - rabat champion|marjane market - hay riad|le roissant - avenue riad|lemacaron maitre artisan - marjane hay riad|aswak assalam - avenue mehdi ben barka|carrefour market - mehdi ben barka|electroplanet - marjane hay riad|orange - marjane hay riad|nys collection eyewear - marjane hay riad|marwa - marjane hay riad|yves rocher - marjane hay riad|king jouet - marjane hay riad|nespresso - point de vente hay riad)$/i.test(String(store.store_name||"").trim());
     return selectedCorridor || nearbyRouteStores;
+  });
+  const branchBrandAliases={"Marjane":"Marjane Hyper","Marjane Market":"Marjane Hyper","Yatout":"Yatout Home"};
+  const corridorBrandNames=new Set();
+  branchListings.forEach(branch=>{
+    const brandName=String(branch.store_name||"").split(" - ")[0].trim();
+    if(brandName){corridorBrandNames.add(normalizeDirectoryText(brandName));const alias=branchBrandAliases[brandName];if(alias)corridorBrandNames.add(normalizeDirectoryText(alias));}
+  });
+  const brandListings=catalogStores.filter(store=>{
+    if(store.listing_type!=="brand_listing")return false;
+    const name=normalizeDirectoryText(store.store_name);
+    const listingText=normalizeDirectoryText(`${store.store_name||""} ${store.area||""}`);
+    return corridorBrandNames.has(name)||/agdal|menzeh|zaer|takaddoum|label.?gallery/.test(listingText);
   });
   return <>
     <div className="customer-tools">
@@ -1201,9 +1214,9 @@ function CustomerHome({
         <div className="store-art catalog-store-art"><span>{String(store.store_name||"J").trim().slice(0,1)}</span></div>
         <div className="store-meta"><strong>{store.store_name}</strong><small>{CATEGORY_LABEL[store.category]||store.category||"متجر"} · {store.city||"المغرب"}</small><span>فرع مدرج — لا يستقبل الطلبات بعد · عرض المنتجات ←</span></div>
       </button>)}</div>}
-    <div className="section-title catalog-section-title"><div><h2>العلامات التجارية ومنتجاتها</h2><p>{catalogStores.filter(store=>store.listing_type!=="branch_listing").length} علامة تجارية — افتح العلامة لتصفح منتجاتها المتاحة في الدليل</p></div><span className="catalog-directory-tag">دليل العلامات</span></div>
-    {catalogStores.filter(store=>store.listing_type!=="branch_listing").length===0?<EmptyState title="جارٍ تحميل العلامات التجارية" body="سيظهر هنا كتالوج العلامات المسجلة."/>:
-      <div className="store-grid catalog-store-grid">{catalogStores.filter(store=>store.listing_type!=="branch_listing").map(store=><button type="button" className="store-card catalog-store-card" key={store.id} onClick={()=>openCatalogStore(store)}>
+    <div className="section-title catalog-section-title"><div><h2>العلامات التجارية في نطاق الفروع المحددة</h2><p>{brandListings.length} علامة مرتبطة بفروع التوريد المختارة — العلامات الأخرى تبقى في لوحة المدير حتى إضافة فرع محلي واعتماده</p></div><span className="catalog-directory-tag">دليل العلامات</span></div>
+    {brandListings.length===0?<EmptyState title="لا توجد علامات ضمن الفروع المحددة" body="ستظهر هنا العلامات المرتبطة بالفروع التي تم اعتمادها في نطاق التوريد."/>:
+      <div className="store-grid catalog-store-grid">{brandListings.map(store=><button type="button" className="store-card catalog-store-card" key={store.id} onClick={()=>openCatalogStore(store)}>
         <div className="store-art catalog-store-art"><span>{String(store.store_name||"J").trim().slice(0,1)}</span></div>
         <div className="store-meta"><strong>{store.store_name}</strong><small>{CATEGORY_LABEL[store.category]||store.category||"متجر"} · {store.city||"المغرب"}</small><span>{store.partnership_status==="authorized"?(store.coverage_status==="brand_list_only"?"اسم علامة في الدليل — الفرع المحلي غير مثبت":"علامة مدرجة — عرض المنتجات ←"):"دليل عام — الشراكة غير مؤكدة — عرض المنتجات ←"}</span></div>
       </button>)}</div>}
