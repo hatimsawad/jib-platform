@@ -200,7 +200,7 @@ function App() {
   const loadCustomerCatalog = useCallback(async () => {
     if (!supabaseConfigured) return;
     const {data,error}=await publicSupabase.from("customer_catalog_stores")
-      .select("id,store_name,category,city,area,coverage_status,listing_type")
+      .select("id,store_name,category,city,area,coverage_status,listing_type,partnership_status")
       .order("listing_type").order("store_name").limit(500);
     if(error){toast(errorText(error));setCatalogStores([]);return;}
     setCatalogStores(data||[]);
@@ -1157,7 +1157,7 @@ function CustomerHome({
 }){
   const branchListings = catalogStores.filter(store => {
     if (store.listing_type !== "branch_listing") return false;
-    const listingText = `${store.store_name||""} ${store.area||""}`.normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").toLowerCase();
+    const listingText = `${store.store_name||""} ${store.area||""}`.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
     const selectedCorridor = /agdal|menzeh|zaer|takaddoum|label.?gallery/.test(listingText);
     const nearbyMarjanePaul = /^(marjane - hay riad|paul - marjane hay riad)$/i.test(String(store.store_name||"").trim());
     return selectedCorridor || nearbyMarjanePaul;
@@ -1210,7 +1210,7 @@ function ImportedCatalogStoreScreen({store,products,loading,back}){
   return <>
     <button className="back-button" onClick={back}>→ العودة إلى الدليل</button>
     <div className="glovo-store-hero"><div className="glovo-store-logo" aria-hidden="true">{String(store.store_name||"J").trim().slice(0,1)}</div><div className="glovo-store-title"><h2>{store.store_name}</h2><p>{CATEGORY_LABEL[store.category]||store.category||"متجر"} · {store.city||"المغرب"}</p><span className="catalog-directory-tag">{isBranchListing?"فرع مدرج في الدليل":"علامة تجارية مدرجة"} — غير متاح للطلب</span></div></div>
-    <div className="catalog-import-warning"><b>{isBranchListing?"بيانات الفرع":"معلومة مهمة قبل الطلب"}</b><p>{isBranchListing?"هذا الفرع مدرج ضمن دليل الفروع في JIB. لا يعني الإدراج أن الفرع أصبح نقطة تشغيلية تستقبل الطلبات؛ يلزم ربط عنوان وإحداثيات وساعات عمل مؤكدة قبل تفعيل الطلب والتوصيل.":"هذه علامة مدرجة في دليل JIB وليست فرعاً تشغيلياً مؤكداً. لا يمكن إرسال طلب منها حتى يتم ربط فرع حقيقي والتحقق من قائمته وأسعاره ورسوم التوصيل."}{store.product_source_name?" المنتجات أدناه مرتبطة بكتالوج العلامة "+store.product_source_name+".":""}</p></div>
+    <div className="catalog-import-warning"><b>{isBranchListing?"بيانات الفرع":"معلومة مهمة قبل الطلب"}</b><p>{isBranchListing?"هذا الفرع مدرج ضمن دليل الفروع في JIB. لا يعني الإدراج أن الفرع أصبح نقطة تشغيلية تستقبل الطلبات؛ يلزم ربط عنوان وإحداثيات وساعات عمل مؤكدة قبل تفعيل الطلب والتوصيل.":"هذه علامة مدرجة في دليل JIB وليست فرعاً تشغيلياً مؤكداً. لا يمكن إرسال طلب منها حتى يتم ربط فرع حقيقي والتحقق من قائمته وأسعاره ورسوم التوصيل."}{store.partnership_status!=="authorized"?" حالة الشراكة مع JIB غير مؤكدة حتى الآن.":""}{store.product_source_name?" المنتجات أدناه مرتبطة بكتالوج العلامة "+store.product_source_name+".":""}</p></div>
     <div className="section-title"><div><h3>المنتجات المدرجة</h3><p>{products.length} منتجاً — الأسعار المرجعية ليست عرضاً مؤكداً من التاجر</p></div></div>
     {loading?<EmptyState title="جارٍ تحميل المنتجات" body="نحمّل بيانات الدليل."/>:products.length===0?<EmptyState title="لا توجد منتجات مدرجة بعد" body="لم تُدرج منتجات لهذه العلامة بعد."/>:
       <div className="glovo-product-grid catalog-product-grid">{products.map(product=>{
