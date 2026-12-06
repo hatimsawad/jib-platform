@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  getCatalogBrandNameForBranch,
   getCatalogPricePresentation,
   getCatalogStoreCoverageLabel
 } from "./customer-catalog.js";
@@ -38,4 +39,11 @@ test("missing and invalid prices never become zero-value prices", () => {
   assert.equal(getCatalogPricePresentation({ jib_price_mad: null }).amount, null);
   assert.equal(getCatalogPricePresentation({ jib_price_mad: "not-a-price" }).amount, null);
   assert.equal(getCatalogPricePresentation({ jib_price_mad: -10 }).amount, null);
+});
+
+test("branch brand mapping keeps Marjane Market separate from Marjane Hyper", () => {
+  assert.equal(getCatalogBrandNameForBranch("Marjane"), "Marjane Hyper");
+  assert.equal(getCatalogBrandNameForBranch("Marjane Market"), "Marjane Market");
+  assert.equal(getCatalogBrandNameForBranch("Yatout"), "Yatout Home");
+  assert.equal(getCatalogBrandNameForBranch("PAUL"), "PAUL");
 });
