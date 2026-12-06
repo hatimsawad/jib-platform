@@ -1109,7 +1109,7 @@ function CustomerHome({catalogStores,openCatalogStore,category,setCategory,searc
     {catalogStores.length===0?<EmptyState title="جارٍ تحميل العلامات التجارية" body="سيظهر هنا كتالوج العلامات المسجلة."/>:
       <div className="store-grid catalog-store-grid">{catalogStores.map(store=><button type="button" className="store-card catalog-store-card" key={store.id} onClick={()=>openCatalogStore(store)}>
         <div className="store-art catalog-store-art"><span>{String(store.store_name||"J").trim().slice(0,1)}</span></div>
-        <div className="store-meta"><strong>{store.store_name}</strong><small>{CATEGORY_LABEL[store.category]||store.category||"متجر"}</small><span>{store.coverage_status==="verified_listing"?"مدرج في دليل محلي — الفرع غير مربوط":"اسم علامة — الفرع المحلي غير مثبت"} · عرض المنتجات ←</span></div>
+        <div className="store-meta"><strong>{store.store_name}</strong><small>{CATEGORY_LABEL[store.category]||store.category||"متجر"}</small><span>دليل فقط — الفرع التشغيلي غير مؤكد · عرض المنتجات ←</span></div>
       </button>)}</div>}
     {!session&&<button className="primary centered" onClick={auth}>إنشاء حساب / تسجيل الدخول</button>}
   </>;
