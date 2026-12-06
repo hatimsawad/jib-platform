@@ -1027,7 +1027,7 @@ function App() {
       <div className="brand" aria-label="JIB">
         <span className="brand-mark">J</span><span className="brand-name"><b>JIB</b><small>جيب</small></span>
       </div>
-      {role==="customer"?<div className="top-slogan"><strong>Jib وتكايس على jib</strong><span>كل شيأ تحبه في مكان واحد</span></div>:<div className="top-slogan"><strong>{role==="manager"?"JIB Manager":role==="merchant"?"بوابة التاجر":"JIB Livreur"}</strong><span>مساحة عمل مستقلة</span></div>}
+      {role==="customer"?<div className="top-slogan"><strong>Jib وتكايس على jib</strong><span>كل شي تحبه في مكان واحد</span></div>:<div className="top-slogan"><strong>{role==="manager"?"JIB Manager":role==="merchant"?"بوابة التاجر":"JIB Livreur"}</strong><span>مساحة عمل مستقلة</span></div>}
       <div className="top-actions">
         {session?<button className="avatar" onClick={signOut} title="تسجيل الخروج">خروج</button>:<button className="avatar" onClick={()=>setAuthOpen(true)}>دخول</button>}
       </div>
@@ -1038,7 +1038,7 @@ function App() {
         <div className="hero-copy">
           <span className="eyebrow">منصة التوصيل المغربية</span>
           <h1>Jib وتكايس على jib</h1>
-          <p>كل شيأ تحبه في مكان واحد</p>
+          <p>كل شي تحبه في مكان واحد</p>
           <div className="hero-pills"><span>الدفع نقداً عند الاستلام</span><span>متاجر موثقة ومعتمدة</span></div>
         </div>
         <div className="hero-symbol" aria-hidden="true"><div className="hero-ring"></div><div className="hero-bag">J</div><span className="hero-star">✦</span></div>
@@ -1083,7 +1083,7 @@ function App() {
 }
 
 function ProfilePhoneCard({value,setValue,save,busy}){return <form className="form-card narrow-form" onSubmit={save}><div className="section-title"><div><h3>أكمل بيانات حسابك</h3><p>نحتاج رقم هاتف صحيحاً لتأكيد الطلب والتواصل بشأن التوصيل.</p></div></div><label>رقم الهاتف<input type="tel" inputMode="tel" autoComplete="tel" required minLength="8" value={value} onChange={e=>setValue(e.target.value)} placeholder="+212 6…"/></label><button className="primary" disabled={busy}>{busy?"جارٍ الحفظ…":"حفظ رقم الهاتف"}</button></form>;}
-function SetupState(){return <EmptyState title="ربط قاعدة البيانات مطلوب" body="لم توضع بعد مفاتيح قاعدة بيانات JIB V2 في بيئة النشر. لا يتم عرض بيانات تجريبية أو متاجر وهمية."/>;}
+function SetupState(){return <EmptyState title="تعذر الاتصال بقاعدة البيانات" body="لم يتمكن هذا الإصدار من تهيئة اتصال JIB. راجع إعدادات بيئة النشر واتصال Supabase. لا نعرض بيانات تجريبية أو متاجر وهمية."/>;}
 function EmptyState({title,body,action}){return <div className="empty-state"><span className="empty-icon">⌖</span><h3>{title}</h3><p>{body}</p>{action}</div>;}
 function MerchantEntry({session,auth,storeForm,setStoreForm,submitStore,busy}){
   if(!session)return <EmptyState title="بوابة التاجر" body="سجّل الدخول أو أنشئ حساباً، ثم قدّم بيانات متجرك لمراجعة JIB Manager." action={<button className="primary" onClick={auth}>تسجيل الدخول أو إنشاء حساب</button>}/>;
@@ -1097,14 +1097,39 @@ function MerchantEntry({session,auth,storeForm,setStoreForm,submitStore,busy}){
     <button className="primary" disabled={busy}>{busy?"جارٍ الإرسال…":"إرسال طلب إدراج المتجر"}</button>
   </form>;
 }
-function CustomerHome({catalogStores,openCatalogStore,category,setCategory,search,setSearch,session,auth,orders}){
+function CustomerHome({
+  stores,openStore,openStoreCount,approvedStoreCount,
+  catalogStores,openCatalogStore,category,setCategory,search,setSearch,
+  session,auth,orders,cartCount,cartTotal,savedCartStore,resumeCart,clearSavedCart,
+  requestStore
+}){
   return <>
     <div className="customer-tools">
-      <label className="searchbar"><span>⌕</span><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="ابحث عن علامة تجارية…" aria-label="البحث عن العلامات التجارية"/></label>
-      <div className="quick-actions">{session&&<button className="secondary" onClick={orders}>طلباتي</button>}</div>
+      <label className="searchbar"><span>⌕</span><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="ابحث عن متجر أو علامة تجارية…" aria-label="البحث عن متجر أو علامة تجارية"/></label>
+      <div className="quick-actions">
+        {session&&<button className="secondary" onClick={orders}>طلباتي</button>}
+        {session&&<button className="secondary" onClick={requestStore}>أضف متجرك</button>}
+      </div>
     </div>
     <div className="category-row">{CATEGORIES.map(([id,label])=><button key={id} className={category===id?"chip selected":"chip"} onClick={()=>setCategory(id)}>{label}</button>)}</div>
-    <div className="promo-strip"><div><b>كل ما تحتاجه في مكان واحد</b><span>تصفح العلامات والمنتجات. الطلب متاح فقط من الفروع التشغيلية المعتمدة في JIB.</span></div><span className="promo-symbol">✦</span></div>
+    <div className="promo-strip"><div><b>كل ما تحتاجه في مكان واحد</b><span>اطلب من الفروع التشغيلية المعتمدة فقط، وتصفح بقية العلامات في دليل JIB دون وعود توصيل غير مؤكدة.</span></div><span className="promo-symbol">✦</span></div>
+
+    {cartCount>0&&<div className="merchant-cta">
+      <div><b>لديك سلة محفوظة · {cartCount} عنصر</b><p>{savedCartStore?("متجر "+savedCartStore.name+" · المجموع "+money(cartTotal)):"السلة محفوظة، لكن المتجر غير متاح حالياً للطلب."}</p></div>
+      <div className="row-actions">
+        {savedCartStore&&<button className="primary" onClick={resumeCart}>متابعة الطلب</button>}
+        <button className="danger" onClick={clearSavedCart}>إفراغ السلة</button>
+      </div>
+    </div>}
+
+    <div className="section-title"><div><h2>متاجر متاحة للطلب الآن</h2><p>{openStoreCount} متجر متاح · {approvedStoreCount} متجر معتمد مسجل</p></div></div>
+    {stores.length===0
+      ?<EmptyState title="لا توجد متاجر تستقبل الطلبات حالياً" body="ستظهر هنا المتاجر التي لديها فرع معتمد ومفعّل وساعات عمل تسمح باستقبال الطلبات."/>
+      :<div className="store-grid">{stores.map(store=><button type="button" className="store-card" key={store.id} onClick={()=>openStore(store)}>
+        <div className="store-art"><span>{String(store.name||"J").trim().slice(0,1)}</span></div>
+        <div className="store-meta"><strong>{store.name}</strong><small>{CATEGORY_LABEL[store.category]||store.category||"متجر"} · {store.city||"الرباط"}</small><span>فرع معتمد · متاح للطلب ←</span></div>
+      </button>)}</div>}
+
     <div className="section-title catalog-section-title"><div><h2>العلامات التجارية ومنتجاتها</h2><p>{catalogStores.length} سجلاً في دليل JIB — لا يعني توفر فرع للتوصيل</p></div><span className="catalog-directory-tag">دليل العلامات</span></div>
     {catalogStores.length===0?<EmptyState title="جارٍ تحميل العلامات التجارية" body="سيظهر هنا كتالوج العلامات المسجلة."/>:
       <div className="store-grid catalog-store-grid">{catalogStores.map(store=><button type="button" className="store-card catalog-store-card" key={store.id} onClick={()=>openCatalogStore(store)}>
@@ -1112,9 +1137,9 @@ function CustomerHome({catalogStores,openCatalogStore,category,setCategory,searc
         <div className="store-meta"><strong>{store.store_name}</strong><small>{CATEGORY_LABEL[store.category]||store.category||"متجر"}</small><span>دليل فقط — الفرع التشغيلي غير مؤكد · عرض المنتجات ←</span></div>
       </button>)}</div>}
     {!session&&<button className="primary centered" onClick={auth}>إنشاء حساب / تسجيل الدخول</button>}
+    {!session&&<button className="secondary centered" onClick={requestStore}>هل تدير متجراً؟ انضم إلى JIB</button>}
   </>;
 }
-
 function ImportedCatalogStoreScreen({store,products,loading,back}){
   return <>
     <button className="back-button" onClick={back}>→ العودة إلى العلامات</button>
