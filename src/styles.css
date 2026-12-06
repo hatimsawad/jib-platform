@@ -179,3 +179,51 @@ footer{border-top:1px solid var(--line);background:#fff;padding:15px max(18px,ca
 .option-admin-option{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-top:1px solid #eef2ef;font-size:10px}
 .option-admin-option b{white-space:nowrap}
 @media(max-width:560px){.option-admin-panel{padding:11px}.option-admin-groups{grid-template-columns:1fr}.option-admin-form{padding:10px}}
+
+/* Manager catalog intake and approval staging */
+.catalog-import-panel{margin:24px 0 8px;padding:16px;border:1px solid var(--line);border-radius:16px;background:#fbfdfb}
+.catalog-stage-tag{flex:none;padding:6px 10px;border-radius:99px;background:#fff3e5;color:#8a5a14;font-size:9px;font-weight:900}
+.catalog-import-stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin:12px 0}
+.catalog-import-stats>div{display:flex;flex-direction:column;gap:5px;padding:11px;border:1px solid #e5ece7;border-radius:11px;background:#fff;min-width:0}
+.catalog-import-stats b{font-size:18px;color:var(--green-dark)}
+.catalog-import-stats span{font-size:9px;color:var(--muted);line-height:1.5}
+.catalog-import-warning{margin:12px 0;padding:12px 14px;border:1px solid #f0e0bd;border-radius:12px;background:#fff9eb}
+.catalog-import-warning b{font-size:11px;color:#805d1c}
+.catalog-import-warning p{margin:5px 0 0;font-size:10px;line-height:1.8;color:#7d7054}
+.catalog-import-controls{display:flex;align-items:center;gap:10px;margin:14px 0}
+.catalog-tabs{display:flex;align-items:center;gap:6px;flex:none}
+.catalog-tabs button{padding:9px 13px;border:1px solid #e3ebe5;border-radius:10px;background:#fff;color:#637168;font-size:10px;font-weight:900}
+.catalog-tabs button.active{background:#155d3b;color:#fff;border-color:#155d3b}
+.catalog-import-controls>input{flex:1;min-width:0;padding:10px 12px;border:1px solid #dfe8e2;border-radius:10px;background:#fff;font:inherit;font-size:11px;outline:none}
+.catalog-import-controls>input:focus{border-color:#5aa477;box-shadow:0 0 0 3px #13834d12}
+.catalog-import-list{display:flex;flex-direction:column;gap:7px;max-height:640px;overflow:auto;padding:2px}
+.catalog-import-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 12px;border:1px solid #e5ece7;border-radius:11px;background:#fff;min-width:0}
+.catalog-import-copy{display:flex;flex-direction:column;gap:4px;min-width:0;flex:1}
+.catalog-import-copy>b{font-size:11px;color:#24372b}
+.catalog-import-copy>small{font-size:9px;line-height:1.6;color:#7a887f;overflow-wrap:anywhere}
+.catalog-import-copy>a{align-self:flex-start;font-size:9px;color:var(--green-dark);font-weight:800;text-decoration:underline;overflow-wrap:anywhere}
+.catalog-import-actions{display:flex;flex-direction:column;align-items:stretch;gap:6px;flex:none}
+.catalog-import-actions button{padding:7px 9px;font-size:9px;white-space:nowrap}
+.catalog-more{display:block;margin:10px auto 0}
+@media(max-width:760px){.catalog-import-stats{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:560px){
+  .catalog-import-panel{padding:10px;margin:17px 0}
+  .catalog-import-panel .section-title{align-items:flex-start;gap:8px}
+  .catalog-import-panel .section-title h3{font-size:14px}
+  .catalog-stage-tag{font-size:8px;padding:5px 7px}
+  .catalog-import-stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+  .catalog-import-stats>div{padding:9px}
+  .catalog-import-stats b{font-size:15px}
+  .catalog-import-stats span{font-size:8px}
+  .catalog-import-controls{align-items:stretch;flex-direction:column}
+  .catalog-tabs button{flex:1}
+  .catalog-import-row{align-items:stretch;gap:7px;padding:9px 8px}
+  .catalog-import-copy>b{font-size:10px}
+  .catalog-import-copy>small{font-size:8px}
+  .catalog-import-copy>a{font-size:8px}
+  .catalog-import-actions{max-width:100px}
+  .catalog-import-actions button{white-space:normal;font-size:8px;padding:6px}
+  .catalog-import-actions .status{justify-content:center;text-align:center;white-space:normal;font-size:8px}
+  .catalog-import-warning{padding:10px}
+  .catalog-import-warning p{font-size:9px}
+}
