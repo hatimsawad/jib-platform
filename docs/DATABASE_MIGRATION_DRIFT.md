@@ -1,6 +1,6 @@
 # JIB database migration history reconciliation
 
-Checked against the linked JIB Supabase project on 2026-12-05.
+Checked against the linked JIB Supabase project on 2026-12-06. Two additive, version-matched migrations were applied after transactional dry-runs.
 
 ## Why this matters
 
@@ -39,6 +39,15 @@ These migrations were applied to the linked project and committed with matching 
 - `20261205113532_prevent_courier_disconnect_with_active_order`
 - `20261205171816_jib_native_location_idempotency_and_default_privileges`
 - `20261205172746_jib_clamp_future_courier_location_timestamps`
+
+## New migrations applied on 2026-12-06
+
+| Remote version | Remote migration name | Repository file |
+|---|---|---|
+| 20261206125212 | restore_auto_dispatch_and_catalog_safety | `20261206125212_restore_auto_dispatch_and_catalog_safety.sql` |
+| 20261206125308 | consolidate_catalog_read_policies_and_drop_duplicate_index | `20261206125308_consolidate_catalog_read_policies_and_drop_duplicate_index.sql` |
+
+The first migration reclassified all 676 URL-sourced imported prices as `public_listing`, revoked the legacy catalog checkout/status RPCs, restored the accepted-order dispatch trigger, and added retry on courier reconnection or recovery from a stale GPS heartbeat. It also enforces same-city courier selection. The second migration consolidated the public catalog SELECT policies and removed one duplicate product index. Both migrations were first executed inside a transaction and rolled back for syntax/schema validation, then applied using the Supabase migration workflow. No orders or courier profiles were created.
 
 ## Safe next step
 
