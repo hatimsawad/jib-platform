@@ -1,4 +1,4 @@
--- Seed Nespresso Morocco products from the official Nespresso Morocco site.
+
 DO $$
 DECLARE v_store uuid;
 BEGIN
