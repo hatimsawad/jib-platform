@@ -1121,6 +1121,9 @@ function CustomerHome({
   session,auth,orders,cartCount,cartTotal,savedCartStore,resumeCart,clearSavedCart,
   requestStore
 }){
+  const branchListings = catalogStores.filter(store =>
+    store.listing_type === "branch_listing" && /Agdal|Menzeh|Zaers/i.test(`${store.store_name||""} ${store.area||""}`)
+  );
   return <>
     <div className="customer-tools">
       <label className="searchbar"><span>⌕</span><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="ابحث عن متجر أو علامة تجارية…" aria-label="البحث عن متجر أو علامة تجارية"/></label>
@@ -1148,9 +1151,9 @@ function CustomerHome({
         <div className="store-meta"><strong>{store.name}</strong><small>{CATEGORY_LABEL[store.category]||store.category||"متجر"} · {store.city||"الرباط"}</small><span>فرع معتمد · متاح للطلب ←</span></div>
       </button>)}</div>}
 
-    <div className="section-title catalog-section-title"><div><h2>الفروع المدرجة في الدليل</h2><p>{catalogStores.filter(store=>store.listing_type==="branch_listing").length} فرعاً في الرباط وسلا وتمارة — الإدراج لا يفعّل الطلب</p></div><span className="catalog-directory-tag">دليل الفروع</span></div>
-    {catalogStores.filter(store=>store.listing_type==="branch_listing").length===0?<EmptyState title="لا توجد فروع مدرجة" body="سيظهر هنا دليل الفروع بعد تحميله."/>:
-      <div className="store-grid catalog-store-grid">{catalogStores.filter(store=>store.listing_type==="branch_listing").map(store=><button type="button" className="store-card catalog-store-card" key={store.id} onClick={()=>openCatalogStore(store)}>
+    <div className="section-title catalog-section-title"><div><h2>الفروع المدرجة القريبة أو المركزية</h2><p>{branchListings.length} فرعاً في أكدال والمنزه وطريق زعير. التوصيل مستهدف لجميع أحياء الرباط؛ لا يوجد فرع موثق بالتقدم حالياً.</p></div><span className="catalog-directory-tag">دليل الفروع</span></div>
+    {branchListings.length===0?<EmptyState title="لا توجد فروع مطابقة حالياً" body="سيظهر هنا فقط ما تم توثيقه في أكدال والمنزه وطريق زعير."/>:
+      <div className="store-grid catalog-store-grid">{branchListings.map(store=><button type="button" className="store-card catalog-store-card" key={store.id} onClick={()=>openCatalogStore(store)}>
         <div className="store-art catalog-store-art"><span>{String(store.store_name||"J").trim().slice(0,1)}</span></div>
         <div className="store-meta"><strong>{store.store_name}</strong><small>{CATEGORY_LABEL[store.category]||store.category||"متجر"} · {store.city||"المغرب"}</small><span>فرع مدرج — لا يستقبل الطلبات بعد · عرض المنتجات ←</span></div>
       </button>)}</div>}
