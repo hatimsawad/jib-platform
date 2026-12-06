@@ -57,10 +57,17 @@ This migration grants anon only the columns required by the two public browse-on
 
 This migration creates a safe customer branch view without street addresses or coordinates, removes anonymous direct access to branch rows, restricts authenticated branch reads to admins/store members/assigned couriers, and adds an admin-guarded hours-update RPC. It was validated in a rolled-back transaction before application and then verified with anon and non-admin authenticated roles.
 
-| 20261206143000 | convert_customer_branch_view_to_invoker | `20261206143000_convert_customer_branch_view_to_invoker.sql` |
+| 20261206135503 | convert_customer_branch_view_to_invoker | `20261206135503_convert_customer_branch_view_to_invoker.sql` |
+| 20261206135510 | convert_customer_branch_view_to_invoker | `20261206135510_convert_customer_branch_view_to_invoker.sql` |
 
 This migration converts the customer branch projection to SECURITY INVOKER, grants anon only the public branch columns, separates anon and authenticated branch-read policies, and revokes authenticated access to the public projection so the app must use its sessionless public client. The customer branch view remains address/coordinate-free.
 
 ## Safe next step
 
 Recover the missing SQL from the original change records or a trusted backup, compare it with the live schema, then reconcile migration filenames/history in a dedicated reviewed change. No automatic migration repair was performed during this audit.
+
+
+| 20261206135751 | publish_all_authorized_catalog_and_branch_directory | `20261206135751_publish_all_authorized_catalog_and_branch_directory.sql` |
+| 20261206135847 | publish_all_authorized_catalog_and_branch_directory | `20261206135847_publish_all_authorized_catalog_and_branch_directory_reapply.sql` |
+
+These idempotent view/grant migrations expose all already-authorized import records through the public browse directory: 236 brand listings and 55 branch listings. They retain `approved_for_import` and `authorized` gates and do not promote candidate branch listings into operational `store_branches`. Public branch listings omit street addresses and coordinates. The customer can browse the 676 imported products; none are made orderable by these migrations.

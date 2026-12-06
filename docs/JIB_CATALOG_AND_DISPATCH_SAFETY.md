@@ -39,3 +39,9 @@ Customer-facing store discovery reads from `public.customer_store_branches`, a s
 ## Customer branch view execution context
 
 The public branch projection is `SECURITY INVOKER` and `SECURITY BARRIER`, not SECURITY DEFINER. Anonymous read is limited by a dedicated RLS policy and column-level grants that omit street address and coordinates. The customer app uses a separate Supabase client with session persistence disabled for public catalog, branch, and delivery-settings reads; authenticated actions continue through the session-bearing client. This keeps a signed-in customer from inheriting merchant/admin/courier access when loading public branch data.
+
+## Complete public directory (2026-12-06)
+
+The customer browse directory now includes all 291 authorized import records: 236 brand listings and 55 branch listings across Rabat, Salé and Témara. All 291 are approved for import and marked authorized for the JIB catalog. The 55 branch entries remain directory listings, not operational branch records: they have no validated operating hours and routing coordinates in the operational `store_branches` table, so they are displayed without street addresses/coordinates and cannot receive orders. The only operational branch currently registered is McDonald's El Menzeh.
+
+The public product view includes all 676 approved imported product rows. These are public-listing/reference prices, not merchant-confirmed prices; product images are not displayed unless image rights are established. Branch pages reuse the associated brand catalog where the parent brand can be matched; this is for browsing only. The live operational catalog remains separate (113 approved/available products currently).

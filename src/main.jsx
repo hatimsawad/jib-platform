@@ -191,8 +191,8 @@ function App() {
   const loadCustomerCatalog = useCallback(async () => {
     if (!supabaseConfigured) return;
     const {data,error}=await publicSupabase.from("customer_catalog_stores")
-      .select("id,store_name,category")
-      .order("store_name").limit(500);
+      .select("id,store_name,category,city,area,coverage_status,listing_type")
+      .order("listing_type").order("store_name").limit(500);
     if(error){toast(errorText(error));setCatalogStores([]);return;}
     setCatalogStores(data||[]);
   },[toast]);
@@ -520,13 +520,21 @@ function App() {
 
   async function openCatalogStore(store){
     const requestId=++catalogLoadSequenceRef.current;
-    setSelectedCatalogStore(store);
+    const isBranchListing=store.listing_type==="branch_listing";
+    const branchBrandName=isBranchListing?String(store.store_name||"").split(" - ")[0].trim():"";
+    const branchBrandAliases={"Marjane":"Marjane Market","Yatout":"Yatout Home"};
+    const parentNames=[branchBrandName,branchBrandAliases[branchBrandName]].filter(Boolean).map(value=>value.toLocaleLowerCase());
+    const productStore=isBranchListing
+      ?catalogStores.find(item=>item.listing_type==="brand_listing"&&parentNames.includes(String(item.store_name||"").trim().toLocaleLowerCase()))
+      :store;
+    setSelectedCatalogStore({...store,product_source_name:productStore?.store_name||null});
     setCatalogProducts([]);
     setCatalogProductsLoading(true);
     setScreen("catalog-store");
+    if(!productStore){setCatalogProductsLoading(false);return;}
     const {data,error}=await publicSupabase.from("customer_catalog_products")
       .select("id,import_store_id,product_name,category,observed_price_mad,jib_price_mad,price_source_status")
-      .eq("import_store_id",store.id).order("product_name").limit(1000);
+      .eq("import_store_id",productStore.id).order("product_name").limit(1000);
     if(requestId!==catalogLoadSequenceRef.current)return;
     if(error)toast(errorText(error));
     setCatalogProducts(data||[]);
@@ -1130,21 +1138,28 @@ function CustomerHome({
         <div className="store-meta"><strong>{store.name}</strong><small>{CATEGORY_LABEL[store.category]||store.category||"متجر"} · {store.city||"الرباط"}</small><span>فرع معتمد · متاح للطلب ←</span></div>
       </button>)}</div>}
 
-    <div className="section-title catalog-section-title"><div><h2>العلامات التجارية ومنتجاتها</h2><p>{catalogStores.length} سجلاً في دليل JIB — لا يعني توفر فرع للتوصيل</p></div><span className="catalog-directory-tag">دليل العلامات</span></div>
-    {catalogStores.length===0?<EmptyState title="جارٍ تحميل العلامات التجارية" body="سيظهر هنا كتالوج العلامات المسجلة."/>:
-      <div className="store-grid catalog-store-grid">{catalogStores.map(store=><button type="button" className="store-card catalog-store-card" key={store.id} onClick={()=>openCatalogStore(store)}>
+    <div className="section-title catalog-section-title"><div><h2>الفروع المدرجة في الدليل</h2><p>{catalogStores.filter(store=>store.listing_type==="branch_listing").length} فرعاً في الرباط وسلا وتمارة — الإدراج لا يفعّل الطلب</p></div><span className="catalog-directory-tag">دليل الفروع</span></div>
+    {catalogStores.filter(store=>store.listing_type==="branch_listing").length===0?<EmptyState title="لا توجد فروع مدرجة" body="سيظهر هنا دليل الفروع بعد تحميله."/>:
+      <div className="store-grid catalog-store-grid">{catalogStores.filter(store=>store.listing_type==="branch_listing").map(store=><button type="button" className="store-card catalog-store-card" key={store.id} onClick={()=>openCatalogStore(store)}>
         <div className="store-art catalog-store-art"><span>{String(store.store_name||"J").trim().slice(0,1)}</span></div>
-        <div className="store-meta"><strong>{store.store_name}</strong><small>{CATEGORY_LABEL[store.category]||store.category||"متجر"}</small><span>دليل فقط — الفرع التشغيلي غير مؤكد · عرض المنتجات ←</span></div>
+        <div className="store-meta"><strong>{store.store_name}</strong><small>{CATEGORY_LABEL[store.category]||store.category||"متجر"} · {store.city||"المغرب"}</small><span>فرع مدرج — لا يستقبل الطلبات بعد · عرض المنتجات ←</span></div>
+      </button>)}</div>}
+    <div className="section-title catalog-section-title"><div><h2>العلامات التجارية ومنتجاتها</h2><p>{catalogStores.filter(store=>store.listing_type!=="branch_listing").length} علامة تجارية — افتح العلامة لتصفح منتجاتها المتاحة في الدليل</p></div><span className="catalog-directory-tag">دليل العلامات</span></div>
+    {catalogStores.filter(store=>store.listing_type!=="branch_listing").length===0?<EmptyState title="جارٍ تحميل العلامات التجارية" body="سيظهر هنا كتالوج العلامات المسجلة."/>:
+      <div className="store-grid catalog-store-grid">{catalogStores.filter(store=>store.listing_type!=="branch_listing").map(store=><button type="button" className="store-card catalog-store-card" key={store.id} onClick={()=>openCatalogStore(store)}>
+        <div className="store-art catalog-store-art"><span>{String(store.store_name||"J").trim().slice(0,1)}</span></div>
+        <div className="store-meta"><strong>{store.store_name}</strong><small>{CATEGORY_LABEL[store.category]||store.category||"متجر"} · {store.city||"المغرب"}</small><span>{store.coverage_status==="brand_list_only"?"اسم علامة في الدليل — الفرع المحلي غير مثبت":"علامة مدرجة — عرض المنتجات ←"}</span></div>
       </button>)}</div>}
     {!session&&<button className="primary centered" onClick={auth}>إنشاء حساب / تسجيل الدخول</button>}
     {!session&&<button className="secondary centered" onClick={requestStore}>هل تدير متجراً؟ انضم إلى JIB</button>}
   </>;
 }
 function ImportedCatalogStoreScreen({store,products,loading,back}){
+  const isBranchListing=store.listing_type==="branch_listing";
   return <>
-    <button className="back-button" onClick={back}>→ العودة إلى العلامات</button>
-    <div className="glovo-store-hero"><div className="glovo-store-logo" aria-hidden="true">{String(store.store_name||"J").trim().slice(0,1)}</div><div className="glovo-store-title"><h2>{store.store_name}</h2><p>{CATEGORY_LABEL[store.category]||store.category||"متجر"}</p><span className="catalog-directory-tag">دليل فقط — غير متاح للطلب</span></div></div>
-    <div className="catalog-import-warning"><b>معلومة مهمة قبل الطلب</b><p>هذا سجل دليل مستورد، وليس فرعاً تشغيلياً مؤكداً في JIB. لا يمكن إرسال طلب أو وعدك بالتوصيل من هذه الصفحة. ستصبح العلامة قابلة للطلب بعد ربط فرع حقيقي والتحقق من قائمته وأسعاره ورسوم التوصيل.</p></div>
+    <button className="back-button" onClick={back}>→ العودة إلى الدليل</button>
+    <div className="glovo-store-hero"><div className="glovo-store-logo" aria-hidden="true">{String(store.store_name||"J").trim().slice(0,1)}</div><div className="glovo-store-title"><h2>{store.store_name}</h2><p>{CATEGORY_LABEL[store.category]||store.category||"متجر"} · {store.city||"المغرب"}</p><span className="catalog-directory-tag">{isBranchListing?"فرع مدرج في الدليل":"علامة تجارية مدرجة"} — غير متاح للطلب</span></div></div>
+    <div className="catalog-import-warning"><b>{isBranchListing?"بيانات الفرع":"معلومة مهمة قبل الطلب"}</b><p>{isBranchListing?"هذا الفرع مدرج ضمن دليل الفروع في JIB. لا يعني الإدراج أن الفرع أصبح نقطة تشغيلية تستقبل الطلبات؛ يلزم ربط عنوان وإحداثيات وساعات عمل مؤكدة قبل تفعيل الطلب والتوصيل.":"هذه علامة مدرجة في دليل JIB وليست فرعاً تشغيلياً مؤكداً. لا يمكن إرسال طلب منها حتى يتم ربط فرع حقيقي والتحقق من قائمته وأسعاره ورسوم التوصيل."}{store.product_source_name?" المنتجات أدناه مرتبطة بكتالوج العلامة "+store.product_source_name+".":""}</p></div>
     <div className="section-title"><div><h3>المنتجات المدرجة</h3><p>{products.length} منتجاً — الأسعار المرجعية ليست عرضاً مؤكداً من التاجر</p></div></div>
     {loading?<EmptyState title="جارٍ تحميل المنتجات" body="نحمّل بيانات الدليل."/>:products.length===0?<EmptyState title="لا توجد منتجات مدرجة بعد" body="لم تُدرج منتجات لهذه العلامة بعد."/>:
       <div className="glovo-product-grid catalog-product-grid">{products.map(product=>{
@@ -1579,9 +1594,11 @@ function CatalogImportManager({stores,products,reviewStore,reviewProduct,savePri
   return <section className="catalog-import-panel">
     <div className="section-title"><div><h3>إدارة العلامات والمنتجات</h3><p>تحكم في سجلات العلامات والمنتجات والأسعار المرجعية من مكان واحد</p></div><span className="catalog-stage-tag">إدارة JIB</span></div>
     <div className="catalog-import-stats">
-      <div><b>{stores.length}</b><span>سجلات المتاجر</span></div>
+      <div><b>{stores.length}</b><span>جميع سجلات الدليل</span></div>
+      <div><b>{stores.filter(store=>String(store.external_key||"").startsWith("branch:")).length}</b><span>فروع مدرجة</span></div>
+      <div><b>{stores.filter(store=>!String(store.external_key||"").startsWith("branch:")).length}</b><span>علامات تجارية</span></div>
       <div><b>{authorizedStores}</b><span>تفويضات مسجلة</span></div>
-      <div><b>{importApprovedStores}</b><span>متاجر موافق عليها للاستيراد</span></div>
+      <div><b>{importApprovedStores}</b><span>موافق عليها للاستيراد</span></div>
       <div><b>{products.length}</b><span>سجلات المنتجات</span></div>
       <div><b>{importApprovedProducts}</b><span>منتجات موافق عليها للاستيراد</span></div>
     </div>
@@ -1607,7 +1624,7 @@ function CatalogImportManager({stores,products,reviewStore,reviewProduct,savePri
           <div className="catalog-import-copy">
             <b>{store.store_name}</b>
             <small>{store.category||"بدون تصنيف"} · {store.city||"مدينة غير محددة"} · {store.area||"لا توجد منطقة/بيانات فرع"}</small>
-            <small>{store.coverage_status==="verified_listing"?"ظهور عام في قائمة محلية":"اسم علامة فقط — الفرع المحلي غير مثبت"} · {store.partnership_status==="authorized"?"التفويض مؤكد من مالك JIB":"التفويض غير مسجل"}</small>
+            <small>{String(store.external_key||"").startsWith("branch:")?"فرع محدد في دليل عام — يلزم التحقق من العنوان والإحداثيات وساعات التشغيل":"اسم علامة في قائمة عامة — لا يثبت وجود فرع تشغيلي"} · {store.partnership_status==="authorized"?"التفويض مسجل من مالك JIB":"التفويض غير مسجل"}</small>
             {store.source_url&&<a href={store.source_url} target="_blank" rel="noopener noreferrer">فتح مصدر القائمة</a>}
           </div>
           <div className="catalog-import-actions">
