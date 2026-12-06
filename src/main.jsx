@@ -531,26 +531,49 @@ function App() {
     const requestId=++catalogLoadSequenceRef.current;
     const isBranchListing=store.listing_type==="branch_listing";
     const branchBrandName=isBranchListing?String(store.store_name||"").split(" - ")[0].trim():"";
-    const branchBrandAliases={"Marjane":"Marjane Hyper","Yatout":"Yatout Home"};
-    const parentNames=[branchBrandName].filter(Boolean).map(value=>value.toLocaleLowerCase());
-    const preferredProductStore=branchBrandAliases[branchBrandName]
-      ?catalogStores.find(item=>item.listing_type==="brand_listing"&&String(item.store_name||"").trim().toLocaleLowerCase()===branchBrandAliases[branchBrandName].toLocaleLowerCase())
-      :null;
-    const productStore=isBranchListing
-      ?preferredProductStore||catalogStores.find(item=>item.listing_type==="brand_listing"&&parentNames.includes(String(item.store_name||"").trim().toLocaleLowerCase()))
+    const branchBrandAliases={"Marjane":"Marjane Hyper","Marjane Market":"Marjane Market","Yatout":"Yatout Home"};
+    const normalizedBrandName=branchBrandAliases[branchBrandName]||branchBrandName;
+    let productStore=isBranchListing
+      ?catalogStores.find(item=>item.listing_type==="brand_listing"&&String(item.store_name||"").trim().toLocaleLowerCase()===normalizedBrandName.toLocaleLowerCase())
       :store;
+
     setSelectedCatalogStore({...store,product_source_name:productStore?.store_name||null});
     setCatalogProducts([]);
     setCatalogProductsLoading(true);
     setScreen("catalog-store");
-    if(!productStore){setCatalogProductsLoading(false);return;}
-    const {data,error}=await publicSupabase.from("customer_catalog_products")
-      .select("id,import_store_id,product_name,category,observed_price_mad,jib_price_mad,price_source_status,image_url")
-      .eq("import_store_id",productStore.id).order("product_name").limit(1000);
-    if(requestId!==catalogLoadSequenceRef.current)return;
-    if(error)toast(errorText(error));
-    setCatalogProducts(data||[]);
-    setCatalogProductsLoading(false);
+
+    try{
+      // The customer can open a branch before the directory request finishes.
+      // Resolve its exact parent brand from the public view instead of silently
+      // showing an empty catalogue because the in-memory list is not ready yet.
+      if(isBranchListing&&!productStore&&normalizedBrandName){
+        const {data,error}=await publicSupabase.from("customer_catalog_stores")
+          .select("id,store_name,listing_type")
+          .eq("listing_type","brand_listing")
+          .ilike("store_name",normalizedBrandName)
+          .limit(1)
+          .maybeSingle();
+        if(error)throw error;
+        productStore=data||null;
+      }
+      if(requestId!==catalogLoadSequenceRef.current)return;
+      const sourceStore=productStore||(isBranchListing?store:null);
+      setSelectedCatalogStore({...store,product_source_name:productStore?.store_name||null});
+      if(!sourceStore)return;
+      const {data,error}=await publicSupabase.from("customer_catalog_products")
+        .select("id,import_store_id,product_name,category,observed_price_mad,jib_price_mad,price_source_status,image_url")
+        .eq("import_store_id",sourceStore.id).order("product_name").limit(1000);
+      if(error)throw error;
+      if(requestId!==catalogLoadSequenceRef.current)return;
+      setCatalogProducts(data||[]);
+    }catch(error){
+      if(requestId===catalogLoadSequenceRef.current){
+        toast(errorText(error));
+        setCatalogProducts([]);
+      }
+    }finally{
+      if(requestId===catalogLoadSequenceRef.current)setCatalogProductsLoading(false);
+    }
   }
 
   function addToCart(product,selectedOptions=[]){
