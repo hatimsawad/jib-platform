@@ -104,3 +104,5 @@ This migration grants authenticated users SELECT only on the order-item customiz
 | 20261206230433 | track_approved_couriers_while_authenticated | `20261206230433_track_approved_couriers_while_authenticated.sql` |
 
 Location tracking now runs for an approved courier throughout the authenticated session, regardless of the separate `is_online` dispatch flag. Only online couriers are eligible for automatic order assignment. Logout still calls `courier_set_online(false)`, clears current coordinates, and stops the native tracking service; historical location events remain subject to the 90-day retention job.
+
+The manager's GPS freshness indicator is based on the last authenticated location update, independently of dispatch availability. An offline-but-logged-in courier can therefore show a fresh GPS location while remaining ineligible for new assignments.
