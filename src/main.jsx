@@ -13,6 +13,7 @@ import { syncFailedLocationLog } from "./lib/location-log.js";
 import { getOrCreateOrderRequestId, clearOrderRequestId } from "./lib/order-idempotency.js";
 import { getCatalogBrandNameForBranch, getCatalogPricePresentation, getCatalogStoreCoverageLabel } from "./lib/customer-catalog.js";
 import { COURIER_COMPENSATION_BANDS, parseCustomerDeliveryFee } from "./lib/delivery-pricing.js";
+import { shouldTrackCourierLocation } from "./lib/courier-tracking.js";
 import "./styles.css";
 
 const CATEGORIES = [
@@ -49,12 +50,12 @@ const errorText = (error) => {
     KYC_DOCUMENT_NOT_UPLOADED:"لم يتم رفع وثيقة الهوية الخاصة بك بشكل صحيح.",
     LEGAL_NAME_REQUIRED:"أدخل الاسم الكامل كما يظهر في الوثيقة.",
     OWN_KYC_DOCUMENT_PATH_REQUIRED:"مسار وثيقة الهوية غير صالح.",
-    COURIER_NOT_ONLINE:"فعّل حالة الاتصال قبل إرسال الموقع.",
+    COURIER_NOT_ONLINE:"فعّل حالة الاتصال لاستقبال الطلبات؛ تتبع الموقع مستقل عن حالة الاتصال.",
     COURIER_NOT_ONLINE_OR_LOCATION_STALE:"المندوب غير متصل أو أن آخر تحديث لموقعه تجاوز 60 ثانية.",
     ORDER_NOT_WAITING_FOR_MANUAL_ASSIGNMENT:"لم يعد الطلب ينتظر الإسناد اليدوي؛ حدّث قائمة الطلبات.",
     LOCATION_PERMISSION_REQUIRED:"اسمح للتطبيق باستخدام موقعك لتفعيل التوصيل.",
     BACKGROUND_LOCATION_PERMISSION_REQUIRED:"فعّل إذن الموقع طوال الوقت من إعدادات Android.",
-    LOCATION_NOTIFICATION_PERMISSION_REQUIRED:"اسمح بإشعارات JIB حتى يستمر التتبع أثناء العمل.",
+    LOCATION_NOTIFICATION_PERMISSION_REQUIRED:"اسمح بإشعارات JIB حتى يستمر تتبع الموقع طوال جلسة الدخول.",
     LOCATION_AUTH_CONFIGURATION_MISSING:"إعدادات التتبع غير مكتملة؛ أعد المحاولة لاحقاً.",
     LOCATION_LOG_OWNER_MISMATCH:"يوجد سجل GPS غير مكتمل مرتبط بحساب مندوب آخر. سجّل الدخول بالحساب السابق واتصل بالإنترنت لمزامنته قبل تبديل الحساب.",
     LOCATION_LOG_OWNER_STORAGE_UNAVAILABLE:"تعذر تأمين ملكية سجل GPS على هذا الهاتف؛ لم يبدأ التتبع حفاظاً على خصوصية المندوب.",
@@ -324,7 +325,7 @@ function App() {
   },[screen,session,toast]);
 
   useEffect(() => {
-    if (!courierOnline || !session || !supabaseConfigured) return;
+    if (!shouldTrackCourierLocation({role,userId:session?.user?.id,isApproved:courier?.is_approved}) || !supabaseConfigured) return;
     if (!hasLocationSupport()) { setLocationWarning("هذا الجهاز لا يتيح تحديد الموقع."); return; }
     let active=true;
     const native=isNativePlatform();
@@ -346,7 +347,7 @@ function App() {
       if(!active)return;
       const code=String(error?.code||"");
       const denied=error?.code===1 || code.includes("0003") || code==="NOT_AUTHORIZED";
-      setLocationWarning(denied?"اسمح بإذن الموقع طوال الوقت والإشعارات لتفعيل التتبع أثناء العمل.":"تعذر تحديث موقع المندوب.");
+      setLocationWarning(denied?"اسمح بإذن الموقع طوال الوقت وإشعارات JIB ليظل موقعك محدثاً طوال جلسة الدخول.":"تعذر تحديث موقع المندوب.");
     };
 
     const startTracking=async()=>{
@@ -389,12 +390,12 @@ function App() {
       if(heartbeatTimer)clearInterval(heartbeatTimer);
       clearInterval(staleTimer);
     };
-  },[courierOnline,session?.user?.id]);
+  },[role,courier?.is_approved,session?.user?.id]);
 
   useEffect(()=>{
-    if(!courierOnline || !isNativePlatform() || !session?.access_token)return;
+    if(!shouldTrackCourierLocation({role,userId:session?.user?.id,isApproved:courier?.is_approved}) || !isNativePlatform() || !session?.access_token)return;
     updateCourierLocationHeaders(accessTokenRef.current).catch((error)=>setLocationWarning(errorText(error)));
-  },[courierOnline,session?.access_token]);
+  },[role,courier?.is_approved,session?.access_token]);
 
 
   useEffect(()=>{
@@ -1070,12 +1071,12 @@ function App() {
         await stopCourierLocationTracking();
       }
       setCourierOnline(next);lastLocationAtRef.current=next?Date.now():null;lastSentAt.current=0;setLocationWarning("");
-      if(!next)toast("أُوقف التتبع وحالة الاتصال.");
-      else toast("أنت متصل. يبدأ إرسال الموقع أثناء حالة الاتصال فقط.");
+      if(!next)toast("أصبحت غير متاح لاستقبال الطلبات؛ يستمر تحديث موقعك حتى تسجيل الخروج.");
+      else toast("أنت متصل ومستعد لاستقبال الطلبات. يستمر تتبع موقعك طوال جلسة الدخول.");
       await loadBootstrap(session.user);
     }catch(error){
       const code=String(error?.code||"");
-      toast(error.code===1||code.includes("0003")||code==="NOT_AUTHORIZED"?"اسمح بإذن الموقع لتفعيل التتبع أثناء العمل.":errorText(error));
+      toast(error.code===1||code.includes("0003")||code==="NOT_AUTHORIZED"?"اسمح بإذن الموقع طوال الوقت لتتبع موقعك خلال جلسة الدخول.":errorText(error));
     }finally{setBusy(false);}
   }
   async function loadCourierWork(){
@@ -1563,7 +1564,7 @@ function CourierScreen({courier,online,setOnline,warning,jobs,ledger,walletSumma
   if(!courier.is_approved)return <EmptyState title="طلبك قيد المراجعة" body="لم تعتمد الإدارة حساب المندوب بعد. لن يمكنك الاتصال أو استقبال الطلبات قبل الموافقة."/>
   return <>
     <div className="section-title"><div><h2>مساحة المندوب</h2><p>يوزع النظام الطلبات تلقائياً، وتستطيع الإدارة تعديل ترتيب الطلبات المتقاربة في المسار.</p></div></div>
-    <div className="courier-status"><div><b>{online?"أنت متصل":"أنت غير متصل"}</b><p>{online?"يتم إرسال موقعك أثناء الاتصال فقط.":"لن يتم إرسال موقعك حتى تفعّل الاتصال."}</p></div><button className={online?"danger":"primary"} disabled={busy} onClick={()=>setOnline(!online)}>{online?"إيقاف الاتصال":"بدء العمل"}</button></div>
+    <div className="courier-status"><div><b>{online?"أنت متصل":"أنت غير متصل"}</b><p>{online?"تستقبل الطلبات الآن؛ يستمر تتبع موقعك حتى تسجيل الخروج.":"لن تُسند إليك طلبات الآن، لكن يظل موقعك محدثاً حتى تسجيل الخروج."}</p></div><button className={online?"danger":"primary"} disabled={busy} onClick={()=>setOnline(!online)}>{online?"إيقاف الاتصال":"بدء العمل"}</button></div>
     {warning&&<div className="warning-box">{warning}</div>}
     <div className="stats-grid"><div className="stat-card"><span>رصيد مستحقات التوصيل المتبقي</span><strong>{money(earned)}</strong></div><div className="stat-card"><span>COD المتبقي لتسليمه إلى JIB</span><strong>{money(cod)}</strong></div><div className="stat-card"><span>الطلبات النشطة</span><strong>{jobs.length}</strong></div></div>
     <div className="section-title"><div><h3>الطلبات المسندة إليك</h3><p>مرتبة حسب تسلسل المسار الذي حدده النظام أو عدلته الإدارة.</p></div></div>
@@ -1682,7 +1683,7 @@ function ManagerScreen({stores,products,branches,couriers,courierRoutes,loadCour
       <div className="row-between"><b>{c.legal_name||"مقدم طلب جديد"}</b><span className={"status "+(c.is_approved?"status-approved":c.kyc_status==="rejected"?"status-rejected":"status-pending")}>{c.is_approved?"معتمد":c.kyc_status==="rejected"?"مرفوض":"قيد المراجعة"}</span></div>
       <small>{c.user_id.slice(0,8)} · {c.city} · {c.vehicle_type}</small>
       {c.identity_document_url&&<a href={c.identity_document_url} target="_blank" rel="noopener noreferrer">فتح وثيقة الهوية (رابط مؤقت)</a>}
-      {c.is_approved&&<div className="courier-gps-status"><b>{fresh?"متصل — GPS حديث":stale?"تنبيه: انقطع تحديث GPS منذ أكثر من 60 ثانية":c.is_online?"تنبيه: لا يوجد نبض GPS حديث":"غير متصل"}</b>{c.last_seen_at&&<small>آخر نبض: {new Date(c.last_seen_at).toLocaleString("ar-MA")}</small>}{c.current_latitude!==null&&c.current_longitude!==null&&<a href={"https://www.google.com/maps?q="+c.current_latitude+","+c.current_longitude} target="_blank" rel="noopener noreferrer">فتح الموقع الحالي على الخريطة</a>}</div>}
+      {c.is_approved&&<div className="courier-gps-status"><b>{fresh?(c.is_online?"متصل — GPS حديث":"GPS حديث — غير متاح لاستقبال الطلبات"):stale?"تنبيه: انقطع تحديث GPS منذ أكثر من 60 ثانية":c.is_online?"متصل لكن GPS غير حديث":"غير متصل"}</b>{c.last_seen_at&&<small>آخر نبض: {new Date(c.last_seen_at).toLocaleString("ar-MA")}</small>}{c.current_latitude!==null&&c.current_longitude!==null&&<a href={"https://www.google.com/maps?q="+c.current_latitude+","+c.current_longitude} target="_blank" rel="noopener noreferrer">فتح الموقع الحالي على الخريطة</a>}</div>}
       <div className="row-actions">{!c.is_approved&&<><button className="secondary" disabled={busy||!c.identity_document_url} onClick={()=>review("admin_review_courier",c.user_id,"approved")}>اعتماد</button><button className="danger" disabled={busy} onClick={()=>review("admin_review_courier",c.user_id,"rejected")}>رفض</button></>}<button className="secondary" type="button" onClick={()=>loadCourierRoute(c.user_id)}>سجل المسار (90 يوماً)</button></div>
       {points.length>0&&<div className="courier-route-points"><b>{points.length} نقطة محفوظة — الأحدث أولاً</b>{points.slice(0,12).map(point=><a key={point.id} href={"https://www.google.com/maps?q="+point.latitude+","+point.longitude} target="_blank" rel="noopener noreferrer">{new Date(point.recorded_at).toLocaleString("ar-MA")} · فتح النقطة على الخريطة</a>)}</div>}
     </article>;})}</div>}

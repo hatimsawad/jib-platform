@@ -107,7 +107,7 @@ export async function startCourierLocationTracking({ accessToken, courierId, onP
   });
   await BackgroundGeolocation.start({
     backgroundTitle: "JIB — تتبع المندوب",
-    backgroundMessage: "يشارك JIB موقعك أثناء حالة العمل فقط. أوقف العمل لإنهاء التتبع.",
+    backgroundMessage: "يحدّث JIB موقعك طوال جلسة دخولك كمندوب معتمد. حالة الاتصال تحدد استقبال الطلبات فقط.",
     requestPermissions: false,
     stale: false,
     distanceFilter: 0,

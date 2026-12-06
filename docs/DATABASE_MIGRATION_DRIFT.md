@@ -99,3 +99,8 @@ The price helper now lives in the unexposed `private` schema, not the public Pos
 | 20261206225259 | grant_order_detail_read_columns | `20261206225259_grant_order_detail_read_columns.sql` |
 
 This migration grants authenticated users SELECT only on the order-item customization snapshot fields, courier route sequence, and courier current GPS columns. Existing row-level policies still restrict order items/orders to participants and courier profiles to the courier themself or JIB admins. The manager order query no longer requests customer latitude/longitude directly; those private coordinates remain ungranted to authenticated clients.
+
+
+| 20261206230433 | track_approved_couriers_while_authenticated | `20261206230433_track_approved_couriers_while_authenticated.sql` |
+
+Location tracking now runs for an approved courier throughout the authenticated session, regardless of the separate `is_online` dispatch flag. Only online couriers are eligible for automatic order assignment. Logout still calls `courier_set_online(false)`, clears current coordinates, and stops the native tracking service; historical location events remain subject to the 90-day retention job.
