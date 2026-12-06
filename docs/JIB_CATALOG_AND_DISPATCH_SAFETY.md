@@ -27,3 +27,7 @@ JIB Manager can manually reorder assigned, not-yet-picked-up deliveries using `a
 - No real courier accounts or test orders are created by this change.
 - Automatic dispatch does nothing until a real approved courier is online and a valid operational order is accepted.
 - Native Android background GPS still requires physical-device verification.
+
+## Public catalog view permissions
+
+The public browse-only catalog views use `security_invoker=true` and `security_barrier=true`. Anonymous users receive column-level SELECT only for the fields required by those views and their RLS predicates; table-wide SELECT is not granted. The underlying RLS policies continue to restrict rows to approved, authorized imported listings. This is tracked by `20261206134238_grant_anon_column_read_for_catalog_views.sql`.

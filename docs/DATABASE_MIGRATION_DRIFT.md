@@ -49,6 +49,10 @@ These migrations were applied to the linked project and committed with matching 
 
 The first migration reclassified all 676 URL-sourced imported prices as `public_listing`, revoked the legacy catalog checkout/status RPCs, restored the accepted-order dispatch trigger, and added retry on courier reconnection or recovery from a stale GPS heartbeat. It also enforces same-city courier selection. The second migration consolidated the public catalog SELECT policies and removed one duplicate product index. Both migrations were first executed inside a transaction and rolled back for syntax/schema validation, then applied using the Supabase migration workflow. No orders or courier profiles were created.
 
+| 20261206134238 | grant_anon_column_read_for_catalog_views | `20261206134238_grant_anon_column_read_for_catalog_views.sql` |
+
+This migration grants anon only the columns required by the two public browse-only catalog views and their RLS predicates. It does not grant table-wide SELECT; the existing anon RLS policies continue to limit visible rows to approved and authorized listings. The migration was validated in a rolled-back transaction before application. A post-application anon-role read of the views returned catalog records successfully.
+
 ## Safe next step
 
 Recover the missing SQL from the original change records or a trusted backup, compare it with the live schema, then reconcile migration filenames/history in a dedicated reviewed change. No automatic migration repair was performed during this audit.
