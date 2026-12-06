@@ -1159,7 +1159,7 @@ function CustomerHome({
     if (store.listing_type !== "branch_listing") return false;
     const listingText = `${store.store_name||""} ${store.area||""}`.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
     const selectedCorridor = /agdal|menzeh|zaer|takaddoum|label.?gallery/.test(listingText);
-    const nearbyRouteStores = /^(marjane - hay riad|paul - marjane hay riad|paul - prestigia|marjane market - rabat champion|marjane market - hay riad|le roissant - avenue riad|lemacaron maitre artisan - marjane hay riad|aswak assalam - avenue mehdi ben barka|carrefour market - mehdi ben barka)$/i.test(String(store.store_name||"").trim());
+    const nearbyRouteStores = /^(marjane - hay riad|paul - marjane hay riad|paul - prestigia|marjane market - rabat champion|marjane market - hay riad|le roissant - avenue riad|lemacaron maitre artisan - marjane hay riad|aswak assalam - avenue mehdi ben barka|carrefour market - mehdi ben barka|electroplanet - marjane hay riad|orange - marjane hay riad|nys collection eyewear - marjane hay riad|marwa - marjane hay riad|yves rocher - marjane hay riad|king jouet - marjane hay riad|nespresso - point de vente hay riad)$/i.test(String(store.store_name||"").trim());
     return selectedCorridor || nearbyRouteStores;
   });
   return <>
