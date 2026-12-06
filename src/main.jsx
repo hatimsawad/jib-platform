@@ -1191,28 +1191,11 @@ function CustomerHome({
   session,auth,orders,cartCount,cartTotal,savedCartStore,resumeCart,clearSavedCart,
   requestStore
 }){
-  const normalizeDirectoryText=value=>String(value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
-  const branchListings = catalogStores.filter(store => {
-    if (store.listing_type !== "branch_listing") return false;
-    const listingText = normalizeDirectoryText(`${store.store_name||""} ${store.area||""}`);
-    const selectedCorridor = /agdal|menzeh|zaer|takaddoum|label.?gallery/.test(listingText);
-    const nearbyRouteStores = /^(marjane - hay riad|paul - marjane hay riad|paul - prestigia|marjane market - rabat champion|marjane market - hay riad|le roissant - avenue riad|lemacaron maitre artisan - marjane hay riad|aswak assalam - avenue mehdi ben barka|carrefour market - mehdi ben barka|electroplanet - marjane hay riad|orange - marjane hay riad|nys collection eyewear - marjane hay riad|marwa - marjane hay riad|yves rocher - marjane hay riad|king jouet - marjane hay riad|nespresso - point de vente hay riad)$/i.test(String(store.store_name||"").trim());
-    return selectedCorridor || nearbyRouteStores;
-  });
-  const corridorBrandNames=new Set();
-  branchListings.forEach(branch=>{
-    const brandName=String(branch.store_name||"").split(" - ")[0].trim();
-    if(brandName){
-      corridorBrandNames.add(normalizeDirectoryText(brandName));
-      corridorBrandNames.add(normalizeDirectoryText(getCatalogBrandNameForBranch(brandName)));
-    }
-  });
-  const brandCandidates=catalogStores.filter(store=>{
-    if(store.listing_type!=="brand_listing")return false;
-    const name=normalizeDirectoryText(store.store_name);
-    const listingText=normalizeDirectoryText(`${store.store_name||""} ${store.area||""}`);
-    return corridorBrandNames.has(name)||/agdal|menzeh|zaer|takaddoum|label.?gallery/.test(listingText);
-  });
+  const normalizeDirectoryText=value=>String(value||"").normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").toLowerCase();
+  // Show the full approved public catalogue. Ordering remains limited to live,
+  // operational branches in the separate "available to order" section.
+  const branchListings = catalogStores.filter(store => store.listing_type === "branch_listing");
+  const brandCandidates = catalogStores.filter(store => store.listing_type === "brand_listing");
   const uniqueBrandListings=new Map();
   brandCandidates.forEach(store=>{
     const rawName=String(store.store_name||"").trim();
@@ -1253,13 +1236,13 @@ function CustomerHome({
         <div className="store-meta"><strong>{store.name}</strong><small>{CATEGORY_LABEL[store.category]||store.category||"متجر"} · {store.city||"الرباط"}</small><span>فرع معتمد · متاح للطلب ←</span></div>
       </button>)}</div>}
 
-    <div className="section-title catalog-section-title"><div><h2>الفروع المدرجة القريبة أو المركزية</h2><p>{branchListings.length} فرعاً في أكدال والمنزه وطريق زعير، إضافة إلى فروع مرجان وبول في حي الرياض ومحور المهدي بن بركة. التوصيل مستهدف لجميع أحياء الرباط؛ فرع التقدم نفسه لم يوثق بعد.</p></div><span className="catalog-directory-tag">دليل الفروع</span></div>
+    <div className="section-title catalog-section-title"><div><h2>جميع الفروع والمتاجر المدرجة</h2><p>{branchListings.length} فرعاً ومتجراً مدرجاً في دليل JIB. الإدراج لا يعني أن الفرع أصبح متاحاً لاستقبال الطلبات.</p></div><span className="catalog-directory-tag">دليل الفروع</span></div>
     {branchListings.length===0?<EmptyState title="لا توجد فروع مطابقة حالياً" body="سيظهر هنا فقط ما تم توثيقه في أكدال والمنزه وطريق زعير."/>:
       <div className="store-grid catalog-store-grid">{branchListings.map(store=><button type="button" className="store-card catalog-store-card" key={store.id} onClick={()=>openCatalogStore(store)}>
         <div className="store-art catalog-store-art"><span>{String(store.store_name||"J").trim().slice(0,1)}</span></div>
         <div className="store-meta"><strong>{store.store_name}</strong><small>{CATEGORY_LABEL[store.category]||store.category||"متجر"} · {store.area||store.city||"المغرب"}</small><span>فرع مدرج — لا يستقبل الطلبات بعد · عرض المنتجات ←</span></div>
       </button>)}</div>}
-    <div className="section-title catalog-section-title"><div><h2>العلامات التجارية في نطاق الفروع المحددة</h2><p>{brandListings.length} علامة مرتبطة بفروع التوريد المختارة — العلامات الأخرى تبقى في لوحة المدير حتى إضافة فرع محلي واعتماده</p></div><span className="catalog-directory-tag">دليل العلامات</span></div>
+    <div className="section-title catalog-section-title"><div><h2>جميع العلامات التجارية</h2><p>{brandListings.length} علامة تجارية معتمدة للظهور في دليل JIB؛ حالة كل فرع وشراكته موضحة بشكل منفصل.</p></div><span className="catalog-directory-tag">دليل العلامات</span></div>
     {brandListings.length===0?<EmptyState title="لا توجد علامات ضمن الفروع المحددة" body="ستظهر هنا العلامات المرتبطة بالفروع التي تم اعتمادها في نطاق التوريد."/>:
       <div className="store-grid catalog-store-grid">{brandListings.map(store=><button type="button" className="store-card catalog-store-card" key={store.id} onClick={()=>openCatalogStore(store)}>
         <div className="store-art catalog-store-art"><span>{String(store.store_name||"J").trim().slice(0,1)}</span></div>
