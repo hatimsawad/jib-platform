@@ -17,12 +17,17 @@ export function getCatalogStoreCoverageLabel(coverageStatus) {
 }
 
 export function getCatalogPricePresentation(product = {}) {
-  const rawPrice = product.jib_price_mad ?? product.observed_price_mad;
+  const sourceStatus = product.price_source_status;
+  const rawPrice = sourceStatus === "merchant_confirmed"
+    ? product.jib_price_mad
+    : sourceStatus === "public_listing"
+      ? (product.jib_price_mad ?? product.observed_price_mad)
+      : null;
   const parsedPrice = rawPrice === null || rawPrice === undefined || rawPrice === ""
     ? null
     : Number(rawPrice);
   const amount = Number.isFinite(parsedPrice) && parsedPrice >= 0 ? parsedPrice : null;
-  const merchantConfirmed = amount !== null && product.price_source_status === "merchant_confirmed";
+  const merchantConfirmed = amount !== null && sourceStatus === "merchant_confirmed";
 
   return {
     amount,
