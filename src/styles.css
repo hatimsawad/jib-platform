@@ -282,3 +282,10 @@ footer{border-top:1px solid var(--line);background:#fff;padding:15px max(18px,ca
 .courier-route-points b{font-size:11px}
 .courier-route-points a{display:block;padding:5px 0;border-bottom:1px dashed var(--line)}
 @media(max-width:680px){.courier-tracking-grid{grid-template-columns:1fr}.manual-assignment-row{align-items:stretch;flex-direction:column}.manual-assignment-row button{width:100%}}
+
+.courier-invite-form{display:grid;grid-template-columns:minmax(180px,1fr) minmax(200px,1fr) auto;align-items:center;gap:10px;margin:18px 0;padding:14px;border:1px solid #dcece1;border-radius:14px;background:#f7fbf8}
+.courier-invite-form>div{display:flex;flex-direction:column;gap:4px}
+.courier-invite-form b{font-size:13px}
+.courier-invite-form small{font-size:10px;color:var(--muted);line-height:1.7}
+.courier-invite-form input{min-width:0;width:100%;border:1px solid #dfe8e2;border-radius:10px;padding:10px;background:#fff;font-size:12px}
+@media(max-width:680px){.courier-invite-form{grid-template-columns:1fr}.courier-invite-form button{width:100%}}
