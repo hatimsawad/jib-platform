@@ -133,6 +133,7 @@ function App() {
   const [newProduct,setNewProduct] = useState({name:"",price:"",category:"",description:"",image_url:""});
   const [newBranch,setNewBranch] = useState({name:"",address:"",city:"Rabat",latitude:"",longitude:""});
   const [courierForm,setCourierForm] = useState({legal_name:"",city:"Rabat",vehicle_type:"motorcycle"});
+  const [courierInviteEmail,setCourierInviteEmail] = useState("");
   const [kycFile,setKycFile] = useState(null);
   const [merchantStoreId,setMerchantStoreId] = useState("");
   const lastSentAt = useRef(0);
@@ -792,6 +793,21 @@ function App() {
     setPendingBranches(b.data||[]);setManagerSettlements(settlements.data||[]);setManagerOrders(allOrders.data||[]);
     if(settings.data){setDeliveryFee(String(settings.data.customer_delivery_fee_mad));setDeliveryFeeEnabled(settings.data.delivery_fee_enabled);}
   }
+  async function inviteCourier(event){
+    event.preventDefault();
+    const inviteEmail=courierInviteEmail.trim();
+    if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(inviteEmail)){toast("أدخل بريداً إلكترونياً صحيحاً للمندوب.");return;}
+    setBusy(true);
+    try{
+      const {data,error}=await supabase.functions.invoke("admin-invite-courier",{body:{email:inviteEmail}});
+      if(error)throw error;
+      if(data?.error)throw new Error(data.error);
+      setCourierInviteEmail("");
+      toast("أُرسلت دعوة إنشاء الحساب إلى بريد المندوب. بعد تعيين كلمة المرور يرسل وثيقة الهوية للمراجعة.");
+    }catch(error){toast(errorText(error));}
+    finally{setBusy(false);}
+  }
+
   async function assignOrderCourier(orderId,courierId){
     if(!courierId){toast("اختر مندوباً متصلاً وموقعه محدث.");return;}
     setBusy(true);
@@ -1056,7 +1072,7 @@ function App() {
       <section className="content">
         {!supabaseConfigured?<SetupState/>:loading?<EmptyState title="جارٍ الاتصال" body="نجهز حسابك ونحمّل المتاجر الحقيقية المعتمدة."/>:
           role==="manager"&&!isAdmin?<EmptyState title="مساحة JIB Manager خاصة" body={session?"هذا الحساب لا يملك صلاحية إدارة JIB.":"سجّل الدخول بحساب المدير المعتمد للوصول إلى لوحة الإدارة."} action={!session?<button className="primary" onClick={()=>setAuthOpen(true)}>تسجيل الدخول</button>:null}/>:
-          role==="manager"&&isAdmin?<ManagerScreen stores={managerStores} products={managerProducts} branches={pendingBranches} couriers={managerCouriers} courierRoutes={managerCourierRoutes} loadCourierRoute={loadCourierRoute} assignOrder={assignOrderCourier} settlements={managerSettlements} orders={managerOrders} catalogOrders={managerCatalogOrders} updateCatalogOrder={updateCatalogOrderStatus} catalogStores={catalogImportStores} catalogProducts={catalogImportProducts} reviewCatalogStore={reviewCatalogStore} reviewCatalogProduct={reviewCatalogProduct} saveCatalogPrice={saveCatalogPrice} addCatalogProduct={addCatalogProduct} createSettlement={createCourierSettlement} markSettlementPaid={markCourierSettlementPaid} reconcileCOD={reconcileCOD} review={reviewEntity} busy={busy} deliveryFee={deliveryFee} setDeliveryFee={setDeliveryFee} saveDeliverySettings={saveDeliverySettings} deliveryFeeEnabled={deliveryFeeEnabled} saveBranchHours={saveBranchHours}/>:
+          role==="manager"&&isAdmin?<ManagerScreen stores={managerStores} products={managerProducts} branches={pendingBranches} couriers={managerCouriers} courierRoutes={managerCourierRoutes} loadCourierRoute={loadCourierRoute} inviteCourier={inviteCourier} courierInviteEmail={courierInviteEmail} setCourierInviteEmail={setCourierInviteEmail} assignOrder={assignOrderCourier} settlements={managerSettlements} orders={managerOrders} catalogOrders={managerCatalogOrders} updateCatalogOrder={updateCatalogOrderStatus} catalogStores={catalogImportStores} catalogProducts={catalogImportProducts} reviewCatalogStore={reviewCatalogStore} reviewCatalogProduct={reviewCatalogProduct} saveCatalogPrice={saveCatalogPrice} addCatalogProduct={addCatalogProduct} createSettlement={createCourierSettlement} markSettlementPaid={markCourierSettlementPaid} reconcileCOD={reconcileCOD} review={reviewEntity} busy={busy} deliveryFee={deliveryFee} setDeliveryFee={setDeliveryFee} saveDeliverySettings={saveDeliverySettings} deliveryFeeEnabled={deliveryFeeEnabled} saveBranchHours={saveBranchHours}/>:
           role==="merchant"&&!merchantStores.length?<MerchantEntry session={session} auth={()=>setAuthOpen(true)} storeForm={newStore} setStoreForm={setNewStore} submitStore={requestStore} busy={busy}/>:
           role==="merchant"&&merchantStores.length?<MerchantScreen stores={merchantStores} selectedStoreId={merchantStoreId} setSelectedStoreId={setMerchantStoreId} orders={merchantOrders} products={pendingProducts} branches={pendingBranches.filter((b)=>b.store_id===merchantStoreId)} setBranchOpen={setMerchantBranchOpen} setProductAvailable={setMerchantProductAvailable} addProduct={addProduct} addBranch={addBranch} product={newProduct} setProduct={setNewProduct} branch={newBranch} setBranch={setNewBranch} accept={acceptMerchantOrder} busy={busy}/>:
           role==="courier"&&courier&&!courier.is_approved&&courier.kyc_status==="rejected"?<CourierApply courier={courier} form={courierForm} setForm={setCourierForm} kycFile={kycFile} setKycFile={setKycFile} submit={applyCourier} busy={busy}/>:
@@ -1476,7 +1492,7 @@ function BranchHoursPanel({branches,save,busy}){
   </section>;
 }
 
-function ManagerScreen({stores,products,branches,couriers,courierRoutes,loadCourierRoute,assignOrder,settlements,orders,catalogOrders,updateCatalogOrder,catalogStores,catalogProducts,reviewCatalogStore,reviewCatalogProduct,saveCatalogPrice,addCatalogProduct,createSettlement,markSettlementPaid,reconcileCOD,review,busy,deliveryFee,setDeliveryFee,saveDeliverySettings,deliveryFeeEnabled,saveBranchHours}){
+function ManagerScreen({stores,products,branches,couriers,courierRoutes,loadCourierRoute,inviteCourier,courierInviteEmail,setCourierInviteEmail,assignOrder,settlements,orders,catalogOrders,updateCatalogOrder,catalogStores,catalogProducts,reviewCatalogStore,reviewCatalogProduct,saveCatalogPrice,addCatalogProduct,createSettlement,markSettlementPaid,reconcileCOD,review,busy,deliveryFee,setDeliveryFee,saveDeliverySettings,deliveryFeeEnabled,saveBranchHours}){
   const [assignmentDrafts,setAssignmentDrafts]=useState({});
   const availableCouriers=couriers.filter(c=>c.is_approved&&c.is_online&&c.last_seen_at&&Date.now()-new Date(c.last_seen_at).getTime()<=60000&&c.current_latitude!==null&&c.current_longitude!==null);
   const metrics=getManagerDashboardMetrics({stores,products,branches,couriers,orders});
@@ -1542,6 +1558,7 @@ function ManagerScreen({stores,products,branches,couriers,courierRoutes,loadCour
     <ReviewList title="منتجات تنتظر المراجعة" rows={products} getName={x=>x.name} getExtra={x=>(x.store?.name||"متجر")+" · "+money(x.price_mad)+(x.description?" · "+x.description:"")} review={(id,status)=>review("admin_review_product",id,status)} busy={busy}/>
     <CatalogImportManager stores={catalogStores} products={catalogProducts} reviewStore={reviewCatalogStore} reviewProduct={reviewCatalogProduct} savePrice={saveCatalogPrice} addProduct={addCatalogProduct} busy={busy}/>
     <ProductOptionsManager products={products.filter(product=>product.status==="approved")}/>
+    <form className="courier-invite-form" onSubmit={inviteCourier}><div><b>فتح حساب لمندوب جديد</b><small>أدخل بريده الإلكتروني لإرسال دعوة آمنة لإنشاء الحساب وتعيين كلمة المرور.</small></div><input type="email" required placeholder="courier@example.com" value={courierInviteEmail} onChange={e=>setCourierInviteEmail(e.target.value)}/><button className="primary" disabled={busy}>إرسال دعوة الحساب</button></form>
     <div className="section-title"><div><h3>إدارة المندوبين والتتبع المباشر</h3><p>تظهر هنا مواقع جميع المندوبين المعتمدين لك وحدك. يُعد الموقع متأخراً عند غياب التحديث لأكثر من 60 ثانية.</p></div></div>
     {!couriers.length?<EmptyState title="لا توجد حسابات مندوبين" body="بعد إنشاء المندوب لحسابه وإرسال وثائقه سيظهر هنا لاعتماده."/>:<div className="courier-tracking-grid">{couriers.map(c=>{const fresh=Boolean(c.is_online&&c.last_seen_at&&Date.now()-new Date(c.last_seen_at).getTime()<=60000);const points=courierRoutes?.[c.user_id]||[];return <article className="courier-admin-card" key={c.user_id}>
       <div className="row-between"><b>{c.legal_name||"مقدم طلب جديد"}</b><span className={"status "+(c.is_approved?"status-approved":c.kyc_status==="rejected"?"status-rejected":"status-pending")}>{c.is_approved?"معتمد":c.kyc_status==="rejected"?"مرفوض":"قيد المراجعة"}</span></div>
