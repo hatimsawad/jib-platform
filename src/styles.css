@@ -227,3 +227,24 @@ footer{border-top:1px solid var(--line);background:#fff;padding:15px max(18px,ca
   .catalog-import-warning{padding:10px}
   .catalog-import-warning p{font-size:9px}
 }
+
+/* Customer-facing view of approved import catalog (non-purchasable until branch validation) */
+.catalog-section-title{margin-top:30px;padding-top:8px;border-top:1px solid var(--line)}
+.catalog-directory-tag{display:inline-flex;align-items:center;padding:6px 10px;border-radius:99px;background:#edf5ef;color:var(--green-dark);font-size:10px;font-weight:900;white-space:nowrap}
+.catalog-store-card .store-meta>span{line-height:1.65;color:#66766d;font-size:9px}
+.catalog-store-art{background:linear-gradient(135deg,#f1f7f2,#f9eeee);color:var(--green-dark)}
+.catalog-store-art span{width:58px;height:58px;border-radius:18px;background:#fff;display:grid;place-items:center;box-shadow:0 5px 15px #11281b10}
+.catalog-info-panel{margin:14px 0;padding:14px 16px;border:1px solid #eadfc9;border-radius:14px;background:#fffaf1}
+.catalog-info-panel>b{font-size:12px;color:#795c22}
+.catalog-info-panel>p{margin:6px 0 0;color:#746b58;font-size:11px;line-height:1.85}
+.catalog-info-muted{background:#f7faf8;border-color:#e1e9e3}
+.catalog-info-muted>b{color:var(--green-dark)}
+.catalog-info-muted>p{color:#66766d}
+.catalog-product-photo{background:linear-gradient(135deg,#f3f6f3,#f9eeee)}
+.catalog-product-photo span{width:52px;height:52px;border-radius:16px;display:grid;place-items:center;background:white;color:var(--green);font-size:25px;box-shadow:0 4px 14px #1b35230c}
+.catalog-product-price{display:flex;flex-direction:column;gap:4px;margin-top:5px}
+.catalog-product-price strong{font-size:13px;color:#173c2b}
+.catalog-product-price span{font-size:9px;font-weight:800}
+.catalog-price-confirmed{color:var(--green-dark)}
+.catalog-price-reference{color:#936b26}
+@media(max-width:560px){.catalog-section-title{align-items:flex-start;gap:8px}.catalog-directory-tag{font-size:9px}.catalog-store-art{height:90px}.catalog-info-panel{padding:11px}.catalog-product-photo{height:108px}}
