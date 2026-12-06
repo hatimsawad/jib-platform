@@ -248,3 +248,22 @@ footer{border-top:1px solid var(--line);background:#fff;padding:15px max(18px,ca
 .catalog-price-confirmed{color:var(--green-dark)}
 .catalog-price-reference{color:#936b26}
 @media(max-width:560px){.catalog-section-title{align-items:flex-start;gap:8px}.catalog-directory-tag{font-size:9px}.catalog-store-art{height:90px}.catalog-info-panel{padding:11px}.catalog-product-photo{height:108px}}
+
+
+.catalog-cart-panel,.catalog-checkout-form,.catalog-orders-admin{background:#fff;border:1px solid var(--line);border-radius:18px;padding:18px;margin:22px 0;box-shadow:0 8px 24px rgba(20,40,30,.04)}
+.catalog-checkout{max-width:720px;margin:0 auto}
+.catalog-checkout-form{display:grid;gap:14px}
+.catalog-checkout-form label{display:grid;gap:7px;font-weight:700}
+.catalog-checkout-form input,.catalog-checkout-form select,.catalog-checkout-form textarea,.catalog-manual-product-form input,.catalog-manual-product-form select,.catalog-price-editor input{width:100%;min-width:0;border:1px solid var(--line);border-radius:10px;padding:11px 12px;background:#fff}
+.catalog-checkout-form textarea{min-height:88px;resize:vertical}
+.catalog-cart-panel .list-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+.quantity-control{display:flex;align-items:center;gap:12px}
+.quantity-control button{width:32px;height:32px;border-radius:9px;background:var(--soft);color:var(--green);font-weight:900}
+.catalog-manual-product-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:14px;background:var(--soft);border:1px solid var(--line);border-radius:14px;margin:14px 0}
+.catalog-manual-product-form b{grid-column:1/-1}
+.catalog-price-editor{display:grid;gap:5px;font-size:12px;font-weight:700}
+.catalog-price-editor input{max-width:130px}
+.catalog-import-actions{align-items:end}
+.catalog-product-copy .small-button{margin-top:10px}
+.catalog-orders-admin .order-card{margin-bottom:12px}
+@media(max-width:640px){.catalog-manual-product-form{grid-template-columns:1fr}.catalog-import-actions{width:100%;flex-wrap:wrap}.catalog-price-editor{flex:1}.catalog-price-editor input{max-width:none}}
