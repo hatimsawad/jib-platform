@@ -71,3 +71,8 @@ JIB is **not yet ready for public launch**. The next meaningful acceptance gate 
 - Verification on source commit `fd272115571f4ca3534ec27ed55f174b44324827`: **67/67 unit tests passed**, **7/7 Playwright workspace smoke tests passed**, **0 npm audit vulnerabilities**, Vite build successful.
 - Android workflow run `47914395020`: all four Debug APK artifacts built and package IDs verified (Customer, Merchant, Courier, Manager). These are Debug test builds, not signed production releases.
 - No orders, courier profiles, merchant settlements, or customer accounts were fabricated for testing.
+
+- The current JIB web preview for the distance-quote frontend is READY. After that preview was available, enabled `delivery_fee_enabled` on the linked JIB database as explicitly requested.
+- Live RPC smoke test at the approved McDonald's El Menzeh branch coordinates returned 0.00 km, customer fee 12 MAD, and courier compensation 10 MAD. The database order RPC independently recomputes the customer fee and validates the client's quoted amount.
+- Corrected the Debug APK workflow's stale authentication redirect origin (the previous Vercel preview returned 404) to the current JIB preview. Rebuilding the four Debug APKs with the corrected callback origin; this preview origin is temporary and must be replaced with the public production domain for Release builds.
+- The live database currently has zero approved courier profiles and zero orders. No end-to-end delivery order has been fabricated; auto-dispatch is implemented but cannot assign until a courier is approved and online.
