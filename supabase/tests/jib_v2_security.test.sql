@@ -304,6 +304,13 @@ begin
   if has_function_privilege('authenticated','public.create_order(uuid,text,double precision,double precision,numeric,jsonb)','EXECUTE') then
     raise exception 'Legacy non-idempotent order RPC must not remain callable';
   end if;
+  v_function := to_regprocedure('public.create_order(uuid,text,double precision,double precision,numeric,jsonb)');
+  if v_function is null
+     or position('DELIVERY_PRICING_NOT_CONFIGURED' in pg_get_functiondef(v_function))=0
+     or position('delivery_fee_enabled = true' in lower(pg_get_functiondef(v_function)))=0
+     or position('DELIVERY_FEE_CHANGED' in pg_get_functiondef(v_function))=0 then
+    raise exception 'Database order creation must reject checkout until manager-configured delivery pricing is enabled';
+  end if;
   if has_table_privilege('anon','private.order_request_keys','SELECT')
      or has_table_privilege('authenticated','private.order_request_keys','SELECT') then
     raise exception 'Order request keys must not be readable through client roles';
