@@ -76,3 +76,12 @@ JIB is **not yet ready for public launch**. The next meaningful acceptance gate 
 - Asserted that merchant acceptance and courier reconnect both trigger the same automatic assignment worker.
 - Executed the updated SQL suite against the linked JIB Supabase project: passed; the suite ends in `ROLLBACK` and created no business records.
 - This verifies database wiring and eligibility logic, not a real delivery. No approved courier or production order currently exists.
+
+## 2026-12-07 — Final CI verification after auto-assignment assertions
+
+- GitHub Actions run `47727457724` completed successfully on the automatic-assignment test changes.
+- Node test suite: 66 passed, 0 failed.
+- Vite production build: passed.
+- Playwright mobile workspace smoke tests: 7 passed.
+- npm audit: 0 info, 0 low, 0 moderate, 0 high, 0 critical findings in the dependency tree at this commit.
+- A new Vercel Preview deployment was attempted for the current branch head but was rejected by the Hobby plan daily deployment quota (HTTP 402; retry after 24 hours). No upgrade or payment was made. The existing READY preview is 35 commits behind the current branch head and is not represented as current.
