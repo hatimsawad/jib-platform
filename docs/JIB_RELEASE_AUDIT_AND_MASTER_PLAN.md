@@ -369,3 +369,14 @@
 - No background push notifications are claimed: Firebase/APNs push credentials and delivery service are not configured. This remains a separate launch item if alerts must arrive with the app closed.
 - Restricted anon access to private RLS helper functions after granting the schema usage required by safe customer views. Authenticated RLS helper execution remains available; timestamp trigger function is not client-callable.
 - Security advisor: no SECURITY DEFINER view findings remain. It still reports 20 SECURITY DEFINER RPCs callable by authenticated users; manual review confirmed admin functions call `private.is_admin()` and user-facing functions bind to `auth.uid()`. Auth leaked-password protection remains a plan-limited warning.
+
+
+### 9.12 Commercial operations snapshot — 2026-12-07
+
+- Live operational data: 1 approved store (McDonald's), 1 approved Rabat branch, 113 approved/available products, 1 store-owner membership, 1 JIB admin, 0 courier profiles, 0 approved couriers, 0 orders.
+- Delivery pricing is disabled and set to 0 MAD. The database order RPC independently rejects checkout with `DELIVERY_PRICING_NOT_CONFIGURED` unless the manager enables pricing; a direct RPC call cannot bypass the disabled fee. No customer fee was invented or enabled.
+- Imported directory: 340 stores (290 classified authorized by stored partnership metadata; 50 unverified), 823 imported products. 820 prices are public-listing references and 0 are merchant-confirmed. 3 products have no public price. Imported directory entries remain non-orderable until an operational branch and merchant confirmation exist.
+- Customer views return 113 live operational products and 823 imported catalog products; zero image URLs are currently exposed because no new merchant images or documentary rights evidence have been verified.
+- The only branch has a recorded address/coordinates and an 08:00–01:00 daily schedule, but its phone is blank and the schedule/branch presence still require confirmation with the merchant. Do not treat database `approved` status as a substitute for signed commercial authorization.
+- Realtime foreground alerts are implemented. Background push delivery when the app is closed is not configured. A 10,000-concurrent-user load test has not been run; do not advertise that capacity without a controlled load test and infrastructure review.
+- Security advisor now has no SECURITY DEFINER view findings. The remaining 20 authenticated SECURITY DEFINER RPC warnings are identity-guarded; no public SECURITY DEFINER function is executable by anon. The remaining password-leak warning is still open.
