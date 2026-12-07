@@ -68,3 +68,11 @@ JIB is **not yet ready for public launch**. The next meaningful acceptance gate 
 - This is a database security/schema regression check, not a live customer-to-merchant-to-courier delivery test. Live checkout remains disabled until the manager explicitly configures customer delivery fees and a real courier is approved.
 
 - Extended the same rollback-only SQL suite to assert anonymous users can read the customer catalog views but cannot read import source tables, cannot see any `not_public` prices, and cannot call a public catalog-price RPC. Re-ran against the linked database: passed.
+
+## 2026-12-07 — Automatic courier assignment regression coverage
+
+- Extended the rollback-only production-schema security suite to verify the real `private.auto_dispatch_accepted_orders()` implementation, not the older unused city-dispatch helper.
+- Asserted that the assignment worker is not executable by anon/authenticated clients, has a fixed search path, requires KYC approval, online state and GPS fresher than 60 seconds, and respects the configured maximum of three active jobs per courier.
+- Asserted that merchant acceptance and courier reconnect both trigger the same automatic assignment worker.
+- Executed the updated SQL suite against the linked JIB Supabase project: passed; the suite ends in `ROLLBACK` and created no business records.
+- This verifies database wiring and eligibility logic, not a real delivery. No approved courier or production order currently exists.
