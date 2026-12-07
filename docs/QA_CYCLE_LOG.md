@@ -66,3 +66,5 @@ JIB is **not yet ready for public launch**. The next meaningful acceptance gate 
 - Corrected expectations: GPS heartbeat is available to an authenticated, KYC-approved courier during the signed-in session; it is not gated by the dispatch-availability flag `is_online`. An unapproved courier is rejected with `COURIER_NOT_APPROVED`.
 - Existing 15-second server-side location-history throttle, KYC approval gate, order/COD privilege checks, branch privacy checks, and RLS assertions all passed.
 - This is a database security/schema regression check, not a live customer-to-merchant-to-courier delivery test. Live checkout remains disabled until the manager explicitly configures customer delivery fees and a real courier is approved.
+
+- Extended the same rollback-only SQL suite to assert anonymous users can read the customer catalog views but cannot read import source tables, cannot see any `not_public` prices, and cannot call a public catalog-price RPC. Re-ran against the linked database: passed.
