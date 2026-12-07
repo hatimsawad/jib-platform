@@ -26,11 +26,10 @@ jobs:
           package-manager-cache: false
       - name: Install dependencies
         run: npm install --no-audit --no-fund
-      - name: Audit dependency tree
-        continue-on-error: true
+      - name: Audit dependency tree (fail on high or critical)
         run: |
-          npm audit --json > npm-audit.json || true
-          node --input-type=commonjs -e 'const fs=require("node:fs");try{const a=JSON.parse(fs.readFileSync("npm-audit.json","utf8"));console.log("NPM_AUDIT_SUMMARY "+JSON.stringify(a.metadata?.vulnerabilities||{}));for(const [name,v] of Object.entries(a.vulnerabilities||{}))console.log("NPM_AUDIT_FINDING "+JSON.stringify({name,severity:v.severity,isDirect:v.isDirect,range:v.range,fixAvailable:v.fixAvailable}));}catch(e){console.log("NPM_AUDIT_UNAVAILABLE "+e.message)}'
+          npm audit --audit-level=high --json > npm-audit.json
+          node --input-type=commonjs -e 'const fs=require("node:fs");const a=JSON.parse(fs.readFileSync("npm-audit.json","utf8"));console.log("NPM_AUDIT_SUMMARY "+JSON.stringify(a.metadata?.vulnerabilities||{}));for(const [name,v] of Object.entries(a.vulnerabilities||{}))console.log("NPM_AUDIT_FINDING "+JSON.stringify({name,severity:v.severity,isDirect:v.isDirect,range:v.range,fixAvailable:v.fixAvailable}));'
       - name: Verify workspace and recovery tests, then build
         run: npm run check
       - name: Install Playwright Chromium
