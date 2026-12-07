@@ -305,6 +305,36 @@ begin
   if v_function is null or has_function_privilege('authenticated',v_function,'EXECUTE') then
     raise exception 'Internal auto-dispatch function must not be directly executable by clients';
   end if;
+  v_function := to_regprocedure('private.auto_dispatch_accepted_orders()');
+  if v_function is null
+     or has_function_privilege('anon',v_function,'EXECUTE')
+     or has_function_privilege('authenticated',v_function,'EXECUTE')
+     or not coalesce(array_to_string((select p.proconfig from pg_proc p where p.oid=v_function),','),'') like '%search_path=%' then
+    raise exception 'Automatic courier assignment must remain private and use a fixed search_path';
+  end if;
+  if position('is_approved=true' in lower(regexp_replace(pg_get_functiondef(v_function),'[[:space:]]+','','g'))) = 0
+     or position('is_online=true' in lower(regexp_replace(pg_get_functiondef(v_function),'[[:space:]]+','','g'))) = 0
+     or position('60seconds' in lower(regexp_replace(pg_get_functiondef(v_function),'[[:space:]]+','','g'))) = 0
+     or position('active.active_count<3' in lower(regexp_replace(pg_get_functiondef(v_function),'[[:space:]]+','','g'))) = 0 then
+    raise exception 'Auto-assignment must require approved, online, fresh GPS and respect courier capacity';
+  end if;
+  if not exists (
+    select 1 from pg_trigger t
+    where t.tgrelid='public.orders'::regclass
+      and t.tgname='orders_auto_dispatch_after_accept'
+      and not t.tgisinternal
+  ) or not exists (
+    select 1 from pg_trigger t
+    where t.tgrelid='public.courier_profiles'::regclass
+      and t.tgname='courier_reconnect_dispatch_pending_orders'
+      and not t.tgisinternal
+  ) then
+    raise exception 'Auto-assignment must trigger after merchant acceptance and courier reconnect';
+  end if;
+  if position('private.auto_dispatch_accepted_orders()' in pg_get_functiondef(to_regprocedure('private.dispatch_after_order_accepted()'))) = 0
+     or position('private.auto_dispatch_accepted_orders()' in pg_get_functiondef(to_regprocedure('private.dispatch_after_courier_reconnect()'))) = 0 then
+    raise exception 'Both order acceptance and courier reconnect must invoke automatic assignment';
+  end if;
 
   v_function := to_regprocedure('public.courier_update_order_status(uuid,text)');
   if v_function is null
