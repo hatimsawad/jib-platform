@@ -404,10 +404,10 @@ begin
 
   begin
     perform public.courier_heartbeat(34.0,-6.8,10);
-    raise exception 'NON_COURIER_HEARTBEAT_UNEXPECTEDLY_ALLOWED';
+    raise exception 'UNAPPROVED_COURIER_HEARTBEAT_UNEXPECTEDLY_ALLOWED';
   exception when others then
     get stacked diagnostics v_error = message_text;
-    if v_error not like '%COURIER_NOT_ONLINE%' then raise; end if;
+    if v_error not like '%COURIER_NOT_APPROVED%' then raise; end if;
   end;
 
   begin
