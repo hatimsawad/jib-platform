@@ -123,3 +123,15 @@ JIB is **not yet ready for public launch**. The next meaningful acceptance gate 
 - Preview URL: `https://jib-platform-dmcvx2fjd-hatilswad-7642.vercel.app`.
 - External browser fetch returned `login_required`; Vercel deployment protection is enabled. No bypass secret was generated and no protection setting was weakened.
 - This confirms deployment readiness, not public customer access or an authenticated end-to-end checkout.
+
+## 2026-12-07 — Image-rights manager wording and refreshed Android packages
+
+- Updated the JIB Manager catalog review row: a database label of `licensed` is now shown as “marked licensed; evidence must be documented”, and `merchant_supplied` as “submitted by merchant; usage rights must be confirmed”. The UI no longer presents either label as automatic proof of rights.
+- CI on commit `0e1604283eda99cb7562a72cd7c4371f608e54b4`, run `47817931987`: success; 66/66 Node tests, Vite build passed, 7/7 Playwright mobile workspace tests, npm audit 0 high/critical (and 0 findings total).
+- Android workflow run `47817931906` (#95) completed successfully for all four workspaces. Each workspace passed 66 unit tests and APK package identity verification:
+  - Customer: `ma.jib.customer`, artifact `16059840471`
+  - Merchant: `ma.jib.merchant`, artifact `16057339256`
+  - Courier: `ma.jib.courier`, artifact `16058923874`
+  - Manager: `ma.jib.manager`, artifact `16058162939`
+- These remain Debug APKs. Physical-device GPS and real COD tests are still required.
+- Latest Vercel preview for commit `0e1604283eda99cb7562a72cd7c4371f608e54b4` is READY at `https://jib-platform-dpcx2ku1a-hatilswad-7642.vercel.app`; external access returns `login_required`. Protection was not disabled.
