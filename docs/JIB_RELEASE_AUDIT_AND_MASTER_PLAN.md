@@ -324,3 +324,16 @@
 - URL: `https://jib-platform-dmcvx2fjd-hatilswad-7642.vercel.app`.
 - External fetch still returns `login_required`; deployment protection remains on. No protection bypass was created and no security setting was changed.
 - A READY deployment does not mean customers can access it publicly. Preview access and authenticated user-flow testing remain open release gates.
+
+
+### 9.8 Latest Android build and image-rights review UI — 2026-12-07
+
+- The JIB Manager catalog now explicitly distinguishes image-rights status labels from proof of permission; the UI asks for documented license evidence or merchant usage-right confirmation.
+- Source commit: `0e1604283eda99cb7562a72cd7c4371f608e54b4`.
+- Android run `47817931906` (#95) succeeded for Customer, Merchant, Courier and Manager. All four package IDs were verified and each workspace's 66 unit tests passed. Artifacts expire 2026-12-21:
+  - Customer artifact `16059840471`
+  - Merchant artifact `16057339256`
+  - Courier artifact `16058923874`
+  - Manager artifact `16058162939`
+- These are Debug APKs. The APKs do not prove background GPS works on a physical handset or that a real COD order completes.
+- Latest app preview at commit `0e1604283eda99cb7562a72cd7c4371f608e54b4` is READY at `https://jib-platform-dpcx2ku1a-hatilswad-7642.vercel.app`, but Vercel protection returns `login_required` to external visitors. No protection bypass was created.
