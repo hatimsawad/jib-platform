@@ -304,3 +304,15 @@
 8. تحذير حماية كلمات المرور المسرّبة في Supabase Auth غير قابل للإزالة على خطة Free؛ توثيق Supabase يذكر أن فحص HaveIBeenPwned متاح على Pro وما فوق فقط. لم نرقِّ الخطة. يمكن على Free تقوية الحد الأدنى لطول كلمة المرور وتعقيدها من إعدادات Auth، لكن لم نغيّر إعدادات الحساب دون مراجعة مالكه. راجع: https://supabase.com/docs/guides/auth/password-security.
 
 **حالة الإصدار:** نسخة هندسية متقدمة وPreview قابلة للاختبار، وليست إطلاقاً تجارياً جاهزاً. يمنع إعلان جاهزية الطلبات أو التوصيل قبل إغلاق البنود أعلاه.
+
+
+### 9.6 Follow-up verification — 2026-12-07 12:06 UTC
+
+- Dependency audit enforcement was hardened: `.github/workflows/jib-build.yml` now fails CI on High/Critical npm audit findings instead of continuing on audit failure.
+- Verification commit: `a60b27ff08416f05adf2c50e5c8d5af4c3010960`; CI run `47816546986` completed successfully.
+- npm audit: 0 vulnerabilities across info/low/moderate/high/critical.
+- Tests: 66/66 Node tests; Vite production build passed; 7/7 Playwright mobile workspace smoke tests.
+- Supabase security advisor still reports 20 authenticated-callable SECURITY DEFINER functions. Manual schema review confirmed no anon EXECUTE, fixed search_path on all reviewed public SECURITY DEFINER functions, admin RPCs check `private.is_admin()`, and user-facing RPCs check `auth.uid()`. These are intentional guarded RPCs; do not revoke them wholesale. Two private RLS-enabled idempotency tables have no policies, intentionally denying direct client access.
+- Leaked-password protection remains a plan-limited Supabase Auth warning on the current Free tier; no plan upgrade or account-wide auth setting change was made.
+- Current catalog reference prices: 820/820 have observation timestamps within the last 30 days (latest observed 2026-12-06 UTC). They remain reference prices unless merchant-confirmed. The customer catalog view currently returns 823 image URLs; their commercial reuse rights and actual rendering are not independently verified. Do not present the image count as rights clearance.
+- This CI run is a web/unit/smoke verification only; it does not replace physical-device GPS testing, live COD order testing, or a 10,000-concurrent-user load test.
