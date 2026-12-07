@@ -1181,7 +1181,7 @@ function App() {
       <section className="content">
         {!supabaseConfigured?<SetupState/>:loading?<EmptyState title="جارٍ الاتصال" body="نجهز حسابك ونحمّل المتاجر الحقيقية المعتمدة."/>:
           role==="manager"&&!isAdmin?<EmptyState title="مساحة JIB Manager خاصة" body={session?"هذا الحساب لا يملك صلاحية إدارة JIB.":"سجّل الدخول بحساب المدير المعتمد للوصول إلى لوحة الإدارة."} action={!session?<button className="primary" onClick={()=>setAuthOpen(true)}>تسجيل الدخول</button>:null}/>:
-          role==="manager"&&isAdmin?<ManagerScreen stores={managerStores} products={managerProducts} branches={pendingBranches} couriers={managerCouriers} courierRoutes={managerCourierRoutes} loadCourierRoute={loadCourierRoute} reorderOrder={reorderCourierOrder} inviteCourier={inviteCourier} courierInviteEmail={courierInviteEmail} setCourierInviteEmail={setCourierInviteEmail} settlements={managerSettlements} orders={managerOrders} catalogStores={catalogImportStores} catalogProducts={catalogImportProducts} reviewCatalogStore={reviewCatalogStore} reviewCatalogProduct={reviewCatalogProduct} saveCatalogPrice={saveCatalogPrice} addCatalogProduct={addCatalogProduct} addCatalogStore={addCatalogStore} createSettlement={createCourierSettlement} markSettlementPaid={markCourierSettlementPaid} reconcileCOD={reconcileCOD} review={reviewEntity} busy={busy} deliveryFee={deliveryFee} setDeliveryFee={setDeliveryFee} saveDeliverySettings={saveDeliverySettings} deliveryFeeEnabled={deliveryFeeEnabled} saveBranchHours={saveBranchHours}/>:
+          role==="manager"&&isAdmin?<ManagerScreen stores={managerStores} products={managerProducts} branches={pendingBranches} couriers={managerCouriers} courierRoutes={managerCourierRoutes} loadCourierRoute={loadCourierRoute} reorderOrder={reorderCourierOrder} inviteCourier={inviteCourier} courierInviteEmail={courierInviteEmail} setCourierInviteEmail={setCourierInviteEmail} settlements={managerSettlements} orders={managerOrders} catalogStores={catalogImportStores} catalogProducts={catalogImportProducts} reviewCatalogStore={reviewCatalogStore} reviewCatalogProduct={reviewCatalogProduct} saveCatalogPrice={saveCatalogPrice} addCatalogProduct={addCatalogProduct} addCatalogStore={addCatalogStore} verifyOperationalImageRights={verifyOperationalImageRights} verifyCatalogImageRights={verifyCatalogImageRights} createSettlement={createCourierSettlement} markSettlementPaid={markCourierSettlementPaid} reconcileCOD={reconcileCOD} review={reviewEntity} busy={busy} deliveryFee={deliveryFee} setDeliveryFee={setDeliveryFee} saveDeliverySettings={saveDeliverySettings} deliveryFeeEnabled={deliveryFeeEnabled} saveBranchHours={saveBranchHours}/>:
           role==="merchant"&&!merchantStores.length?<MerchantEntry session={session} auth={()=>setAuthOpen(true)} storeForm={newStore} setStoreForm={setNewStore} submitStore={requestStore} busy={busy}/>:
           role==="merchant"&&merchantStores.length?<MerchantScreen stores={merchantStores} selectedStoreId={merchantStoreId} setSelectedStoreId={setMerchantStoreId} orders={merchantOrders} products={pendingProducts} branches={pendingBranches.filter((b)=>b.store_id===merchantStoreId)} setBranchOpen={setMerchantBranchOpen} setProductAvailable={setMerchantProductAvailable} addProduct={addProduct} addBranch={addBranch} product={newProduct} setProduct={setNewProduct} branch={newBranch} setBranch={setNewBranch} accept={acceptMerchantOrder} busy={busy}/>:
           role==="courier"&&courier&&!courier.is_approved&&courier.kyc_status==="rejected"?<CourierApply courier={courier} form={courierForm} setForm={setCourierForm} kycFile={kycFile} setKycFile={setKycFile} submit={applyCourier} busy={busy}/>:
@@ -1653,7 +1653,7 @@ function BranchHoursPanel({branches,save,busy}){
   </section>;
 }
 
-function ManagerScreen({stores,products,branches,couriers,courierRoutes,loadCourierRoute,reorderOrder,inviteCourier,courierInviteEmail,setCourierInviteEmail,settlements,orders,catalogStores,catalogProducts,reviewCatalogStore,reviewCatalogProduct,saveCatalogPrice,addCatalogProduct,addCatalogStore,createSettlement,markSettlementPaid,reconcileCOD,review,busy,deliveryFee,setDeliveryFee,saveDeliverySettings,deliveryFeeEnabled,saveBranchHours}){
+function ManagerScreen({stores,products,branches,couriers,courierRoutes,loadCourierRoute,reorderOrder,inviteCourier,courierInviteEmail,setCourierInviteEmail,settlements,orders,catalogStores,catalogProducts,reviewCatalogStore,reviewCatalogProduct,saveCatalogPrice,addCatalogProduct,addCatalogStore,verifyOperationalImageRights,verifyCatalogImageRights,createSettlement,markSettlementPaid,reconcileCOD,review,busy,deliveryFee,setDeliveryFee,saveDeliverySettings,deliveryFeeEnabled,saveBranchHours}){
   const metrics=getManagerDashboardMetrics({stores,products,branches,couriers,orders});
   const attentionOrders=getManagerAttentionOrders(orders,{couriers});
   const attentionAge=(milliseconds)=>{
@@ -1715,7 +1715,8 @@ function ManagerScreen({stores,products,branches,couriers,courierRoutes,loadCour
     <BranchHoursPanel branches={branches.filter(branch=>branch.status==="approved")} save={saveBranchHours} busy={busy}/>
     <ReviewList title="فروع تنتظر المراجعة" rows={branches} getName={x=>x.name} getExtra={x=>(x.store?.name||"متجر")+" · "+x.city+" · "+x.address+" · "+STATUS_LABEL[x.status]} review={(id,status)=>review("admin_review_branch",id,status)} busy={busy}/>
     <ReviewList title="منتجات تنتظر المراجعة" rows={products} getName={x=>x.name} getExtra={x=>(x.store?.name||"متجر")+" · "+money(x.price_mad)+(x.description?" · "+x.description:"")} review={(id,status)=>review("admin_review_product",id,status)} busy={busy}/>
-    <CatalogImportManager stores={catalogStores} products={catalogProducts} reviewStore={reviewCatalogStore} reviewProduct={reviewCatalogProduct} savePrice={saveCatalogPrice} addProduct={addCatalogProduct} addStore={addCatalogStore} busy={busy}/>
+    <OperationalImageRightsManager products={products} verifyImageRights={verifyOperationalImageRights} busy={busy}/>
+    <CatalogImportManager stores={catalogStores} products={catalogProducts} reviewStore={reviewCatalogStore} reviewProduct={reviewCatalogProduct} savePrice={saveCatalogPrice} addProduct={addCatalogProduct} addStore={addCatalogStore} verifyImageRights={verifyCatalogImageRights} busy={busy}/>
     <ProductOptionsManager products={products.filter(product=>product.status==="approved")}/>
     <form className="courier-invite-form" onSubmit={inviteCourier}><div><b>فتح حساب لمندوب جديد</b><small>أدخل بريده الإلكتروني لإرسال دعوة آمنة لإنشاء الحساب وتعيين كلمة المرور.</small></div><input type="email" required placeholder="courier@example.com" value={courierInviteEmail} onChange={e=>setCourierInviteEmail(e.target.value)}/><button className="primary" disabled={busy}>إرسال دعوة الحساب</button></form>
     <div className="section-title"><div><h3>إدارة المندوبين والتتبع المباشر</h3><p>تظهر هنا مواقع جميع المندوبين المعتمدين لك وحدك. يُعد الموقع متأخراً عند غياب التحديث لأكثر من 60 ثانية.</p></div></div>
@@ -1736,11 +1737,12 @@ function ManagerScreen({stores,products,branches,couriers,courierRoutes,loadCour
 }
 
 
-function CatalogImportManager({stores,products,reviewStore,reviewProduct,savePrice,addProduct,addStore,busy}){
+function CatalogImportManager({stores,products,reviewStore,reviewProduct,savePrice,addProduct,addStore,verifyImageRights,busy}){
   const [tab,setTab]=useState("stores");
   const [query,setQuery]=useState("");
   const [showAll,setShowAll]=useState(false);
   const [priceDrafts,setPriceDrafts]=useState({});
+  const [imageDrafts,setImageDrafts]=useState({});
   const [newProduct,setNewProduct]=useState({storeId:"",name:"",category:"",price:"",sourceUrl:"",imageUrl:""});
   const [newStore,setNewStore]=useState({type:"branch",brandName:"",branchName:"",category:"restaurant",city:"Rabat",area:"",sourceUrl:""});
   const storeNames=new Map(stores.map(store=>[store.id,store.store_name]));
@@ -1821,6 +1823,13 @@ function CatalogImportManager({stores,products,reviewStore,reviewProduct,savePri
             <small>{storeNames.get(product.import_store_id)||"متجر غير محدد"} · {product.category||"بدون تصنيف"}</small>
             <small>السعر المرجعي المدرج: {product.jib_price_mad==null?"غير محدد":money(product.jib_price_mad)} · المصدر: {product.price_source_status==="merchant_confirmed"?"مؤكد من التاجر":"قائمة عامة غير مؤكدة"}</small>
             <small>{product.image_url?"يوجد رابط صورة؛ يلزم فحص الترخيص":"لا توجد صورة"} · {product.image_rights_status==="licensed"?"موسومة كمرخصة؛ يلزم توثيق الإثبات":product.image_rights_status==="merchant_supplied"?"مقدمة من التاجر؛ يلزم تأكيد حق الاستخدام":"يلزم صورة أصلية أو ترخيص موثق"}</small>
+            <details className="catalog-image-rights-editor">
+              <summary>تحديث الصورة وإثبات حق استخدامها</summary>
+              <label>رابط صورة جديدة من التاجر أو مرخصة<input type="url" placeholder="https://…" value={imageDrafts[product.id]?.imageUrl||""} onChange={e=>setImageDrafts(v=>({...v,[product.id]:{...v[product.id],imageUrl:e.target.value}}))}/></label>
+              <label>رابط إثبات الحقوق (موافقة/ترخيص)<input type="url" placeholder="https://…" value={imageDrafts[product.id]?.evidence||""} onChange={e=>setImageDrafts(v=>({...v,[product.id]:{...v[product.id],evidence:e.target.value}}))}/></label>
+              <label>نوع الحق<select value={imageDrafts[product.id]?.kind||"merchant_supplied"} onChange={e=>setImageDrafts(v=>({...v,[product.id]:{...v[product.id],kind:e.target.value}}))}><option value="merchant_supplied">صورة مقدمة من التاجر</option><option value="licensed">ترخيص استعمال موثق</option></select></label>
+              <button type="button" className="secondary small-button" disabled={busy} onClick={()=>verifyImageRights(product.id,imageDrafts[product.id]||{})}>اعتماد الصورة بعد فحص الإثبات</button>
+            </details>
             {product.source_url&&<a href={product.source_url} target="_blank" rel="noopener noreferrer">مصدر السعر/القائمة</a>}
           </div>
           <div className="catalog-import-actions">
