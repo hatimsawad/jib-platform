@@ -174,3 +174,9 @@ JIB is **not yet ready for public launch**. The next meaningful acceptance gate 
 - These are in-app alerts while the app is open; they are not Android push notifications while the app is closed. FCM/APNs credentials and a push-delivery service are not configured.
 - After granting private schema usage for safe customer views, found default EXECUTE exposure on `private.is_admin()`, `private.is_store_member(uuid)`, and `private.set_updated_at()`. Restricted anonymous execution and revoked client execution of the timestamp trigger helper; authenticated access to RLS helpers remains for policy evaluation.
 - Re-ran the rollback-only database security suite successfully. Supabase security advisor now reports no SECURITY DEFINER views; remaining warnings are 20 guarded public RPCs and leaked-password protection disabled on the current Auth plan. Three private RLS/no-policy INFO findings are intentional deny-by-default tables.
+
+## 2026-12-07 — Final public RPC and Realtime alert CI verification
+
+- Security suite now checks globally that no public SECURITY DEFINER function is executable by anon, every authenticated public SECURITY DEFINER RPC pins an empty search_path, and each authenticated RPC binds to admin identity, auth.uid(), or store membership. Rollback-only production-schema run passed.
+- Build verification run `47831565552`: success; 66/66 Node tests, Vite production build, 7/7 Playwright workspace smoke tests, npm audit zero findings at all severities.
+- Android run `47831204358` is building the four updated workspaces from commit `43c008e7b5423c7103d8ed051e90f7a844815413`, which includes foreground Realtime alerts. Customer and Merchant APK jobs passed; Courier and Manager jobs were still running/queued at the time of this entry.
