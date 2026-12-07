@@ -57,3 +57,17 @@ JIB is **not yet ready for public launch**. The next meaningful acceptance gate 
 - No load test for 10,000 concurrent users has been performed. Deterministic scenario batches are not 10,000 complete end-to-end audit cycles.
 - No production deployment or PR merge has been performed. The latest web preview is not a fresh deployment of this branch head.
 
+
+
+## 2026-12-07 — approved distance-based customer delivery fees
+
+- Recovered the user's explicit 2026-12-06 approval: customer fee tiers are 12/22/30/50 MAD at straight-line distances up to 5 km, above 5–13 km, above 13–20 km, and above 20 km.
+- Kept courier compensation separate at 10/20/25 MAD; no courier-pay rule was changed.
+- Added unit tests first. The initial CI run failed as expected because `getCustomerDeliveryFee` was not yet implemented (red phase).
+- Implemented `getCustomerDeliveryFee`, strict invalid-distance rejection, and independent customer/courier fee tests.
+- Replaced the manager's fixed-fee input with the approved tariff display and enable/disable switch.
+- Customer checkout now requests `get_delivery_quote` from Supabase using the selected branch and drop-off coordinates; order creation revalidates the fee server-side.
+- Applied remote migration `20261207204314_approved_customer_distance_delivery_fees`; the live `delivery_fee_enabled` switch intentionally remains false until the matching frontend is deployed and verified.
+- Verification on source commit `fd272115571f4ca3534ec27ed55f174b44324827`: **67/67 unit tests passed**, **7/7 Playwright workspace smoke tests passed**, **0 npm audit vulnerabilities**, Vite build successful.
+- Android workflow run `47914395020`: all four Debug APK artifacts built and package IDs verified (Customer, Merchant, Courier, Manager). These are Debug test builds, not signed production releases.
+- No orders, courier profiles, merchant settlements, or customer accounts were fabricated for testing.
