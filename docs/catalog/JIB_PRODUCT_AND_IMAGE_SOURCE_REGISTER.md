@@ -46,13 +46,15 @@ These are starting points for checking exact names, descriptions, variants, and 
 | Burger King Maroc | https://burgerkingmaroc.ma/ | Official local brand/franchise source; use for menu verification, not competitor image reuse. |
 | PAUL Maroc | https://www.paul-maroc.com/boutique | Official Morocco shop/catalog source; compare the 26 imported products and 23 observed prices against the current local assortment. |
 | YOKA Sushi | https://commander.yokasushi.com/ | Official ordering source; compare the 28 imported products and prices. |
+| Tacos Avenue | https://www.tacos-avenue.com/carte-tacos-avenue/ and https://restaurants.tacos-avenue.com/tacos-rabat/ | Official brand menu and Rabat restaurant page; use for product names/categories. Confirm Rabat-specific prices separately; the brand page does not prove image-reuse permission. |
 | Bricoma | https://www.bricoma.ma/ | Official retailer product pages; 76 imported products. |
+| Marjane | https://www.marjane.ma/courses-en-ligne/ and https://www.marjane.ma/contenu/nos-catalogues | Official Morocco grocery product pages and catalogues; useful for current SKU names and prices. |
 | Marjane Mall | https://www.marjanemall.ma/ | Official retail marketplace; compare against Marjane Market and Marjane Hyper records separately. |
 | Electroplanet | https://www.electroplanet.ma/ | Official electronics retailer product pages; 15 imported products in the current catalog snapshot. |
 | Nespresso Morocco | https://www.nespresso.com/ma/en | Official product catalog; 11 imported products. |
 | Carrefour Morocco | https://www.carrefour.ma/ | Official retailer source. Catalogue PDFs may label images “photos non contractuelles”; do not use those as exact product packshots. |
 
-KFC Morocco and Tacos Avenue are present in the imported catalog, but a stable official Morocco product-image source was not verified in this research pass. Do not fill their product cards with competitor images as a shortcut; use merchant-provided assets or a confirmed official channel.
+KFC Morocco is present in the imported catalog, but no reliable official Morocco restaurant-menu source was verified in this pass. The domain kfc.ma belongs to an unrelated engineering-decision product and explicitly disclaims any relation to the restaurant chain; do not use it. Seek a confirmed KFC Morocco brand channel or merchant-provided assets. Tacos Avenue does have an official menu and a Rabat restaurant page; use these to verify item names/categories, while checking Rabat-specific prices and image permissions separately.
 
 ## Price policy state
 
