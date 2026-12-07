@@ -142,3 +142,13 @@ JIB is **not yet ready for public launch**. The next meaningful acceptance gate 
 - Corrective data update: reclassified all 823 imported image rows to `original_required`. Original URLs were retained for manager-side review; they are no longer returned by `customer_catalog_products`.
 - Post-change verification: 823 rows `original_required`, 823 source URLs retained internally, 0 imported catalog image URLs visible to anonymous customers.
 - This is a rights-safety hold, not a deletion. Restore an image to the customer view only after a real merchant-supplied original or verifiable license is obtained.
+
+## 2026-12-07 — Operational product image-rights gate
+
+- Found all 113 live McDonald's operational product images were hosted on Glovo domains (`glovo.dhmedia.io` / `glovoapp.com`).
+- Archived all 113 original URLs in `private.product_image_source_archive` (RLS enabled; no client grants) and removed them from customer-visible operational product rows. No product names, prices, store rows, or order records were deleted.
+- Added rights metadata fields to `public.products` and a customer-facing filtered view. The app now reads customer products through `customer_store_products`, not the raw table.
+- Added manager workflow requiring a new HTTPS image URL and HTTPS rights-evidence URL, a rights type, and an authenticated manager identity before an image can appear.
+- Applied the same evidence requirement to imported catalog products. Newly entered imported images default to `original_required`; they are not auto-classified as merchant-supplied.
+- Anonymous SQL regression suite passed after these changes. It confirms customer views remain readable, unverified image URLs are hidden, unpublished imported prices stay masked, and raw operational product/import tables remain inaccessible to anon.
+- Current live operational catalog still has 113 approved products; image rights review is now pending. No fake evidence or replacement images were created.
