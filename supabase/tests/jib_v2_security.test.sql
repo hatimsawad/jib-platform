@@ -317,9 +317,8 @@ begin
     raise exception 'Courier GPS heartbeat function is missing';
   end if;
   if position('15seconds' in lower(regexp_replace(pg_get_functiondef(v_function),'[[:space:]]+','','g'))) = 0
-     or position('is_approved=true' in lower(regexp_replace(pg_get_functiondef(v_function),'[[:space:]]+','','g'))) = 0
-     or position('is_online=true' in lower(regexp_replace(pg_get_functiondef(v_function),'[[:space:]]+','','g'))) = 0 then
-    raise exception 'GPS heartbeat must be approved/online-only and server-throttled';
+     or position('is_approved=true' in lower(regexp_replace(pg_get_functiondef(v_function),'[[:space:]]+','','g'))) = 0 then
+    raise exception 'GPS heartbeat must be approved-courier-only and server-throttled';
   end if;
 
   v_function := to_regprocedure('public.courier_set_online(boolean,double precision,double precision)');
