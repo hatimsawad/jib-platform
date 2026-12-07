@@ -93,3 +93,11 @@ JIB is **not yet ready for public launch**. The next meaningful acceptance gate 
 - All four APKs are debug builds and are installable test artifacts, not Play Store release-signed packages.
 - The APK build commit `6709ae9` is an ancestor of the current app branch head. Comparing `6709ae9` to current head showed only documentation and SQL regression-test changes; no app source, Capacitor, native permission, or build configuration files changed after the APK build. Thus the four APKs represent the current app code, though they still require physical-device validation.
 - Artifact IDs: Customer `16014558111`; Merchant `16014419292`; Courier `16014303935`; Manager `16014114869`. Artifacts expire 2026-12-20.
+
+## 2026-12-07 — McDonald's owner-file reconciliation
+
+- Retrieved the owner-supplied `produits_photo_prix.pdf` from the Library and inspected all 8 pages, including embedded product photographs and price labels.
+- Compared the PDF against the operational McDonald's El Menzeh catalog in Supabase. The live catalog has 113 available products, each with a price and image URL; 109 image URLs use `glovo.dhmedia.io` and 4 use `glovoapp.com`.
+- Identified direct price differences in McFizz (+2 MAD), MilkShake (+2 MAD), Eau Sidi Ali (+2 MAD), and McFlurry variants (+2 MAD), plus missing McCafé/breakfast/tea/pastry/smoothie items from the operational catalog. `Maxi Best Of` and `Best Of` were not treated as identical without size confirmation.
+- No live product prices, availability flags, images, or product rows were changed. The reconciliation is documented in `docs/MCDONALDS_MENU_RECONCILIATION.md`.
+- Direct image URL rendering could not be independently verified through the available browser fetch path; URL presence is not reported as successful image rendering or as proof of image reuse rights.
