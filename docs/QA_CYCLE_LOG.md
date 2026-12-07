@@ -187,3 +187,9 @@ JIB is **not yet ready for public launch**. The next meaningful acceptance gate 
 - Artifacts: Customer `16065053057`, Merchant `16064968236`, Courier `16065726008`, Manager `16065681421`; each artifact expires 2026-12-21 UTC.
 - Verified downloaded APKs and built a combined archive with exactly four APKs, install instructions and SHA-256 sums: `/mnt/data/JIB-Android-Apps.zip`.
 - All four are debug builds. They are not signed production releases and do not imply that real checkout, courier dispatch, or background push has been live-tested.
+
+## 2026-12-07 — Checkout fee gate regression
+
+- Extended the rollback-only SQL security suite to assert the database order RPC rejects checkout unless `delivery_fee_enabled = true`, returns `DELIVERY_PRICING_NOT_CONFIGURED` when disabled, and rejects a stale expected fee.
+- Test run against the live schema passed without creating an order.
+- CI run `47832252467` completed successfully on commit `d8fed0534580c8807a1645a14fe14c6682acaf3a`: 66/66 Node tests, Vite production build, 7/7 Playwright mobile smoke tests, and npm audit 0 vulnerabilities at all severities.
