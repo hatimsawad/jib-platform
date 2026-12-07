@@ -414,6 +414,9 @@ begin
   if to_regprocedure('public.customer_catalog_product_prices(uuid)') is not null then
     raise exception 'Catalog price helper must not be exposed as a public RPC';
   end if;
+  if exists (select 1 from public.customer_catalog_products where image_url is not null) then
+    raise exception 'Imported catalog images must remain hidden until evidence and manager verification are recorded';
+  end if;
   if to_regclass('public.customer_store_products') is null
      or not has_table_privilege('anon','public.customer_store_products','SELECT') then
     raise exception 'Anonymous operational customer product view is missing';
