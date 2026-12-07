@@ -47,6 +47,54 @@ begin
      or not has_function_privilege('authenticated','private.is_store_member(uuid)','EXECUTE') then
     raise exception 'Authenticated RLS helper functions must remain callable by protected policies';
   end if;
+
+  -- Anonymous RLS policies must never invoke internal membership/admin helpers.
+  -- Those helpers intentionally remain executable only by authenticated clients.
+  if exists (
+    select 1 from pg_policies
+    where schemaname='public'
+      and roles @> array['anon']::name[]
+      and (coalesce(qual,'') || ' ' || coalesce(with_check,'')) ilike '%private.%'
+  ) then
+    raise exception 'Anonymous RLS policies must not call private helper functions';
+  end if;
+
+  if not exists (
+    select 1 from pg_policies where schemaname='public' and tablename='stores'
+      and policyname='stores_read_anon_approved' and roles=array['anon']::name[]
+  ) or not exists (
+    select 1 from pg_policies where schemaname='public' and tablename='stores'
+      and policyname='stores_read_authenticated_members' and roles=array['authenticated']::name[]
+  ) then
+    raise exception 'Store read policies must be split between anonymous and authenticated roles';
+  end if;
+  if not exists (
+    select 1 from pg_policies where schemaname='public' and tablename='products'
+      and policyname='products_read_anon_approved' and roles=array['anon']::name[]
+  ) or not exists (
+    select 1 from pg_policies where schemaname='public' and tablename='products'
+      and policyname='products_read_authenticated_members' and roles=array['authenticated']::name[]
+  ) then
+    raise exception 'Product read policies must be split between anonymous and authenticated roles';
+  end if;
+  if not exists (
+    select 1 from pg_policies where schemaname='public' and tablename='product_option_groups'
+      and policyname='product_option_groups_read_anon_active' and roles=array['anon']::name[]
+  ) or not exists (
+    select 1 from pg_policies where schemaname='public' and tablename='product_option_groups'
+      and policyname='product_option_groups_read_authenticated_admin' and roles=array['authenticated']::name[]
+  ) then
+    raise exception 'Product option group read policies must be split between anonymous and authenticated roles';
+  end if;
+  if not exists (
+    select 1 from pg_policies where schemaname='public' and tablename='product_options'
+      and policyname='product_options_read_anon_active' and roles=array['anon']::name[]
+  ) or not exists (
+    select 1 from pg_policies where schemaname='public' and tablename='product_options'
+      and policyname='product_options_read_authenticated_admin' and roles=array['authenticated']::name[]
+  ) then
+    raise exception 'Product option read policies must be split between anonymous and authenticated roles';
+  end if;
   if exists (
     select 1 from pg_proc p
     join pg_namespace n on n.oid=p.pronamespace
@@ -469,6 +517,14 @@ $jibsec$;
 set local role anon;
 do $public_catalog_safety$
 begin
+  -- Exercise the same safe reads used by the customer app under the real anon role.
+  -- Counts are intentionally not asserted because test and production catalogs may differ.
+  perform count(id) from public.stores where status='approved';
+  perform count(id) from public.customer_store_branches where status='approved' and is_open=true;
+  perform count(id) from public.products where status='approved' and is_available=true;
+  perform count(id) from public.product_option_groups where is_active=true;
+  perform count(id) from public.product_options where is_active=true;
+
   if to_regclass('public.customer_catalog_stores') is null
      or not has_table_privilege('anon','public.customer_catalog_stores','SELECT') then
     raise exception 'Anonymous customer catalog directory is missing';
