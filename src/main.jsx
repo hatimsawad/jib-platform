@@ -1737,6 +1737,24 @@ function ManagerScreen({stores,products,branches,couriers,courierRoutes,loadCour
 }
 
 
+function OperationalImageRightsManager({products,verifyImageRights,busy}){
+  const [drafts,setDrafts]=useState({});
+  const needsReview=products.filter(product=>!product.image_rights_verified_at||!product.image_url);
+  return <section className="catalog-orders-admin">
+    <div className="section-title"><div><h3>مراجعة حقوق صور المنتجات التشغيلية</h3><p>{needsReview.length} منتجاً يحتاج صورة أصلية من التاجر أو ترخيصاً موثقاً. الصور غير المثبتة لا تظهر للزبون.</p></div></div>
+    {!needsReview.length?<p className="muted-note">كل صور المنتجات التشغيلية لديها إثبات محفوظ.</p>:<div className="catalog-import-list">{needsReview.map(product=><details className="catalog-import-row" key={product.id}>
+      <summary><b>{product.name}</b> · {product.store?.name||"متجر"} · {product.image_rights_status||"original_required"}</summary>
+      <div className="catalog-import-copy">
+        <label>رابط صورة جديدة من التاجر أو مرخصة<input type="url" placeholder="https://…" value={drafts[product.id]?.imageUrl||""} onChange={e=>setDrafts(v=>({...v,[product.id]:{...v[product.id],imageUrl:e.target.value}}))}/></label>
+        <label>رابط إثبات الحقوق (موافقة/ترخيص)<input type="url" placeholder="https://…" value={drafts[product.id]?.evidence||""} onChange={e=>setDrafts(v=>({...v,[product.id]:{...v[product.id],evidence:e.target.value}}))}/></label>
+        <label>نوع الحق<select value={drafts[product.id]?.kind||"merchant_supplied"} onChange={e=>setDrafts(v=>({...v,[product.id]:{...v[product.id],kind:e.target.value}}))}><option value="merchant_supplied">صورة مقدمة من التاجر</option><option value="licensed">ترخيص استعمال موثق</option></select></label>
+        <button type="button" className="secondary small-button" disabled={busy} onClick={()=>verifyImageRights(product.id,drafts[product.id]||{})}>اعتماد الصورة بعد فحص الإثبات</button>
+      </div>
+    </details>)}</div>}
+    <p className="muted-note">لا تعتمد رابط صورة مأخوذ من منصة منافسة. يجب أن تكون الصورة الجديدة من التاجر أو أن يثبت رابط الإثبات حق JIB في استعمالها.</p>
+  </section>;
+}
+
 function CatalogImportManager({stores,products,reviewStore,reviewProduct,savePrice,addProduct,addStore,verifyImageRights,busy}){
   const [tab,setTab]=useState("stores");
   const [query,setQuery]=useState("");
