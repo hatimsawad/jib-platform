@@ -353,3 +353,11 @@
 - Customer UI now reads from `customer_store_products`, a filtered security-barrier view; anonymous users do not receive SELECT on the raw `products` table.
 - Catalog imports now require evidence fields in addition to a `licensed` or `merchant_supplied` label. All 823 previously unsupported labels were reset to `original_required`; source URLs retained for internal review.
 - Rollback-only security regression suite passed. Physical merchant verification and replacement image supply remain commercial tasks; no rights were asserted by automation.
+
+
+### 9.10 Image rights privilege boundary — 2026-12-07
+
+- Database trigger now blocks merchants from self-verifying image rights during insert/update; verification is reserved for a JIB manager. The function is private, SECURITY DEFINER with fixed empty search_path, and has no client EXECUTE grants.
+- Check constraints on live and imported product tables require HTTPS image + HTTPS evidence + verifier ID + timestamp for `merchant_supplied` or `licensed` states.
+- SQL security suite passes after the trigger/constraint migration.
+- Vercel Hobby daily deployment API quota returned HTTP 402 with retry-after 24h (>100 free API deployments/day). No upgrade, billing change, or protection bypass was made; latest web preview cannot be refreshed until quota resets or the user authorizes a plan change.
