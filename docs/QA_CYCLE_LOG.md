@@ -108,3 +108,11 @@ JIB is **not yet ready for public launch**. The next meaningful acceptance gate 
 - Preview URL: `https://jib-platform-cp3u81mfx-hatilswad-7642.vercel.app`.
 - External fetch verification returned `login_required`; deployment protection is active. No protection setting was disabled. The latest GitHub commit after the deployment is a QA documentation-only update, so the deployed application code is current.
 - An earlier direct Vercel API deployment attempt returned HTTP 402 due to the Hobby quota, but the GitHub-connected deployment subsequently completed successfully. No payment or plan upgrade occurred.
+
+## 2026-12-07 — Dependency audit enforcement
+
+- Updated `.github/workflows/jib-build.yml`: `npm audit --audit-level=high --json` is now a blocking CI step; High/Critical dependency findings fail the build rather than being swallowed by `continue-on-error`.
+- Verification on commit `a60b27ff08416f05adf2c50e5c8d5af4c3010960`, workflow run `47816546986`: success.
+- Dependency audit: 0 info, 0 low, 0 moderate, 0 high, 0 critical findings.
+- Node test suite: 66 passed, 0 failed. Vite production build: passed. Playwright mobile workspace smoke tests: 7 passed.
+- The workflow still generates and archives `package-lock.json` per run; a committed lockfile remains a reproducibility improvement to address separately.
