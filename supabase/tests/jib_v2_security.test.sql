@@ -58,6 +58,16 @@ begin
      or has_column_privilege('authenticated','public.products','store_id','UPDATE') then
     raise exception 'Merchants must not directly approve products or move them between stores';
   end if;
+  if not has_column_privilege('authenticated','public.products','image_rights_status','SELECT')
+     or not has_column_privilege('authenticated','public.products','image_rights_status','UPDATE')
+     or not has_column_privilege('authenticated','public.products','image_rights_evidence','SELECT')
+     or not has_column_privilege('authenticated','public.products','image_rights_verified_by','SELECT') then
+    raise exception 'Manager image-rights metadata columns are not available to authenticated manager sessions';
+  end if;
+  if has_column_privilege('anon','public.products','image_rights_status','SELECT')
+     or has_column_privilege('anon','public.products','image_rights_status','UPDATE') then
+    raise exception 'Anonymous users must not access product image-rights metadata';
+  end if;
   if has_column_privilege('authenticated','public.store_branches','status','UPDATE')
      or has_column_privilege('authenticated','public.store_branches','store_id','UPDATE') then
     raise exception 'Merchants must not directly approve branches or move them between stores';
