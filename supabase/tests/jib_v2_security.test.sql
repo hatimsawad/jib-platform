@@ -47,6 +47,34 @@ begin
      or not has_function_privilege('authenticated','private.is_store_member(uuid)','EXECUTE') then
     raise exception 'Authenticated RLS helper functions must remain callable by protected policies';
   end if;
+  if exists (
+    select 1 from pg_proc p
+    join pg_namespace n on n.oid=p.pronamespace
+    where n.nspname='public' and p.prosecdef
+      and has_function_privilege('anon',p.oid,'EXECUTE')
+  ) then
+    raise exception 'No public SECURITY DEFINER RPC may be executable by anon';
+  end if;
+  if exists (
+    select 1 from pg_proc p
+    join pg_namespace n on n.oid=p.pronamespace
+    where n.nspname='public' and p.prosecdef
+      and has_function_privilege('authenticated',p.oid,'EXECUTE')
+      and coalesce(p.proconfig,'{}'::text[]) @> array['search_path=""'] = false
+  ) then
+    raise exception 'Every authenticated public SECURITY DEFINER RPC must pin an empty search_path';
+  end if;
+  if exists (
+    select 1 from pg_proc p
+    join pg_namespace n on n.oid=p.pronamespace
+    where n.nspname='public' and p.prosecdef
+      and has_function_privilege('authenticated',p.oid,'EXECUTE')
+      and position('private.is_admin()' in lower(pg_get_functiondef(p.oid)))=0
+      and position('auth.uid()' in lower(pg_get_functiondef(p.oid)))=0
+      and position('private.is_store_member(' in lower(pg_get_functiondef(p.oid)))=0
+  ) then
+    raise exception 'Every authenticated public SECURITY DEFINER RPC must bind to admin, user, or store-member identity';
+  end if;
 
   if has_table_privilege('authenticated','public.orders','INSERT')
      or has_table_privilege('authenticated','public.orders','UPDATE')
