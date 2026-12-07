@@ -152,3 +152,10 @@ JIB is **not yet ready for public launch**. The next meaningful acceptance gate 
 - Applied the same evidence requirement to imported catalog products. Newly entered imported images default to `original_required`; they are not auto-classified as merchant-supplied.
 - Anonymous SQL regression suite passed after these changes. It confirms customer views remain readable, unverified image URLs are hidden, unpublished imported prices stay masked, and raw operational product/import tables remain inaccessible to anon.
 - Current live operational catalog still has 113 approved products; image rights review is now pending. No fake evidence or replacement images were created.
+
+## 2026-12-07 — Manager-only image-rights enforcement
+
+- Added a database trigger on live products. Store members can submit an image URL, but cannot self-assign `merchant_supplied` / `licensed`, evidence, verification timestamp, or verifier identity. Only `private.is_admin()` may verify those fields.
+- Added database constraints to both live and imported products: non-original image states require an HTTPS image URL, HTTPS rights-evidence URL, verification timestamp, and verifier user ID. The trigger checks verifier identity matches the current authenticated manager.
+- Added regression assertions for the private trigger, lack of client EXECUTE grants, and evidence constraint. Full rollback-only SQL security suite passed after the migration.
+- Imported catalog image status is no longer auto-marked `merchant_supplied` when an admin manually adds an image URL; it stays `original_required` until explicit review.
