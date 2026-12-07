@@ -180,3 +180,10 @@ JIB is **not yet ready for public launch**. The next meaningful acceptance gate 
 - Security suite now checks globally that no public SECURITY DEFINER function is executable by anon, every authenticated public SECURITY DEFINER RPC pins an empty search_path, and each authenticated RPC binds to admin identity, auth.uid(), or store membership. Rollback-only production-schema run passed.
 - Build verification run `47831565552`: success; 66/66 Node tests, Vite production build, 7/7 Playwright workspace smoke tests, npm audit zero findings at all severities.
 - Android run `47831204358` is building the four updated workspaces from commit `43c008e7b5423c7103d8ed051e90f7a844815413`, which includes foreground Realtime alerts. Customer and Merchant APK jobs passed; Courier and Manager jobs were still running/queued at the time of this entry.
+
+## 2026-12-07 — Four-role Android debug build complete
+
+- Android workflow `47831204358` completed successfully for all four APK jobs: Customer, Merchant, Courier, and JIB Manager. Source commit `43c008e7b5423c7103d8ed051e90f7a844815413`.
+- Artifacts: Customer `16065053057`, Merchant `16064968236`, Courier `16065726008`, Manager `16065681421`; each artifact expires 2026-12-21 UTC.
+- Verified downloaded APKs and built a combined archive with exactly four APKs, install instructions and SHA-256 sums: `/mnt/data/JIB-Android-Apps.zip`.
+- All four are debug builds. They are not signed production releases and do not imply that real checkout, courier dispatch, or background push has been live-tested.
