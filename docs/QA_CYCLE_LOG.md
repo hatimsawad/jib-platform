@@ -135,3 +135,10 @@ JIB is **not yet ready for public launch**. The next meaningful acceptance gate 
   - Manager: `ma.jib.manager`, artifact `16058162939`
 - These remain Debug APKs. Physical-device GPS and real COD tests are still required.
 - Latest Vercel preview for commit `0e1604283eda99cb7562a72cd7c4371f608e54b4` is READY at `https://jib-platform-dpcx2ku1a-hatilswad-7642.vercel.app`; external access returns `login_required`. Protection was not disabled.
+
+## 2026-12-07 — Catalog image-rights correction
+
+- Audit found all 823 imported catalog image rows were labeled `licensed` without a recorded rights-evidence field; 451 image URLs were hosted on Glovo/Yassir domains.
+- Corrective data update: reclassified all 823 imported image rows to `original_required`. Original URLs were retained for manager-side review; they are no longer returned by `customer_catalog_products`.
+- Post-change verification: 823 rows `original_required`, 823 source URLs retained internally, 0 imported catalog image URLs visible to anonymous customers.
+- This is a rights-safety hold, not a deletion. Restore an image to the customer view only after a real merchant-supplied original or verifiable license is obtained.
