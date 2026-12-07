@@ -432,6 +432,22 @@ begin
      or not has_table_privilege('anon','public.customer_catalog_products','SELECT') then
     raise exception 'Anonymous customer product directory is missing';
   end if;
+  if not exists (
+    select 1 from pg_class
+    where oid='public.customer_catalog_products'::regclass
+      and reloptions @> array['security_invoker=true','security_barrier=true']
+  ) or not exists (
+    select 1 from pg_class
+    where oid='public.customer_store_products'::regclass
+      and reloptions @> array['security_invoker=true','security_barrier=true']
+  ) then
+    raise exception 'Customer product views must be SECURITY INVOKER and SECURITY BARRIER';
+  end if;
+  if not has_schema_privilege('anon','private','USAGE')
+     or not has_function_privilege('anon','private.customer_store_products()','EXECUTE')
+     or not has_function_privilege('anon','private.customer_catalog_products()','EXECUTE') then
+    raise exception 'Safe private customer catalog functions are not callable by the public views';
+  end if;
   if has_table_privilege('anon','public.catalog_import_products','SELECT')
      or has_table_privilege('anon','public.catalog_import_stores','SELECT') then
     raise exception 'Anonymous users must not read catalog import source tables';
