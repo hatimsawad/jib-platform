@@ -166,3 +166,11 @@ JIB is **not yet ready for public launch**. The next meaningful acceptance gate 
 - Android run `47829246103` completed successfully for Customer, Merchant, Courier, and Manager debug APKs; package identities were checked by the workflow. APKs correspond to app source commit `2a16d75e7a29b308bec1eed37f008eb850d61581`; later commits changed database tests, migrations and documentation, not app source.
 - APK artifact IDs: Customer `16063412770`, Merchant `16064711771`, Courier `16064836941`, Manager `16064731039`. Artifacts expire after 14 days. They are debug builds, not signed production releases.
 - Local combined archive `JIB-Android-Apps.zip` was assembled and verified to contain exactly the four APKs.
+
+## 2026-12-07 — Realtime foreground order alerts and helper permissions
+
+- Added deduplicated foreground alerts for new merchant orders, new manager orders, courier assignment, and customer order-status updates using the existing Supabase Realtime order stream.
+- Verified `public.orders` is included in the `supabase_realtime` publication. Existing 15-second refresh remains as a fallback.
+- These are in-app alerts while the app is open; they are not Android push notifications while the app is closed. FCM/APNs credentials and a push-delivery service are not configured.
+- After granting private schema usage for safe customer views, found default EXECUTE exposure on `private.is_admin()`, `private.is_store_member(uuid)`, and `private.set_updated_at()`. Restricted anonymous execution and revoked client execution of the timestamp trigger helper; authenticated access to RLS helpers remains for policy evaluation.
+- Re-ran the rollback-only database security suite successfully. Supabase security advisor now reports no SECURITY DEFINER views; remaining warnings are 20 guarded public RPCs and leaked-password protection disabled on the current Auth plan. Three private RLS/no-policy INFO findings are intentional deny-by-default tables.
