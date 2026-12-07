@@ -361,3 +361,11 @@
 - Check constraints on live and imported product tables require HTTPS image + HTTPS evidence + verifier ID + timestamp for `merchant_supplied` or `licensed` states.
 - SQL security suite passes after the trigger/constraint migration.
 - Vercel Hobby daily deployment API quota returned HTTP 402 with retry-after 24h (>100 free API deployments/day). No upgrade, billing change, or protection bypass was made; latest web preview cannot be refreshed until quota resets or the user authorizes a plan change.
+
+
+### 9.11 Realtime alerts and private helper grants — 2026-12-07
+
+- Customer, merchant, courier and manager workspaces now surface deduplicated foreground order alerts from the Supabase Realtime stream. The app still polls every 15 seconds as a fallback.
+- No background push notifications are claimed: Firebase/APNs push credentials and delivery service are not configured. This remains a separate launch item if alerts must arrive with the app closed.
+- Restricted anon access to private RLS helper functions after granting the schema usage required by safe customer views. Authenticated RLS helper execution remains available; timestamp trigger function is not client-callable.
+- Security advisor: no SECURITY DEFINER view findings remain. It still reports 20 SECURITY DEFINER RPCs callable by authenticated users; manual review confirmed admin functions call `private.is_admin()` and user-facing functions bind to `auth.uid()`. Auth leaked-password protection remains a plan-limited warning.
