@@ -57,3 +57,12 @@ JIB is **not yet ready for public launch**. The next meaningful acceptance gate 
 - No load test for 10,000 concurrent users has been performed. Deterministic scenario batches are not 10,000 complete end-to-end audit cycles.
 - No production deployment or PR merge has been performed. The latest web preview is not a fresh deployment of this branch head.
 
+
+
+## 2026-12-07 — Production-schema security regression test
+
+- Executed `supabase/tests/jib_v2_security.test.sql` against the linked JIB Supabase project after aligning two stale courier-heartbeat assertions with the approved operating model.
+- Result: passed with no SQL exception. The script runs inside a transaction and ends with `ROLLBACK`; it did not create production business records.
+- Corrected expectations: GPS heartbeat is available to an authenticated, KYC-approved courier during the signed-in session; it is not gated by the dispatch-availability flag `is_online`. An unapproved courier is rejected with `COURIER_NOT_APPROVED`.
+- Existing 15-second server-side location-history throttle, KYC approval gate, order/COD privilege checks, branch privacy checks, and RLS assertions all passed.
+- This is a database security/schema regression check, not a live customer-to-merchant-to-courier delivery test. Live checkout remains disabled until the manager explicitly configures customer delivery fees and a real courier is approved.
