@@ -359,6 +359,28 @@ begin
      or has_function_privilege('anon',v_function,'EXECUTE') then
     raise exception 'Courier online transition must be locked, authenticated-only, and protect active deliveries';
   end if;
+  if not exists (
+    select 1 from pg_trigger
+    where tgrelid='public.products'::regclass
+      and tgname='guard_product_image_rights'
+      and not tgisinternal
+  ) then
+    raise exception 'Product image rights must be guarded by a database trigger';
+  end if;
+  v_function := to_regprocedure('private.guard_product_image_rights()');
+  if v_function is null
+     or position('private.is_admin()' in pg_get_functiondef(v_function)) = 0
+     or has_function_privilege('anon',v_function,'EXECUTE')
+     or has_function_privilege('authenticated',v_function,'EXECUTE') then
+    raise exception 'Only the manager-trigger path may verify product image rights';
+  end if;
+  if not exists (
+    select 1 from pg_constraint
+    where conrelid='public.catalog_import_products'::regclass
+      and conname='catalog_import_products_image_rights_evidence_check'
+  ) then
+    raise exception 'Imported catalog images must require rights evidence';
+  end if;
 end;
 $jib$;
 
