@@ -267,7 +267,7 @@ function App() {
     refreshWorkspaceStatus();
     const timer=setInterval(refreshWorkspaceStatus,15000);
     return ()=>clearInterval(timer);
-  },[role,session,notifyRealtimeOnce]);
+  },[role,session]);
 
   useEffect(() => {
     if (!supabaseConfigured) { setLoading(false); return; }
@@ -1167,7 +1167,7 @@ function App() {
       .subscribe();
     const timer=setInterval(loadCourierWork,15000);
     return()=>{clearInterval(timer);supabase.removeChannel(channel);};
-  },[role,session]);
+  },[role,session,notifyRealtimeOnce]);
 
   async function courierStep(orderId,nextStatus){
     setBusy(true);
