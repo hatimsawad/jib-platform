@@ -1,5 +1,5 @@
 -- HISTORICAL DESIGN REFERENCE — APPROVED 2026-12-06 AND APPLIED VIA
--- supabase/migrations/20261207205000_approved_customer_distance_delivery_fees.sql.
+-- supabase/migrations/20261207204314_approved_customer_distance_delivery_fees.sql.
 -- Do not apply this draft separately; the tracked migration is the source of truth.
 
 -- Customer delivery pricing tiers for JIB launch. Server-side order pricing is authoritative.
