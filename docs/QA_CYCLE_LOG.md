@@ -116,3 +116,10 @@ JIB is **not yet ready for public launch**. The next meaningful acceptance gate 
 - Dependency audit: 0 info, 0 low, 0 moderate, 0 high, 0 critical findings.
 - Node test suite: 66 passed, 0 failed. Vite production build: passed. Playwright mobile workspace smoke tests: 7 passed.
 - The workflow still generates and archives `package-lock.json` per run; a committed lockfile remains a reproducibility improvement to address separately.
+
+## 2026-12-07 — Latest Vercel preview deployment
+
+- Verified deployment `dpl_EQiyznszJoF86gp4Xdis2gymhTWu` for project `jib-platform-web` is `READY` on the current branch head `18a16b6f46010b926b9fcbfea1aaa8a17376cf1d`.
+- Preview URL: `https://jib-platform-dmcvx2fjd-hatilswad-7642.vercel.app`.
+- External browser fetch returned `login_required`; Vercel deployment protection is enabled. No bypass secret was generated and no protection setting was weakened.
+- This confirms deployment readiness, not public customer access or an authenticated end-to-end checkout.
