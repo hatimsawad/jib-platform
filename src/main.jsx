@@ -1780,7 +1780,7 @@ function CatalogImportManager({stores,products,reviewStore,reviewProduct,savePri
             <b>{product.product_name}</b>
             <small>{storeNames.get(product.import_store_id)||"متجر غير محدد"} · {product.category||"بدون تصنيف"}</small>
             <small>السعر المرجعي المدرج: {product.jib_price_mad==null?"غير محدد":money(product.jib_price_mad)} · المصدر: {product.price_source_status==="merchant_confirmed"?"مؤكد من التاجر":"قائمة عامة غير مؤكدة"}</small>
-            <small>{product.image_url?"يوجد رابط صورة؛ يلزم فحص الترخيص":"لا توجد صورة"} · {product.image_rights_status==="licensed"||product.image_rights_status==="merchant_supplied"?"حالة الصورة مقبولة":"يلزم أصل مرئي أو صورة مرخصة"}</small>
+            <small>{product.image_url?"يوجد رابط صورة؛ يلزم فحص الترخيص":"لا توجد صورة"} · {product.image_rights_status==="licensed"?"موسومة كمرخصة؛ يلزم توثيق الإثبات":product.image_rights_status==="merchant_supplied"?"مقدمة من التاجر؛ يلزم تأكيد حق الاستخدام":"يلزم صورة أصلية أو ترخيص موثق"}</small>
             {product.source_url&&<a href={product.source_url} target="_blank" rel="noopener noreferrer">مصدر السعر/القائمة</a>}
           </div>
           <div className="catalog-import-actions">
