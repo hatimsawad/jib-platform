@@ -358,6 +358,36 @@ begin
 end;
 $jibsec$;
 
+-- Public directory is read-only; unpublished prices and source tables stay private.
+set local role anon;
+do $public_catalog_safety$
+begin
+  if to_regclass('public.customer_catalog_stores') is null
+     or not has_table_privilege('anon','public.customer_catalog_stores','SELECT') then
+    raise exception 'Anonymous customer catalog directory is missing';
+  end if;
+  if to_regclass('public.customer_catalog_products') is null
+     or not has_table_privilege('anon','public.customer_catalog_products','SELECT') then
+    raise exception 'Anonymous customer product directory is missing';
+  end if;
+  if has_table_privilege('anon','public.catalog_import_products','SELECT')
+     or has_table_privilege('anon','public.catalog_import_stores','SELECT') then
+    raise exception 'Anonymous users must not read catalog import source tables';
+  end if;
+  if exists (
+    select 1 from public.customer_catalog_products
+    where price_source_status='not_public'
+      and (observed_price_mad is not null or jib_price_mad is not null)
+  ) then
+    raise exception 'Unpublished catalog prices must not be visible to customers';
+  end if;
+  if to_regprocedure('public.customer_catalog_product_prices(uuid)') is not null then
+    raise exception 'Catalog price helper must not be exposed as a public RPC';
+  end if;
+end;
+$public_catalog_safety$;
+reset role;
+
 set local role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',true);
 select set_config('request.jwt.claim.role','authenticated',true);
