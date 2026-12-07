@@ -337,3 +337,10 @@
   - Manager artifact `16058162939`
 - These are Debug APKs. The APKs do not prove background GPS works on a physical handset or that a real COD order completes.
 - Latest app preview at commit `0e1604283eda99cb7562a72cd7c4371f608e54b4` is READY at `https://jib-platform-dpcx2ku1a-hatilswad-7642.vercel.app`, but Vercel protection returns `login_required` to external visitors. No protection bypass was created.
+
+
+### 9.8 Commercial image-rights gate — 2026-12-07
+
+- Found unsupported `licensed` labels on all 823 imported catalog image URLs; 451 were hosted on Glovo/Yassir domains. No evidence column existed to substantiate the labels.
+- Corrected all 823 records to `original_required`; kept URLs in the internal import table for review. Customer-facing catalog view now exposes zero of these images.
+- Do not re-enable an imported image based only on a public URL or a database label. Require a merchant-provided original or documentary license first.
