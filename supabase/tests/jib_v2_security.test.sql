@@ -37,6 +37,16 @@ begin
      or has_function_privilege('authenticated','public.set_updated_at()','EXECUTE') then
     raise exception 'Clients must not directly execute the timestamp trigger function';
   end if;
+  if has_function_privilege('anon','private.is_admin()','EXECUTE')
+     or has_function_privilege('anon','private.is_store_member(uuid)','EXECUTE')
+     or has_function_privilege('anon','private.set_updated_at()','EXECUTE')
+     or has_function_privilege('authenticated','private.set_updated_at()','EXECUTE') then
+    raise exception 'Private helper and timestamp functions must not be exposed to anonymous clients';
+  end if;
+  if not has_function_privilege('authenticated','private.is_admin()','EXECUTE')
+     or not has_function_privilege('authenticated','private.is_store_member(uuid)','EXECUTE') then
+    raise exception 'Authenticated RLS helper functions must remain callable by protected policies';
+  end if;
 
   if has_table_privilege('authenticated','public.orders','INSERT')
      or has_table_privilege('authenticated','public.orders','UPDATE')
