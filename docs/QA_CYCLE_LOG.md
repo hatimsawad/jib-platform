@@ -159,3 +159,10 @@ JIB is **not yet ready for public launch**. The next meaningful acceptance gate 
 - Added database constraints to both live and imported products: non-original image states require an HTTPS image URL, HTTPS rights-evidence URL, verification timestamp, and verifier user ID. The trigger checks verifier identity matches the current authenticated manager.
 - Added regression assertions for the private trigger, lack of client EXECUTE grants, and evidence constraint. Full rollback-only SQL security suite passed after the migration.
 - Imported catalog image status is no longer auto-marked `merchant_supplied` when an admin manually adds an image URL; it stays `original_required` until explicit review.
+
+## 2026-12-07 — Current CI and Android build artifacts
+
+- Build verification run `47830283140` completed successfully on the image-rights trigger/test changes: 66/66 Node tests, Vite production build, 7/7 Playwright mobile workspace smoke tests, npm audit 0/0/0/0/0 (info/low/moderate/high/critical).
+- Android run `47829246103` completed successfully for Customer, Merchant, Courier, and Manager debug APKs; package identities were checked by the workflow. APKs correspond to app source commit `2a16d75e7a29b308bec1eed37f008eb850d61581`; later commits changed database tests, migrations and documentation, not app source.
+- APK artifact IDs: Customer `16063412770`, Merchant `16064711771`, Courier `16064836941`, Manager `16064731039`. Artifacts expire after 14 days. They are debug builds, not signed production releases.
+- Local combined archive `JIB-Android-Apps.zip` was assembled and verified to contain exactly the four APKs.
