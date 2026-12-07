@@ -421,6 +421,9 @@ begin
      or not has_table_privilege('anon','public.customer_store_products','SELECT') then
     raise exception 'Anonymous operational customer product view is missing';
   end if;
+  if has_table_privilege('anon','public.products','SELECT') then
+    raise exception 'Anonymous users must use the filtered customer product view, not the operational products table';
+  end if;
   if exists (select 1 from public.customer_store_products where image_url is not null) then
     raise exception 'Customer product view must keep unverified images hidden until the manager verification workflow is released';
   end if;
