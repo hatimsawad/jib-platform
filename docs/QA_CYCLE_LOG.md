@@ -101,3 +101,10 @@ JIB is **not yet ready for public launch**. The next meaningful acceptance gate 
 - Identified direct price differences in McFizz (+2 MAD), MilkShake (+2 MAD), Eau Sidi Ali (+2 MAD), and McFlurry variants (+2 MAD), plus missing McCafé/breakfast/tea/pastry/smoothie items from the operational catalog. `Maxi Best Of` and `Best Of` were not treated as identical without size confirmation.
 - No live product prices, availability flags, images, or product rows were changed. The reconciliation is documented in `docs/MCDONALDS_MENU_RECONCILIATION.md`.
 - Direct image URL rendering could not be independently verified through the available browser fetch path; URL presence is not reported as successful image rendering or as proof of image reuse rights.
+
+## 2026-12-07 — Current Vercel preview
+
+- Git-connected Vercel deployment `dpl_42TjJt9ZUJgRzY6hPzxmh7QYUBj4` for `feat/jib-product-images-watermark` reached `READY` at commit `32f7003`.
+- Preview URL: `https://jib-platform-cp3u81mfx-hatilswad-7642.vercel.app`.
+- External fetch verification returned `login_required`; deployment protection is active. No protection setting was disabled. The latest GitHub commit after the deployment is a QA documentation-only update, so the deployed application code is current.
+- An earlier direct Vercel API deployment attempt returned HTTP 402 due to the Hobby quota, but the GitHub-connected deployment subsequently completed successfully. No payment or plan upgrade occurred.
