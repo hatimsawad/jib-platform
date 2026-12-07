@@ -85,3 +85,11 @@ JIB is **not yet ready for public launch**. The next meaningful acceptance gate 
 - Playwright mobile workspace smoke tests: 7 passed.
 - npm audit: 0 info, 0 low, 0 moderate, 0 high, 0 critical findings in the dependency tree at this commit.
 - A new Vercel Preview deployment was attempted for the current branch head but was rejected by the Hobby plan daily deployment quota (HTTP 402; retry after 24 hours). No upgrade or payment was made. The existing READY preview is 35 commits behind the current branch head and is not represented as current.
+
+## 2026-12-07 — Android workspace APK verification
+
+- Android workflow run `47714125446` (run #93) on `feat/jib-product-images-watermark` completed successfully for all four workspaces.
+- Package IDs verified by CI: `ma.jib.customer`, `ma.jib.merchant`, `ma.jib.courier`, and `ma.jib.manager`.
+- All four APKs are debug builds and are installable test artifacts, not Play Store release-signed packages.
+- The APK build commit `6709ae9` is an ancestor of the current app branch head. Comparing `6709ae9` to current head showed only documentation and SQL regression-test changes; no app source, Capacitor, native permission, or build configuration files changed after the APK build. Thus the four APKs represent the current app code, though they still require physical-device validation.
+- Artifact IDs: Customer `16014558111`; Merchant `16014419292`; Courier `16014303935`; Manager `16014114869`. Artifacts expire 2026-12-20.
