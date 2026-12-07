@@ -67,7 +67,7 @@ Acceptance:
 ## 6. Pricing, COD and settlement rules
 
 - COD first; no electronic payment until a real payment integration is approved and tested.
-- Customer delivery fee is configured explicitly by JIB Manager. Do not silently assume zero and do not accept an order before a fee has been explicitly configured.
+- Customer delivery fee is distance-based using the user-approved straight-line Haversine bands: up to 5 km = 12 MAD; above 5 through 13 km = 22 MAD; above 13 through 20 km = 30 MAD; above 20 km = 50 MAD. The server quote RPC is authoritative and order creation revalidates the same fee. `delivery_fee_enabled` remains the manager's operational on/off switch; do not accept orders while disabled.
 - Courier delivery compensation:
   - up to and including 5 km: 10 MAD;
   - above 5 km and up to and including 13 km: 20 MAD;
