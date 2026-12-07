@@ -1,0 +1,6 @@
+drop index if exists public.products_image_rights_verified_by_idx;
+drop index if exists public.catalog_import_products_image_rights_verified_by_idx;
+create index products_image_rights_verified_by_idx
+  on public.products(image_rights_verified_by);
+create index catalog_import_products_image_rights_verified_by_idx
+  on public.catalog_import_products(image_rights_verified_by);
