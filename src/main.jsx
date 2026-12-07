@@ -12,7 +12,7 @@ import { BackgroundGeolocation } from "@capgo/background-geolocation";
 import { syncFailedLocationLog } from "./lib/location-log.js";
 import { getOrCreateOrderRequestId, clearOrderRequestId } from "./lib/order-idempotency.js";
 import { getCatalogBrandNameForBranch, getCatalogPricePresentation, getCatalogStoreCoverageLabel } from "./lib/customer-catalog.js";
-import { COURIER_COMPENSATION_BANDS, parseCustomerDeliveryFee } from "./lib/delivery-pricing.js";
+import { CUSTOMER_DELIVERY_FEE_BANDS, COURIER_COMPENSATION_BANDS } from "./lib/delivery-pricing.js";
 import { shouldTrackCourierLocation } from "./lib/courier-tracking.js";
 import "./styles.css";
 
@@ -123,7 +123,6 @@ function App() {
   const [catalogImportProducts,setCatalogImportProducts] = useState([]);
   const [managerSettlements,setManagerSettlements] = useState([]);
   const [managerOrders,setManagerOrders] = useState([]);
-  const [deliveryFee,setDeliveryFee] = useState("0");
   const [deliveryFeeEnabled,setDeliveryFeeEnabled] = useState(false);
   const [courierOnline,setCourierOnline] = useState(false);
   const [courierJobs,setCourierJobs] = useState([]);
@@ -163,7 +162,7 @@ function App() {
   const loadCustomerDeliverySettings = useCallback(async () => {
     if (!supabaseConfigured) return;
     const {data,error}=await publicSupabase.from("delivery_settings")
-      .select("customer_delivery_fee_mad,delivery_fee_enabled").eq("singleton",true).maybeSingle();
+      .select("delivery_fee_enabled").eq("singleton",true).maybeSingle();
     if(error){toast(errorText(error));setCustomerDeliverySettings(null);}
     else setCustomerDeliverySettings(data||null);
   },[toast]);
@@ -617,7 +616,7 @@ function App() {
     const branch=branches.find((item)=>item.id===branchId&&item.is_open);
     if(!branch){toast("اختر فرعاً مفتوحاً.");return;}
     if(!customerDeliverySettings?.delivery_fee_enabled){toast("رسوم التوصيل غير مفعّلة حالياً.");return;}
-    if(!deliveryQuote || !Number.isFinite(Number(deliveryQuote.customer_delivery_fee_mad)) || Number(deliveryQuote.customer_delivery_fee_mad)<0 || deliveryQuote.branch_id!==branch.id){toast("رسوم التوصيل غير متاحة حالياً؛ راجع إعدادات JIB Manager.");return;}
+    if(!deliveryQuote || !Number.isFinite(Number(deliveryQuote.customer_delivery_fee_mad)) || Number(deliveryQuote.customer_delivery_fee_mad)<0 || !Number.isFinite(Number(deliveryQuote.estimated_distance_km)) || deliveryQuote.branch_id!==branch.id){toast("رسوم التوصيل غير متاحة حالياً؛ راجع إعدادات JIB Manager.");return;}
     setBusy(true);
     try{
       if(String(profile?.phone||"").trim()!==phoneValue){
@@ -781,7 +780,7 @@ function App() {
       supabase.from("products").select("id,name,store_id,status,price_mad,description,store:stores(name)").order("created_at",{ascending:false}).limit(200),
       supabase.from("store_branches").select("id,name,store_id,status,is_open,address,city,hours_mode,timezone,opening_hours,availability_override,store:stores(name)").order("created_at",{ascending:false}).limit(200),
       supabase.from("courier_profiles").select("user_id,legal_name,identity_document_path,kyc_status,kyc_review_note,city,vehicle_type,is_approved,is_online,current_latitude,current_longitude,last_seen_at").order("created_at",{ascending:false}).limit(200),
-      publicSupabase.from("delivery_settings").select("customer_delivery_fee_mad,delivery_fee_enabled").eq("singleton",true).maybeSingle(),
+      publicSupabase.from("delivery_settings").select("delivery_fee_enabled").eq("singleton",true).maybeSingle(),
       supabase.from("courier_settlements").select("id,courier_id,period_start,period_end,delivery_earnings_mad,status,created_at,paid_at").order("created_at",{ascending:false}).limit(100),
       supabase.from("orders").select("id,status,total_mad,created_at,merchant_accepted_at,courier_assigned_at,customer_phone,delivery_address,payment_status,courier_id,courier_route_sequence,store:stores(name),branch:store_branches!orders_branch_store_match(name,address),order_items(product_name_snapshot,quantity,line_total_mad,customization_snapshot,customization_total_mad)").order("created_at",{ascending:false}).limit(200),
       supabase.from("catalog_import_stores").select("id,store_name,category,city,area,external_key,coverage_status,partnership_status,approval_status,source_url,evidence").order("store_name").limit(500),
@@ -811,7 +810,7 @@ function App() {
     }));
     setManagerCouriers(courierRows);
     setPendingBranches(b.data||[]);setManagerSettlements(settlements.data||[]);setManagerOrders(allOrders.data||[]);
-    if(settings.data){setDeliveryFee(String(settings.data.customer_delivery_fee_mad));setDeliveryFeeEnabled(settings.data.delivery_fee_enabled);}
+    if(settings.data)setDeliveryFeeEnabled(settings.data.delivery_fee_enabled);
   }
   async function inviteCourier(event){
     event.preventDefault();
@@ -998,21 +997,16 @@ function App() {
   async function saveDeliverySettings(event){
     event.preventDefault();
     if(!session||!isAdmin){toast("هذا الإجراء متاح لمدير JIB المعتمد فقط.");return;}
-    let fee;
-    try{fee=parseCustomerDeliveryFee(deliveryFee);}
-    catch{toast("أدخل رسماً ثابتاً صحيحاً بالدرهم، حتى منزلتين عشريتين.");return;}
-    if(deliveryFeeEnabled&&fee===0&&!window.confirm("هل تريد تفعيل التوصيل المجاني صراحةً؟ سيصبح بإمكان الزبائن إرسال الطلبات دون رسوم توصيل."))return;
     setBusy(true);
     try{
       const {data,error}=await supabase.from("delivery_settings")
-        .update({customer_delivery_fee_mad:fee,delivery_fee_enabled:Boolean(deliveryFeeEnabled)})
+        .update({delivery_fee_enabled:Boolean(deliveryFeeEnabled)})
         .eq("singleton",true).select("singleton").maybeSingle();
       if(error)throw error;
       if(!data)throw new Error("ADMIN_REQUIRED");
-      setDeliveryFee(fee.toFixed(2));
       setDeliveryFeeEnabled(Boolean(deliveryFeeEnabled));
       await loadCustomerDeliverySettings();
-      toast(deliveryFeeEnabled?"تم حفظ رسوم التوصيل وتفعيل استقبال الطلبات.":"تم حفظ الرسوم دون تفعيل استقبال الطلبات.");
+      toast(deliveryFeeEnabled?"تم تفعيل تعريفة التوصيل المعتمدة حسب المسافة.":"تم إيقاف استقبال الطلبات.");
     }catch(error){toast(errorText(error));}
     finally{setBusy(false);}
   }
@@ -1141,7 +1135,7 @@ function App() {
       <section className="content">
         {!supabaseConfigured?<SetupState/>:loading?<EmptyState title="جارٍ الاتصال" body="نجهز حسابك ونحمّل المتاجر الحقيقية المعتمدة."/>:
           role==="manager"&&!isAdmin?<EmptyState title="مساحة JIB Manager خاصة" body={session?"هذا الحساب لا يملك صلاحية إدارة JIB.":"سجّل الدخول بحساب المدير المعتمد للوصول إلى لوحة الإدارة."} action={!session?<button className="primary" onClick={()=>setAuthOpen(true)}>تسجيل الدخول</button>:null}/>:
-          role==="manager"&&isAdmin?<ManagerScreen stores={managerStores} products={managerProducts} branches={pendingBranches} couriers={managerCouriers} courierRoutes={managerCourierRoutes} loadCourierRoute={loadCourierRoute} reorderOrder={reorderCourierOrder} inviteCourier={inviteCourier} courierInviteEmail={courierInviteEmail} setCourierInviteEmail={setCourierInviteEmail} settlements={managerSettlements} orders={managerOrders} catalogStores={catalogImportStores} catalogProducts={catalogImportProducts} reviewCatalogStore={reviewCatalogStore} reviewCatalogProduct={reviewCatalogProduct} saveCatalogPrice={saveCatalogPrice} addCatalogProduct={addCatalogProduct} addCatalogStore={addCatalogStore} createSettlement={createCourierSettlement} markSettlementPaid={markCourierSettlementPaid} reconcileCOD={reconcileCOD} review={reviewEntity} busy={busy} deliveryFee={deliveryFee} setDeliveryFee={setDeliveryFee} saveDeliverySettings={saveDeliverySettings} deliveryFeeEnabled={deliveryFeeEnabled} saveBranchHours={saveBranchHours}/>:
+          role==="manager"&&isAdmin?<ManagerScreen stores={managerStores} products={managerProducts} branches={pendingBranches} couriers={managerCouriers} courierRoutes={managerCourierRoutes} loadCourierRoute={loadCourierRoute} reorderOrder={reorderCourierOrder} inviteCourier={inviteCourier} courierInviteEmail={courierInviteEmail} setCourierInviteEmail={setCourierInviteEmail} settlements={managerSettlements} orders={managerOrders} catalogStores={catalogImportStores} catalogProducts={catalogImportProducts} reviewCatalogStore={reviewCatalogStore} reviewCatalogProduct={reviewCatalogProduct} saveCatalogPrice={saveCatalogPrice} addCatalogProduct={addCatalogProduct} addCatalogStore={addCatalogStore} createSettlement={createCourierSettlement} markSettlementPaid={markCourierSettlementPaid} reconcileCOD={reconcileCOD} review={reviewEntity} busy={busy} saveDeliverySettings={saveDeliverySettings} deliveryFeeEnabled={deliveryFeeEnabled} saveBranchHours={saveBranchHours}/>:
           role==="merchant"&&!merchantStores.length?<MerchantEntry session={session} auth={()=>setAuthOpen(true)} storeForm={newStore} setStoreForm={setNewStore} submitStore={requestStore} busy={busy}/>:
           role==="merchant"&&merchantStores.length?<MerchantScreen stores={merchantStores} selectedStoreId={merchantStoreId} setSelectedStoreId={setMerchantStoreId} orders={merchantOrders} products={pendingProducts} branches={pendingBranches.filter((b)=>b.store_id===merchantStoreId)} setBranchOpen={setMerchantBranchOpen} setProductAvailable={setMerchantProductAvailable} addProduct={addProduct} addBranch={addBranch} product={newProduct} setProduct={setNewProduct} branch={newBranch} setBranch={setNewBranch} accept={acceptMerchantOrder} busy={busy}/>:
           role==="courier"&&courier&&!courier.is_approved&&courier.kyc_status==="rejected"?<CourierApply courier={courier} form={courierForm} setForm={setCourierForm} kycFile={kycFile} setKycFile={setKycFile} submit={applyCourier} busy={busy}/>:
@@ -1312,6 +1306,9 @@ function StoreScreen({store,branches,products,cart,add,remove,clearCart,address,
   const [dropoff,setDropoff]=useState(null);
   const [locating,setLocating]=useState(false);
   const [locationError,setLocationError]=useState("");
+  const [deliveryQuote,setDeliveryQuote]=useState(null);
+  const [deliveryQuoteLoading,setDeliveryQuoteLoading]=useState(false);
+  const [deliveryQuoteError,setDeliveryQuoteError]=useState("");
   const [productOptionGroups,setProductOptionGroups]=useState([]);
   const [configuringProduct,setConfiguringProduct]=useState(null);
   const [optionSelections,setOptionSelections]=useState({});
@@ -1344,12 +1341,34 @@ function StoreScreen({store,branches,products,cart,add,remove,clearCart,address,
   },[products]);
   const openBranches=branches.filter(b=>b.is_open);
   const activeBranch=openBranches.find(b=>b.id===branchId)||openBranches[0];
-  const rawDeliveryFee=deliverySettings?.customer_delivery_fee_mad;
-  const configuredDeliveryFee=rawDeliveryFee===null||rawDeliveryFee===undefined||rawDeliveryFee===""?NaN:Number(rawDeliveryFee);
-  const deliveryFeeReady=Boolean(deliverySettings?.delivery_fee_enabled)&&Number.isFinite(configuredDeliveryFee)&&configuredDeliveryFee>=0;
-  const deliveryQuote=deliveryFeeReady&&activeBranch
-    ?{branch_id:activeBranch.id,customer_delivery_fee_mad:configuredDeliveryFee}
-    :null;
+  useEffect(()=>{
+    let active=true;
+    setDeliveryQuote(null);
+    setDeliveryQuoteError("");
+    if(!deliverySettings?.delivery_fee_enabled||!activeBranch||!dropoff||!supabaseConfigured){
+      setDeliveryQuoteLoading(false);
+      return ()=>{active=false;};
+    }
+    setDeliveryQuoteLoading(true);
+    const loadQuote=async()=>{
+      const {data,error}=await supabase.rpc("get_delivery_quote",{
+        p_branch_id:activeBranch.id,
+        p_customer_latitude:Number(dropoff.latitude),
+        p_customer_longitude:Number(dropoff.longitude)
+      });
+      if(!active)return;
+      const quote=Array.isArray(data)?data[0]:data;
+      if(error||!quote){
+        setDeliveryQuote(null);
+        setDeliveryQuoteError(error?errorText(error):"تعذر حساب رسوم التوصيل لهذا الموقع.");
+      }else{
+        setDeliveryQuote(quote);
+      }
+      setDeliveryQuoteLoading(false);
+    };
+    loadQuote();
+    return ()=>{active=false;};
+  },[deliverySettings?.delivery_fee_enabled,activeBranch?.id,dropoff?.latitude,dropoff?.longitude]);
   const captureDropoff=()=>{
     if(!navigator.geolocation){setLocationError("هذا الجهاز لا يدعم تحديد الموقع.");return;}
     setLocating(true);setLocationError("");
@@ -1458,9 +1477,10 @@ function StoreScreen({store,branches,products,cart,add,remove,clearCart,address,
         </div>)}
       </>}
       <div className="cart-total"><span>مجموع المنتجات</span><b>{money(total)}</b></div>
-      <div className="cart-total"><span>رسوم التوصيل</span><b>{!deliverySettings?.delivery_fee_enabled?"غير مفعّلة":deliveryFeeReady?money(configuredDeliveryFee):"راجع إعدادات الرسوم"}</b></div>
-      <div className="cart-total total-due"><span>الإجمالي التقديري</span><b>{deliveryQuote?money(total+configuredDeliveryFee):"غير متاح قبل تحديد الرسوم"}</b></div>
-      <p className="muted-note">رسوم التوصيل يحددها مدير JIB وتظهر قبل التأكيد؛ ويحسب الخادم أجرة المندوب وفق المسافة الجغرافية المسجلة.</p>
+      <div className="cart-total"><span>المسافة المستقيمة التقديرية</span><b>{deliveryQuote?Number(deliveryQuote.estimated_distance_km).toFixed(2)+" كم":deliveryQuoteLoading?"جارٍ الحساب…":"حدد موقع التسليم"}</b></div>
+      <div className="cart-total"><span>رسوم التوصيل</span><b>{!deliverySettings?.delivery_fee_enabled?"غير مفعّلة":deliveryQuote?money(deliveryQuote.customer_delivery_fee_mad):deliveryQuoteLoading?"جارٍ حساب الرسوم…":"بانتظار تحديد الموقع"}</b></div>
+      <div className="cart-total total-due"><span>الإجمالي التقديري</span><b>{deliveryQuote?money(total+Number(deliveryQuote.customer_delivery_fee_mad)):"غير متاح قبل حساب الرسوم"}</b></div>
+      <p className="muted-note">تُحسب رسوم الزبون وأجرة المندوب على الخادم من المسافة المستقيمة؛ وتُعاد مراجعة الرسوم قبل إنشاء الطلب.</p>
       <div className="checkout-branch">
         <b>منطقة التوصيل: {activeBranch?.city||store.city}</b>
         {openBranches.length===0?<p>الطلب غير متاح حالياً لعدم وجود فرع مفتوح ومعتمد.</p>:<p>سيختار النظام نقطة التشغيل المتاحة لهذا المتجر.</p>}
@@ -1472,7 +1492,7 @@ function StoreScreen({store,branches,products,cart,add,remove,clearCart,address,
         <label className="checkout-field">عنوان التوصيل بالتفصيل<textarea value={address} onChange={event=>setAddress(event.target.value)} autoComplete="street-address" placeholder="الحي، الشارع، رقم المنزل، الطابق، الشقة…" rows="3"/></label>
         <label className="checkout-field">ملاحظة للمندوب (اختياري)<textarea value={deliveryNote} onChange={event=>setDeliveryNote(event.target.value)} placeholder="مثلاً: اتصل بي عند الوصول، أو اترك الطلب عند البوابة…" rows="2"/></label>
         <div className="checkout-location"><div><b>موقع التسليم</b><small>{dropoff?("تم تحديد الموقع · دقة تقريبية "+Math.round(dropoff.accuracy||0)+" متر"):"حدد موقعك لتوجيه المندوب إلى نقطة التسليم."}</small></div><button type="button" className={dropoff?"secondary":"primary"} disabled={locating} onClick={captureDropoff}>{locating?"جارٍ تحديد الموقع…":dropoff?"تحديث موقعي":"تحديد موقعي"}</button></div>
-        {locationError&&<p className="checkout-error" role="alert">{locationError}</p>}
+        {locationError&&<p className="checkout-error" role="alert">{locationError}</p>}{deliveryQuoteError&&<p className="checkout-error" role="alert">{deliveryQuoteError}</p>}
         <div className="checkout-payment"><b>طريقة الدفع</b><div><span className="cash-icon">د.م</span><span><strong>نقداً عند الاستلام</strong><small>تدفع للمندوب عند استلام الطلب.</small></span><span className="payment-selected">✓</span></div></div>
         <div className="checkout-final-total"><span>المجموع النهائي عند الاستلام</span><strong>{deliveryQuote?money(total+Number(deliveryQuote.customer_delivery_fee_mad)):"حدد موقعك لحساب الإجمالي"}</strong></div>
         <button className="primary full checkout-submit" disabled={busy||!deliveryQuote||!cart.length||!activeBranch||!deliverySettings?.delivery_fee_enabled||address.trim().length<8||!isValidContactPhone(customerPhone)||!dropoff} onClick={()=>submit(activeBranch?.id,customerPhone,address,deliveryNote,dropoff,deliveryQuote)}>{busy?"جارٍ إرسال الطلب…":"تأكيد الطلب وإرساله إلى المتجر"}</button>
@@ -1613,7 +1633,7 @@ function BranchHoursPanel({branches,save,busy}){
   </section>;
 }
 
-function ManagerScreen({stores,products,branches,couriers,courierRoutes,loadCourierRoute,reorderOrder,inviteCourier,courierInviteEmail,setCourierInviteEmail,settlements,orders,catalogStores,catalogProducts,reviewCatalogStore,reviewCatalogProduct,saveCatalogPrice,addCatalogProduct,addCatalogStore,createSettlement,markSettlementPaid,reconcileCOD,review,busy,deliveryFee,setDeliveryFee,saveDeliverySettings,deliveryFeeEnabled,saveBranchHours}){
+function ManagerScreen({stores,products,branches,couriers,courierRoutes,loadCourierRoute,reorderOrder,inviteCourier,courierInviteEmail,setCourierInviteEmail,settlements,orders,catalogStores,catalogProducts,reviewCatalogStore,reviewCatalogProduct,saveCatalogPrice,addCatalogProduct,addCatalogStore,createSettlement,markSettlementPaid,reconcileCOD,review,busy,saveDeliverySettings,deliveryFeeEnabled,saveBranchHours}){
   const metrics=getManagerDashboardMetrics({stores,products,branches,couriers,orders});
   const attentionOrders=getManagerAttentionOrders(orders,{couriers});
   const attentionAge=(milliseconds)=>{
@@ -1646,17 +1666,16 @@ function ManagerScreen({stores,products,branches,couriers,courierRoutes,loadCour
       </div>)}</div>}
     <form className="pricing-card" onSubmit={saveDeliverySettings}>
       <div className="pricing-config">
-        <div><b>رسوم التوصيل التي يدفعها الزبون</b><p>مبلغ ثابت تحدده إدارة JIB بالدرهم. لن تُقبل الطلبات قبل حفظ المبلغ وتفعيل استقبال الطلبات صراحةً.</p></div>
-        <label className="fee-amount">رسوم التوصيل (درهم)
-          <input type="number" min="0" step="0.01" inputMode="decimal" required value={deliveryFee} onChange={event=>setDeliveryFee(event.target.value)} aria-label="رسوم التوصيل بالدرهم"/>
-        </label>
-        <label className="fee-toggle"><input type="checkbox" checked={deliveryFeeEnabled} onChange={event=>setDeliveryFeeEnabled(event.target.checked)}/><span>تفعيل استقبال الطلبات بهذه الرسوم</span></label>
+        <div><b>رسوم التوصيل التي يدفعها الزبون</b><p>تعريفة معتمدة تُحسب آلياً من الخادم حسب المسافة المستقيمة بين الفرع وموقع التسليم.</p>
+          <div className="simple-list">{CUSTOMER_DELIVERY_FEE_BANDS.map(band=><div className="list-row" key={band.label}><span>{band.label}</span><b>{money(band.customerFee)}</b></div>)}</div>
+        </div>
+        <label className="fee-toggle"><input type="checkbox" checked={deliveryFeeEnabled} onChange={event=>setDeliveryFeeEnabled(event.target.checked)}/><span>تفعيل استقبال الطلبات بهذه التعريفة</span></label>
         <div><b>أجرة المندوب — مستقلة تماماً عن رسوم الزبون</b>
           <div className="simple-list">{COURIER_COMPENSATION_BANDS.map(band=><div className="list-row" key={band.label}><span>{band.label}</span><b>{money(band.courierFee)}</b></div>)}</div>
-          <p className="muted-note">حساب المسافة الحالي تقديري بخط مستقيم وليس مسافة الطريق. لا تخصم JIB مبالغ COD من أجرة المندوب.</p>
+          <p className="muted-note">المسافة المستخدمة حالياً بخط مستقيم وليست مسافة الطريق. لا يقتطع JIB أي مبلغ من مستحقات المندوب.</p>
         </div>
       </div>
-      <button className="primary" disabled={busy}>{deliveryFeeEnabled?"حفظ وتفعيل الرسوم":"حفظ الرسوم دون تفعيل الطلبات"}</button>
+      <button className="primary" disabled={busy}>{deliveryFeeEnabled?"حفظ وتفعيل التعريفة":"إيقاف استقبال الطلبات"}</button>
     </form>
     <div className="section-title" id="manager-orders"><div><h3>مراقبة الطلبات ودفتر COD</h3><p>تأكيد استلام COD بعد استلام النقدية فعلياً من المندوب.</p></div></div>
     {!orders.length?<EmptyState title="لا توجد طلبات" body="ستظهر الطلبات الحقيقية هنا بعد بدء استقبال الطلبات."/>:
