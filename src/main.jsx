@@ -778,14 +778,14 @@ function App() {
   async function loadManager(){
     const [s,p,b,c,settings,settlements,allOrders,importStores,importProducts]=await Promise.all([
       supabase.from("stores").select("id,name,category,city,phone,description,status,created_at").order("created_at",{ascending:false}).limit(200),
-      supabase.from("products").select("id,name,store_id,status,price_mad,description,store:stores(name)").order("created_at",{ascending:false}).limit(200),
+      supabase.from("products").select("id,name,store_id,status,price_mad,description,image_url,image_rights_status,image_rights_evidence,image_rights_verified_at,image_rights_verified_by,store:stores(name)").order("created_at",{ascending:false}).limit(200),
       supabase.from("store_branches").select("id,name,store_id,status,is_open,address,city,hours_mode,timezone,opening_hours,availability_override,store:stores(name)").order("created_at",{ascending:false}).limit(200),
       supabase.from("courier_profiles").select("user_id,legal_name,identity_document_path,kyc_status,kyc_review_note,city,vehicle_type,is_approved,is_online,current_latitude,current_longitude,last_seen_at").order("created_at",{ascending:false}).limit(200),
       publicSupabase.from("delivery_settings").select("customer_delivery_fee_mad,delivery_fee_enabled").eq("singleton",true).maybeSingle(),
       supabase.from("courier_settlements").select("id,courier_id,period_start,period_end,delivery_earnings_mad,status,created_at,paid_at").order("created_at",{ascending:false}).limit(100),
       supabase.from("orders").select("id,status,total_mad,created_at,merchant_accepted_at,courier_assigned_at,customer_phone,delivery_address,payment_status,courier_id,courier_route_sequence,store:stores(name),branch:store_branches!orders_branch_store_match(name,address),order_items(product_name_snapshot,quantity,line_total_mad,customization_snapshot,customization_total_mad)").order("created_at",{ascending:false}).limit(200),
       supabase.from("catalog_import_stores").select("id,store_name,category,city,area,external_key,coverage_status,partnership_status,approval_status,source_url,evidence").order("store_name").limit(500),
-      supabase.from("catalog_import_products").select("id,import_store_id,product_name,category,observed_price_mad,jib_price_mad,price_source_status,image_url,image_rights_status,approval_status,source_url").order("product_name").limit(1000)
+      supabase.from("catalog_import_products").select("id,import_store_id,product_name,category,observed_price_mad,jib_price_mad,price_source_status,image_url,image_rights_status,image_rights_evidence,image_rights_verified_at,image_rights_verified_by,approval_status,source_url").order("product_name").limit(1000)
     ]);
     for(const e of [s.error,p.error,b.error,c.error,settings.error,settlements.error,allOrders.error,importStores.error,importProducts.error])if(e)toast(errorText(e));
     setManagerStores(s.data||[]);setManagerProducts(p.data||[]);
@@ -860,7 +860,7 @@ function App() {
     try{
       const sourceUrl=String(form.sourceUrl||"").trim()||"manual://jib-manager";
       const imageUrl=String(form.imageUrl||"").trim()||null;
-      const {error}=await supabase.from("catalog_import_products").insert({import_store_id:form.storeId,external_key:"manual:"+crypto.randomUUID(),product_name:form.name.trim(),category:form.category.trim()||null,observed_price_mad:price,jib_price_mad:null,price_source_status:price===null?"not_public":"public_listing",source_url:sourceUrl,image_url:imageUrl,image_rights_status:imageUrl?"merchant_supplied":"original_required",approval_status:"pending"});
+      const {error}=await supabase.from("catalog_import_products").insert({import_store_id:form.storeId,external_key:"manual:"+crypto.randomUUID(),product_name:form.name.trim(),category:form.category.trim()||null,observed_price_mad:price,jib_price_mad:null,price_source_status:price===null?"not_public":"public_listing",source_url:sourceUrl,image_url:imageUrl,image_rights_status:"original_required",approval_status:"pending"});
       if(error)throw error;
       await loadManager();toast("أُضيف المنتج إلى قائمة المراجعة؛ لن يظهر قبل اعتماده.");return true;
     }catch(error){toast(errorText(error));return false;}
@@ -923,6 +923,46 @@ function App() {
       if(error)throw error;
       await loadManager();
       toast(approved?"تم اعتماد المنتج للظهور في دليل JIB؛ لا يصبح قابلاً للطلب من هذا الدليل.":"أُعيد المنتج إلى قائمة المراجعة.");
+    }catch(error){toast(errorText(error));}
+    finally{setBusy(false);}
+  }
+
+  async function verifyCatalogImageRights(productId,draft){
+    const imageUrl=String(draft?.imageUrl||"").trim();
+    const evidence=String(draft?.evidence||"").trim();
+    const kind=draft?.kind==="licensed"?"licensed":"merchant_supplied";
+    if(!/^https:\/\//i.test(imageUrl)||!/^https:\/\//i.test(evidence)){
+      toast("أدخل رابط صورة HTTPS جديدة ورابط إثبات الحقوق HTTPS بعد التحقق منهما.");return;
+    }
+    if(!session?.user?.id){toast("انتهت جلسة المدير؛ سجّل الدخول مجدداً.");return;}
+    setBusy(true);
+    try{
+      const {error}=await supabase.from("catalog_import_products").update({
+        image_url:imageUrl,image_rights_status:kind,image_rights_evidence:evidence,
+        image_rights_verified_at:new Date().toISOString(),image_rights_verified_by:session.user.id
+      }).eq("id",productId);
+      if(error)throw error;
+      await loadManager();toast("حُفظت صورة الكتالوغ وإثبات الحقوق بعد مراجعتك.");
+    }catch(error){toast(errorText(error));}
+    finally{setBusy(false);}
+  }
+
+  async function verifyOperationalImageRights(productId,draft){
+    const imageUrl=String(draft?.imageUrl||"").trim();
+    const evidence=String(draft?.evidence||"").trim();
+    const kind=draft?.kind==="licensed"?"licensed":"merchant_supplied";
+    if(!/^https:\/\//i.test(imageUrl)||!/^https:\/\//i.test(evidence)){
+      toast("أدخل رابط صورة HTTPS جديدة ورابط إثبات الحقوق HTTPS بعد التحقق منهما.");return;
+    }
+    if(!session?.user?.id){toast("انتهت جلسة المدير؛ سجّل الدخول مجدداً.");return;}
+    setBusy(true);
+    try{
+      const {error}=await supabase.from("products").update({
+        image_url:imageUrl,image_rights_status:kind,image_rights_evidence:evidence,
+        image_rights_verified_at:new Date().toISOString(),image_rights_verified_by:session.user.id
+      }).eq("id",productId);
+      if(error)throw error;
+      await loadManager();toast("حُفظت صورة المنتج التشغيلي وإثبات الحقوق بعد مراجعتك.");
     }catch(error){toast(errorText(error));}
     finally{setBusy(false);}
   }
