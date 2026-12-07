@@ -43,7 +43,7 @@ jobs:
     env:
       VITE_SUPABASE_URL: https://eqktaqqkyubsiikelagl.supabase.co
       VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_FghHI61YWSf3leSG0GvnRA_AU1tNUU-
-      VITE_JIB_AUTH_ORIGIN: https://jib-git-feat-jib-product-images-watermark-hatilswad-7642.vercel.app
+      VITE_JIB_AUTH_ORIGIN: https://jib-platform-6s77ob4p1-hatilswad-7642.vercel.app # Debug APK callback only; replace with the public production domain for release builds.
       VITE_JIB_WORKSPACE: ${{ matrix.workspace }}
       JIB_APP_WORKSPACE: ${{ matrix.workspace }}
     steps:
