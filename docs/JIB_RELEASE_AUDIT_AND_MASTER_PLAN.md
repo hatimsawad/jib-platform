@@ -316,3 +316,11 @@
 - Leaked-password protection remains a plan-limited Supabase Auth warning on the current Free tier; no plan upgrade or account-wide auth setting change was made.
 - Current catalog reference prices: 820/820 have observation timestamps within the last 30 days (latest observed 2026-12-06 UTC). They remain reference prices unless merchant-confirmed. The customer catalog view currently returns 823 image URLs; their commercial reuse rights and actual rendering are not independently verified. Do not present the image count as rights clearance.
 - This CI run is a web/unit/smoke verification only; it does not replace physical-device GPS testing, live COD order testing, or a 10,000-concurrent-user load test.
+
+
+### 9.7 Preview deployment refresh — 2026-12-07
+
+- The Vercel project `jib-platform-web` has a newer READY deployment: `dpl_EQiyznszJoF86gp4Xdis2gymhTWu`, commit `18a16b6f46010b926b9fcbfea1aaa8a17376cf1d`.
+- URL: `https://jib-platform-dmcvx2fjd-hatilswad-7642.vercel.app`.
+- External fetch still returns `login_required`; deployment protection remains on. No protection bypass was created and no security setting was changed.
+- A READY deployment does not mean customers can access it publicly. Preview access and authenticated user-flow testing remain open release gates.
