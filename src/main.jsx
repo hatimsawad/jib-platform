@@ -141,6 +141,7 @@ function App() {
   const lastLocationAtRef = useRef(null);
   const watchRef = useRef(null);
   const noticeTimer = useRef(null);
+  const notifiedRealtimeEventsRef = useRef(new Set());
   const orderSubmissionRef = useRef(null);
   const catalogLoadSequenceRef = useRef(0);
   if (orderSubmissionRef.current === null) orderSubmissionRef.current = createSingleFlight();
@@ -159,6 +160,13 @@ function App() {
     if (noticeTimer.current) clearTimeout(noticeTimer.current);
     noticeTimer.current = setTimeout(()=>setNotice(""),5000);
   },[]);
+
+  const notifyRealtimeOnce = useCallback((key,message) => {
+    if(notifiedRealtimeEventsRef.current.has(key))return;
+    notifiedRealtimeEventsRef.current.add(key);
+    if(notifiedRealtimeEventsRef.current.size>300)notifiedRealtimeEventsRef.current.clear();
+    toast(message);
+  },[toast]);
 
   const loadCustomerDeliverySettings = useCallback(async () => {
     if (!supabaseConfigured) return;
@@ -259,7 +267,7 @@ function App() {
     refreshWorkspaceStatus();
     const timer=setInterval(refreshWorkspaceStatus,15000);
     return ()=>clearInterval(timer);
-  },[role,session]);
+  },[role,session,notifyRealtimeOnce]);
 
   useEffect(() => {
     if (!supabaseConfigured) { setLoading(false); return; }
@@ -318,11 +326,16 @@ function App() {
     };
     load();
     const channel=supabase.channel("customer-orders-"+session.user.id)
-      .on("postgres_changes",{event:"*",schema:"public",table:"orders",filter:"customer_id=eq."+session.user.id},load)
+      .on("postgres_changes",{event:"UPDATE",schema:"public",table:"orders",filter:"customer_id=eq."+session.user.id},payload=>{
+        load();
+        const order=payload.new;
+        if(order?.id&&order?.status)notifyRealtimeOnce("customer:"+order.id+":"+order.status,"تحديث طلبك #"+String(order.id).slice(0,8)+" — "+(STATUS_LABEL[order.status]||order.status));
+      })
+      .on("postgres_changes",{event:"INSERT",schema:"public",table:"orders",filter:"customer_id=eq."+session.user.id},load)
       .subscribe();
     const timer=setInterval(load,15000);
     return ()=>{active=false;clearInterval(timer);supabase.removeChannel(channel);};
-  },[screen,session,toast]);
+  },[screen,session,toast,notifyRealtimeOnce]);
 
   useEffect(() => {
     if (!shouldTrackCourierLocation({role,userId:session?.user?.id,isApproved:courier?.is_approved}) || !supabaseConfigured) return;
@@ -759,11 +772,15 @@ function App() {
     if(role!=="merchant"||!merchantStoreId)return;
     loadMerchant();
     const channel=supabase.channel("merchant-orders-"+merchantStoreId)
-      .on("postgres_changes",{event:"*",schema:"public",table:"orders",filter:"store_id=eq."+merchantStoreId},loadMerchant)
+      .on("postgres_changes",{event:"INSERT",schema:"public",table:"orders",filter:"store_id=eq."+merchantStoreId},payload=>{
+        loadMerchant();
+        if(payload.new?.id)notifyRealtimeOnce("merchant:"+payload.new.id,"وصل طلب جديد إلى متجرك #"+String(payload.new.id).slice(0,8));
+      })
+      .on("postgres_changes",{event:"UPDATE",schema:"public",table:"orders",filter:"store_id=eq."+merchantStoreId},loadMerchant)
       .subscribe();
     const timer=setInterval(loadMerchant,15000);
     return ()=>{clearInterval(timer);supabase.removeChannel(channel);};
-  },[role,merchantStoreId]);
+  },[role,merchantStoreId,notifyRealtimeOnce]);
 
   async function acceptMerchantOrder(orderId){
     setBusy(true);
@@ -970,9 +987,16 @@ function App() {
   useEffect(()=>{
     if(role!=="manager"||!isAdmin)return;
     loadManager();
+    const channel=supabase.channel("manager-orders")
+      .on("postgres_changes",{event:"INSERT",schema:"public",table:"orders"},payload=>{
+        loadManager();
+        if(payload.new?.id)notifyRealtimeOnce("manager:"+payload.new.id,"وصل طلب جديد إلى JIB Manager #"+String(payload.new.id).slice(0,8));
+      })
+      .on("postgres_changes",{event:"UPDATE",schema:"public",table:"orders"},loadManager)
+      .subscribe();
     const timer=setInterval(loadManager,15000);
-    return ()=>clearInterval(timer);
-  },[role,isAdmin]);
+    return ()=>{clearInterval(timer);supabase.removeChannel(channel);};
+  },[role,isAdmin,notifyRealtimeOnce]);
 
   async function saveBranchHours(branchId,settings){
     setBusy(true);
@@ -1134,7 +1158,12 @@ function App() {
     if(role!=="courier"||!session)return;
     loadCourierWork();
     const channel=supabase.channel("courier-orders-"+session.user.id)
-      .on("postgres_changes",{event:"*",schema:"public",table:"orders",filter:"courier_id=eq."+session.user.id},loadCourierWork)
+      .on("postgres_changes",{event:"UPDATE",schema:"public",table:"orders",filter:"courier_id=eq."+session.user.id},payload=>{
+        loadCourierWork();
+        const order=payload.new;
+        if(order?.id&&order?.courier_id===session.user.id&&order?.status==="assigned")
+          notifyRealtimeOnce("courier:"+order.id,"تم إسناد طلب جديد إليك #"+String(order.id).slice(0,8));
+      })
       .subscribe();
     const timer=setInterval(loadCourierWork,15000);
     return()=>{clearInterval(timer);supabase.removeChannel(channel);};
