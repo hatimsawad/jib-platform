@@ -1,0 +1,75 @@
+# JIB product catalog and image-source register
+
+Last reviewed: 2026-12-07. This document separates product-data sources from image-reuse permission.
+
+## Verified catalog state in the linked Supabase project
+
+| Dataset | Count | Customer behavior |
+|---|---:|---|
+| Imported catalog stores | 340 | Browse-only directory records; not automatically orderable |
+| Imported catalog products | 823 | Browse-only product records |
+| Imported products with observed source price | 820 | Source price retained |
+| Imported products with JIB price | 822 | No global +2 MAD markup is currently applied |
+| Imported products with stored image URL | 823 | Raw source URLs retained for manager review |
+| Imported images with verified reuse evidence | 0 | Public customer catalog masks all of these images pending rights review |
+| Operational McDonald's products | 179 | Approved and orderable at the approved branch |
+| Operational McDonald's products with images and recorded rights evidence | 179 | Images available in the operational customer product view |
+
+No duplicate normalized product names were found within the imported store/product groups. Three imported products have no observed source price; one has no JIB price.
+
+## Image host audit
+
+The 823 imported product image URLs currently originate from these leading hosts:
+
+| Host | Image URLs | Handling |
+|---|---:|---|
+| Glovo image CDN | 392 | Do not display or reuse without explicit image licence/merchant authorization |
+| Yassir image CDN | 56 | Do not display or reuse without explicit image licence/merchant authorization |
+| Bricoma | 47 | Official-source candidate; still requires documented reuse authorization |
+| Marjane Mall | 16 | Official-source candidate; still requires documented reuse authorization |
+| Electroplanet | 16 | Official-source candidate; still requires documented reuse authorization |
+| Nespresso | 11 | Official-source candidate; still requires documented reuse authorization |
+| Marwa | 8 | Official-source candidate; still requires documented reuse authorization |
+| NYS | 6 | Source and permission must be checked |
+| King Jouet | 5 | Source and permission must be checked |
+| PAUL France | 5 | Official-source candidate; confirm Morocco assortment and image permission |
+
+A domain being owned by a brand or retailer is not, by itself, proof that JIB may republish its images. Keep imported images masked until the manager records evidence through the image-rights review workflow.
+
+## Primary catalog sources identified
+
+These are starting points for checking exact names, descriptions, variants, and prices. Product facts and image reuse rights must be recorded separately.
+
+| Brand / retailer | Primary source | Notes |
+|---|---|---|
+| McDonald's Maroc | https://www.mcdonalds.ma/notre-menu/nos-produits/ | Official menu source; the saved user-provided McDonald's product/photo/price PDF is the source for the 101 extracted product images. Operational JIB catalog currently has 179 approved products with images and recorded rights evidence. |
+| Burger King Maroc | https://burgerkingmaroc.ma/ | Official local brand/franchise source; use for menu verification, not competitor image reuse. |
+| PAUL Maroc | https://www.paul-maroc.com/boutique | Official Morocco shop/catalog source; compare the 26 imported products and 23 observed prices against the current local assortment. |
+| YOKA Sushi | https://commander.yokasushi.com/ | Official ordering source; compare the 28 imported products and prices. |
+| Bricoma | https://www.bricoma.ma/ | Official retailer product pages; 76 imported products. |
+| Marjane Mall | https://www.marjanemall.ma/ | Official retail marketplace; compare against Marjane Market and Marjane Hyper records separately. |
+| Electroplanet | https://www.electroplanet.ma/ | Official electronics retailer product pages; 15 imported products in the current catalog snapshot. |
+| Nespresso Morocco | https://www.nespresso.com/ma/en | Official product catalog; 11 imported products. |
+| Carrefour Morocco | https://www.carrefour.ma/ | Official retailer source. Catalogue PDFs may label images “photos non contractuelles”; do not use those as exact product packshots. |
+
+KFC Morocco and Tacos Avenue are present in the imported catalog, but a stable official Morocco product-image source was not verified in this research pass. Do not fill their product cards with competitor images as a shortcut; use merchant-provided assets or a confirmed official channel.
+
+## Price policy state
+
+- The imported directory currently retains source prices; 820 products have the same observed and JIB price.
+- A +2 MAD markup is not applied. It was discussed as an idea, not treated as an approved global pricing rule.
+- Do not add a markup or merchant commission without explicit user approval.
+- For operational McDonald's products, use the current approved local product prices and do not confuse single-item prices with meal/Maxi Best Of prices.
+
+## Workflow for each imported image
+
+1. Match the image to the exact product variant, size, and package.
+2. Prefer merchant-supplied or official brand-owned image assets.
+3. Record the source URL and explicit reuse authorization/evidence.
+4. Have the JIB Manager verify the image-rights record.
+5. Only then allow the customer catalog view to expose the image.
+6. If no authorized image exists, keep a neutral placeholder rather than inventing or copying a competitor image.
+
+## Important distinction
+
+The 340 imported stores and 823 imported products are a catalog directory, not 340 contracted, order-ready stores. Only the approved operational store/branch and its 179 approved products are currently orderable. New branches remain subject to the agreed manager approval and operational readiness checks.
