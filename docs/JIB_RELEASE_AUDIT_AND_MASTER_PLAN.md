@@ -344,3 +344,12 @@
 - Found unsupported `licensed` labels on all 823 imported catalog image URLs; 451 were hosted on Glovo/Yassir domains. No evidence column existed to substantiate the labels.
 - Corrected all 823 records to `original_required`; kept URLs in the internal import table for review. Customer-facing catalog view now exposes zero of these images.
 - Do not re-enable an imported image based only on a public URL or a database label. Require a merchant-provided original or documentary license first.
+
+
+### 9.9 Product image rights workflow — 2026-12-07
+
+- All 113 live operational product images were competitor-hosted. Their original URLs are archived in a private RLS-enabled table and removed from customer-visible product records.
+- Added an explicit manager review flow for both live and imported products: replacement HTTPS image URL + HTTPS rights evidence + right type + manager identity and verification timestamp. Images remain hidden until all checks are recorded.
+- Customer UI now reads from `customer_store_products`, a filtered security-barrier view; anonymous users do not receive SELECT on the raw `products` table.
+- Catalog imports now require evidence fields in addition to a `licensed` or `merchant_supplied` label. All 823 previously unsupported labels were reset to `original_required`; source URLs retained for internal review.
+- Rollback-only security regression suite passed. Physical merchant verification and replacement image supply remain commercial tasks; no rights were asserted by automation.
