@@ -1,8 +1,6 @@
--- DRAFT ONLY — NOT AN APPLIED MIGRATION.
--- This proposal introduces customer delivery fees of 12/22/30/50 MAD by straight-line distance.
--- It is intentionally kept outside supabase/migrations because the user has not approved
--- replacing the manager-configured fixed customer delivery fee.
--- Do not move this file into supabase/migrations or apply it without explicit approval.
+-- HISTORICAL DESIGN REFERENCE — APPROVED 2026-12-06 AND APPLIED VIA
+-- supabase/migrations/20261207205000_approved_customer_distance_delivery_fees.sql.
+-- Do not apply this draft separately; the tracked migration is the source of truth.
 
 -- Customer delivery pricing tiers for JIB launch. Server-side order pricing is authoritative.
 create or replace function private.customer_delivery_fee_for_distance(p_distance_km numeric)
