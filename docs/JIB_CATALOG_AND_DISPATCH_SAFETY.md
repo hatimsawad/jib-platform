@@ -1,6 +1,6 @@
 # JIB catalog and dispatch safety
 
-Updated: 2026-12-06
+Updated: 2026-12-08
 
 ## Imported catalog
 
@@ -44,12 +44,20 @@ The public branch projection is `SECURITY INVOKER` and `SECURITY BARRIER`, not S
 
 The customer browse view currently contains 340 approved-for-import directory records: 290 marked `authorized` and 50 marked `unverified`. Of these, 302 are `verified_listing` records (272 authorized, 30 unverified) and 38 are `brand_list_only` records (18 authorized, 20 unverified). The UI labels partnership and branch-verification status separately; these records are browse-only and do not create operational branches.
 
-The public product view contains 823 approved imported products: 820 `public_listing` price records and 3 `not_public` records. The view masks both price fields for `not_public` products. All 823 imported product rows have image URLs and are marked `licensed`; the URL values have not all been HTTP/rendering-tested.
+The public product view contains 823 approved imported products: 820 `public_listing` price records and 3 `not_public` records. The view masks both price fields for `not_public` products. All 823 imported rows currently have an image URL, but all remain `original_required`, have no permission evidence, and are returned with `image_url = NULL` by the customer view until JIB Manager records an explicit written image-reuse permission. The current customer view exposes 0 imported product images.
 
-The live operational catalog is separate: 1 approved store (McDonald's), 1 operational branch, and 113 approved/available products. The database currently has 0 operational orders, 0 courier profiles, 0 courier wallet entries, 0 courier settlements, and 0 catalog orders. Imported directory records cannot be checked out or dispatched.
+The live operational catalog is separate: 1 approved store (McDonald's), 1 approved branch (McDonald's El Menzeh), and 179 approved/available operational products. The branch is administratively enabled and its current opening-hours function reports it open. The customer distance-fee switch is enabled. The database currently has 0 operational orders, 0 courier profiles, 0 courier wallet entries, 0 courier settlements, and 0 catalog orders. Imported directory records cannot be checked out or dispatched.
 
-Operational product-image note: all 113 live product image URLs currently point to Glovo-hosted domains (109 `glovo.dhmedia.io`, 4 `glovoapp.com`). The operational `products` table has no image-rights status field, so URL presence is not proof that the branch's approval covers reuse of Glovo-hosted photography. Confirm that permission or replace these with merchant-supplied official images before production.
+Operational product-image note: the live `products` table has explicit image-rights status, evidence, verification timestamp, and verifier fields. Current SQL counts show 179 approved/available operational products with HTTPS image URLs, evidence, and manager verification metadata; one additional product remains `original_required` with no image. This records the evidence entered by the manager; it is not an independent legal opinion that every license covers every commercial use. Keep the evidence available for audit and obtain any missing brand-level permission before expanding the same image set to another branch or channel.
 
+
+## Shift-scoped GPS and imported image-rights verification (2026-12-08)
+
+- Courier GPS is now accepted only when the courier is approved and `is_online = true`; both `courier_heartbeat` and native `courier_ingest_location` reject off-shift samples with `COURIER_NOT_ONLINE`.
+- The web and native location trackers start only during an active shift. Native history replay is also gated by active shift state, so an old unsent sample is not replayed after the courier ends the shift.
+- The nightly 90-day location-retention job remains active.
+- Manager image-rights review for imported catalogue items is implemented through `admin_verify_catalog_import_image_rights`, a SECURITY INVOKER manager-only RPC. A product/listing URL is not treated as permission evidence. The manager must provide a separate HTTPS link to written reuse authorization; verification identity and time are recorded.
+- Imported directory approval remains browse-only and does not create an orderable branch or enable imported checkout.
 
 ## Raw price access verification (2026-12-06)
 
