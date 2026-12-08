@@ -145,6 +145,9 @@ function App() {
   const [ledger,setLedger] = useState([]);
   const [walletSummary,setWalletSummary] = useState({delivery_balance_mad:0,cod_held_mad:0});
   const [locationWarning,setLocationWarning] = useState("");
+  const [customerLocation,setCustomerLocation] = useState(null);
+  const [customerLocationStatus,setCustomerLocationStatus] = useState("idle");
+  const [customerLocationError,setCustomerLocationError] = useState("");
   const [newStore,setNewStore] = useState({name:"",category:"restaurant",city:"Rabat",phone:"",description:""});
   const [newProduct,setNewProduct] = useState({name:"",price:"",category:"",description:"",image_url:""});
   const [newBranch,setNewBranch] = useState({name:"",address:"",city:"Rabat",latitude:"",longitude:""});
@@ -185,6 +188,56 @@ function App() {
     if (noticeTimer.current) clearTimeout(noticeTimer.current);
     noticeTimer.current = setTimeout(()=>setNotice(""),5000);
   },[]);
+
+  const captureCustomerLocation = useCallback(async () => {
+    if (!hasLocationSupport()) {
+      setCustomerLocation(null);
+      setCustomerLocationStatus("unavailable");
+      setCustomerLocationError("هذا الجهاز لا يدعم تحديد الموقع الجغرافي.");
+      return null;
+    }
+    setCustomerLocationStatus("locating");
+    setCustomerLocationError("");
+    try {
+      const position = await getCurrentPosition({
+        enableHighAccuracy: true,
+        maximumAge: 0,
+        timeout: 20000
+      });
+      const latitude = Number(position?.coords?.latitude);
+      const longitude = Number(position?.coords?.longitude);
+      const accuracy = Number(position?.coords?.accuracy);
+      if (!Number.isFinite(latitude) || latitude < -90 || latitude > 90 ||
+          !Number.isFinite(longitude) || longitude < -180 || longitude > 180) {
+        throw new Error("LOCATION_COORDINATES_INVALID");
+      }
+      const location = {
+        latitude,
+        longitude,
+        accuracy: Number.isFinite(accuracy) ? accuracy : null,
+        capturedAt: new Date().toISOString()
+      };
+      setCustomerLocation(location);
+      setCustomerLocationStatus("ready");
+      setCustomerLocationError("");
+      return location;
+    } catch (error) {
+      setCustomerLocation(null);
+      const denied = error?.code === 1 ||
+        String(error?.message || "").toLowerCase().includes("denied") ||
+        String(error?.message || "").includes("PERMISSION_DENIED");
+      setCustomerLocationStatus(denied ? "denied" : "error");
+      setCustomerLocationError(denied
+        ? "رفضت إذن الموقع. فعّله من إعدادات الهاتف حتى تتمكن من إرسال طلبية."
+        : "تعذر تحديد موقعك. فعّل GPS وتأكد من اتصالك ثم أعد المحاولة.");
+      return null;
+    }
+  }, []);
+
+  useEffect(() => {
+    if (role !== "customer") return;
+    void captureCustomerLocation();
+  }, [role, captureCustomerLocation]);
 
   const loadCustomerDeliverySettings = useCallback(async () => {
     if (!supabaseConfigured) return;
@@ -599,6 +652,7 @@ function App() {
     return catalogOrderSubmissionRef.current(async()=>{
       if(!session){setAuthOpen(true);toast("سجّل الدخول أولاً لإرسال الطلب.");return;}
       if(!catalogCart.length){toast("السلة فارغة.");return;}
+      if(!customerLocation){toast("تحديد موقعك إلزامي لإرسال الطلب. اسمح بالوصول إلى الموقع ثم أعد المحاولة.");return;}
       const phoneValue=String(form.phone||"").trim(),addressValue=String(form.address||"").trim();
       if(!isValidContactPhone(phoneValue)){toast("أدخل رقم هاتف صحيحاً.");return;}
       if(addressValue.length<8){toast("أدخل عنوان التوصيل بالتفصيل.");return;}
@@ -1294,7 +1348,7 @@ function App() {
           role==="courier"&&!session?<EmptyState title="بوابة المندوب" body="سجّل الدخول أو أنشئ حساباً قبل تقديم طلب الانضمام كمندوب." action={<button className="primary" onClick={()=>setAuthOpen(true)}>تسجيل الدخول أو إنشاء حساب</button>}/>:
           role==="courier"&&!courier?<CourierApply form={courierForm} setForm={setCourierForm} kycFile={kycFile} setKycFile={setKycFile} submit={applyCourier} busy={busy}/>:
           screen==="catalog-store"&&selectedCatalogStore?<ImportedCatalogStoreScreen store={selectedCatalogStore} products={catalogProducts} loading={catalogProductsLoading} back={()=>setScreen("home")} cartCount={catalogCart.filter(item=>item.catalog_store_id===selectedCatalogStore.id).reduce((sum,item)=>sum+item.quantity,0)} addToCart={addCatalogToCart} openCart={()=>setScreen("catalog-checkout")} session={session}/>:
-          screen==="catalog-checkout"&&session?<CatalogCheckoutScreen cart={catalogCart} total={catalogCartTotal} phone={profile?.phone||profilePhone} busy={busy} back={()=>setScreen("catalog-store")} submit={submitCatalogOrder} remove={changeCatalogQuantity}/>:
+          screen==="catalog-checkout"&&session?<CatalogCheckoutScreen cart={catalogCart} total={catalogCartTotal} phone={profile?.phone||profilePhone} busy={busy} back={()=>setScreen("catalog-store")} submit={submitCatalogOrder} remove={changeCatalogQuantity} location={customerLocation} locationStatus={customerLocationStatus} locationError={customerLocationError} captureLocation={captureCustomerLocation}/>:
           screen==="catalog-orders"&&session?<CatalogOrdersScreen orders={catalogOrders} back={()=>setScreen("home")}/>:
           (screen==="catalog-checkout"||screen==="catalog-orders")&&!session?<EmptyState title="سجّل الدخول أولاً" body="تحتاج إلى حساب لإرسال الطلب ومتابعة حالته." action={<button className="primary" onClick={()=>setAuthOpen(true)}>تسجيل الدخول</button>}/>:
           screen==="store"&&selectedStore?<StoreScreen store={selectedStore} branches={branches} products={products} cart={cart} add={addToCart} remove={changeQuantity} clearCart={()=>setCart([])} address={deliveryAddress} setAddress={setDeliveryAddress} phone={profile?.phone||profilePhone} total={cartTotal} deliverySettings={customerDeliverySettings} submit={placeOrder} busy={busy} back={()=>setScreen("home")}/>:
@@ -1515,12 +1569,21 @@ function ImportedCatalogStoreScreen({store,products,loading,back,cartCount,addTo
     <p className="muted-note">الأسعار المعروضة مرجعية؛ يتواصل JIB معك لتأكيد التوفر والسعر النهائي قبل التجهيز.</p>
   </>;
 }
-function CatalogCheckoutScreen({cart,total,phone,busy,back,submit,remove}){
+function CatalogCheckoutScreen({cart,total,phone,busy,back,submit,remove,location,locationStatus,locationError,captureLocation}){
   const [form,setForm]=useState({phone:phone||"",address:"",city:"Rabat",note:""});
   const set=(key,value)=>setForm(current=>({...current,[key]:value}));
   return <section className="catalog-checkout"><button className="back-button" type="button" onClick={back}>→ العودة إلى المنتجات</button>
     <div className="section-title"><div><h2>مراجعة وإرسال الطلب</h2><p>راجع الكميات وعنوانك قبل إرسال الطلب إلى فريق JIB</p></div></div>
     <form className="catalog-checkout-form" onSubmit={event=>submit(event,form)}>
+      <div className={location ? "customer-location-panel is-ready" : "customer-location-panel is-required"} role="status" aria-live="polite">
+        <div><b>{location ? "تم تحديد موقعك" : "تحديد الموقع مطلوب لإتمام الطلب"}</b>
+          <p>{location ? "تم التقاط إحداثيات موقعك بنجاح. لن يتم إرسال الطلب إذا لم يكن الموقع متاحاً." : (locationError || (locationStatus==="locating" ? "جارٍ تحديد موقعك…" : "اسمح لـ JIB بالوصول إلى موقعك الجغرافي."))}</p>
+          {location?.accuracy!=null&&<small>دقة GPS التقريبية: {Math.round(location.accuracy)} متر</small>}
+        </div>
+        <button type="button" className="secondary" onClick={captureLocation} disabled={locationStatus==="locating"||busy}>
+          {locationStatus==="locating" ? "جارٍ التحديد…" : location ? "تحديث الموقع" : "تفعيل / إعادة المحاولة"}
+        </button>
+      </div>
       <label>رقم الهاتف<input type="tel" inputMode="tel" autoComplete="tel" required maxLength={24} value={form.phone} onChange={e=>set("phone",e.target.value)} placeholder="+212 6…"/></label>
       <label>المدينة<select value={form.city} onChange={e=>set("city",e.target.value)}><option value="Rabat">الرباط</option><option value="Salé">سلا</option><option value="Témara">تمارة</option></select></label>
       <label>عنوان التوصيل بالتفصيل<textarea required minLength={8} maxLength={500} autoComplete="street-address" value={form.address} onChange={e=>set("address",e.target.value)} placeholder="الحي، الشارع، رقم المنزل، علامة مميزة…"/></label>
@@ -1532,7 +1595,7 @@ function CatalogCheckoutScreen({cart,total,phone,busy,back,submit,remove}){
       })}</div>
       <div className="checkout-total"><span>المجموع المرجعي للمنتجات</span><strong>{money(total)}</strong></div>
       <p className="muted-note">هذا المجموع تقديري وفق الأسعار المرجعية الظاهرة. لا يتم الدفع عبر التطبيق حالياً؛ سيتحقق فريق JIB من توفر المنتجات والسعر النهائي ورسوم التوصيل ويتواصل معك قبل التجهيز.</p>
-      <button className="primary full" disabled={busy||!cart.length}>{busy?"جارٍ إرسال الطلب…":"إرسال الطلب إلى JIB"}</button>
+      <button className="primary full" disabled={busy||!cart.length||!location}>{busy?"جارٍ إرسال الطلب…":"إرسال الطلب إلى JIB"}</button>
     </form></section>;
 }
 const CATALOG_ORDER_STEPS=[
