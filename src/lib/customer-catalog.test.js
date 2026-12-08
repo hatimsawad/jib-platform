@@ -97,3 +97,17 @@ test("customer directory search is accent-insensitive and combines with category
   assert.deepEqual(filterCustomerDirectory(rows, { category: "bakery", search: "patisserie cyril" }), [rows[0]]);
   assert.deepEqual(filterCustomerDirectory(rows, { category: "cafe", search: "patisserie" }), []);
 });
+
+test("brand matching strips imported source suffixes and normalizes aliases", async () => {
+  const { getCatalogBrandKey } = await import("./customer-catalog.js");
+  assert.equal(getCatalogBrandKey("KFC (Glovo Rabat)"), getCatalogBrandKey("KFC"));
+  assert.equal(getCatalogBrandKey("Tacos Avenue (Glovo Rabat)"), getCatalogBrandKey("Tacos Avenue"));
+  assert.equal(getCatalogBrandKey("McDonald's (Glovo Rabat)"), getCatalogBrandKey("McDonald's"));
+  assert.equal(getCatalogBrandKey("Marjane"), getCatalogBrandKey("Marjane Hyper"));
+  assert.equal(getCatalogBrandKey("Yatout"), getCatalogBrandKey("Yatout Home"));
+});
+
+test("brand matching keeps distinct grocery brands separate", async () => {
+  const { getCatalogBrandKey } = await import("./customer-catalog.js");
+  assert.notEqual(getCatalogBrandKey("Marjane Market"), getCatalogBrandKey("Marjane Hyper"));
+});
