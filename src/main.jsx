@@ -11,7 +11,7 @@ import { getCurrentPosition, hasLocationSupport, isNativePlatform, requestCourie
 import { BackgroundGeolocation } from "@capgo/background-geolocation";
 import { syncFailedLocationLog } from "./lib/location-log.js";
 import { getOrCreateOrderRequestId, clearOrderRequestId } from "./lib/order-idempotency.js";
-import { filterCustomerDirectory, getCatalogBrandSourceStores, getCatalogPricePresentation, getCatalogStoreProductCount } from "./lib/customer-catalog.js";
+import { filterCustomerDirectory, getCatalogBrandSourceStores, getCatalogPricePresentation, getCatalogStoreProductCount, groupCatalogBrandListings } from "./lib/customer-catalog.js";
 import { canVerifyImageRights, isHttpsEvidenceUrl } from "./lib/image-rights.js";
 import { describeAuditAction, describeAuditEntity, formatAuditState } from "./lib/admin-audit.js";
 import { CUSTOMER_DELIVERY_FEE_BANDS, COURIER_COMPENSATION_BANDS } from "./lib/delivery-pricing.js";
@@ -1314,7 +1314,7 @@ function CustomerHome({
   const [directoryTab,setDirectoryTab]=useState("brands");
   const visibleStores=stores;
   const branchListings=catalogStores.filter(store=>store.listing_type==="branch_listing");
-  const brandListings=catalogStores.filter(store=>store.listing_type==="brand_listing");
+  const brandListings=groupCatalogBrandListings(catalogStores,catalogProductNamesByStore);
   const directoryListings=directoryTab==="brands"?brandListings:branchListings;
   const sortedListings=[...directoryListings].sort((a,b)=>(CATEGORY_LABEL[a.category]||a.category||"").localeCompare(CATEGORY_LABEL[b.category]||b.category||"","ar")||String(a.store_name||"").localeCompare(String(b.store_name||""),"ar"));
   const productCount=store=>getCatalogStoreProductCount(store,catalogStores,catalogProductNamesByStore);
@@ -1373,7 +1373,7 @@ function CustomerHome({
           </div>
           <div className="store-meta">
             <strong>{store.store_name}</strong>
-            <small>{CATEGORY_LABEL[store.category]||store.category||"متجر"} · {store.area||store.city||"المغرب"}</small>
+            <small>{CATEGORY_LABEL[store.category]||store.category||"متجر"} · {store.area||store.city||"المغرب"}{store.source_record_count>1?" · "+store.source_record_count+" مصادر":""}</small>
             <span className="catalog-card-product-count">{count>0?count+" منتجاً مدرجاً":"لا توجد منتجات مرتبطة بعد"}</span>
             <span className="catalog-card-coverage">{listingLabel(store)}</span>
           </div>
