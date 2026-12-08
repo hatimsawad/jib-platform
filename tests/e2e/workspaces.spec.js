@@ -18,7 +18,7 @@ for (const [path, heading] of workspaces) {
     await expect(page.locator(".top-slogan strong")).toHaveText(heading);
     if (path === "/") {
       await expect(page.locator(".hero h1")).toHaveText("Jib وتكايس على jib");
-      await expect(page.locator(".hero p")).toHaveText("كل شي تحبه في مكان واحد");
+      await expect(page.locator(".hero p")).toHaveText("كل شيأ تحبه في مكان واحد");
     }
     await expect(page.locator("main")).toBeVisible();
 
