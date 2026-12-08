@@ -35,6 +35,11 @@ const errorText = (error) => {
   const known = {
     AUTH_REQUIRED:"سجّل الدخول أولاً.",
     ADMIN_REQUIRED:"هذا الإجراء متاح لمدير JIB المعتمد فقط.",
+    HTTPS_IMAGE_RIGHTS_EVIDENCE_REQUIRED:"أدخل رابط HTTPS لإذن استخدام الصورة المكتوب.",
+    ALL_PRODUCTS_MUST_HAVE_HTTPS_IMAGE_URLS:"لا يمكن توثيق حق صورة غير صالحة أو غير آمنة.",
+    DUPLICATE_PRODUCT_IDS:"تم تكرار منتج في طلب توثيق الصورة.",
+    IMAGE_RIGHTS_BATCH_LIMIT_EXCEEDED:"قسّم مراجعة الصور إلى دفعات أصغر.",
+    IMAGE_RIGHTS_VERIFICATION_COUNT_MISMATCH:"لم يتم توثيق جميع الصور المطلوبة؛ حدّث القائمة وحاول مجدداً.",
     STORE_NAME_REQUIRED:"أدخل اسم المتجر.",
     INVALID_STORE_CATEGORY:"اختر تصنيفاً صحيحاً.",
     BRANCH_NOT_AVAILABLE:"هذا الفرع غير متاح للطلب حالياً.",
@@ -858,9 +863,12 @@ function App() {
     if(!form.storeId||form.name.trim().length<2||(price!==null&&(!Number.isFinite(price)||price<=0))){toast("تحقق من العلامة واسم المنتج والسعر.");return false;}
     setBusy(true);
     try{
-      const sourceUrl=String(form.sourceUrl||"").trim()||"manual://jib-manager";
+      const rawSourceUrl=String(form.sourceUrl||"").trim();
+      const hasPublicPriceSource=/^https?:\/\/\S+$/i.test(rawSourceUrl);
+      const sourceUrl=rawSourceUrl||"manual://jib-manager";
       const imageUrl=String(form.imageUrl||"").trim()||null;
-      const {error}=await supabase.from("catalog_import_products").insert({import_store_id:form.storeId,external_key:"manual:"+crypto.randomUUID(),product_name:form.name.trim(),category:form.category.trim()||null,observed_price_mad:price,jib_price_mad:null,price_source_status:price===null?"not_public":"public_listing",source_url:sourceUrl,image_url:imageUrl,image_rights_status:"original_required",approval_status:"pending"});
+      const priceSourceStatus=price===null||!hasPublicPriceSource?"not_public":"public_listing";
+      const {error}=await supabase.from("catalog_import_products").insert({import_store_id:form.storeId,external_key:"manual:"+crypto.randomUUID(),product_name:form.name.trim(),category:form.category.trim()||null,observed_price_mad:price,jib_price_mad:null,price_source_status:priceSourceStatus,source_url:sourceUrl,image_url:imageUrl,image_rights_status:"original_required",approval_status:"pending"});
       if(error)throw error;
       await loadManager();toast("أُضيف المنتج إلى قائمة المراجعة؛ لن يظهر قبل اعتماده.");return true;
     }catch(error){toast(errorText(error));return false;}
@@ -1156,7 +1164,7 @@ function App() {
       <section className="content">
         {!supabaseConfigured?<SetupState/>:loading?<EmptyState title="جارٍ الاتصال" body="نجهز حسابك ونحمّل المتاجر الحقيقية المعتمدة."/>:
           role==="manager"&&!isAdmin?<EmptyState title="مساحة JIB Manager خاصة" body={session?"هذا الحساب لا يملك صلاحية إدارة JIB.":"سجّل الدخول بحساب المدير المعتمد للوصول إلى لوحة الإدارة."} action={!session?<button className="primary" onClick={()=>setAuthOpen(true)}>تسجيل الدخول</button>:null}/>:
-          role==="manager"&&isAdmin?<ManagerScreen stores={managerStores} products={managerProducts} branches={pendingBranches} couriers={managerCouriers} courierRoutes={managerCourierRoutes} loadCourierRoute={loadCourierRoute} reorderOrder={reorderCourierOrder} inviteCourier={inviteCourier} courierInviteEmail={courierInviteEmail} setCourierInviteEmail={setCourierInviteEmail} settlements={managerSettlements} orders={managerOrders} catalogStores={catalogImportStores} catalogProducts={catalogImportProducts} reviewCatalogStore={reviewCatalogStore} reviewCatalogProduct={reviewCatalogProduct} saveCatalogPrice={saveCatalogPrice} addCatalogProduct={addCatalogProduct} addCatalogStore={addCatalogStore} createSettlement={createCourierSettlement} markSettlementPaid={markCourierSettlementPaid} reconcileCOD={reconcileCOD} review={reviewEntity} busy={busy} saveDeliverySettings={saveDeliverySettings} deliveryFeeEnabled={deliveryFeeEnabled} saveBranchHours={saveBranchHours}/>:
+          role==="manager"&&isAdmin?<ManagerScreen stores={managerStores} products={managerProducts} branches={pendingBranches} couriers={managerCouriers} courierRoutes={managerCourierRoutes} loadCourierRoute={loadCourierRoute} reorderOrder={reorderCourierOrder} inviteCourier={inviteCourier} courierInviteEmail={courierInviteEmail} setCourierInviteEmail={setCourierInviteEmail} settlements={managerSettlements} orders={managerOrders} catalogStores={catalogImportStores} catalogProducts={catalogImportProducts} reviewCatalogStore={reviewCatalogStore} reviewCatalogProduct={reviewCatalogProduct} saveCatalogPrice={saveCatalogPrice} verifyCatalogImageRights={verifyCatalogImageRights} addCatalogProduct={addCatalogProduct} addCatalogStore={addCatalogStore} createSettlement={createCourierSettlement} markSettlementPaid={markCourierSettlementPaid} reconcileCOD={reconcileCOD} review={reviewEntity} busy={busy} saveDeliverySettings={saveDeliverySettings} deliveryFeeEnabled={deliveryFeeEnabled} saveBranchHours={saveBranchHours}/>:
           role==="merchant"&&!merchantStores.length?<MerchantEntry session={session} auth={()=>setAuthOpen(true)} storeForm={newStore} setStoreForm={setNewStore} submitStore={requestStore} busy={busy}/>:
           role==="merchant"&&merchantStores.length?<MerchantScreen stores={merchantStores} selectedStoreId={merchantStoreId} setSelectedStoreId={setMerchantStoreId} orders={merchantOrders} products={pendingProducts} branches={pendingBranches.filter((b)=>b.store_id===merchantStoreId)} setBranchOpen={setMerchantBranchOpen} setProductAvailable={setMerchantProductAvailable} addProduct={addProduct} addBranch={addBranch} product={newProduct} setProduct={setNewProduct} branch={newBranch} setBranch={setNewBranch} accept={acceptMerchantOrder} busy={busy}/>:
           role==="courier"&&courier&&!courier.is_approved&&courier.kyc_status==="rejected"?<CourierApply courier={courier} form={courierForm} setForm={setCourierForm} kycFile={kycFile} setKycFile={setKycFile} submit={applyCourier} busy={busy}/>:
@@ -1654,7 +1662,7 @@ function BranchHoursPanel({branches,save,busy}){
   </section>;
 }
 
-function ManagerScreen({stores,products,branches,couriers,courierRoutes,loadCourierRoute,reorderOrder,inviteCourier,courierInviteEmail,setCourierInviteEmail,settlements,orders,catalogStores,catalogProducts,reviewCatalogStore,reviewCatalogProduct,saveCatalogPrice,addCatalogProduct,addCatalogStore,createSettlement,markSettlementPaid,reconcileCOD,review,busy,saveDeliverySettings,deliveryFeeEnabled,saveBranchHours}){
+function ManagerScreen({stores,products,branches,couriers,courierRoutes,loadCourierRoute,reorderOrder,inviteCourier,courierInviteEmail,setCourierInviteEmail,settlements,orders,catalogStores,catalogProducts,reviewCatalogStore,reviewCatalogProduct,saveCatalogPrice,verifyCatalogImageRights,addCatalogProduct,addCatalogStore,createSettlement,markSettlementPaid,reconcileCOD,review,busy,saveDeliverySettings,deliveryFeeEnabled,saveBranchHours}){
   const metrics=getManagerDashboardMetrics({stores,products,branches,couriers,orders});
   const attentionOrders=getManagerAttentionOrders(orders,{couriers});
   const attentionAge=(milliseconds)=>{
@@ -1824,7 +1832,8 @@ function CatalogImportManager({stores,products,reviewStore,reviewProduct,savePri
             <small>السعر المرجعي المدرج: {product.jib_price_mad==null?"غير محدد":money(product.jib_price_mad)} · المصدر: {product.price_source_status==="merchant_confirmed"?"مؤكد من التاجر":"قائمة عامة غير مؤكدة"}</small>
             <small>{product.image_url?"يوجد رابط صورة":"لا توجد صورة"} · {product.image_rights_status==="licensed"||product.image_rights_status==="merchant_supplied"?"حق الاستخدام موثق":"الصورة مخفية عن الزبون حتى توثيق الإذن"}</small>
             {product.image_rights_evidence&&<a href={product.image_rights_evidence} target="_blank" rel="noopener noreferrer">فتح إثبات حق استخدام الصورة</a>}
-            {product.source_url&&<a href={product.source_url} target="_blank" rel="noopener noreferrer">مصدر السعر/القائمة</a>}
+            {/^https?:\/\//i.test(String(product.source_url||""))&&<a href={product.source_url} target="_blank" rel="noopener noreferrer">مصدر السعر/القائمة</a>}
+            {String(product.source_url||"").startsWith("manual://")&&<small>مصدر الإدخال: يدوي من مدير JIB؛ السعر غير منشور حتى تأكيده من التاجر.</small>}
           </div>
           <div className="catalog-import-actions">
             {product.image_url&& !["licensed","merchant_supplied"].includes(product.image_rights_status)&&<div className="catalog-image-rights-review">
