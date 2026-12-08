@@ -1,17 +1,17 @@
 # JIB database migration history reconciliation
 
-Last checked against the linked JIB Supabase project: 2026-12-07 20:45 UTC.
+Last checked against the linked JIB Supabase project: 2026-12-08 11:30 UTC.
 
 ## Current state
 
-- Remote Supabase migration history: **70 versions**.
-- Tracked SQL migration files in this branch: **45 files**.
-- Same-version/same-name matches: **41**.
+- Remote Supabase migration history: **72 versions**.
+- Tracked SQL migration files in this branch: **47 files**.
+- Same-version/same-name matches: **43**.
 - One same-version filename-name mismatch: `20261206135847` is named `publish_all_authorized_catalog_and_branch_directory_reapply` locally while the remote name omits `_reapply`.
 - Three tracked local files have no same-version remote history entry.
 - Twenty-eight remote migration versions have no same-version SQL file in this branch.
 
-The latest approved customer-delivery pricing migration is now recorded remotely as `20261207204314_approved_customer_distance_delivery_fees` and tracked under the exact same versioned filename.
+The latest matched operational migrations now include `20261208112002_admin_verify_catalog_import_image_rights` and `20261208112141_enforce_shift_scoped_courier_location`; both remote versions are tracked under their exact recorded filenames. The customer delivery-fee migration remains `20261207204314_approved_customer_distance_delivery_fees`.
 
 ## Critical operating rule
 
@@ -96,6 +96,8 @@ The following later migrations are tracked in this branch with their matching re
 - `20261207155744_admin_verify_product_image_rights_rpc`
 - `20261207160407_harden_image_rights_verification_rpc`
 - `20261207204314_approved_customer_distance_delivery_fees`
+- `20261208112002_admin_verify_catalog_import_image_rights`
+- `20261208112141_enforce_shift_scoped_courier_location`
 
 ## Approved customer delivery pricing — applied 2026-12-07
 
@@ -110,11 +112,22 @@ The user approved customer-facing fees in the 2026-12-06 JIB publication review:
 
 Courier compensation remains separate and unchanged: 10 MAD through 5 km, 20 MAD above 5 through 13 km, and 25 MAD above 13 km.
 
-Migration `20261207204314_approved_customer_distance_delivery_fees.sql` adds the private customer-fee function, a server-side `get_delivery_quote` RPC, and updates `create_order` to recompute and validate the quoted customer fee. It retains Haversine straight-line distance, leaves the manager's `delivery_fee_enabled` switch unchanged, and does not alter existing orders. The live switch remains **disabled** until the matching frontend deployment is ready; the legacy fixed-fee column is no longer the pricing authority.
+Migration `20261207204314_approved_customer_distance_delivery_fees.sql` adds the private customer-fee function, a server-side `get_delivery_quote` RPC, and updates `create_order` to recompute and validate the quoted customer fee. It retains Haversine straight-line distance and does not alter existing orders. The matching Preview is READY and the live `delivery_fee_enabled` switch is currently **enabled**; the legacy fixed-fee column is no longer the pricing authority. Live state check on 2026-12-08 confirmed the McDonald's El Menzeh branch is approved, administratively open, and open according to its current schedule.
 
 ## Catalog image-rights migrations
 
 The 2026-12-07 image-rights migrations archived or masked imported images that lacked adequate rights evidence, and added manager-only verification. This is intentional: imported competitor image URLs are not automatically reusable just because the product appears in a public delivery listing. Do not mark images as licensed without actual merchant/brand authorization evidence.
+
+## 2026-12-08 — current live additions
+
+Two additive migrations were applied through the linked JIB project and are recorded remotely:
+
+- `20261208112002_admin_verify_catalog_import_image_rights`: SECURITY INVOKER, fixed empty search path, manager guard, HTTPS permission evidence requirement, verifier/timestamp recording, and authenticated-only EXECUTE. This operates on `catalog_import_products`; it does not grant image reuse by itself. The manager must have actual written permission evidence before using it.
+- `20261208112141_enforce_shift_scoped_courier_location`: `courier_heartbeat` and native `courier_ingest_location` now require an approved courier with `is_online = true`. Off-shift samples are rejected with `COURIER_NOT_ONLINE`. Browser and native client trackers are also gated by active-shift state.
+
+A full `supabase/tests/jib_v2_security.test.sql` execution completed on 2026-12-08 and rolled back its test transaction successfully. The migration-history counts are now 72 remote versions and 47 tracked SQL files: 43 exact same-version/name matches, one filename-only mismatch, three local-only files, and 28 remote-only versions. The mismatch and local/remote-only items remain unresolved; the new migrations are exact matches.
+
+The operational delivery switch is enabled. Current production database snapshot: McDonald's El Menzeh approved/open, 179 approved/available products; 0 orders and 0 approved couriers. No fake order or courier was created.
 
 ## Safe next step
 
