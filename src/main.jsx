@@ -11,7 +11,7 @@ import { getCurrentPosition, hasLocationSupport, isNativePlatform, requestCourie
 import { BackgroundGeolocation } from "@capgo/background-geolocation";
 import { syncFailedLocationLog } from "./lib/location-log.js";
 import { getOrCreateOrderRequestId, clearOrderRequestId } from "./lib/order-idempotency.js";
-import { getCatalogBrandNameForBranch, getCatalogPricePresentation, getCatalogStoreCoverageLabel } from "./lib/customer-catalog.js";
+import { filterCustomerDirectory, getCatalogBrandNameForBranch, getCatalogPricePresentation, getCatalogStoreCoverageLabel } from "./lib/customer-catalog.js";
 import { canVerifyImageRights, isHttpsEvidenceUrl } from "./lib/image-rights.js";
 import { describeAuditAction, describeAuditEntity, formatAuditState } from "./lib/admin-audit.js";
 import { CUSTOMER_DELIVERY_FEE_BANDS, COURIER_COMPENSATION_BANDS } from "./lib/delivery-pricing.js";
@@ -1245,13 +1245,16 @@ function CustomerHome({
   session,auth,orders,cartCount,cartTotal,savedCartStore,resumeCart,clearSavedCart,
   requestStore
 }){
-  const normalizeDirectoryText=value=>String(value||"").normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").toLowerCase();
-  // Show the full approved public catalogue. Ordering remains limited to live,
-  // operational branches in the separate "available to order" section.
-  const branchListings = catalogStores.filter(store => store.listing_type === "branch_listing");
-  // Keep every approved brand record visible; do not silently collapse catalog
-  // entries that may represent separate branches, coverage areas, or imports.
-  const brandListings = catalogStores.filter(store => store.listing_type === "brand_listing");
+  // Apply the same search and category filters to live stores and browse-only directory records.
+  const directoryFilters = { category, search };
+  const visibleStores = filterCustomerDirectory(stores, directoryFilters);
+  // Imported directory records remain browse-only; filters do not grant checkout permission.
+  const branchListings = filterCustomerDirectory(
+    catalogStores.filter(store => store.listing_type === "branch_listing"), directoryFilters
+  );
+  const brandListings = filterCustomerDirectory(
+    catalogStores.filter(store => store.listing_type === "brand_listing"), directoryFilters
+  );
   return <>
     <div className="customer-tools">
       <label className="searchbar"><span>⌕</span><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="ابحث عن متجر أو علامة تجارية…" aria-label="البحث عن متجر أو علامة تجارية"/></label>
@@ -1271,10 +1274,10 @@ function CustomerHome({
       </div>
     </div>}
 
-    <div className="section-title"><div><h2>متاجر متاحة للطلب الآن</h2><p>{openStoreCount} متجر متاح · {approvedStoreCount} متجر معتمد مسجل</p></div></div>
-    {stores.length===0
+    <div className="section-title"><div><h2>متاجر متاحة للطلب الآن</h2><p>{search.trim() || category !== "all" ? visibleStores.length + " نتيجة مطابقة" : openStoreCount + " متجر متاح · " + approvedStoreCount + " متجر معتمد مسجل"}</p></div></div>
+    {visibleStores.length===0
       ?<EmptyState title="لا توجد متاجر تستقبل الطلبات حالياً" body="ستظهر هنا المتاجر التي لديها فرع معتمد ومفعّل وساعات عمل تسمح باستقبال الطلبات."/>
-      :<div className="store-grid">{stores.map(store=><button type="button" className="store-card" key={store.id} onClick={()=>openStore(store)}>
+      :<div className="store-grid">{visibleStores.map(store=><button type="button" className="store-card" key={store.id} onClick={()=>openStore(store)}>
         <div className="store-art"><span>{String(store.name||"J").trim().slice(0,1)}</span></div>
         <div className="store-meta"><strong>{store.name}</strong><small>{CATEGORY_LABEL[store.category]||store.category||"متجر"} · {store.city||"الرباط"}</small><span>فرع معتمد · متاح للطلب ←</span></div>
       </button>)}</div>}
