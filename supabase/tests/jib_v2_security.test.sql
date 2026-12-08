@@ -337,8 +337,18 @@ begin
   end if;
   if position('15seconds' in lower(regexp_replace(pg_get_functiondef(v_function),'[[:space:]]+','','g'))) = 0
      or position('is_approved=true' in lower(regexp_replace(pg_get_functiondef(v_function),'[[:space:]]+','','g'))) = 0
-     or position('is_online=true' in lower(regexp_replace(pg_get_functiondef(v_function),'[[:space:]]+','','g'))) = 0 then
+     or position('is_online=true' in lower(regexp_replace(pg_get_functiondef(v_function),'[[:space:]]+','','g'))) = 0
+     or position('COURIER_NOT_ONLINE' in pg_get_functiondef(v_function)) = 0 then
     raise exception 'GPS heartbeat must be approved/online-only and server-throttled';
+  end if;
+
+  v_function := to_regprocedure('public.courier_ingest_location(text,double precision,double precision,double precision,timestamptz)');
+  if v_function is null
+     or not has_function_privilege('authenticated',v_function,'EXECUTE')
+     or has_function_privilege('anon',v_function,'EXECUTE')
+     or position('COURIER_NOT_ONLINE' in pg_get_functiondef(v_function)) = 0
+     or position('v_is_online' in pg_get_functiondef(v_function)) = 0 then
+    raise exception 'Native GPS history ingestion must require an approved courier on an active shift';
   end if;
 
   v_function := to_regprocedure('public.courier_set_online(boolean,double precision,double precision)');
@@ -428,7 +438,7 @@ begin
     raise exception 'NON_COURIER_HEARTBEAT_UNEXPECTEDLY_ALLOWED';
   exception when others then
     get stacked diagnostics v_error = message_text;
-    if v_error not like '%COURIER_NOT_ONLINE%' then raise; end if;
+    if v_error not like '%COURIER_NOT_APPROVED%' then raise; end if;
   end;
 
   begin
