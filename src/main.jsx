@@ -548,8 +548,8 @@ function App() {
     const price=getCatalogPricePresentation(product);
     if(price.amount===null||price.amount<=0){toast("هذا المنتج يحتاج إلى تحديد سعره من JIB Manager قبل شرائه.");return;}
     const listingId=selectedCatalogStore?.id;if(!listingId)return;
+    if(catalogCart.length&&catalogCart[0].catalog_store_id!==listingId){toast("سلة الكتالوغ مخصصة لعلامة واحدة. أكمل الطلب الحالي أو أفرغ السلة أولاً.");return;}
     setCatalogCart(current=>{
-      if(current.length&&current[0].catalog_store_id!==listingId){toast("سلة الكتالوغ مخصصة لعلامة واحدة. أكمل الطلب الحالي أو أفرغ السلة أولاً.");return current;}
       const existing=current.find(item=>item.id===product.id);
       return existing?current.map(item=>item.id===product.id?{...item,quantity:Math.min(50,item.quantity+1)}:item):[...current,{...product,catalog_store_id:listingId,store_label:selectedCatalogStore.store_name,price_mad:price.amount,quantity:1}];
     });
@@ -1318,7 +1318,7 @@ function CustomerHome({
       </div>
     </div>
     <div className="category-row">{CATEGORIES.map(([id,label])=><button key={id} className={category===id?"chip selected":"chip"} onClick={()=>setCategory(id)}>{label}</button>)}</div>
-    <div className="promo-strip"><div><b>كل ما تحتاجه في مكان واحد</b><span>اطلب من الفروع التشغيلية المعتمدة فقط، وتصفح بقية العلامات في دليل JIB دون وعود توصيل غير مؤكدة.</span></div><span className="promo-symbol">✦</span></div>
+    <div className="promo-strip"><div><b>كل ما تحتاجه في مكان واحد</b><span>تصفح المنتجات وأرسل طلبك إلى JIB؛ نراجع التوفر والسعر والتوصيل قبل التأكيد.</span></div><span className="promo-symbol">✦</span></div>
 
     {cartCount>0&&<div className="merchant-cta">
       <div><b>لديك سلة محفوظة · {cartCount} عنصر</b><p>{savedCartStore?("متجر "+savedCartStore.name+" · المجموع "+money(cartTotal)):"السلة محفوظة، لكن المتجر غير متاح حالياً للطلب."}</p></div>
@@ -1336,17 +1336,17 @@ function CustomerHome({
         <div className="store-meta"><strong>{store.name}</strong><small>{CATEGORY_LABEL[store.category]||store.category||"متجر"} · {store.city||"الرباط"}</small><span>فرع معتمد · متاح للطلب ←</span></div>
       </button>)}</div>}
 
-    <div className="section-title catalog-section-title"><div><h2>جميع الفروع والمتاجر المدرجة</h2><p>{branchListings.length} فرعاً ومتجراً مدرجاً في دليل JIB. الإدراج لا يعني أن الفرع أصبح متاحاً لاستقبال الطلبات.</p></div><span className="catalog-directory-tag">دليل الفروع</span></div>
+    <div className="section-title catalog-section-title"><div><h2>جميع الفروع والمتاجر المدرجة</h2><p>{branchListings.length} فرعاً ومتجراً في الدليل؛ يمكنك اختيار المنتجات وإرسال طلبك إلى JIB لمراجعته.</p></div><span className="catalog-directory-tag">دليل الفروع</span></div>
     {branchListings.length===0?<EmptyState title="لا توجد فروع مطابقة حالياً" body="سيظهر هنا فقط ما تم توثيقه في أكدال والمنزه وطريق زعير."/>:
       <div className="store-grid catalog-store-grid">{branchListings.map(store=><button type="button" className="store-card catalog-store-card" key={store.id} onClick={()=>openCatalogStore(store)}>
         <div className="store-art catalog-store-art"><span>{String(store.store_name||"J").trim().slice(0,1)}</span></div>
-        <div className="store-meta"><strong>{store.store_name}</strong><small>{CATEGORY_LABEL[store.category]||store.category||"متجر"} · {store.area||store.city||"المغرب"}</small><span>فرع مدرج — لا يستقبل الطلبات بعد · عرض المنتجات ←</span></div>
+        <div className="store-meta"><strong>{store.store_name}</strong><small>{CATEGORY_LABEL[store.category]||store.category||"متجر"} · {store.area||store.city||"المغرب"}</small><span>عرض المنتجات وإرسال طلب إلى JIB ←</span></div>
       </button>)}</div>}
     <div className="section-title catalog-section-title"><div><h2>جميع العلامات التجارية</h2><p>{brandListings.length} علامة تجارية معتمدة للظهور في دليل JIB؛ حالة كل فرع وشراكته موضحة بشكل منفصل.</p></div><span className="catalog-directory-tag">دليل العلامات</span></div>
     {brandListings.length===0?<EmptyState title="لا توجد علامات ضمن الفروع المحددة" body="ستظهر هنا العلامات المرتبطة بالفروع التي تم اعتمادها في نطاق التوريد."/>:
       <div className="store-grid catalog-store-grid">{brandListings.map(store=><button type="button" className="store-card catalog-store-card" key={store.id} onClick={()=>openCatalogStore(store)}>
         <div className="store-art catalog-store-art"><span>{String(store.store_name||"J").trim().slice(0,1)}</span></div>
-        <div className="store-meta"><strong>{store.store_name}</strong><small>{CATEGORY_LABEL[store.category]||store.category||"متجر"} · {store.city||"المغرب"}</small><span>{store.partnership_status==="authorized"?(store.coverage_status==="brand_list_only"?"اسم علامة في الدليل — الفرع المحلي غير مثبت":"علامة مدرجة — عرض المنتجات ←"):"دليل عام — الشراكة غير مؤكدة — عرض المنتجات ←"}</span></div>
+        <div className="store-meta"><strong>{store.store_name}</strong><small>{CATEGORY_LABEL[store.category]||store.category||"متجر"} · {store.city||"المغرب"}</small><span>{store.partnership_status==="authorized"?(store.coverage_status==="brand_list_only"?"اسم علامة في الدليل — الفرع المحلي غير مثبت":"علامة مدرجة — عرض المنتجات ←"):"دليل عام — الشراكة غير مؤكدة — إرسال طلب إلى JIB ←"}</span></div>
       </button>)}</div>}
     {!session&&<button className="primary centered" onClick={auth}>إنشاء حساب / تسجيل الدخول</button>}
     {!session&&<button className="secondary centered" onClick={requestStore}>هل تدير متجراً؟ انضم إلى JIB</button>}
@@ -1356,7 +1356,7 @@ function ImportedCatalogStoreScreen({store,products,loading,back,cartCount,addTo
   const isBranchListing=store.listing_type==="branch_listing";
   return <>
     <button className="back-button" onClick={back}>→ العودة إلى الدليل</button>
-    <div className="glovo-store-hero"><div className="glovo-store-logo" aria-hidden="true">{String(store.store_name||"J").trim().slice(0,1)}</div><div className="glovo-store-title"><h2>{store.store_name}</h2><p>{CATEGORY_LABEL[store.category]||store.category||"متجر"} · {store.area||store.city||"المغرب"}</p><span className="catalog-directory-tag">{isBranchListing?"فرع مدرج في الدليل":"علامة تجارية مدرجة"} — غير متاح للطلب</span></div></div>
+    <div className="glovo-store-hero"><div className="glovo-store-logo" aria-hidden="true">{String(store.store_name||"J").trim().slice(0,1)}</div><div className="glovo-store-title"><h2>{store.store_name}</h2><p>{CATEGORY_LABEL[store.category]||store.category||"متجر"} · {store.area||store.city||"المغرب"}</p><span className="catalog-directory-tag">{isBranchListing?"فرع مدرج في الدليل":"علامة تجارية مدرجة"} · الطلب عبر JIB</span></div></div>
     <div className="catalog-import-warning"><b>كيف يعمل الطلب؟</b><p>ترسل طلبك إلى JIB أولاً. يراجع الفريق توفر المنتجات والسعر مع المتجر، ثم يؤكد الطلب ويتابع تجهيزه وتوصيله. إدراج العلامة في الدليل لا يعني وجود شراكة تجارية مؤكدة معها.</p></div>
     {cartCount>0&&<div className="merchant-cta"><div><b>سلة الكتالوغ · {cartCount} منتج</b><p>يمكنك مراجعة السلة وإرسال طلبك إلى JIB.</p></div><button className="primary" onClick={openCart}>مراجعة السلة</button></div>
     <div className="section-title"><div><h3>المنتجات المدرجة</h3><p>{products.length} منتجاً — الأسعار المرجعية ليست عرضاً مؤكداً من التاجر</p></div></div>
@@ -1367,7 +1367,8 @@ function ImportedCatalogStoreScreen({store,products,loading,back,cartCount,addTo
           <div className="glovo-product-photo catalog-product-photo">{product.image_url&&<img src={product.image_url} alt={product.product_name} loading="lazy" decoding="async" onError={event=>{event.currentTarget.hidden=true;const box=event.currentTarget.parentElement;const fallback=box?.querySelector(".jib-product-fallback");if(fallback)fallback.hidden=false;const mark=box?.querySelector(".jib-product-watermark");if(mark)mark.hidden=true;}}/>}{product.image_url&&<img className="jib-product-watermark" src="/jib-mark.svg" alt="" aria-hidden="true" loading="lazy" decoding="async"/>}<span className="jib-product-fallback" hidden={Boolean(product.image_url)}>{String(product.product_name||"J").trim().slice(0,1)}</span></div>
           <div className="glovo-product-copy"><b>{product.product_name}</b><small>{product.category||"بدون تصنيف"}</small>
             <div className="catalog-product-price"><strong>{price.amount===null?"السعر قيد التحديد":money(price.amount)}</strong><span className={price.merchantConfirmed?"catalog-price-confirmed":"catalog-price-reference"}>{price.label}</span></div>
-            {price.amount!==null&&<button type="button" className="primary small-button" onClick={()=>addToCart(product)}>أضف إلى السلة</button>}
+            {price.amount!==null&&price.amount>0&&<button type="button" className="primary small-button" onClick={()=>addToCart(product)}>أضف إلى السلة</button>}
+            {price.amount===0&&<small className="muted-note">السعر يحتاج إلى مراجعة قبل البيع.</small>}
             {price.amount===null&&<small className="muted-note">سيحدد JIB السعر قبل إتاحة الشراء.</small>}
           </div>
         </article>;
