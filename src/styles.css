@@ -323,3 +323,22 @@ footer{border-top:1px solid var(--line);background:#fff;padding:15px max(18px,ca
 .audit-log-main{display:grid;gap:6px;min-width:0;width:100%}
 .audit-log-main small{white-space:normal;overflow-wrap:anywhere;color:var(--muted,#666)}
 @media(max-width:560px){.audit-log-panel{padding:12px}.audit-log-row{display:block}}
+
+
+/* JIB Manager: dedicated product-image and permission review */
+.catalog-image-review-intro{margin:10px 0 12px;padding:12px;border:1px solid #e5ece7;border-radius:12px;background:#fff}
+.catalog-image-review-intro b{font-size:12px;color:#24372b}
+.catalog-image-review-intro p{margin:5px 0 0;font-size:10px;line-height:1.8;color:var(--muted)}
+.catalog-image-review-list{display:flex;flex-direction:column;gap:9px;max-height:720px;overflow:auto;padding:2px}
+.catalog-image-review-row{display:grid;grid-template-columns:116px minmax(0,1fr);gap:12px;padding:11px;border:1px solid #e5ece7;border-radius:12px;background:#fff;min-width:0}
+.catalog-image-preview{width:116px;height:116px;border-radius:10px;overflow:hidden;background:#f1f5f2;display:flex;align-items:center;justify-content:center}
+.catalog-image-preview img{width:100%;height:100%;object-fit:contain}
+.catalog-image-empty{font-size:10px;color:var(--muted);text-align:center;padding:8px}
+.catalog-image-review-main{display:flex;flex-direction:column;align-items:flex-start;gap:6px;min-width:0}
+.catalog-image-review-main>b{font-size:12px;color:#24372b}
+.catalog-image-review-main>small{font-size:9px;line-height:1.6;color:var(--muted);overflow-wrap:anywhere}
+.catalog-image-review-main>a{font-size:9px;color:var(--green-dark);font-weight:800;text-decoration:underline;overflow-wrap:anywhere}
+.catalog-image-url-editor{display:grid;gap:5px;width:100%;font-size:10px;font-weight:800}
+.catalog-image-url-editor input{width:100%;min-width:0;padding:9px 10px;border:1px solid #dfe8e2;border-radius:9px;font:inherit;font-size:10px}
+.catalog-image-review-main .catalog-image-rights-review{width:100%;min-width:0}
+@media(max-width:520px){.catalog-image-review-row{grid-template-columns:84px minmax(0,1fr);gap:9px;padding:8px}.catalog-image-preview{width:84px;height:84px}.catalog-image-review-main>b{font-size:10px}}
