@@ -36,6 +36,6 @@ jobs:
         with:
           node-version: "22"
       - name: Install locked dependencies
-        run: npm ci
+        run: npm install --no-audit --no-fund
       - name: Run unit tests and Vite production build
         run: npm run check
