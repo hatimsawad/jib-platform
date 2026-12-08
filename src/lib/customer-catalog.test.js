@@ -3,6 +3,9 @@ import assert from "node:assert/strict";
 import {
   filterCustomerDirectory,
   getCatalogBrandNameForBranch,
+  getCatalogBrandSourceStores,
+  groupCatalogBrandListings,
+  getCatalogStoreProductCount,
   getCatalogPricePresentation,
   getCatalogStoreCoverageLabel
 } from "./customer-catalog.js";
@@ -96,4 +99,56 @@ test("customer directory search is accent-insensitive and combines with category
   ];
   assert.deepEqual(filterCustomerDirectory(rows, { category: "bakery", search: "patisserie cyril" }), [rows[0]]);
   assert.deepEqual(filterCustomerDirectory(rows, { category: "cafe", search: "patisserie" }), []);
+});
+
+test("brand matching strips imported source suffixes and normalizes aliases", async () => {
+  const { getCatalogBrandKey } = await import("./customer-catalog.js");
+  assert.equal(getCatalogBrandKey("KFC (Glovo Rabat)"), getCatalogBrandKey("KFC"));
+  assert.equal(getCatalogBrandKey("Tacos Avenue (Glovo Rabat)"), getCatalogBrandKey("Tacos Avenue"));
+  assert.equal(getCatalogBrandKey("McDonald's (Glovo Rabat)"), getCatalogBrandKey("McDonald's"));
+  assert.equal(getCatalogBrandKey("Marjane"), getCatalogBrandKey("Marjane Hyper"));
+  assert.equal(getCatalogBrandKey("Yatout"), getCatalogBrandKey("Yatout Home"));
+});
+
+test("brand matching keeps distinct grocery brands separate", async () => {
+  const { getCatalogBrandKey } = await import("./customer-catalog.js");
+  assert.notEqual(getCatalogBrandKey("Marjane Market"), getCatalogBrandKey("Marjane Hyper"));
+});
+
+test("branch names resolve their base brand while preserving branch-specific product sources", () => {
+  const stores = [
+    { id: "kfc-glovo", store_name: "KFC (Glovo Rabat)", listing_type: "brand_listing" },
+    { id: "kfc-carrousel", store_name: "KFC - Carrousel", listing_type: "brand_listing" },
+    { id: "bk-glovo", store_name: "Burger King (Glovo Rabat)", listing_type: "brand_listing" },
+    { id: "mcd", store_name: "McDonald's", listing_type: "brand_listing" }
+  ];
+  const kfcBranch = { store_name: "KFC - Carrousel", listing_type: "branch_listing" };
+  assert.deepEqual(getCatalogBrandSourceStores(kfcBranch, stores).map(row => row.id), ["kfc-carrousel", "kfc-glovo"]);
+  const bkBranch = { store_name: "Burger King - Arribat Center", listing_type: "branch_listing" };
+  assert.deepEqual(getCatalogBrandSourceStores(bkBranch, stores).map(row => row.id), ["bk-glovo"]);
+});
+
+test("branch product count aggregates unique products across source records", () => {
+  const stores = [
+    { id: "one", store_name: "KFC (Glovo Rabat)", listing_type: "brand_listing" },
+    { id: "two", store_name: "KFC - Carrousel", listing_type: "brand_listing" }
+  ];
+  const branch = { store_name: "KFC - Carrousel", listing_type: "branch_listing" };
+  const names = { one: ["Zinger", "Fries"], two: ["Fries", "Twister"] };
+  assert.equal(getCatalogStoreProductCount(branch, stores, names), 3);
+});
+
+test("brand directory groups duplicate import sources into one canonical brand", () => {
+  const rows = [
+    { id: "mcd-glovo", store_name: "McDonald's (Glovo Rabat)", listing_type: "brand_listing" },
+    { id: "mcd-branch", store_name: "McDonald's - Gare Rabat Agdal", listing_type: "brand_listing" },
+    { id: "marjane-market", store_name: "Marjane Market", listing_type: "brand_listing" },
+    { id: "marjane-hyper", store_name: "Marjane Hyper", listing_type: "brand_listing" }
+  ];
+  const grouped = groupCatalogBrandListings(rows, { "mcd-glovo": ["Big Mac"], "mcd-branch": ["McChicken", "Fries"] });
+  assert.equal(grouped.length, 3);
+  const mcd = grouped.find(row => row.store_name === "McDonald's");
+  assert.equal(mcd.source_record_count, 2);
+  assert.equal(mcd.id, "mcd-branch");
+  assert.notEqual(grouped.find(row => row.store_name === "Marjane Market").id, grouped.find(row => row.store_name === "Marjane Hyper").id);
 });
