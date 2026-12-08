@@ -18,7 +18,8 @@ export function getCatalogStoreCoverageLabel(coverageStatus) {
 
 export function getCatalogPricePresentation(product = {}) {
   const sourceStatus = product.price_source_status;
-  const rawPrice = sourceStatus === "merchant_confirmed"
+  const ownerApprovedPrice = sourceStatus === "not_public" && product.jib_price_mad !== null && product.jib_price_mad !== undefined;
+  const rawPrice = sourceStatus === "merchant_confirmed" || ownerApprovedPrice
     ? product.jib_price_mad
     : sourceStatus === "public_listing"
       ? (product.jib_price_mad ?? product.observed_price_mad)
@@ -36,7 +37,9 @@ export function getCatalogPricePresentation(product = {}) {
       ? "سعر مؤكد من التاجر"
       : amount === null
         ? "السعر غير متوفر"
-        : "سعر مرجعي علني غير مؤكد"
+        : ownerApprovedPrice
+          ? "سعر مرجعي اعتمده JIB؛ لم يؤكده التاجر"
+          : "سعر مرجعي علني غير مؤكد"
   };
 }
 
