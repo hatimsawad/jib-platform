@@ -76,3 +76,30 @@ JIB is **not yet ready for public launch**. The next meaningful acceptance gate 
 - Live RPC smoke test at the approved McDonald's El Menzeh branch coordinates returned 0.00 km, customer fee 12 MAD, and courier compensation 10 MAD. The database order RPC independently recomputes the customer fee and validates the client's quoted amount.
 - Corrected the Debug APK workflow's stale authentication redirect origin (the previous Vercel preview returned 404) to the current JIB preview. Workflow run `47916279674` completed successfully and rebuilt all four Debug APKs with the corrected callback origin; this preview origin is temporary and must be replaced with the public production domain for Release builds.
 - The live database currently has zero approved courier profiles and zero orders. No end-to-end delivery order has been fabricated; auto-dispatch is implemented but cannot assign until a courier is approved and online.
+
+
+## 2026-12-08 — shift-scoped GPS, imported image rights, and current release check
+
+### Changes applied
+- Frontend courier tracking now requires an approved courier and an active `is_online` shift. It stops web/native tracking and native log replay when the shift ends; UI copy was corrected to match that behavior.
+- Additive Supabase migration `20261208112141_enforce_shift_scoped_courier_location` now makes both `courier_heartbeat` and `courier_ingest_location` reject off-shift points with `COURIER_NOT_ONLINE`.
+- Additive Supabase migration `20261208112002_admin_verify_catalog_import_image_rights` adds an authenticated, manager-only SECURITY INVOKER operation to record separate written permission evidence for imported catalogue imagery. Imported product URLs alone are not permission.
+- JIB Manager now has a review control for the image permission evidence and a counter for images awaiting verification. New manual catalogue items do not become `merchant_supplied` just because an image URL was entered.
+- Imported directory ordering language was corrected: a directory listing/product approval never makes an imported record orderable. Operational checkout remains restricted to approved operational branches and their live products.
+- The two new local migration filenames were reconciled to the actual remote versions. No migration was reapplied during filename correction.
+
+### Verification evidence
+- GitHub Actions run `48049349113`, source head `9dbdea4d28e95ed1c85612160d09d668d16f0ef5`: **69/69 unit tests passed**, Vite build passed, **7/7 Playwright smoke tests passed**, and npm audit reported **0 vulnerabilities**. The run completed successfully.
+- The full SQL file `supabase/tests/jib_v2_security.test.sql` executed successfully against the linked JIB Supabase project after updating its assertions for shift-only GPS and the guarded public delivery quote. The test script ends in `ROLLBACK`; no business rows were created.
+- Live RPC definitions now require `is_approved = true` and `is_online = true` for heartbeat/native location ingestion.
+- Live image-rights RPC is SECURITY INVOKER, authenticated EXECUTE is granted, anon EXECUTE is denied, and it verifies manager status before any update.
+- Current live snapshot: 340 directory stores, 823 imported products, 0 imported product images exposed to customers pending written reuse permission; 1 approved operational McDonald's El Menzeh branch, 179 approved/available products, delivery-fee switch enabled, 0 orders, and 0 approved couriers.
+- Current branch Preview was READY at commit `9dbdea4d28e95ed1c85612160d09d668d16f0ef5`. Production remains on the older `main` deployment and has not been replaced.
+- Android workflow run `48049339757`: Customer Debug APK build completed and its job succeeded; Merchant was still building and Courier/Manager were queued at the last observation. Do not mark all four Android workspaces built until the full run completes and each artifact is verified.
+
+### Remaining launch gates
+- Physical Android testing is still required for screen lock, app removal from recents, GPS permission denial/grant, network loss/recovery, shift end, and account switching.
+- No courier profile is approved and no operational order exists; a real merchant-to-courier COD order cycle remains untested. Do not create fake accounts/orders to close this gate.
+- No measured load test has verified the 10,000-concurrent-user target.
+- French language coverage, push notifications, SMS/WhatsApp/calls, electronic payment, road routing, merchant financial settlement, KYC retention/deletion policy, backups/restore, and support/dispute workflows still require implementation or evidence before commercial launch.
+- PR #5 remains open against `jib-v2-clean`; no merge or Production deployment has been performed.
