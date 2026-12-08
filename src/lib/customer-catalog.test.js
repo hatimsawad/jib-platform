@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  buildCustomerBrandDirectory,
   filterCustomerDirectory,
   getCatalogBrandNameForBranch,
   getCatalogPricePresentation,
@@ -110,4 +111,42 @@ test("brand matching strips imported source suffixes and normalizes aliases", as
 test("brand matching keeps distinct grocery brands separate", async () => {
   const { getCatalogBrandKey } = await import("./customer-catalog.js");
   assert.notEqual(getCatalogBrandKey("Marjane Market"), getCatalogBrandKey("Marjane Hyper"));
+});
+
+test("customer directory merges branches with their brand product records", () => {
+  const stores = [
+    { id: "brand-kfc", store_name: "KFC (Glovo Rabat)", listing_type: "brand_listing", category: "restaurant", city: "Rabat", coverage_status: "verified_listing", partnership_status: "authorized" },
+    { id: "branch-kfc", store_name: "KFC - Arribat Center", listing_type: "branch_listing", category: "restaurant", city: "Rabat", area: "Arribat Center", coverage_status: "verified_listing", partnership_status: "authorized" },
+    { id: "brand-paul", store_name: "PAUL", listing_type: "brand_listing", category: "bakery", city: "Rabat", coverage_status: "verified_listing", partnership_status: "authorized" }
+  ];
+  const products = [
+    { import_store_id: "brand-kfc", product_name: "Bucket 8 pcs", category: "Chicken", jib_price_mad: 120 },
+    { import_store_id: "brand-kfc", product_name: "Bucket 8 pcs", category: "Chicken", observed_price_mad: 119 },
+    { import_store_id: "brand-kfc", product_name: "Zinger", category: "Burger", jib_price_mad: null }
+  ];
+  const result = buildCustomerBrandDirectory(stores, products);
+  assert.equal(result.length, 2);
+  const kfc = result.find(row => row.store_name === "KFC");
+  assert.equal(kfc.product_count, 2);
+  assert.equal(kfc.priced_count, 1);
+  assert.equal(kfc.branch_count, 1);
+  assert.equal(kfc.branch_areas[0], "Arribat Center");
+  assert.deepEqual(kfc.source_store_ids, ["brand-kfc"]);
+});
+
+test("directory retains every approved brand even when it has no product rows", () => {
+  const result = buildCustomerBrandDirectory([
+    { id: "brand-empty", store_name: "New Store", listing_type: "brand_listing", category: "retail", city: "Rabat", coverage_status: "brand_list_only", partnership_status: "unverified" }
+  ], []);
+  assert.equal(result.length, 1);
+  assert.equal(result[0].has_products, false);
+  assert.equal(result[0].product_count, 0);
+});
+
+test("directory never merges Marjane Market with Marjane Hyper", () => {
+  const result = buildCustomerBrandDirectory([
+    { id: "m1", store_name: "Marjane Market", listing_type: "brand_listing", category: "grocery" },
+    { id: "m2", store_name: "Marjane", listing_type: "branch_listing", category: "grocery", area: "Hay Riad" }
+  ], []);
+  assert.equal(result.length, 2);
 });
