@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  filterCustomerDirectory,
   getCatalogBrandNameForBranch,
   getCatalogPricePresentation,
   getCatalogStoreCoverageLabel
@@ -56,4 +57,32 @@ test("branch brand mapping keeps Marjane Market separate from Marjane Hyper", ()
   assert.equal(getCatalogBrandNameForBranch("Marjane Market"), "Marjane Market");
   assert.equal(getCatalogBrandNameForBranch("Yatout"), "Yatout Home");
   assert.equal(getCatalogBrandNameForBranch("PAUL"), "PAUL");
+});
+
+
+test("customer directory search filters store names and locations", () => {
+  const rows = [
+    { store_name: "McDonald's El Menzeh", category: "restaurant", city: "Rabat" },
+    { store_name: "Marjane Market Hay Riad", category: "grocery", city: "Rabat" }
+  ];
+  assert.deepEqual(filterCustomerDirectory(rows, { search: "menzeh" }), [rows[0]]);
+  assert.deepEqual(filterCustomerDirectory(rows, { search: "hay riad" }), [rows[1]]);
+});
+
+test("customer directory category chips filter both operational and imported listings", () => {
+  const rows = [
+    { store_name: "Cafe A", category: "cafe" },
+    { store_name: "Shop B", category: "retail" }
+  ];
+  assert.deepEqual(filterCustomerDirectory(rows, { category: "cafe" }), [rows[0]]);
+  assert.deepEqual(filterCustomerDirectory(rows, { category: "all" }), rows);
+});
+
+test("customer directory search is accent-insensitive and combines with category", () => {
+  const rows = [
+    { store_name: "Pâtisserie Cyril", category: "bakery", city: "Rabat" },
+    { store_name: "Pâtisserie Other", category: "restaurant", city: "Rabat" }
+  ];
+  assert.deepEqual(filterCustomerDirectory(rows, { category: "bakery", search: "patisserie cyril" }), [rows[0]]);
+  assert.deepEqual(filterCustomerDirectory(rows, { category: "cafe", search: "patisserie" }), []);
 });
