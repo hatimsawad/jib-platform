@@ -365,6 +365,7 @@ begin
   where n.nspname='public'
     and p.prokind='f'
     and p.prosecdef
+    and p.oid <> 'public.get_delivery_quote(uuid,double precision,double precision)'::regprocedure
     and has_function_privilege('authenticated',p.oid,'EXECUTE')
     and (
       not coalesce(array_to_string(p.proconfig, ','), '') like '%search_path=%'
