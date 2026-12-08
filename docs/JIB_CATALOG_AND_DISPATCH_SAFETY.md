@@ -58,6 +58,7 @@ Operational product-image note: the live `products` table has explicit image-rig
 - The nightly 90-day location-retention job remains active.
 - Manager image-rights review for imported catalogue items is implemented through `admin_verify_catalog_import_image_rights`, a SECURITY INVOKER manager-only RPC. A product/listing URL is not treated as permission evidence. The manager must provide a separate HTTPS link to written reuse authorization; verification identity and time are recorded.
 - Imported directory approval remains browse-only and does not create an orderable branch or enable imported checkout.
+- Manager mutations are written to the private `jib_admin_audit_events` table through guarded database triggers. The manager-only `admin_list_audit_events` RPC is the only client read path; audit payloads exclude customer phone/address, GPS coordinates, and KYC document paths.
 
 ## Raw price access verification (2026-12-06)
 
