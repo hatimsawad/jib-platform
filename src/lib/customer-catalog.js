@@ -191,9 +191,9 @@ export function filterCustomerDirectory(records, { category = "all", search = ""
 export function filterCatalogProducts(products = [], { search = "", category = "all", pricedOnly = false } = {}) {
   const normalize = (value) => String(value || "")
     .normalize("NFD")
-    .replace(/\\p{M}/gu, "")
+    .replace(/\p{M}/gu, "")
     .replace(/[’‘`]/g, "'")
-    .replace(/\\s+/g, " ")
+    .replace(/\s+/g, " ")
     .trim()
     .toLocaleLowerCase("ar");
   const term = normalize(search);
