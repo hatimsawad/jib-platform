@@ -505,3 +505,34 @@ footer{border-top:1px solid var(--line);background:#fff;padding:15px max(18px,ca
   .catalog-product-tools{gap:7px;margin:8px 0 11px}
   .catalog-priced-filter{font-size:10px}
 }
+
+/* Customer catalog checkout and transparent order progress */
+.catalog-checkout-form>label{display:flex;flex-direction:column;gap:6px}
+.catalog-checkout-form>label input,
+.catalog-checkout-form>label textarea,
+.catalog-checkout-form>label select{width:100%;min-width:0}
+.catalog-checkout-form .section-title{margin:18px 0 9px}
+.catalog-checkout-form .list-row{align-items:center;gap:10px}
+.catalog-checkout-form .list-row>div:first-child{min-width:0;display:flex;flex-direction:column;gap:3px}
+.catalog-checkout-form .list-row>div:first-child>b{overflow-wrap:anywhere}
+.catalog-checkout-form .list-row>div:first-child>small{font-size:9px;line-height:1.5}
+.catalog-checkout-form .list-row>strong{white-space:nowrap}
+.catalog-order-card{display:flex;flex-direction:column;gap:11px}
+.catalog-order-progress{list-style:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 8px;padding:12px;margin:0;border:1px solid #e8eee9;border-radius:13px;background:#fbfdfb}
+.catalog-order-progress li{display:flex;align-items:center;gap:7px;min-width:0;font-size:10px;line-height:1.45;color:#8a958e}
+.catalog-progress-dot{width:23px;height:23px;flex:0 0 23px;display:grid;place-items:center;border-radius:50%;font-size:10px;font-weight:900;background:#eef1ee;color:#7b887f}
+.catalog-order-progress li.is-complete{color:#176b40;font-weight:800}
+.catalog-order-progress li.is-complete .catalog-progress-dot{background:#e4f3e8;color:#176b40}
+.catalog-order-progress li.is-current{color:#b51e30;font-weight:950}
+.catalog-order-progress li.is-current .catalog-progress-dot{background:#fff0f1;color:#c52134;box-shadow:0 0 0 2px #f5d4d8}
+.catalog-order-cancelled{padding:10px 12px;border-radius:10px;background:#fff3f3;color:#a52a36;font-size:11px;font-weight:800}
+.catalog-manager-update{padding:10px 12px;border-right:3px solid var(--jib-green);border-radius:8px;background:#f3f8f4}
+.catalog-manager-update>b{font-size:10px;color:#176b40}
+.catalog-manager-update>p{margin:4px 0 0;font-size:11px;line-height:1.7;color:#526158;overflow-wrap:anywhere}
+.catalog-order-updated{font-size:9px;color:#87938b}
+@media(max-width:520px){
+  .catalog-order-progress{grid-template-columns:repeat(2,minmax(0,1fr));padding:10px;gap:9px 6px}
+  .catalog-order-progress li{font-size:9px}
+  .catalog-checkout-form .list-row{flex-wrap:wrap}
+  .catalog-checkout-form .list-row>strong{margin-right:auto}
+}
