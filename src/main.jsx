@@ -4,7 +4,7 @@ import { publicSupabase, supabase, supabaseConfigured } from "./lib/supabase.js"
 import { canManageStoreCatalog, getWorkspaceRecoveryPath, isValidContactPhone, resolveWorkspace } from "./lib/workspaces.js";
 import { branchIsOpenNow, getOpenStoreIds, WEEK_DAYS } from "./lib/branch-availability.js";
 import { getOrderProgress, ORDER_PROGRESS_STEPS } from "./lib/order-tracking.js";
-import { restoreCart, restoreCatalogCart } from "./lib/cart-storage.js";
+import { restoreCart, restoreCatalogCart, updateCatalogCartQuantity } from "./lib/cart-storage.js";
 import { getManagerAttentionOrders, getManagerDashboardMetrics } from "./lib/manager-dashboard.js";
 import { createSingleFlight } from "./lib/single-flight.js";
 import { getCurrentPosition, hasLocationSupport, isNativePlatform, requestCourierLocationPermissions, startCourierLocationTracking, stopCourierLocationTracking, updateCourierLocationHeaders } from "./lib/location.js";
@@ -157,8 +157,10 @@ function App() {
   const watchRef = useRef(null);
   const noticeTimer = useRef(null);
   const orderSubmissionRef = useRef(null);
+  const catalogOrderSubmissionRef = useRef(null);
   const catalogLoadSequenceRef = useRef(0);
   if (orderSubmissionRef.current === null) orderSubmissionRef.current = createSingleFlight();
+  if (catalogOrderSubmissionRef.current === null) catalogOrderSubmissionRef.current = createSingleFlight();
 
   useEffect(() => {
     try {
@@ -585,7 +587,7 @@ function App() {
     });
     toast("أُضيف المنتج إلى سلة JIB.");
   }
-  function changeCatalogQuantity(productId,delta){setCatalogCart(current=>current.map(item=>item.id===productId?{...item,quantity:item.quantity+delta}:item).filter(item=>item.quantity>0));}
+  function changeCatalogQuantity(productId,delta){setCatalogCart(current=>updateCatalogCartQuantity(current,productId,delta));}
   const catalogCartTotal=catalogCart.reduce((sum,item)=>sum+Number(item.price_mad)*item.quantity,0);
   async function loadCustomerCatalogOrders(){
     if(!session?.user?.id)return;
@@ -594,18 +596,20 @@ function App() {
   }
   async function submitCatalogOrder(event,form){
     event.preventDefault();
-    if(!session){setAuthOpen(true);toast("سجّل الدخول أولاً لإرسال الطلب.");return;}
-    if(!catalogCart.length){toast("السلة فارغة.");return;}
-    const phoneValue=String(form.phone||"").trim(),addressValue=String(form.address||"").trim();
-    if(!isValidContactPhone(phoneValue)){toast("أدخل رقم هاتف صحيحاً.");return;}
-    if(addressValue.length<8){toast("أدخل عنوان التوصيل بالتفصيل.");return;}
-    if(catalogCart.some(item=>!Number.isFinite(Number(item.price_mad))||Number(item.price_mad)<=0)){toast("هناك منتج بلا سعر؛ حدّد سعره من لوحة JIB Manager أولاً.");return;}
-    setBusy(true);
-    try{
-      const {error}=await supabase.rpc("create_catalog_order",{p_customer_phone:phoneValue,p_delivery_address:addressValue,p_delivery_city:String(form.city||"Rabat"),p_customer_note:String(form.note||"").trim().slice(0,500),p_items:catalogCart.map(item=>({product_id:item.id,quantity:item.quantity}))});
-      if(error)throw error;
-      setCatalogCart([]);await loadCustomerCatalogOrders();setScreen("catalog-orders");toast("وصل طلبك إلى JIB Manager. ستظهر تحديثاته هنا.");
-    }catch(error){toast(errorText(error));}finally{setBusy(false);}
+    return catalogOrderSubmissionRef.current(async()=>{
+      if(!session){setAuthOpen(true);toast("سجّل الدخول أولاً لإرسال الطلب.");return;}
+      if(!catalogCart.length){toast("السلة فارغة.");return;}
+      const phoneValue=String(form.phone||"").trim(),addressValue=String(form.address||"").trim();
+      if(!isValidContactPhone(phoneValue)){toast("أدخل رقم هاتف صحيحاً.");return;}
+      if(addressValue.length<8){toast("أدخل عنوان التوصيل بالتفصيل.");return;}
+      if(catalogCart.some(item=>!Number.isFinite(Number(item.price_mad))||Number(item.price_mad)<=0)){toast("هناك منتج بلا سعر؛ حدّد سعره من لوحة JIB Manager أولاً.");return;}
+      setBusy(true);
+      try{
+        const {error}=await supabase.rpc("create_catalog_order",{p_customer_phone:phoneValue,p_delivery_address:addressValue,p_delivery_city:String(form.city||"Rabat"),p_customer_note:String(form.note||"").trim().slice(0,500),p_items:catalogCart.map(item=>({product_id:item.id,quantity:item.quantity}))});
+        if(error)throw error;
+        setCatalogCart([]);await loadCustomerCatalogOrders();setScreen("catalog-orders");toast("وصل طلبك إلى JIB Manager. ستظهر تحديثاته هنا.");
+      }catch(error){toast(errorText(error));}finally{setBusy(false);}
+    });
   }
 
   async function openCatalogStore(store){
