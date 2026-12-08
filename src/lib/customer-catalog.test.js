@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import {
   filterCustomerDirectory,
   getCatalogBrandNameForBranch,
-  getCatalogBrandSourceStores,\n  groupCatalogBrandListings,
+  getCatalogBrandSourceStores,
+  groupCatalogBrandListings,
   getCatalogStoreProductCount,
   getCatalogPricePresentation,
   getCatalogStoreCoverageLabel
