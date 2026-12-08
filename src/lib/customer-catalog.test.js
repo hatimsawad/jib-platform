@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {
   filterCustomerDirectory,
   getCatalogBrandNameForBranch,
-  getCatalogBrandSourceStores,
+  getCatalogBrandSourceStores,\n  groupCatalogBrandListings,
   getCatalogStoreProductCount,
   getCatalogPricePresentation,
   getCatalogStoreCoverageLabel
@@ -135,4 +135,19 @@ test("branch product count aggregates unique products across source records", ()
   const branch = { store_name: "KFC - Carrousel", listing_type: "branch_listing" };
   const names = { one: ["Zinger", "Fries"], two: ["Fries", "Twister"] };
   assert.equal(getCatalogStoreProductCount(branch, stores, names), 3);
+});
+
+test("brand directory groups duplicate import sources into one canonical brand", () => {
+  const rows = [
+    { id: "mcd-glovo", store_name: "McDonald's (Glovo Rabat)", listing_type: "brand_listing" },
+    { id: "mcd-branch", store_name: "McDonald's - Gare Rabat Agdal", listing_type: "brand_listing" },
+    { id: "marjane-market", store_name: "Marjane Market", listing_type: "brand_listing" },
+    { id: "marjane-hyper", store_name: "Marjane Hyper", listing_type: "brand_listing" }
+  ];
+  const grouped = groupCatalogBrandListings(rows, { "mcd-glovo": ["Big Mac"], "mcd-branch": ["McChicken", "Fries"] });
+  assert.equal(grouped.length, 3);
+  const mcd = grouped.find(row => row.store_name === "McDonald's");
+  assert.equal(mcd.source_record_count, 2);
+  assert.equal(mcd.id, "mcd-branch");
+  assert.notEqual(grouped.find(row => row.store_name === "Marjane Market").id, grouped.find(row => row.store_name === "Marjane Hyper").id);
 });
