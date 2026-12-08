@@ -84,7 +84,7 @@ export function buildCustomerBrandDirectory(stores = [], products = []) {
         group.partnership_status = "unverified";
       }
     } else {
-      group.branch_names.push(displayName);
+      group.branch_names.push(String(store.store_name || displayName).trim());
       if (store.area) group.branch_areas.push(String(store.area).trim());
       if (store.city) group.city = store.city;
       if (store.category && (!group.category || group.category === "other")) group.category = store.category;
@@ -100,7 +100,7 @@ export function buildCustomerBrandDirectory(stores = [], products = []) {
     const productKey = normalizeText(product.product_name) + "|" + normalizeText(product.category);
     if (!productKey || productKey === "|") continue;
     if (!group._products) group._products = new Map();
-    const existing = group._products.get(productKey) || { priced: false };
+    const existing = group._products.get(productKey) || { priced: false, name: String(product.product_name || "").trim() };
     const hasPrice = [product.jib_price_mad, product.observed_price_mad]
       .some((value) => value !== null && value !== undefined && value !== "" && Number.isFinite(Number(value)) && Number(value) > 0);
     existing.priced = existing.priced || hasPrice;
@@ -111,6 +111,7 @@ export function buildCustomerBrandDirectory(stores = [], products = []) {
     const uniqueAreas = [...new Set(group.branch_areas.filter(Boolean))];
     const productsMap = group._products || new Map();
     const productRows = [...productsMap.values()];
+    const productNames = [...new Set(productRows.map((row) => row.name).filter(Boolean))];
     const sourceIds = [...new Set(group.source_store_ids)];
     const branchNames = [...new Set(group.branch_names)];
     return {
@@ -120,6 +121,7 @@ export function buildCustomerBrandDirectory(stores = [], products = []) {
       branch_areas: uniqueAreas,
       branch_count: branchNames.length,
       product_count: productsMap.size,
+      product_names: productNames,
       priced_count: productRows.filter((row) => row.priced).length,
       has_products: productsMap.size > 0
     };
@@ -175,7 +177,7 @@ export function filterCustomerDirectory(records, { category = "all", search = ""
     const categoryMatches = !category || category === "all" || record.category === category;
     if (!categoryMatches) return false;
     if (!term) return true;
-    const searchable = [record.store_name, record.name, record.city, record.area, record.category]
+    const searchable = [record.store_name, record.name, record.city, record.area, record.category, ...(record.branch_areas || []), ...(record.product_names || [])]
       .map(normalize)
       .join(" ");
     return searchable.includes(term);
