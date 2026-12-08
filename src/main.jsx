@@ -1373,7 +1373,7 @@ function CustomerHome({
         :<div className="catalog-brand-grid">{catalogStores.map(store=>{
           const hasProducts=Number(store.product_count||0)>0;
           const branchLabel=Number(store.branch_count||0)>0?store.branch_count+" فرعاً مدرجاً":"معلومات الفروع قيد التحديث";
-          const relationshipLabel=store.partnership_status==="unverified"?"الشراكة غير مؤكدة":"مدرجة في دليل JIB";
+          const relationshipLabel=store.partnership_status==="authorized"?"شريك معتمد لدى JIB":store.partnership_status==="contacted"?"قيد التنسيق مع JIB":"الشراكة قيد المراجعة";
           return <button type="button" className="catalog-brand-card" key={store.id} onClick={()=>openCatalogStore(store)}>
             <div className="catalog-brand-card-head">
               <BrandLogo name={store.store_name} category={store.category}/>
