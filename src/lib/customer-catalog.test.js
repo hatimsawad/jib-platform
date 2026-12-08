@@ -2,7 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   buildCustomerBrandDirectory,
-  filterCustomerDirectory,\n  filterCatalogProducts,
+  filterCustomerDirectory,
+  filterCatalogProducts,
   getCatalogBrandNameForBranch,
   getCatalogPricePresentation,
   getCatalogStoreCoverageLabel
