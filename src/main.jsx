@@ -1518,27 +1518,49 @@ function ImportedCatalogStoreScreen({store,products,loading,back,cartCount,addTo
 function CatalogCheckoutScreen({cart,total,phone,busy,back,submit,remove}){
   const [form,setForm]=useState({phone:phone||"",address:"",city:"Rabat",note:""});
   const set=(key,value)=>setForm(current=>({...current,[key]:value}));
-  return <section className="catalog-checkout"><button className="back-button" onClick={back}>→ العودة إلى المنتجات</button>
-    <div className="section-title"><div><h2>تأكيد طلب JIB</h2><p>سنرسل الطلب إلى الإدارة لتأكيده والتنسيق معك حول التوصيل</p></div></div>
+  return <section className="catalog-checkout"><button className="back-button" type="button" onClick={back}>→ العودة إلى المنتجات</button>
+    <div className="section-title"><div><h2>مراجعة وإرسال الطلب</h2><p>راجع الكميات وعنوانك قبل إرسال الطلب إلى فريق JIB</p></div></div>
     <form className="catalog-checkout-form" onSubmit={event=>submit(event,form)}>
-      <label>رقم الهاتف<input type="tel" required value={form.phone} onChange={e=>set("phone",e.target.value)} placeholder="+212 6…"/></label>
-      <label>المدينة<select value={form.city} onChange={e=>set("city",e.target.value)}><option>Rabat</option><option>Salé</option><option>Témara</option></select></label>
-      <label>عنوان التوصيل بالتفصيل<textarea required minLength={8} value={form.address} onChange={e=>set("address",e.target.value)} placeholder="الحي، الشارع، رقم المنزل، علامة مميزة…"/></label>
-      <label>ملاحظة إضافية<textarea value={form.note} onChange={e=>set("note",e.target.value)} placeholder="تفاصيل إضافية (اختياري)"/></label>
-      <div className="simple-list">{cart.map(item=><div className="list-row" key={item.id}><div><b>{item.product_name}</b><small>{item.store_label} · {money(item.price_mad)} للوحدة</small></div><div className="row-actions"><button type="button" className="secondary small-button" onClick={()=>remove(item.id,-1)}>−</button><b>{item.quantity}</b><button type="button" className="secondary small-button" onClick={()=>remove(item.id,1)}>+</button></div><strong>{money(item.price_mad*item.quantity)}</strong></div>)}</div>
-      <div className="checkout-total"><span>مجموع المنتجات</span><strong>{money(total)}</strong></div>
-      <p className="muted-note">لا يتم الدفع عبر التطبيق حالياً. سيؤكد فريق JIB توفر المنتجات والسعر النهائي ورسوم التوصيل معك قبل التجهيز.</p>
+      <label>رقم الهاتف<input type="tel" inputMode="tel" autoComplete="tel" required maxLength={24} value={form.phone} onChange={e=>set("phone",e.target.value)} placeholder="+212 6…"/></label>
+      <label>المدينة<select value={form.city} onChange={e=>set("city",e.target.value)}><option value="Rabat">الرباط</option><option value="Salé">سلا</option><option value="Témara">تمارة</option></select></label>
+      <label>عنوان التوصيل بالتفصيل<textarea required minLength={8} maxLength={500} autoComplete="street-address" value={form.address} onChange={e=>set("address",e.target.value)} placeholder="الحي، الشارع، رقم المنزل، علامة مميزة…"/></label>
+      <label>ملاحظة إضافية<textarea maxLength={500} value={form.note} onChange={e=>set("note",e.target.value)} placeholder="تفاصيل إضافية (اختياري)"/></label>
+      <div className="section-title"><div><h3>محتويات السلة</h3><p>{cart.length} منتج مختلف · يمكنك تعديل الكميات قبل الإرسال</p></div></div>
+      <div className="simple-list">{cart.map(item=>{
+        const price=getCatalogPricePresentation(item);
+        return <div className="list-row" key={item.id}><div><b>{item.product_name}</b><small>{item.store_label} · {money(item.price_mad)} للوحدة</small><small className={price.merchantConfirmed?"catalog-price-confirmed":"catalog-price-reference"}>{price.label}</small></div><div className="row-actions"><button type="button" aria-label={"تقليل "+item.product_name} className="secondary small-button" disabled={busy} onClick={()=>remove(item.id,-1)}>−</button><b>{item.quantity}</b><button type="button" aria-label={"زيادة "+item.product_name} className="secondary small-button" disabled={busy||item.quantity>=50} onClick={()=>remove(item.id,1)}>+</button></div><strong>{money(item.price_mad*item.quantity)}</strong></div>;
+      })}</div>
+      <div className="checkout-total"><span>المجموع المرجعي للمنتجات</span><strong>{money(total)}</strong></div>
+      <p className="muted-note">هذا المجموع تقديري وفق الأسعار المرجعية الظاهرة. لا يتم الدفع عبر التطبيق حالياً؛ سيتحقق فريق JIB من توفر المنتجات والسعر النهائي ورسوم التوصيل ويتواصل معك قبل التجهيز.</p>
       <button className="primary full" disabled={busy||!cart.length}>{busy?"جارٍ إرسال الطلب…":"إرسال الطلب إلى JIB"}</button>
     </form></section>;
 }
-const CATALOG_ORDER_STATUS={placed:"طلب جديد",confirmed:"تم تأكيد الطلب",preparing:"قيد التجهيز",ready_for_pickup:"جاهز للاستلام",out_for_delivery:"خرج للتوصيل",delivered:"تم التسليم",cancelled:"ملغى"};
+const CATALOG_ORDER_STEPS=[
+  ["placed","استلام الطلب"],
+  ["confirmed","تأكيد الطلب"],
+  ["preparing","شراء وتجهيز المنتجات"],
+  ["ready_for_pickup","جاهز للتوصيل"],
+  ["out_for_delivery","في الطريق إليك"],
+  ["delivered","تم التسليم"]
+];
+const CATALOG_ORDER_STATUS={placed:"طلب جديد",confirmed:"تم تأكيد الطلب",preparing:"قيد التجهيز",ready_for_pickup:"جاهز للتوصيل",out_for_delivery:"في الطريق إليك",delivered:"تم التسليم",cancelled:"ملغى"};
 function CatalogOrdersScreen({orders,back}){
-  return <section><button className="back-button" onClick={back}>→ العودة</button><div className="section-title"><div><h2>طلبات العلامات التجارية</h2><p>تابع حالة طلباتك مع إدارة JIB</p></div></div>
-    {!orders.length?<EmptyState title="لا توجد طلبات بعد" body="ستظهر هنا طلباتك التي أرسلتها عبر كتالوج العلامات."/>:<div className="order-list">{orders.map(order=><article className="order-card" key={order.id}>
-      <div className="row-between"><b>طلب #{order.id.slice(0,8).toUpperCase()}</b><span className={"status status-"+order.status}>{CATALOG_ORDER_STATUS[order.status]||order.status}</span></div>
-      <p>{order.delivery_city} · {order.delivery_address}</p>{order.manager_note&&<p className="muted-note">تحديث JIB: {order.manager_note}</p>}<div className="item-snapshot">{(order.catalog_order_items||[]).map(item=><span key={item.product_name_snapshot}>{item.store_name_snapshot} — {item.product_name_snapshot} × {item.quantity} · {money(item.line_total_mad)}</span>)}</div>
-      <div className="row-between"><small>{new Date(order.created_at).toLocaleString("ar-MA")}</small><strong>{money(order.subtotal_mad)}</strong></div>
-    </article>)}</div>}</section>;
+  return <section><button className="back-button" onClick={back}>→ العودة</button><div className="section-title"><div><h2>طلباتي من دليل JIB</h2><p>تابع حالة الطلب والتحديثات التي يضيفها فريق JIB</p></div></div>
+    {!orders.length?<EmptyState title="لا توجد طلبات بعد" body="ستظهر هنا الطلبات التي أرسلتها عبر دليل المتاجر."/>:<div className="order-list">{orders.map(order=>{
+      const currentStep=CATALOG_ORDER_STEPS.findIndex(([status])=>status===order.status);
+      const cancelled=order.status==="cancelled";
+      const createdAt=order.created_at?new Date(order.created_at):null;
+      const updatedAt=order.updated_at?new Date(order.updated_at):null;
+      return <article className="order-card catalog-order-card" key={order.id}>
+        <div className="row-between"><b>طلب #{order.id.slice(0,8).toUpperCase()}</b><span className={"status status-"+order.status}>{CATALOG_ORDER_STATUS[order.status]||"حالة الطلب: "+order.status}</span></div>
+        <p>{order.delivery_city} · {order.delivery_address}</p>
+        {cancelled?<p className="catalog-order-cancelled">تم إلغاء هذا الطلب.</p>:currentStep>=0?<ol className="catalog-order-progress" aria-label="مراحل الطلب">{CATALOG_ORDER_STEPS.map(([status,label],index)=><li key={status} className={index<currentStep?"is-complete":index===currentStep?"is-current":"is-pending"}><span className="catalog-progress-dot">{index<currentStep?"✓":index+1}</span><span>{label}</span></li>)}</ol>:null}
+        {order.manager_note&&<div className="catalog-manager-update"><b>تحديث من JIB</b><p>{order.manager_note}</p></div>}
+        <div className="item-snapshot">{(order.catalog_order_items||[]).map((item,index)=><span key={item.product_name_snapshot+"-"+index}>{item.store_name_snapshot} — {item.product_name_snapshot} × {item.quantity} · {money(item.line_total_mad)}</span>)}</div>
+        <div className="row-between"><small>أُرسل: {createdAt&&!Number.isNaN(createdAt.getTime())?createdAt.toLocaleString("ar-MA"):"—"}</small><strong>{money(order.subtotal_mad)}</strong></div>
+        {updatedAt&&!Number.isNaN(updatedAt.getTime())&&<small className="catalog-order-updated">آخر تحديث مسجل: {updatedAt.toLocaleString("ar-MA")}</small>}
+      </article>;
+    })}</div>}</section>;
 }
 
 function StoreScreen({store,branches,products,cart,add,remove,clearCart,address,setAddress,phone,total,deliverySettings,submit,busy,back}){
