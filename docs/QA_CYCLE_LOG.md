@@ -103,3 +103,14 @@ JIB is **not yet ready for public launch**. The next meaningful acceptance gate 
 - No measured load test has verified the 10,000-concurrent-user target.
 - French language coverage, push notifications, SMS/WhatsApp/calls, electronic payment, road routing, merchant financial settlement, KYC retention/deletion policy, backups/restore, and support/dispute workflows still require implementation or evidence before commercial launch.
 - PR #5 remains open against `jib-v2-clean`; no merge or Production deployment has been performed.
+
+
+## 2026-12-08 — private manager audit log
+
+- Applied migration `20261208113055_jib_manager_audit_log` and tracked its exact versioned SQL file in the branch.
+- Ten trigger sets capture manager-only changes across stores, branches, operational/imported products, courier profiles, delivery settings, orders, courier settlements, and courier wallet ledger actions. Non-manager/system mutations are skipped.
+- Audit data is stored in `private.jib_admin_audit_events` with RLS enabled and no direct client read/write grants. Manager reads use `public.admin_list_audit_events(100)`, a SECURITY DEFINER RPC guarded by `private.is_admin()`; anon execution is denied.
+- Audit JSON is an allowlist: it omits customer phone, delivery address, customer/courier coordinates, and KYC document paths. Manager UI shows safe before/after fields, action, entity, timestamp, and actor ID prefix.
+- The security test simulated the provisioned manager, changed the delivery-fee switch inside a transaction, confirmed the audit event through the manager RPC, and then rolled back. Live setting remains enabled and retained audit count is 0 after rollback.
+- Latest web CI run `48050933428`, head `ea038ae7507ffb8aefa0304ff8544bf1e0cee03e`: **71/71 unit tests passed**, **7/7 Playwright smoke tests passed**, Vite build passed, **0 npm audit vulnerabilities**.
+- Android workflow run `48050920254` is queued at last observation. A prior run built Customer, Merchant, and Courier Debug APKs successfully; Manager had not yet completed in that run.
