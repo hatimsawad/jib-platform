@@ -1,17 +1,17 @@
 # JIB database migration history reconciliation
 
-Last checked against the linked JIB Supabase project: 2026-12-08 11:30 UTC.
+Last checked against the linked JIB Supabase project: 2026-12-08 11:36 UTC.
 
 ## Current state
 
-- Remote Supabase migration history: **72 versions**.
-- Tracked SQL migration files in this branch: **47 files**.
-- Same-version/same-name matches: **43**.
+- Remote Supabase migration history: **73 versions**.
+- Tracked SQL migration files in this branch: **48 files**.
+- Same-version/same-name matches: **44**.
 - One same-version filename-name mismatch: `20261206135847` is named `publish_all_authorized_catalog_and_branch_directory_reapply` locally while the remote name omits `_reapply`.
 - Three tracked local files have no same-version remote history entry.
 - Twenty-eight remote migration versions have no same-version SQL file in this branch.
 
-The latest matched operational migrations now include `20261208112002_admin_verify_catalog_import_image_rights` and `20261208112141_enforce_shift_scoped_courier_location`; both remote versions are tracked under their exact recorded filenames. The customer delivery-fee migration remains `20261207204314_approved_customer_distance_delivery_fees`.
+The latest matched operational migrations now include `20261208112002_admin_verify_catalog_import_image_rights`, `20261208112141_enforce_shift_scoped_courier_location`, and `20261208113055_jib_manager_audit_log`; all three remote versions are tracked under their exact recorded filenames. The customer delivery-fee migration remains `20261207204314_approved_customer_distance_delivery_fees`.
 
 ## Critical operating rule
 
@@ -98,6 +98,7 @@ The following later migrations are tracked in this branch with their matching re
 - `20261207204314_approved_customer_distance_delivery_fees`
 - `20261208112002_admin_verify_catalog_import_image_rights`
 - `20261208112141_enforce_shift_scoped_courier_location`
+- `20261208113055_jib_manager_audit_log`
 
 ## Approved customer delivery pricing — applied 2026-12-07
 
@@ -125,9 +126,9 @@ Two additive migrations were applied through the linked JIB project and are reco
 - `20261208112002_admin_verify_catalog_import_image_rights`: SECURITY INVOKER, fixed empty search path, manager guard, HTTPS permission evidence requirement, verifier/timestamp recording, and authenticated-only EXECUTE. This operates on `catalog_import_products`; it does not grant image reuse by itself. The manager must have actual written permission evidence before using it.
 - `20261208112141_enforce_shift_scoped_courier_location`: `courier_heartbeat` and native `courier_ingest_location` now require an approved courier with `is_online = true`. Off-shift samples are rejected with `COURIER_NOT_ONLINE`. Browser and native client trackers are also gated by active-shift state.
 
-A full `supabase/tests/jib_v2_security.test.sql` execution completed on 2026-12-08 and rolled back its test transaction successfully. The migration-history counts are now 72 remote versions and 47 tracked SQL files: 43 exact same-version/name matches, one filename-only mismatch, three local-only files, and 28 remote-only versions. The mismatch and local/remote-only items remain unresolved; the new migrations are exact matches.
+A full `supabase/tests/jib_v2_security.test.sql` execution completed on 2026-12-08 and rolled back its test transaction successfully, including a manager-simulated change captured by the audit trigger and then rolled back. Migration history now contains 73 remote versions and 48 tracked SQL files: 44 exact same-version/name matches, one filename-only mismatch, three local-only files, and 28 remote-only versions. The mismatch and local/remote-only items remain unresolved; all three migrations added on 2026-12-08 are exact matches.
 
-The operational delivery switch is enabled. Current production database snapshot: McDonald's El Menzeh approved/open, 179 approved/available products; 0 orders and 0 approved couriers. No fake order or courier was created.
+The operational delivery switch is enabled. Current database snapshot: McDonald's El Menzeh approved/open, 179 approved/available products; 0 orders and 0 approved couriers. The private audit table has 0 retained events after the rollback-only test, as expected. No fake order or courier was created.
 
 ## Safe next step
 
