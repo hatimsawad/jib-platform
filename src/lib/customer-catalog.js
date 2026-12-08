@@ -12,7 +12,7 @@ export function getCatalogBrandNameForBranch(branchName) {
 export function getCatalogBrandKey(value) {
   const name = String(value || "")
     .trim()
-    .replace(/\s+\\((?:Glovo(?:\s+Rabat)?|Yassir(?:\s+Rabat)?)\\)$/i, "")
+    .replace(/\s+\((?:Glovo(?:\s+Rabat)?|Yassir(?:\s+Rabat)?)\)$/i, "")
     .normalize("NFD")
     .replace(/\p{M}/gu, "")
     .replace(/[’‘`]/g, "'")
