@@ -629,7 +629,8 @@ function App() {
       if(requestId!==catalogLoadSequenceRef.current)return;
       const uniqueProducts=new Map();
       for(const product of data||[]){
-        const key=(String(product.product_name||"").trim().toLocaleLowerCase()+"|"+String(product.category||"").trim().toLocaleLowerCase());
+        const normalizeProductText=value=>String(value||"").normalize("NFD").replace(/\\p{M}/gu,"").replace(/[’‘`]/g,"'").replace(/\\s+/g," ").trim().toLocaleLowerCase("ar");
+        const key=normalizeProductText(product.product_name)+"|"+normalizeProductText(product.category);
         const existing=uniqueProducts.get(key);
         const score=row=>row?.price_source_status==="merchant_confirmed"?3:row?.jib_price_mad!=null?2:row?.observed_price_mad!=null?1:0;
         if(!existing)uniqueProducts.set(key,product);
@@ -1365,24 +1366,24 @@ function CustomerHome({
     <section className="catalog-directory-section">
       <div className="directory-heading">
         <div><span className="eyebrow">دليل JIB</span><h2>اكتشف المتاجر والعلامات التجارية</h2><p>تظهر العلامات مرة واحدة، وتُربط الفروع بكتالوج العلامة حتى لا تفتح صفحة فارغة.</p></div>
-        <div className="directory-total"><strong>{catalogStores.length}</strong><span>علامة ومتجر في الدليل</span></div>
+        <div className="directory-total"><strong>{catalogStores.length}</strong><span>علامة تجارية بعد دمج الفروع المكررة</span></div>
       </div>
       {catalogStores.length===0
         ?<EmptyState title="تعذر تحميل دليل المتاجر" body="تحقق من اتصال قاعدة البيانات ثم أعد المحاولة."/>
         :<div className="catalog-brand-grid">{catalogStores.map(store=>{
           const hasProducts=Number(store.product_count||0)>0;
-          const branchLabel=Number(store.branch_count||0)>0?store.branch_count+" فرعاً مدرجاً":"بيانات الفرع قيد الاستكمال";
+          const branchLabel=Number(store.branch_count||0)>0?store.branch_count+" فرعاً مدرجاً":"معلومات الفروع قيد التحديث";
           const relationshipLabel=store.partnership_status==="unverified"?"الشراكة غير مؤكدة":"مدرجة في دليل JIB";
           return <button type="button" className="catalog-brand-card" key={store.id} onClick={()=>openCatalogStore(store)}>
             <div className="catalog-brand-card-head">
               <BrandLogo name={store.store_name} category={store.category}/>
-              <span className={hasProducts?"catalog-count-pill has-products":"catalog-count-pill"}>{hasProducts?store.product_count+" منتج":"قريباً"}</span>
+              <span className={hasProducts?"catalog-count-pill has-products":"catalog-count-pill"}>{hasProducts?store.product_count+" منتج":"دليل المتجر"}</span>
             </div>
             <div className="catalog-brand-card-body">
               <strong>{store.store_name}</strong>
               <small>{CATEGORY_LABEL[store.category]||store.category||"متجر"} · {store.city||"المغرب"}</small>
               <div className="catalog-brand-details"><span>{branchLabel}</span><span>{relationshipLabel}</span></div>
-              <span className={hasProducts?"catalog-brand-action":"catalog-brand-action is-pending"}>{hasProducts?"تصفح المنتجات ←":"الكتالوج قيد الإضافة"}</span>
+              <span className="catalog-brand-action">استكشف المتجر ←</span>
             </div>
           </button>;
         })}</div>}
