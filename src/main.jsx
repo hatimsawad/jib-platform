@@ -1157,13 +1157,9 @@ function App() {
     finally{setBusy(false);}
   }
 
-  const visibleStores=stores.filter((store)=>(category==="all"||store.category===category)&&
-    (store.name.toLocaleLowerCase("ar").includes(search.toLocaleLowerCase("ar"))||store.city.toLocaleLowerCase("ar").includes(search.toLocaleLowerCase("ar"))));
-  const catalogSearch=search.toLocaleLowerCase("ar");
-  const visibleCatalogStores=catalogStores.filter(store=>
-    (category==="all"||store.category===category)&&
-    [store.store_name,store.city,store.area].some(value=>String(value||"").toLocaleLowerCase("ar").includes(catalogSearch))
-  );
+  const directoryFilters = { category, search };
+  const visibleStores = filterCustomerDirectory(stores, directoryFilters);
+  const visibleCatalogStores = filterCustomerDirectory(catalogStores, directoryFilters);
   return <div className="app-shell">
     <header className="topbar">
       <div className="brand" aria-label="JIB">
@@ -1245,16 +1241,10 @@ function CustomerHome({
   session,auth,orders,cartCount,cartTotal,savedCartStore,resumeCart,clearSavedCart,
   requestStore
 }){
-  // Apply the same search and category filters to live stores and browse-only directory records.
-  const directoryFilters = { category, search };
-  const visibleStores = filterCustomerDirectory(stores, directoryFilters);
-  // Imported directory records remain browse-only; filters do not grant checkout permission.
-  const branchListings = filterCustomerDirectory(
-    catalogStores.filter(store => store.listing_type === "branch_listing"), directoryFilters
-  );
-  const brandListings = filterCustomerDirectory(
-    catalogStores.filter(store => store.listing_type === "brand_listing"), directoryFilters
-  );
+  // These lists are already filtered at the app boundary; imported records remain browse-only.
+  const visibleStores = stores;
+  const branchListings = catalogStores.filter(store => store.listing_type === "branch_listing");
+  const brandListings = catalogStores.filter(store => store.listing_type === "brand_listing");
   return <>
     <div className="customer-tools">
       <label className="searchbar"><span>⌕</span><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="ابحث عن متجر أو علامة تجارية…" aria-label="البحث عن متجر أو علامة تجارية"/></label>
