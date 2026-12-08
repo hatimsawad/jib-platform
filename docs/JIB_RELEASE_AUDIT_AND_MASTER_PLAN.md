@@ -259,3 +259,12 @@
 - القراءة عبر RPC `admin_list_audit_events` فقط، بعد فحص `private.is_admin()`. لا توجد صلاحيات مباشرة للعميل على الجدول ولا تنفيذ لـanon.
 - سجل الحدث يستخدم حقولاً مسموحاً بها، ولا يسجل أرقام الهواتف أو عناوين التسليم أو GPS أو مسارات وثائق KYC.
 - تم إثبات عملية الكتابة والقراءة في اختبار معاملة ينتهي بـ `ROLLBACK`; لا توجد أحداث دائمة حتى الآن لأننا لم ننفذ تغييرات تشغيلية حقيقية للاختبار.
+
+
+## Supabase Advisor status — 2026-12-08
+
+- Supabase Health check category returned no findings.
+- The Auth leaked-password protection warning remains open. Supabase currently documents this HaveIBeenPwned protection as Pro-and-above; no paid upgrade was made. Enable only when the existing project plan permits it.
+- The public delivery quote RPC is intentionally anonymous and returns only a quote for an approved/open branch after the fee flag check; its separate security assertions passed.
+- Generic SECURITY DEFINER warnings are expected for guarded RPCs; the SQL security suite checks fixed search paths, identity/admin guards, and negative access cases. Do not blanket-disable them.
+- Private tables without RLS policies remain inaccessible directly to client roles by design (no direct grants). Legacy multiple-policy/index/FK warnings reside in the preserved `legacy_jib_v1` schema; unused indexes require real traffic before deciding to drop them.
