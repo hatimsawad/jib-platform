@@ -49,6 +49,7 @@ const errorText = (error) => {
     DELIVERY_FEE_CHANGED:"تغيرت رسوم التوصيل. حدّث الصفحة لمراجعة المبلغ الجديد.",
     DELIVERY_PRICING_NOT_CONFIGURED:"لم يحدد المدير رسوم التوصيل بعد؛ لا يمكن تأكيد الطلب قبل ضبطها.",
     VALID_DELIVERY_LOCATION_REQUIRED:"نحتاج إلى موقع توصيل صالح لإرسال الطلب.",
+    CUSTOMER_LOCATION_REQUIRED:"يجب السماح لـ JIB بتحديد موقعك قبل إرسال الطلب.",
     CUSTOMER_PHONE_REQUIRED:"أدخل رقم هاتف صالحاً في حسابك قبل الطلب.",
     COD_NOT_READY_FOR_RECONCILIATION:"لا يمكن مطابقة COD قبل إتمام التسليم وتحصيل المبلغ من الزبون.",
     COURIER_NOT_APPROVED:"حساب المندوب ما زال ينتظر اعتماد الإدارة.",
