@@ -57,3 +57,25 @@ revoke all on function public.admin_update_catalog_order_status(uuid,text,text) 
 grant execute on function public.admin_update_catalog_order_status(uuid,text,text) to authenticated;
 revoke all on function public.admin_update_catalog_order_item_price(uuid,numeric) from public,anon;
 grant execute on function public.admin_update_catalog_order_item_price(uuid,numeric) to authenticated;
+create or replace function public.admin_update_catalog_order_item_price(p_item_id uuid,p_unit_price_mad numeric)
+returns void
+language plpgsql
+security definer
+set search_path to ''
+as $function$
+declare
+  v_order_id uuid;
+  v_status text;
+begin
+  if not (select private.is_admin()) then raise exception 'ADMIN_REQUIRED'; end if;
+  if p_unit_price_mad is null or p_unit_price_mad<=0 or p_unit_price_mad>100000 then raise exception 'INVALID_CATALOG_ORDER_PRICE'; end if;
+  select oi.order_id,o.status into v_order_id,v_status
+  from public.catalog_order_items oi join public.catalog_orders o on o.id=oi.order_id
+  where oi.id=p_item_id for update of oi,o;
+  if not found then raise exception 'CATALOG_ORDER_ITEM_NOT_AVAILABLE'; end if;
+  if v_status in ('delivered','cancelled') then raise exception 'CATALOG_ORDER_CLOSED'; end if;
+  update public.catalog_order_items set unit_price_mad=round(p_unit_price_mad,2),line_total_mad=round(p_unit_price_mad,2)*quantity where id=p_item_id;
+  update public.catalog_orders o set subtotal_mad=(select coalesce(sum(oi.line_total_mad),0) from public.catalog_order_items oi where oi.order_id=v_order_id),
+    updated_at=now(),managed_by=(select auth.uid()) where o.id=v_order_id;
+end;
+$function$;
