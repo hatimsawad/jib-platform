@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   buildCustomerBrandDirectory,
-  filterCustomerDirectory,
+  filterCustomerDirectory,\n  filterCatalogProducts,
   getCatalogBrandNameForBranch,
   getCatalogPricePresentation,
   getCatalogStoreCoverageLabel
@@ -160,4 +160,17 @@ test("directory search includes linked product names and branch areas", () => {
   ]);
   assert.equal(filterCustomerDirectory(directory, { search: "zinger" }).length, 1);
   assert.equal(filterCustomerDirectory(directory, { search: "arribat" }).length, 1);
+});
+
+
+test("catalog product search matches names and categories without accent sensitivity", () => {
+  const rows = [
+    { id: "1", product_name: "Crème brûlée", category: "Dessert", jib_price_mad: 25, price_source_status: "public_listing" },
+    { id: "2", product_name: "Zinger Burger", category: "Chicken", jib_price_mad: null, price_source_status: "not_public" },
+    { id: "3", product_name: "Latte", category: "Coffee", jib_price_mad: 18, price_source_status: "public_listing" }
+  ];
+  assert.deepEqual(filterCatalogProducts(rows, { search: "creme brulee" }), [rows[0]]);
+  assert.deepEqual(filterCatalogProducts(rows, { category: "Chicken" }), [rows[1]]);
+  assert.deepEqual(filterCatalogProducts(rows, { pricedOnly: true }), [rows[0], rows[2]]);
+  assert.deepEqual(filterCatalogProducts(rows, { search: "burger", pricedOnly: true }), []);
 });
