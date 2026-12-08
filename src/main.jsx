@@ -919,7 +919,10 @@ function App() {
 
   async function saveCatalogPrice(productId,rawPrice){
     const price=Number(rawPrice);if(!Number.isFinite(price)||price<=0){toast("أدخل سعراً أكبر من صفر.");return;}
-    setBusy(true);try{const {error}=await supabase.from("catalog_import_products").update({jib_price_mad:price,price_source_status:"not_public"}).eq("id",productId);if(error)throw error;await loadManager();toast("تم حفظ السعر المرجعي الذي حدده JIB؛ لا يُنسب إلى التاجر. اعتماد ظهور المنتج يتم بشكل منفصل.");}catch(error){toast(errorText(error));}finally{setBusy(false);}
+    setBusy(true);try{const {error}=await supabase.from("catalog_import_products").update({jib_price_mad:price,price_source_status:"not_public"}).eq("id",productId);if(error)throw error;await loadManager();toast("تم حفظ السعر المرجعي الذي حدده JIB؛ لا يُنسب إلى التاجر.");}catch(error){toast(errorText(error));}finally{setBusy(false);}
+  }
+  async function clearCatalogPrice(productId){
+    setBusy(true);try{const {error}=await supabase.from("catalog_import_products").update({jib_price_mad:null,price_source_status:"not_public"}).eq("id",productId);if(error)throw error;await loadManager();toast("تم حذف سعر JIB؛ سيظهر المنتج للزبون بسعر قيد التحديد.");}catch(error){toast(errorText(error));}finally{setBusy(false);}
   }
   async function addCatalogProduct(form){
     const price=form.price===""?null:Number(form.price);
@@ -1246,7 +1249,7 @@ function App() {
       <section className="content">
         {!supabaseConfigured?<SetupState/>:loading?<EmptyState title="جارٍ الاتصال" body="نجهز حسابك ونحمّل المتاجر الحقيقية المعتمدة."/>:
           role==="manager"&&!isAdmin?<EmptyState title="مساحة JIB Manager خاصة" body={session?"هذا الحساب لا يملك صلاحية إدارة JIB.":"سجّل الدخول بحساب المدير المعتمد للوصول إلى لوحة الإدارة."} action={!session?<button className="primary" onClick={()=>setAuthOpen(true)}>تسجيل الدخول</button>:null}/>:
-          role==="manager"&&isAdmin?<ManagerScreen stores={managerStores} products={managerProducts} branches={pendingBranches} couriers={managerCouriers} courierRoutes={managerCourierRoutes} loadCourierRoute={loadCourierRoute} reorderOrder={reorderCourierOrder} inviteCourier={inviteCourier} courierInviteEmail={courierInviteEmail} setCourierInviteEmail={setCourierInviteEmail} settlements={managerSettlements} orders={managerOrders} auditEvents={managerAuditEvents} catalogStores={catalogImportStores} catalogProducts={catalogImportProducts} catalogOrders={managerCatalogOrders} catalogOrderStatus={updateCatalogOrderStatus} catalogOrderPrice={updateCatalogOrderItemPrice} reviewCatalogStore={reviewCatalogStore} reviewCatalogProduct={reviewCatalogProduct} saveCatalogPrice={saveCatalogPrice} verifyCatalogImageRights={verifyCatalogImageRights} addCatalogProduct={addCatalogProduct} addCatalogStore={addCatalogStore} createSettlement={createCourierSettlement} markSettlementPaid={markCourierSettlementPaid} reconcileCOD={reconcileCOD} review={reviewEntity} busy={busy} saveDeliverySettings={saveDeliverySettings} deliveryFeeEnabled={deliveryFeeEnabled} saveBranchHours={saveBranchHours}/>:
+          role==="manager"&&isAdmin?<ManagerScreen stores={managerStores} products={managerProducts} branches={pendingBranches} couriers={managerCouriers} courierRoutes={managerCourierRoutes} loadCourierRoute={loadCourierRoute} reorderOrder={reorderCourierOrder} inviteCourier={inviteCourier} courierInviteEmail={courierInviteEmail} setCourierInviteEmail={setCourierInviteEmail} settlements={managerSettlements} orders={managerOrders} auditEvents={managerAuditEvents} catalogStores={catalogImportStores} catalogProducts={catalogImportProducts} catalogOrders={managerCatalogOrders} catalogOrderStatus={updateCatalogOrderStatus} catalogOrderPrice={updateCatalogOrderItemPrice} reviewCatalogStore={reviewCatalogStore} reviewCatalogProduct={reviewCatalogProduct} saveCatalogPrice={saveCatalogPrice} clearCatalogPrice={clearCatalogPrice} verifyCatalogImageRights={verifyCatalogImageRights} addCatalogProduct={addCatalogProduct} addCatalogStore={addCatalogStore} createSettlement={createCourierSettlement} markSettlementPaid={markCourierSettlementPaid} reconcileCOD={reconcileCOD} review={reviewEntity} busy={busy} saveDeliverySettings={saveDeliverySettings} deliveryFeeEnabled={deliveryFeeEnabled} saveBranchHours={saveBranchHours}/>:
           role==="merchant"&&!merchantStores.length?<MerchantEntry session={session} auth={()=>setAuthOpen(true)} storeForm={newStore} setStoreForm={setNewStore} submitStore={requestStore} busy={busy}/>:
           role==="merchant"&&merchantStores.length?<MerchantScreen stores={merchantStores} selectedStoreId={merchantStoreId} setSelectedStoreId={setMerchantStoreId} orders={merchantOrders} products={pendingProducts} branches={pendingBranches.filter((b)=>b.store_id===merchantStoreId)} setBranchOpen={setMerchantBranchOpen} setProductAvailable={setMerchantProductAvailable} addProduct={addProduct} addBranch={addBranch} product={newProduct} setProduct={setNewProduct} branch={newBranch} setBranch={setNewBranch} accept={acceptMerchantOrder} busy={busy}/>:
           role==="courier"&&courier&&!courier.is_approved&&courier.kyc_status==="rejected"?<CourierApply courier={courier} form={courierForm} setForm={setCourierForm} kycFile={kycFile} setKycFile={setKycFile} submit={applyCourier} busy={busy}/>:
@@ -1739,7 +1742,7 @@ function BranchHoursPanel({branches,save,busy}){
   </section>;
 }
 
-function ManagerScreen({stores,products,branches,couriers,courierRoutes,loadCourierRoute,reorderOrder,inviteCourier,courierInviteEmail,setCourierInviteEmail,settlements,orders,catalogOrders,catalogOrderStatus,catalogOrderPrice,auditEvents,catalogStores,catalogProducts,reviewCatalogStore,reviewCatalogProduct,saveCatalogPrice,verifyCatalogImageRights,addCatalogProduct,addCatalogStore,createSettlement,markSettlementPaid,reconcileCOD,review,busy,saveDeliverySettings,deliveryFeeEnabled,saveBranchHours}){
+function ManagerScreen({stores,products,branches,couriers,courierRoutes,loadCourierRoute,reorderOrder,inviteCourier,courierInviteEmail,setCourierInviteEmail,settlements,orders,catalogOrders,catalogOrderStatus,catalogOrderPrice,auditEvents,catalogStores,catalogProducts,reviewCatalogStore,reviewCatalogProduct,saveCatalogPrice,clearCatalogPrice,verifyCatalogImageRights,addCatalogProduct,addCatalogStore,createSettlement,markSettlementPaid,reconcileCOD,review,busy,saveDeliverySettings,deliveryFeeEnabled,saveBranchHours}){
   const metrics=getManagerDashboardMetrics({stores,products,branches,couriers,orders});
   const attentionOrders=getManagerAttentionOrders(orders,{couriers});
   const attentionAge=(milliseconds)=>{
@@ -1830,7 +1833,7 @@ function ManagerScreen({stores,products,branches,couriers,courierRoutes,loadCour
 }
 
 
-function CatalogImportManager({stores,products,reviewStore,reviewProduct,savePrice,saveImage,verifyImageRights,addProduct,addStore,busy}){
+function CatalogImportManager({stores,products,reviewStore,reviewProduct,savePrice,clearPrice,saveImage,verifyImageRights,addProduct,addStore,busy}){
   const [tab,setTab]=useState("stores");
   const [query,setQuery]=useState("");
   const [showAll,setShowAll]=useState(false);
@@ -1869,7 +1872,7 @@ function CatalogImportManager({stores,products,reviewStore,reviewProduct,savePri
       <div><b>{imageRightsPending}</b><span>صور تنتظر إثبات الإذن</span></div>
       <div><b>{missingImages}</b><span>منتجات بلا صورة</span></div>
     </div>
-    <div className="catalog-import-warning"><b>إدارة التشغيل الأولية</b><p>الأسعار المستوردة من قوائم عامة هي أسعار مرجعية وليست مؤكدة من التاجر. لا تجعل أي منتج قابلاً للطلب قبل تأكيد سعره وربطه بفرع تشغيلي حقيقي. يمكنك إدخال سعر مؤكد يدوياً بعد التحقق منه.</p></div>
+    <div className="catalog-import-warning"><b>إدارة التشغيل الأولية</b><p>الأسعار المستوردة من القوائم العامة أسعار مرجعية. يمكن للزبون إرسال طلب بالسعر المرجعي، ثم يراجع JIB التوفر والسعر النهائي يدوياً قبل تأكيده. المنتجات بلا سعر تبقى ظاهرة ولا يمكن شراؤها حتى تحدد سعرها.</p></div>
     <div className="catalog-import-controls">
       <div className="catalog-tabs">
         <button type="button" className={tab==="stores"?"active":""} onClick={()=>{setTab("stores");setShowAll(false);}}>المتاجر ({stores.length})</button>
@@ -1963,7 +1966,8 @@ function CatalogImportManager({stores,products,reviewStore,reviewProduct,savePri
               <button type="button" className="secondary small-button" disabled={busy||!canVerifyImageRights({imageUrl:product.image_url,evidenceUrl:rightsEvidenceDrafts[product.id]??""})} onClick={()=>verifyImageRights(product.id,rightsEvidenceDrafts[product.id]??"")}>تأكيد حق استخدام الصورة</button>
             </div>}
             <label className="catalog-price-editor">سعر JIB (DH)<input type="number" min="0" step="0.5" value={priceDrafts[product.id]??(product.jib_price_mad??"")} onChange={e=>setPriceDrafts(v=>({...v,[product.id]:e.target.value}))}/></label>
-            <button type="button" className="primary small-button" disabled={busy||String(priceDrafts[product.id]??product.jib_price_mad??"")===""} onClick={()=>savePrice(product.id,priceDrafts[product.id]??product.jib_price_mad)}>حفظ السعر</button>
+            <button type="button" className="primary small-button" disabled={busy||String(priceDrafts[product.id]??product.jib_price_mad??"")===""||Number(priceDrafts[product.id]??product.jib_price_mad)<=0} onClick={()=>savePrice(product.id,priceDrafts[product.id]??product.jib_price_mad)}>حفظ السعر</button>
+            {product.jib_price_mad!=null&&<button type="button" className="secondary small-button" disabled={busy} onClick={()=>clearPrice(product.id)}>إزالة سعر JIB</button>}
             <span className={"status "+(product.approval_status==="approved_for_import"?"status-approved":"status-pending")}>{product.approval_status==="approved_for_import"?"موافق للاستيراد":"قيد المراجعة"}</span>
             <button type="button" className={product.approval_status==="approved_for_import"?"danger":"secondary"} disabled={busy} onClick={()=>reviewProduct(product.id,product.approval_status!=="approved_for_import")}>{product.approval_status==="approved_for_import"?"إرجاع للمراجعة":"اعتماد للاستيراد"}</button>
           </div>
@@ -1971,7 +1975,7 @@ function CatalogImportManager({stores,products,reviewStore,reviewProduct,savePri
       </div>
       {matchingProducts.length>40&&<button type="button" className="secondary catalog-more" onClick={()=>setShowAll(!showAll)}>{showAll?"عرض أقل":"عرض كل المنتجات المتبقية ("+(matchingProducts.length-40)+")"}</button>}
     </>}
-    <p className="muted-note">هذا الدليل للتصفح فقط: لا يمكن طلب أي منتج مستورد من داخله، حتى لو اعتمد المدير اسمه أو سعره. لا ينتقل المنتج إلى مسار الطلب إلا بعد ربطه بفرع تشغيلي حقيقي واعتماد التاجر والفرع والقائمة التشغيلية. تبقى روابط الصور مخفية حتى توثيق إذن استخدامها كتابةً.</p>
+    <p className="muted-note">تصل طلبات المنتجات المدرجة إلى JIB للمراجعة اليدوية قبل تأكيد التوفر والسعر النهائي والتوصيل. اعتماد الإدراج لا يثبت الشراكة التجارية. تبقى روابط الصور مخفية حتى توثيق إذن استخدامها كتابةً.</p>
   </section>;
 }
 
@@ -1988,7 +1992,7 @@ function CatalogOrdersAdmin({orders,updateStatus,updatePrice,busy}){
         <p>{order.delivery_address}</p>{order.customer_note&&<p>ملاحظة الزبون: {order.customer_note}</p>}
         <div className="simple-list">{(order.catalog_order_items||[]).map(item=><div className="list-row" key={item.id}>
           <div><b>{item.product_name_snapshot}</b><small>{item.store_name_snapshot} · {item.quantity} × {money(item.unit_price_mad)}</small></div>
-          <div className="catalog-price-editor"><label>السعر النهائي للوحدة<input type="number" min="0.01" step="0.01" value={priceDrafts[item.id]??item.unit_price_mad} onChange={event=>setPriceDrafts(v=>({...v,[item.id]:event.target.value}))}/></label><button type="button" className="secondary small-button" disabled={busy||Number(priceDrafts[item.id]??item.unit_price_mad)<=0||Number(priceDrafts[item.id]??item.unit_price_mad)===Number(item.unit_price_mad)} onClick={()=>updatePrice(item.id,priceDrafts[item.id]??item.unit_price_mad)}>تحديث السعر</button></div>
+          <div className="catalog-price-editor"><label>السعر النهائي للوحدة<input type="number" min="0.01" step="0.01" value={priceDrafts[item.id]??item.unit_price_mad} onChange={event=>setPriceDrafts(v=>({...v,[item.id]:event.target.value}))}/></label><button type="button" className="secondary small-button" disabled={busy||["delivered","cancelled"].includes(order.status)||Number(priceDrafts[item.id]??item.unit_price_mad)<=0||Number(priceDrafts[item.id]??item.unit_price_mad)===Number(item.unit_price_mad)} onClick={()=>updatePrice(item.id,priceDrafts[item.id]??item.unit_price_mad)}>تحديث السعر</button></div>
           <strong>{money(item.line_total_mad)}</strong>
         </div>)}</div>
         {order.manager_note&&<p className="muted-note">آخر تحديث إداري: {order.manager_note}</p>}
