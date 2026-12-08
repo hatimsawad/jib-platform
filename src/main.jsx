@@ -11,7 +11,7 @@ import { getCurrentPosition, hasLocationSupport, isNativePlatform, requestCourie
 import { BackgroundGeolocation } from "@capgo/background-geolocation";
 import { syncFailedLocationLog } from "./lib/location-log.js";
 import { getOrCreateOrderRequestId, clearOrderRequestId } from "./lib/order-idempotency.js";
-import { filterCustomerDirectory, getCatalogBrandKey, getCatalogBrandNameForBranch, getCatalogPricePresentation, getCatalogStoreCoverageLabel } from "./lib/customer-catalog.js";
+import { buildCustomerBrandDirectory, filterCustomerDirectory, getCatalogBrandKey, getCatalogBrandNameForBranch, getCatalogPricePresentation, getCatalogStoreCoverageLabel } from "./lib/customer-catalog.js";
 import { canVerifyImageRights, isHttpsEvidenceUrl } from "./lib/image-rights.js";
 import { describeAuditAction, describeAuditEntity, formatAuditState } from "./lib/admin-audit.js";
 import { CUSTOMER_DELIVERY_FEE_BANDS, COURIER_COMPENSATION_BANDS } from "./lib/delivery-pricing.js";
@@ -99,6 +99,7 @@ function App() {
   const [stores,setStores] = useState([]);
   const [approvedStoreCount,setApprovedStoreCount] = useState(0);
   const [catalogStores,setCatalogStores] = useState([]);
+  const [catalogProductIndex,setCatalogProductIndex] = useState([]);
   const [selectedCatalogStore,setSelectedCatalogStore] = useState(null);
   const [catalogProducts,setCatalogProducts] = useState([]);
   const [catalogProductsLoading,setCatalogProductsLoading] = useState(false);
@@ -202,11 +203,27 @@ function App() {
 
   const loadCustomerCatalog = useCallback(async () => {
     if (!supabaseConfigured) return;
-    const {data,error}=await publicSupabase.from("customer_catalog_stores")
-      .select("id,store_name,category,city,area,coverage_status,listing_type,partnership_status")
-      .order("listing_type").order("store_name").limit(500);
-    if(error){toast(errorText(error));setCatalogStores([]);return;}
-    setCatalogStores(data||[]);
+    const [storesResult,productsResult]=await Promise.all([
+      publicSupabase.from("customer_catalog_stores")
+        .select("id,store_name,category,city,area,coverage_status,listing_type,partnership_status")
+        .order("listing_type").order("store_name").limit(500),
+      publicSupabase.from("customer_catalog_products")
+        .select("import_store_id,product_name,category,jib_price_mad,observed_price_mad")
+        .limit(2000)
+    ]);
+    if(storesResult.error){
+      toast(errorText(storesResult.error));
+      setCatalogStores([]);
+      setCatalogProductIndex([]);
+      return;
+    }
+    setCatalogStores(storesResult.data||[]);
+    if(productsResult.error){
+      toast("تعذر تحميل أعداد المنتجات في الدليل: "+errorText(productsResult.error));
+      setCatalogProductIndex([]);
+    }else{
+      setCatalogProductIndex(productsResult.data||[]);
+    }
   },[toast]);
 
   useEffect(() => {
@@ -580,35 +597,31 @@ function App() {
 
   async function openCatalogStore(store){
     const requestId=++catalogLoadSequenceRef.current;
-    const isBranchListing=store.listing_type==="branch_listing";
-    const branchBrandName=isBranchListing?String(store.store_name||"").split(" - ")[0].trim():String(store.store_name||"").trim();
-    const normalizedBrandName=getCatalogBrandNameForBranch(branchBrandName);
-    let productStores=(isBranchListing||store.listing_type==="brand_listing")
-      ?catalogStores.filter(item=>item.listing_type==="brand_listing"&&getCatalogBrandKey(item.store_name)===getCatalogBrandKey(normalizedBrandName))
-      :[];
+    const normalizedBrandName=getCatalogBrandKey(store.store_name);
+    const sourceIds=new Set(store.source_store_ids||[]);
+    let productStores=sourceIds.size
+      ?catalogStores.filter(item=>item.listing_type==="brand_listing"&&sourceIds.has(item.id))
+      :catalogStores.filter(item=>item.listing_type==="brand_listing"&&getCatalogBrandKey(item.store_name)===normalizedBrandName);
 
-    setSelectedCatalogStore({...store,product_source_name:productStores[0]?.store_name||null});
+    setSelectedCatalogStore({...store,listing_type:"brand_listing",product_source_name:productStores.map(item=>item.store_name).filter(Boolean).join("، ")||null});
     setCatalogProducts([]);
     setCatalogProductsLoading(true);
     setScreen("catalog-store");
 
     try{
-      // Resolve every exact brand record, not just the first duplicate. Some
-      // imports contain an empty brand row beside the row that owns products.
-      if((isBranchListing||store.listing_type==="brand_listing")&&!productStores.length&&normalizedBrandName){
-        const {data,error}=await publicSupabase.from("customer_catalog_stores")
-          .select("id,store_name,listing_type")
-          .eq("listing_type","brand_listing")
-          .ilike("store_name",normalizedBrandName+"%");
-        if(error)throw error;
-        productStores=data||[];
-      }
+      // Products are stored against their source brand record, while branch
+      // records are directory metadata only. Resolve all source rows for the
+      // normalized brand so a branch card never opens an empty sibling row.
       if(requestId!==catalogLoadSequenceRef.current)return;
       const sourceStoreIds=productStores.length
         ?[...new Set(productStores.map(item=>item.id))]
-        :isBranchListing?[store.id]:[store.id];
+        :[];
       const sourceNames=[...new Set(productStores.map(item=>item.store_name).filter(Boolean))];
-      setSelectedCatalogStore({...store,product_source_name:sourceNames.join("، ")||null});
+      setSelectedCatalogStore({...store,listing_type:"brand_listing",product_source_name:sourceNames.join("، ")||null});
+      if(!sourceStoreIds.length){
+        setCatalogProducts([]);
+        return;
+      }
       const {data,error}=await publicSupabase.from("customer_catalog_products")
         .select("id,import_store_id,product_name,category,observed_price_mad,jib_price_mad,price_source_status,image_url")
         .in("import_store_id",sourceStoreIds).order("product_name").limit(1000);
@@ -1227,7 +1240,8 @@ function App() {
 
   const directoryFilters = { category, search };
   const visibleStores = filterCustomerDirectory(stores, directoryFilters);
-  const visibleCatalogStores = filterCustomerDirectory(catalogStores, directoryFilters);
+  const customerBrandDirectory = buildCustomerBrandDirectory(catalogStores,catalogProductIndex);
+  const visibleCatalogStores = filterCustomerDirectory(customerBrandDirectory, directoryFilters);
   return <div className="app-shell">
     <header className="topbar">
       <div className="brand" aria-label="JIB">
