@@ -309,7 +309,7 @@ begin
     raise exception 'Imported catalog image-rights verification must be SECURITY INVOKER and authenticated-only';
   end if;
 
-  v_function := to_regprocedure('private.auto_dispatch_city(text)');
+  v_function := to_regprocedure('private.auto_dispatch_accepted_orders()');
   if v_function is null or has_function_privilege('authenticated',v_function,'EXECUTE') then
     raise exception 'Internal auto-dispatch function must not be directly executable by clients';
   end if;
