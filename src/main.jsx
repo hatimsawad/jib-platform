@@ -1462,7 +1462,6 @@ function ImportedCatalogStoreScreen({store,products,loading,back,cartCount,addTo
   const [pricedOnly,setPricedOnly]=useState(false);
   const productCategories=[...new Set(products.map(product=>product.category).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"ar"));
   const visibleProducts=filterCatalogProducts(products,{search:productSearch,category:activeCategory,pricedOnly});
-  const isBranchListing=store.listing_type==="branch_listing";
   return <>
     <button className="back-button" onClick={back}>→ العودة إلى الدليل</button>
     <div className="glovo-store-hero catalog-store-hero">
