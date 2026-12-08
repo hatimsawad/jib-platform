@@ -1276,7 +1276,7 @@ function CustomerHome({
 
     <div className="section-title"><div><h2>متاجر متاحة للطلب الآن</h2><p>{search.trim() || category !== "all" ? visibleStores.length + " نتيجة مطابقة" : openStoreCount + " متجر متاح · " + approvedStoreCount + " متجر معتمد مسجل"}</p></div></div>
     {visibleStores.length===0
-      ?<EmptyState title="لا توجد متاجر تستقبل الطلبات حالياً" body="ستظهر هنا المتاجر التي لديها فرع معتمد ومفعّل وساعات عمل تسمح باستقبال الطلبات."/>
+      ?<EmptyState title={search.trim() || category !== "all" ? "لا توجد متاجر مطابقة" : "لا توجد متاجر تستقبل الطلبات حالياً"} body={search.trim() || category !== "all" ? "غيّر كلمات البحث أو اختر تصنيفاً آخر." : "ستظهر هنا المتاجر التي لديها فرع معتمد ومفعّل وساعات عمل تسمح باستقبال الطلبات."}/>
       :<div className="store-grid">{visibleStores.map(store=><button type="button" className="store-card" key={store.id} onClick={()=>openStore(store)}>
         <div className="store-art"><span>{String(store.name||"J").trim().slice(0,1)}</span></div>
         <div className="store-meta"><strong>{store.name}</strong><small>{CATEGORY_LABEL[store.category]||store.category||"متجر"} · {store.city||"الرباط"}</small><span>فرع معتمد · متاح للطلب ←</span></div>
