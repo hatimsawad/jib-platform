@@ -1326,13 +1326,10 @@ function CustomerHome({
   session,auth,orders,catalogOrdersAction,catalogCartCount,catalogCartTotal,openCatalogCart,cartCount,cartTotal,savedCartStore,resumeCart,clearSavedCart,
   requestStore
 }){
-  // These lists are already filtered at the app boundary; imported records remain browse-only.
   const visibleStores = stores;
-  const branchListings = catalogStores.filter(store => store.listing_type === "branch_listing");
-  const brandListings = catalogStores.filter(store => store.listing_type === "brand_listing");
   return <>
     <div className="customer-tools">
-      <label className="searchbar"><span>⌕</span><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="ابحث عن متجر أو علامة تجارية…" aria-label="البحث عن متجر أو علامة تجارية"/></label>
+      <label className="searchbar"><span>⌕</span><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="ابحث عن متجر أو منتج أو علامة…" aria-label="البحث عن متجر أو منتج أو علامة"/></label>
       <div className="quick-actions">
         {session&&<button className="secondary" onClick={orders}>طلباتي</button>}
         {session&&<button className="secondary" onClick={catalogOrdersAction}>طلبات الكتالوغ</button>}
@@ -1340,8 +1337,12 @@ function CustomerHome({
         {session&&<button className="secondary" onClick={requestStore}>أضف متجرك</button>}
       </div>
     </div>
-    <div className="category-row">{CATEGORIES.map(([id,label])=><button key={id} className={category===id?"chip selected":"chip"} onClick={()=>setCategory(id)}>{label}</button>)}</div>
-    <div className="promo-strip"><div><b>كل ما تحتاجه في مكان واحد</b><span>تصفح المنتجات وأرسل طلبك إلى JIB؛ نراجع التوفر والسعر والتوصيل قبل التأكيد.</span></div><span className="promo-symbol">✦</span></div>
+    <div className="category-row" aria-label="تصنيفات المتاجر">{CATEGORIES.map(([id,label])=><button key={id} className={category===id?"chip selected":"chip"} onClick={()=>setCategory(id)}>{label}</button>)}</div>
+
+    <div className="promo-strip directory-promo">
+      <div><b>كل ما تحتاجه في مكان واحد</b><span>تصفح دليل JIB، واختر المنتجات، وأرسل طلبك لمراجعته قبل التأكيد.</span></div>
+      <span className="promo-symbol">✦</span>
+    </div>
 
     {cartCount>0&&<div className="merchant-cta">
       <div><b>لديك سلة محفوظة · {cartCount} عنصر</b><p>{savedCartStore?("متجر "+savedCartStore.name+" · المجموع "+money(cartTotal)):"السلة محفوظة، لكن المتجر غير متاح حالياً للطلب."}</p></div>
@@ -1351,26 +1352,42 @@ function CustomerHome({
       </div>
     </div>}
 
-    <div className="section-title"><div><h2>متاجر متاحة للطلب الآن</h2><p>{search.trim() || category !== "all" ? visibleStores.length + " نتيجة مطابقة" : openStoreCount + " متجر متاح · " + approvedStoreCount + " متجر معتمد مسجل"}</p></div></div>
-    {visibleStores.length===0
-      ?<EmptyState title={search.trim() || category !== "all" ? "لا توجد متاجر مطابقة" : "لا توجد متاجر تستقبل الطلبات حالياً"} body={search.trim() || category !== "all" ? "غيّر كلمات البحث أو اختر تصنيفاً آخر." : "ستظهر هنا المتاجر التي لديها فرع معتمد ومفعّل وساعات عمل تسمح باستقبال الطلبات."}/>
-      :<div className="store-grid">{visibleStores.map(store=><button type="button" className="store-card" key={store.id} onClick={()=>openStore(store)}>
-        <div className="store-art"><span>{String(store.name||"J").trim().slice(0,1)}</span></div>
-        <div className="store-meta"><strong>{store.name}</strong><small>{CATEGORY_LABEL[store.category]||store.category||"متجر"} · {store.city||"الرباط"}</small><span>فرع معتمد · متاح للطلب ←</span></div>
-      </button>)}</div>}
+    <section className="live-store-section">
+      <div className="section-title"><div><h2>متاجر تستقبل الطلبات مباشرة</h2><p>{search.trim()||category!=="all"?visibleStores.length+" نتيجة مطابقة":openStoreCount+" متاح الآن · "+approvedStoreCount+" متجر تشغيلي معتمد"}</p></div><span className="directory-section-mark">JIB LIVE</span></div>
+      {visibleStores.length===0
+        ?<div className="live-store-empty"><span>◷</span><div><b>{search.trim()||category!=="all"?"لا توجد متاجر مطابقة":"لا توجد متاجر تستقبل الطلبات الآن"}</b><small>{search.trim()||category!=="all"?"غيّر البحث أو اختر تصنيفاً آخر.":"ستظهر هنا المتاجر التي لديها فرع تشغيلي معتمد ومفعّل وساعات عمل مناسبة."}</small></div></div>
+        :<div className="store-grid live-store-grid">{visibleStores.map(store=><button type="button" className="store-card live-store-card" key={store.id} onClick={()=>openStore(store)}>
+          <div className="live-store-art"><BrandLogo name={store.name} category={store.category}/><span className="live-status-dot"/></div>
+          <div className="store-meta"><strong>{store.name}</strong><small>{CATEGORY_LABEL[store.category]||store.category||"متجر"} · {store.city||"الرباط"}</small><span>متاح للطلب المباشر ←</span></div>
+        </button>)}</div>}
+    </section>
 
-    <div className="section-title catalog-section-title"><div><h2>جميع الفروع والمتاجر المدرجة</h2><p>{branchListings.length} فرعاً ومتجراً في الدليل؛ يمكنك اختيار المنتجات وإرسال طلبك إلى JIB لمراجعته.</p></div><span className="catalog-directory-tag">دليل الفروع</span></div>
-    {branchListings.length===0?<EmptyState title="لا توجد فروع مطابقة حالياً" body="سيظهر هنا فقط ما تم توثيقه في أكدال والمنزه وطريق زعير."/>:
-      <div className="store-grid catalog-store-grid">{branchListings.map(store=><button type="button" className="store-card catalog-store-card" key={store.id} onClick={()=>openCatalogStore(store)}>
-        <div className="store-art catalog-store-art"><span>{String(store.store_name||"J").trim().slice(0,1)}</span></div>
-        <div className="store-meta"><strong>{store.store_name}</strong><small>{CATEGORY_LABEL[store.category]||store.category||"متجر"} · {store.area||store.city||"المغرب"}</small><span>عرض المنتجات وإرسال طلب إلى JIB ←</span></div>
-      </button>)}</div>}
-    <div className="section-title catalog-section-title"><div><h2>جميع العلامات التجارية</h2><p>{brandListings.length} علامة تجارية معتمدة للظهور في دليل JIB؛ حالة كل فرع وشراكته موضحة بشكل منفصل.</p></div><span className="catalog-directory-tag">دليل العلامات</span></div>
-    {brandListings.length===0?<EmptyState title="لا توجد علامات ضمن الفروع المحددة" body="ستظهر هنا العلامات المرتبطة بالفروع التي تم اعتمادها في نطاق التوريد."/>:
-      <div className="store-grid catalog-store-grid">{brandListings.map(store=><button type="button" className="store-card catalog-store-card" key={store.id} onClick={()=>openCatalogStore(store)}>
-        <div className="store-art catalog-store-art"><span>{String(store.store_name||"J").trim().slice(0,1)}</span></div>
-        <div className="store-meta"><strong>{store.store_name}</strong><small>{CATEGORY_LABEL[store.category]||store.category||"متجر"} · {store.city||"المغرب"}</small><span>{store.partnership_status==="authorized"?(store.coverage_status==="brand_list_only"?"اسم علامة في الدليل — الفرع المحلي غير مثبت":"علامة مدرجة — عرض المنتجات ←"):"دليل عام — الشراكة غير مؤكدة — إرسال طلب إلى JIB ←"}</span></div>
-      </button>)}</div>}
+    <section className="catalog-directory-section">
+      <div className="directory-heading">
+        <div><span className="eyebrow">دليل JIB</span><h2>اكتشف المتاجر والعلامات التجارية</h2><p>تظهر العلامات مرة واحدة، وتُربط الفروع بكتالوج العلامة حتى لا تفتح صفحة فارغة.</p></div>
+        <div className="directory-total"><strong>{catalogStores.length}</strong><span>علامة ومتجر في الدليل</span></div>
+      </div>
+      {catalogStores.length===0
+        ?<EmptyState title="تعذر تحميل دليل المتاجر" body="تحقق من اتصال قاعدة البيانات ثم أعد المحاولة."/>
+        :<div className="catalog-brand-grid">{catalogStores.map(store=>{
+          const hasProducts=Number(store.product_count||0)>0;
+          const branchLabel=Number(store.branch_count||0)>0?store.branch_count+" فرعاً مدرجاً":"بيانات الفرع قيد الاستكمال";
+          const relationshipLabel=store.partnership_status==="unverified"?"الشراكة غير مؤكدة":"مدرجة في دليل JIB";
+          return <button type="button" className="catalog-brand-card" key={store.id} onClick={()=>openCatalogStore(store)}>
+            <div className="catalog-brand-card-head">
+              <BrandLogo name={store.store_name} category={store.category}/>
+              <span className={hasProducts?"catalog-count-pill has-products":"catalog-count-pill"}>{hasProducts?store.product_count+" منتج":"قريباً"}</span>
+            </div>
+            <div className="catalog-brand-card-body">
+              <strong>{store.store_name}</strong>
+              <small>{CATEGORY_LABEL[store.category]||store.category||"متجر"} · {store.city||"المغرب"}</small>
+              <div className="catalog-brand-details"><span>{branchLabel}</span><span>{relationshipLabel}</span></div>
+              <span className={hasProducts?"catalog-brand-action":"catalog-brand-action is-pending"}>{hasProducts?"تصفح المنتجات ←":"الكتالوج قيد الإضافة"}</span>
+            </div>
+          </button>;
+        })}</div>}
+    </section>
+
     {!session&&<button className="primary centered" onClick={auth}>إنشاء حساب / تسجيل الدخول</button>}
     {!session&&<button className="secondary centered" onClick={requestStore}>هل تدير متجراً؟ انضم إلى JIB</button>}
   </>;
