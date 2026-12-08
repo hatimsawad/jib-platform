@@ -44,7 +44,7 @@ export function getCatalogPricePresentation(product = {}) {
 export function filterCustomerDirectory(records, { category = "all", search = "" } = {}) {
   const normalize = (value) => String(value || "")
     .normalize("NFD")
-    .replace(/[\\u0300-\\u036f]/g, "")
+    .replace(/\p{M}/gu, "")
     .toLocaleLowerCase("ar");
   const term = normalize(search).trim();
   return (records || []).filter((record) => {
