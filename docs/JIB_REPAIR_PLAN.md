@@ -166,3 +166,12 @@ Acceptance: real-device evidence and database checks are recorded. No KYC/GPS da
 
 
 - أضيف سجل إداري خاص بترحيل `20261208113055_jib_manager_audit_log`. القراءة محصورة في مدير JIB، وجرى اختبار الرفض لغير المدير مع اختبار كتابة إدارية داخل معاملة تُلغى بالكامل. واجهة JIB Manager تعرض الأحداث المنقحة من البيانات الحساسة.
+
+
+## Supabase Advisor review — 2026-12-08
+
+- Health: no current advisor findings.
+- Open Auth warning: leaked-password protection disabled. Supabase documents this feature for Pro and above. No plan upgrade or Auth mutation was made; treat it as a launch gate unless the existing subscription allows enabling it.
+- The single anonymous SECURITY DEFINER warning is the designed public `get_delivery_quote` RPC; its output is minimal and branch/opening/fee gated.
+- The 22 authenticated SECURITY DEFINER warnings concern intended role RPCs; they were not blanket-revoked because doing so would break order flow. Security suite checks their search_path and authentication/administrator guards.
+- Private no-policy RLS findings are default-deny and have no client table grants. Legacy V1 policy/FK warnings remain isolated in `legacy_jib_v1`; 25 unused indexes need production traffic before optimization.
