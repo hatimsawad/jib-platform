@@ -1883,7 +1883,7 @@ function CatalogImportManager({stores,products,reviewStore,reviewProduct,savePri
             <label className="catalog-image-url-editor">رابط الصورة (HTTPS)
               <input type="url" placeholder="https://…/product-image.jpg" value={imageUrlDrafts[product.id]??(product.image_url||"")} onChange={event=>setImageUrlDrafts(v=>({...v,[product.id]:event.target.value}))}/>
             </label>
-            <button type="button" className="secondary small-button" disabled={busy||!isHttpsEvidenceUrl(imageUrlDrafts[product.id]??(product.image_url||""))||((imageUrlDrafts[product.id]??(product.image_url||""))===(product.image_url||""))} onClick={()=>saveCatalogImage(product.id,imageUrlDrafts[product.id]??"")}>حفظ رابط الصورة</button>
+            <button type="button" className="secondary small-button" disabled={busy||Boolean((imageUrlDrafts[product.id]??(product.image_url||""))&&!isHttpsEvidenceUrl(imageUrlDrafts[product.id]??(product.image_url||"")) )||((imageUrlDrafts[product.id]??(product.image_url||""))===(product.image_url||""))} onClick={()=>saveCatalogImage(product.id,imageUrlDrafts[product.id]??"")}>حفظ رابط الصورة</button>
             {product.image_url&&!["licensed","merchant_supplied"].includes(product.image_rights_status)&&<div className="catalog-image-rights-review">
               <label>رابط إثبات الإذن المكتوب (ليس رابط الصورة أو صفحة المنتج)
                 <input type="url" placeholder="https://…/permission.pdf" value={rightsEvidenceDrafts[product.id]??""} onChange={event=>setRightsEvidenceDrafts(v=>({...v,[product.id]:event.target.value}))}/>
