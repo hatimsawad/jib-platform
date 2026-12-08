@@ -39,3 +39,21 @@ export function getCatalogPricePresentation(product = {}) {
         : "سعر مرجعي علني غير مؤكد"
   };
 }
+
+
+export function filterCustomerDirectory(records, { category = "all", search = "" } = {}) {
+  const normalize = (value) => String(value || "")
+    .normalize("NFD")
+    .replace(/[\\u0300-\\u036f]/g, "")
+    .toLocaleLowerCase("ar");
+  const term = normalize(search).trim();
+  return (records || []).filter((record) => {
+    const categoryMatches = !category || category === "all" || record.category === category;
+    if (!categoryMatches) return false;
+    if (!term) return true;
+    const searchable = [record.store_name, record.name, record.city, record.area, record.category]
+      .map(normalize)
+      .join(" ");
+    return searchable.includes(term);
+  });
+}
