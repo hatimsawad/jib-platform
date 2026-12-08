@@ -25,6 +25,111 @@ export function getCatalogBrandKey(value) {
   return aliases[name] || name;
 }
 
+export function getCatalogDisplayName(record = {}) {
+  const raw = String(record.store_name || "").trim();
+  const base = record.listing_type === "branch_listing"
+    ? raw.split(" - ")[0].trim()
+    : raw;
+  return base.replace(/\s+\((?:Glovo(?:\s+Rabat)?|Yassir(?:\s+Rabat)?)\)$/i, "").trim() || raw;
+}
+
+export function buildCustomerBrandDirectory(stores = [], products = []) {
+  const groups = new Map();
+  const storeGroupKeys = new Map();
+  const normalizeText = (value) => String(value || "")
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .trim()
+    .toLocaleLowerCase("ar");
+
+  for (const store of stores || []) {
+    const displayName = getCatalogDisplayName(store);
+    const key = getCatalogBrandKey(
+      store.listing_type === "branch_listing"
+        ? getCatalogBrandNameForBranch(displayName)
+        : displayName
+    );
+    if (!key) continue;
+
+    let group = groups.get(key);
+    if (!group) {
+      group = {
+        id: "catalog-brand-" + key,
+        brand_key: key,
+        store_name: displayName,
+        category: store.category || "other",
+        city: store.city || "Rabat",
+        coverage_status: store.coverage_status || "brand_list_only",
+        partnership_status: store.partnership_status || "unverified",
+        listing_type: "brand_listing",
+        source_store_ids: [],
+        branch_names: [],
+        branch_areas: [],
+        product_count: 0,
+        priced_count: 0
+      };
+      groups.set(key, group);
+    }
+
+    if (store.listing_type === "brand_listing") {
+      group.source_store_ids.push(store.id);
+      if (displayName.length < group.store_name.length || !group.store_name) {
+        group.store_name = displayName;
+      }
+      if (!group.category && store.category) group.category = store.category;
+      if (store.city) group.city = store.city;
+      if (store.coverage_status === "verified_listing") group.coverage_status = "verified_listing";
+      if (store.partnership_status === "authorized") group.partnership_status = "authorized";
+      else if (store.partnership_status === "unverified" && group.partnership_status !== "authorized") {
+        group.partnership_status = "unverified";
+      }
+    } else {
+      group.branch_names.push(displayName);
+      if (store.area) group.branch_areas.push(String(store.area).trim());
+      if (store.city) group.city = store.city;
+      if (store.category && (!group.category || group.category === "other")) group.category = store.category;
+      if (store.coverage_status === "verified_listing") group.coverage_status = "verified_listing";
+    }
+    storeGroupKeys.set(store.id, key);
+  }
+
+  for (const product of products || []) {
+    const key = storeGroupKeys.get(product.import_store_id);
+    if (!key) continue;
+    const group = groups.get(key);
+    const productKey = normalizeText(product.product_name) + "|" + normalizeText(product.category);
+    if (!productKey || productKey === "|") continue;
+    if (!group._products) group._products = new Map();
+    const existing = group._products.get(productKey) || { priced: false };
+    const hasPrice = [product.jib_price_mad, product.observed_price_mad]
+      .some((value) => value !== null && value !== undefined && value !== "" && Number.isFinite(Number(value)) && Number(value) > 0);
+    existing.priced = existing.priced || hasPrice;
+    group._products.set(productKey, existing);
+  }
+
+  return [...groups.values()].map((group) => {
+    const uniqueAreas = [...new Set(group.branch_areas.filter(Boolean))];
+    const productsMap = group._products || new Map();
+    const productRows = [...productsMap.values()];
+    const sourceIds = [...new Set(group.source_store_ids)];
+    const branchNames = [...new Set(group.branch_names)];
+    return {
+      ...group,
+      source_store_ids: sourceIds,
+      branch_names: branchNames,
+      branch_areas: uniqueAreas,
+      branch_count: branchNames.length,
+      product_count: productsMap.size,
+      priced_count: productRows.filter((row) => row.priced).length,
+      has_products: productsMap.size > 0
+    };
+  }).sort((a, b) =>
+    Number(b.has_products) - Number(a.has_products) ||
+    b.product_count - a.product_count ||
+    a.store_name.localeCompare(b.store_name, "ar")
+  );
+}
+
 export function getCatalogStoreCoverageLabel(coverageStatus) {
   if (coverageStatus === "verified_listing") {
     return "مدرج في قائمة عامة محلية؛ بيانات الفرع الفعلي لم تُربط بعد";
