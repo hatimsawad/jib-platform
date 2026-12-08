@@ -4,7 +4,7 @@ import { publicSupabase, supabase, supabaseConfigured } from "./lib/supabase.js"
 import { canManageStoreCatalog, getWorkspaceRecoveryPath, isValidContactPhone, resolveWorkspace } from "./lib/workspaces.js";
 import { branchIsOpenNow, getOpenStoreIds, WEEK_DAYS } from "./lib/branch-availability.js";
 import { getOrderProgress, ORDER_PROGRESS_STEPS } from "./lib/order-tracking.js";
-import { restoreCart } from "./lib/cart-storage.js";
+import { restoreCart, restoreCatalogCart } from "./lib/cart-storage.js";
 import { getManagerAttentionOrders, getManagerDashboardMetrics } from "./lib/manager-dashboard.js";
 import { createSingleFlight } from "./lib/single-flight.js";
 import { getCurrentPosition, hasLocationSupport, isNativePlatform, requestCourierLocationPermissions, startCourierLocationTracking, stopCourierLocationTracking, updateCourierLocationHeaders } from "./lib/location.js";
@@ -103,7 +103,11 @@ function App() {
   const [selectedCatalogStore,setSelectedCatalogStore] = useState(null);
   const [catalogProducts,setCatalogProducts] = useState([]);
   const [catalogProductsLoading,setCatalogProductsLoading] = useState(false);
-  const [catalogCart,setCatalogCart] = useState([]);
+  const [catalogCart,setCatalogCart] = useState(() => {
+    if (typeof window === "undefined") return [];
+    try { return restoreCatalogCart(window.localStorage.getItem("jib-catalog-cart-v1")); }
+    catch { return []; }
+  });
   const [catalogOrders,setCatalogOrders] = useState([]);
   const [managerCatalogOrders,setManagerCatalogOrders] = useState([]);
   const [category,setCategory] = useState("all");
@@ -164,6 +168,15 @@ function App() {
       // Private browsing or storage quota errors must not block ordering.
     }
   }, [cart]);
+
+  useEffect(() => {
+    try {
+      if (catalogCart.length) window.localStorage.setItem("jib-catalog-cart-v1", JSON.stringify(catalogCart));
+      else window.localStorage.removeItem("jib-catalog-cart-v1");
+    } catch {
+      // Storage failures must not block catalog browsing or ordering.
+    }
+  }, [catalogCart]);
 
   const toast = useCallback((message) => {
     setNotice(message);
