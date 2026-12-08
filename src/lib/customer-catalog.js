@@ -6,18 +6,18 @@ const BRANCH_BRAND_ALIASES = {
 
 export function getCatalogBrandNameForBranch(branchName) {
   const raw = String(branchName || "").trim();
-  const baseName = raw.split(/\\s+-\\s+/)[0].trim();
+  const baseName = raw.split(/\s+-\s+/)[0].trim();
   return BRANCH_BRAND_ALIASES[baseName] || baseName || raw;
 }
 
 export function getCatalogBrandKey(value) {
   const name = String(value || "")
     .trim()
-    .replace(/\\s+\\((?:Glovo(?:\\s+Rabat)?|Yassir(?:\\s+Rabat)?)\\)$/i, "")
+    .replace(/\s+\((?:Glovo(?:\s+Rabat)?|Yassir(?:\s+Rabat)?)\)$/i, "")
     .normalize("NFD")
-    .replace(/\\p{M}/gu, "")
+    .replace(/\p{M}/gu, "")
     .replace(/[’‘`]/g, "'")
-    .replace(/\\s+/g, " ")
+    .replace(/\s+/g, " ")
     .toLocaleLowerCase("ar");
   const aliases = {
     "marjane": "marjane hyper",
@@ -47,7 +47,7 @@ export function getCatalogStoreProductCount(store, catalogStores = [], productNa
   const names = new Set();
   for (const source of sourceStores) {
     for (const name of productNamesByStore[source.id] || []) {
-      const normalized = String(name || "").trim().normalize("NFD").replace(/\\p{M}/gu, "").toLocaleLowerCase("ar");
+      const normalized = String(name || "").trim().normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase("ar");
       if (normalized) names.add(normalized);
     }
   }
