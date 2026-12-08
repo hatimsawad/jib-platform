@@ -1165,7 +1165,7 @@ function App() {
       <div className="brand" aria-label="JIB">
         <span className="brand-mark">J</span><span className="brand-name"><b>JIB</b><small>جيب</small></span>
       </div>
-      {role==="customer"?<div className="top-slogan"><strong>Jib وتكايس على jib</strong><span>كل شي تحبه في مكان واحد</span></div>:<div className="top-slogan"><strong>{role==="manager"?"JIB Manager":role==="merchant"?"بوابة التاجر":"JIB Livreur"}</strong><span>مساحة عمل مستقلة</span></div>}
+      {role==="customer"?<div className="top-slogan"><strong>Jib وتكايس على jib</strong><span>كل شيأ تحبه في مكان واحد</span></div>:<div className="top-slogan"><strong>{role==="manager"?"JIB Manager":role==="merchant"?"بوابة التاجر":"JIB Livreur"}</strong><span>مساحة عمل مستقلة</span></div>}
       <div className="top-actions">
         {session?<button className="avatar" onClick={signOut} title="تسجيل الخروج">خروج</button>:<button className="avatar" onClick={()=>setAuthOpen(true)}>دخول</button>}
       </div>
@@ -1176,7 +1176,7 @@ function App() {
         <div className="hero-copy">
           <span className="eyebrow">منصة التوصيل المغربية</span>
           <h1>Jib وتكايس على jib</h1>
-          <p>كل شي تحبه في مكان واحد</p>
+          <p>كل شيأ تحبه في مكان واحد</p>
           <div className="hero-pills"><span>الدفع نقداً عند الاستلام</span><span>متاجر موثقة ومعتمدة</span></div>
         </div>
         <div className="hero-symbol" aria-hidden="true"><div className="hero-ring"></div><div className="hero-bag">J</div><span className="hero-star">✦</span></div>
