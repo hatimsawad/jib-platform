@@ -297,9 +297,10 @@ footer{border-top:1px solid var(--line);background:#fff;padding:15px max(18px,ca
 .route-order-controls .small-button{min-height:34px}
 
 
-/* Small JIB mark displayed over confirmed product photography */
-.glovo-product-photo{position:relative}
-.glovo-product-watermark{position:absolute;right:10px;bottom:10px;z-index:3;width:26px;height:26px;max-width:26px;max-height:26px;object-fit:contain;border-radius:7px;opacity:.92;box-shadow:0 2px 8px rgba(0,0,0,.16);pointer-events:none}
+/* JIB watermark on product photography in customer and catalog views */
+.glovo-product-photo{position:relative;isolation:isolate}
+.glovo-product-photo > .jib-product-watermark{position:absolute;right:10px;bottom:10px;z-index:3;display:block;width:30px;height:30px;max-width:30px;max-height:30px;object-fit:contain;border:1px solid rgba(255,255,255,.9);border-radius:8px;background:#fff;opacity:.96;box-shadow:0 2px 9px rgba(0,0,0,.2);pointer-events:none}
+.glovo-product-photo > .jib-product-watermark[hidden]{display:none}
 
 /* JIB manager: explicit fixed customer fee, separate from courier compensation */
 .pricing-card .pricing-config{display:flex;flex-direction:column;gap:11px;min-width:240px}
