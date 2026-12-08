@@ -124,3 +124,13 @@ test("catalog cart never mixes brands and limits restored quantities", async () 
   assert.deepEqual(restored.map(line => line.id), ["a", "c"]);
   assert.ok(restored.every(line => line.catalog_store_id === "brand-1"));
 });
+
+test("catalog cart quantity changes are bounded and remove zero-quantity lines", async () => {
+  const { updateCatalogCartQuantity } = await import("./cart-storage.js");
+  const cart = [{ id: "p1", quantity: 49 }, { id: "p2", quantity: 1 }];
+  assert.equal(updateCatalogCartQuantity(cart, "p1", 1)[0].quantity, 50);
+  assert.equal(updateCatalogCartQuantity(cart, "p1", 5)[0].quantity, 50);
+  assert.deepEqual(updateCatalogCartQuantity(cart, "p2", -1), [{ id: "p1", quantity: 49 }]);
+  assert.deepEqual(updateCatalogCartQuantity(cart, "p1", 0), cart);
+  assert.deepEqual(updateCatalogCartQuantity(null, "p1", 1), []);
+});
