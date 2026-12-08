@@ -1,6 +1,6 @@
 # JIB customer-facing approved catalog
 
-Updated: 2026-12-06
+Updated: 2026-12-08
 
 ## What is published
 
@@ -17,12 +17,12 @@ Both views use `security_invoker = true` and retain the underlying RLS policies.
 - 290 records have `partnership_status = authorized`; 50 remain `unverified` and are labelled as such in the customer UI.
 - 302 records are tagged `verified_listing` (272 authorized and 30 unverified); 38 are `brand_list_only` (18 authorized and 20 unverified). A listing is not proof of an operational delivery branch.
 - 823 approved imported products are visible. 820 have `public_listing` price sources; 3 are `not_public`. The public view now masks both price columns for `not_public` rows.
-- 823 imported product rows have an image URL and are marked `licensed` in the import table. URL presence and rights metadata were checked; successful HTTP loading/rendering of every image has not yet been verified.
-- The separate operational catalog contains 1 approved store (McDonald's), 1 branch, and 113 approved/available products with price and image URL fields. Only operational stores/branches can receive orders.
+- Imported products with an image URL do not automatically expose it. An image appears only after a manager records an HTTPS link to explicit written image-reuse authorization, a verifier identity, and verification timestamp; a product/listing URL alone is not permission.
+- The separate operational catalog contains 1 approved store (McDonald's), 1 approved branch, and 179 approved/available products with price and image URL fields. Only operational stores/branches can receive orders.
 
 ## Purchase safety
 
-Imported directory records are browse-only. The customer app does not add imported products to the live cart and does not submit orders against an import record. A live order still requires an operational store and branch, a current merchant-approved menu/price, an enabled delivery-fee policy, and an approved courier. At the current snapshot there are no operational orders and no approved courier profiles.
+Imported directory records are browse-only. The customer app does not add imported products to the live cart and does not submit orders against an import record. Manager approval of a directory record is not merchant authorization, a live branch, or checkout permission. A live order still requires an operational store and branch, a current merchant-approved menu/price, an enabled delivery-fee policy, and an approved courier. At the current snapshot there are no operational orders and no approved courier profiles.
 
 No operational branch rows were invented from category-listing URLs or brand names. No delivery-fee, settlement, courier or live operating settings were changed by this catalog publication.
 
