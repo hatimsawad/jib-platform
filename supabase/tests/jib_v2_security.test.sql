@@ -301,6 +301,14 @@ begin
     raise exception 'Anonymous users must not call settlement RPC';
   end if;
 
+  v_function := to_regprocedure('public.admin_verify_catalog_import_image_rights(uuid[],text)');
+  if v_function is null
+     or not has_function_privilege('authenticated',v_function,'EXECUTE')
+     or has_function_privilege('anon',v_function,'EXECUTE')
+     or (select prosecdef from pg_proc where oid=v_function) then
+    raise exception 'Imported catalog image-rights verification must be SECURITY INVOKER and authenticated-only';
+  end if;
+
   v_function := to_regprocedure('private.auto_dispatch_city(text)');
   if v_function is null or has_function_privilege('authenticated',v_function,'EXECUTE') then
     raise exception 'Internal auto-dispatch function must not be directly executable by clients';
@@ -447,6 +455,14 @@ begin
      or has_table_privilege('authenticated','private.order_request_keys','SELECT') then
     raise exception 'Order request keys must not be readable through client roles';
   end if;
+
+  begin
+    perform public.admin_verify_catalog_import_image_rights(array[]::uuid[],'https://example.org/permission.pdf');
+    raise exception 'NON_ADMIN_IMAGE_RIGHTS_VERIFICATION_UNEXPECTEDLY_ALLOWED';
+  exception when others then
+    get stacked diagnostics v_error = message_text;
+    if v_error not like '%ADMIN_REQUIRED%' then raise; end if;
+  end;
 
   begin
     perform public.create_order_idempotent(null,null,null,null,null,null,'[]'::jsonb);
