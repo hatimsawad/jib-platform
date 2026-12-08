@@ -149,7 +149,7 @@ Acceptance: real-device evidence and database checks are recorded. No KYC/GPS da
 ## تنفيذ ومطابقة الحالة — 2026-12-08
 
 - فرع متابعة العمل: `feat/customer-order-experience`؛ PR #5 يستهدف `jib-v2-clean`، بينما نشر Production ما زال على `main` ولم يتغير.
-- اختبارات الويب على commit `9dbdea4d28e95ed1c85612160d09d668d16f0ef5`: 69/69 unit tests، 7/7 Playwright، Vite build ناجح، و0 npm audit vulnerabilities.
+- اختبارات الويب على commit `ea038ae7507ffb8aefa0304ff8544bf1e0cee03e`: 71/71 unit tests، 7/7 Playwright، Vite build ناجح، و0 npm audit vulnerabilities.
 - أُصلح تتبع GPS ليعمل فقط أثناء وردية مندوب معتمد؛ migration `20261208112141_enforce_shift_scoped_courier_location` طُبق على قاعدة JIB واختبار SQL الأمني الكامل اجتاز.
 - أُضيفت مراجعة حقوق الصور المستوردة إلى JIB Manager، مع migration `20261208112002_admin_verify_catalog_import_image_rights`. لا تُعرض صور المنتجات المستوردة ما لم يسجل المدير دليلاً مكتوباً منفصلاً.
 - حالة قاعدة البيانات: 340 متجر دليل، 823 منتج دليل، 0 صورة مستوردة مكشوفة، 1 فرع McDonald's El Menzeh approved/open، 179 منتجاً تشغيلياً، رسوم التوصيل مفعّلة، 0 طلبات، 0 مندوبين معتمدين.
@@ -163,3 +163,6 @@ Acceptance: real-device evidence and database checks are recorded. No KYC/GPS da
 - دفتر مستحقات التاجر وعمولة JIB، سياسة KYC والحذف، النسخ الاحتياطي والاستعادة، الفرنسية، الإشعارات، الدفع الإلكتروني، قياس الحمل، واختبارات الوصول الإيجابية/السلبية بحسابات حقيقية.
 
 لا يُعد إغلاق اختبارات الوحدة أو جاهزية Preview بديلاً عن هذه البوابات، ولا يُنشر Production قبل استيفائها.
+
+
+- أضيف سجل إداري خاص بترحيل `20261208113055_jib_manager_audit_log`. القراءة محصورة في مدير JIB، وجرى اختبار الرفض لغير المدير مع اختبار كتابة إدارية داخل معاملة تُلغى بالكامل. واجهة JIB Manager تعرض الأحداث المنقحة من البيانات الحساسة.
