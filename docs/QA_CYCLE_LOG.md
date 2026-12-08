@@ -114,3 +114,20 @@ JIB is **not yet ready for public launch**. The next meaningful acceptance gate 
 - The security test simulated the provisioned manager, changed the delivery-fee switch inside a transaction, confirmed the audit event through the manager RPC, and then rolled back. Live setting remains enabled and retained audit count is 0 after rollback.
 - Latest web CI run `48050933428`, head `ea038ae7507ffb8aefa0304ff8544bf1e0cee03e`: **71/71 unit tests passed**, **7/7 Playwright smoke tests passed**, Vite build passed, **0 npm audit vulnerabilities**.
 - Android workflow run `48050920254` is queued at last observation. A prior run built Customer, Merchant, and Courier Debug APKs successfully; Manager had not yet completed in that run.
+
+
+## 2026-12-08 — Supabase Security / Performance Advisor review
+
+### Current advisor findings (linked JIB project)
+- Security and performance checks completed; Health category returned no findings.
+- One Auth warning: `auth_leaked_password_protection` is disabled. Supabase documents HaveIBeenPwned leaked-password protection as available on Pro and above. No paid plan upgrade or Auth configuration change was made. Resolve by enabling it in the project's Auth password-security settings only if the current subscription includes the feature; otherwise keep it as an explicit launch limitation rather than upgrading automatically.
+- One anonymous SECURITY DEFINER warning is the public `get_delivery_quote` RPC. It is intentionally callable before login so a customer can see the quote; it is constrained to approved/open branches, checks `delivery_fee_enabled`, returns only branch ID, straight-line distance, customer fee and courier fee, and does not reveal branch address/coordinates. The SQL security test checks this exact intended exposure.
+- 22 authenticated SECURITY DEFINER RPC warnings are generic linter alerts for manager, merchant, customer, and courier actions. The existing security suite asserts fixed/empty search paths, admin checks on `admin_*` functions, authenticated-identity checks on non-admin functions, and negative role checks. Do not blanket-revoke these RPCs: that would break the product. Any individual warning must be reviewed against the function's guard and row ownership rules.
+- Four `private` tables report RLS enabled with no policies: `courier_location_event_keys`, `jib_admin_audit_events`, `order_request_keys`, and `product_image_source_archive`. They are intentionally default-deny: clients have no direct grants; approved application code accesses the required private data through guarded functions/triggers.
+- Five multiple-permissive-policy warnings and four unindexed-FK warnings are in `legacy_jib_v1`, which is explicitly preserved and not used by JIB V2. No changes were made to that legacy schema.
+- 25 indexes are reported unused. The live database has no operational orders and no approved couriers, so these indexes have not yet received representative traffic. Do not delete them before workload/load testing.
+
+Remediation references:
+- Supabase password security: https://supabase.com/docs/guides/auth/password-security
+- Supabase production checklist: https://supabase.com/docs/guides/security/production-checklist
+- SECURITY DEFINER linter: https://supabase.com/docs/guides/database/database-linter?lint=0028_anon_security_definer_function_executable
