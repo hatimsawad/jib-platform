@@ -859,7 +859,7 @@ function App() {
 
   async function saveCatalogPrice(productId,rawPrice){
     const price=Number(rawPrice);if(!Number.isFinite(price)||price<=0){toast("أدخل سعراً أكبر من صفر.");return;}
-    setBusy(true);try{const {error}=await supabase.from("catalog_import_products").update({jib_price_mad:price,price_source_status:"merchant_confirmed"}).eq("id",productId);if(error)throw error;await loadManager();toast("تم حفظ السعر المؤكد؛ اعتماد ظهور المنتج يتم بشكل منفصل.");}catch(error){toast(errorText(error));}finally{setBusy(false);}
+    setBusy(true);try{const {error}=await supabase.from("catalog_import_products").update({jib_price_mad:price,price_source_status:"not_public"}).eq("id",productId);if(error)throw error;await loadManager();toast("تم حفظ السعر المرجعي الذي حدده JIB؛ لا يُنسب إلى التاجر. اعتماد ظهور المنتج يتم بشكل منفصل.");}catch(error){toast(errorText(error));}finally{setBusy(false);}
   }
   async function addCatalogProduct(form){
     const price=form.price===""?null:Number(form.price);
