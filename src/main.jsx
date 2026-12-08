@@ -12,6 +12,7 @@ import { BackgroundGeolocation } from "@capgo/background-geolocation";
 import { syncFailedLocationLog } from "./lib/location-log.js";
 import { getOrCreateOrderRequestId, clearOrderRequestId } from "./lib/order-idempotency.js";
 import { getCatalogBrandNameForBranch, getCatalogPricePresentation, getCatalogStoreCoverageLabel } from "./lib/customer-catalog.js";
+import { canVerifyImageRights } from "./lib/image-rights.js";
 import { CUSTOMER_DELIVERY_FEE_BANDS, COURIER_COMPENSATION_BANDS } from "./lib/delivery-pricing.js";
 import { shouldTrackCourierLocation } from "./lib/courier-tracking.js";
 import "./styles.css";
@@ -784,7 +785,7 @@ function App() {
       supabase.from("courier_settlements").select("id,courier_id,period_start,period_end,delivery_earnings_mad,status,created_at,paid_at").order("created_at",{ascending:false}).limit(100),
       supabase.from("orders").select("id,status,total_mad,created_at,merchant_accepted_at,courier_assigned_at,customer_phone,delivery_address,payment_status,courier_id,courier_route_sequence,store:stores(name),branch:store_branches!orders_branch_store_match(name,address),order_items(product_name_snapshot,quantity,line_total_mad,customization_snapshot,customization_total_mad)").order("created_at",{ascending:false}).limit(200),
       supabase.from("catalog_import_stores").select("id,store_name,category,city,area,external_key,coverage_status,partnership_status,approval_status,source_url,evidence").order("store_name").limit(500),
-      supabase.from("catalog_import_products").select("id,import_store_id,product_name,category,observed_price_mad,jib_price_mad,price_source_status,image_url,image_rights_status,approval_status,source_url").order("product_name").limit(1000)
+      supabase.from("catalog_import_products").select("id,import_store_id,product_name,category,observed_price_mad,jib_price_mad,price_source_status,image_url,image_rights_status,image_rights_evidence,image_rights_verified_at,approval_status,source_url").order("product_name").limit(1000)
     ]);
     for(const e of [s.error,p.error,b.error,c.error,settings.error,settlements.error,allOrders.error,importStores.error,importProducts.error])if(e)toast(errorText(e));
     setManagerStores(s.data||[]);setManagerProducts(p.data||[]);
@@ -859,7 +860,7 @@ function App() {
     try{
       const sourceUrl=String(form.sourceUrl||"").trim()||"manual://jib-manager";
       const imageUrl=String(form.imageUrl||"").trim()||null;
-      const {error}=await supabase.from("catalog_import_products").insert({import_store_id:form.storeId,external_key:"manual:"+crypto.randomUUID(),product_name:form.name.trim(),category:form.category.trim()||null,observed_price_mad:price,jib_price_mad:null,price_source_status:price===null?"not_public":"public_listing",source_url:sourceUrl,image_url:imageUrl,image_rights_status:imageUrl?"merchant_supplied":"original_required",approval_status:"pending"});
+      const {error}=await supabase.from("catalog_import_products").insert({import_store_id:form.storeId,external_key:"manual:"+crypto.randomUUID(),product_name:form.name.trim(),category:form.category.trim()||null,observed_price_mad:price,jib_price_mad:null,price_source_status:price===null?"not_public":"public_listing",source_url:sourceUrl,image_url:imageUrl,image_rights_status:"original_required",approval_status:"pending"});
       if(error)throw error;
       await loadManager();toast("أُضيف المنتج إلى قائمة المراجعة؛ لن يظهر قبل اعتماده.");return true;
     }catch(error){toast(errorText(error));return false;}
@@ -922,6 +923,26 @@ function App() {
       if(error)throw error;
       await loadManager();
       toast(approved?"تم اعتماد المنتج للظهور في دليل JIB؛ لا يصبح قابلاً للطلب من هذا الدليل.":"أُعيد المنتج إلى قائمة المراجعة.");
+    }catch(error){toast(errorText(error));}
+    finally{setBusy(false);}
+  }
+
+  async function verifyCatalogImageRights(productId, rawEvidenceUrl){
+    const product=catalogImportProducts.find(item=>item.id===productId);
+    const evidenceUrl=String(rawEvidenceUrl||"").trim();
+    if(!session||!isAdmin){toast("هذا الإجراء متاح لمدير JIB المعتمد فقط.");return;}
+    if(!product||!canVerifyImageRights({imageUrl:product.image_url,evidenceUrl})){
+      toast("أدخل رابط HTTPS لصورة المنتج ورابط HTTPS لإثبات إذن الاستخدام المكتوب.");return;
+    }
+    setBusy(true);
+    try{
+      const {data,error}=await supabase.rpc("admin_verify_catalog_import_image_rights",{
+        p_product_ids:[productId],p_evidence_url:evidenceUrl
+      });
+      if(error)throw error;
+      if(Number(data)!==1)throw new Error("IMAGE_RIGHTS_VERIFICATION_COUNT_MISMATCH");
+      await loadManager();
+      toast("تم حفظ إثبات حق استخدام الصورة. ظهورها للزبون يظل مشروطاً باعتماد المنتج والمتجر.");
     }catch(error){toast(errorText(error));}
     finally{setBusy(false);}
   }
@@ -1694,7 +1715,7 @@ function ManagerScreen({stores,products,branches,couriers,courierRoutes,loadCour
     <BranchHoursPanel branches={branches.filter(branch=>branch.status==="approved")} save={saveBranchHours} busy={busy}/>
     <ReviewList title="فروع تنتظر المراجعة" rows={branches} getName={x=>x.name} getExtra={x=>(x.store?.name||"متجر")+" · "+x.city+" · "+x.address+" · "+STATUS_LABEL[x.status]} review={(id,status)=>review("admin_review_branch",id,status)} busy={busy}/>
     <ReviewList title="منتجات تنتظر المراجعة" rows={products} getName={x=>x.name} getExtra={x=>(x.store?.name||"متجر")+" · "+money(x.price_mad)+(x.description?" · "+x.description:"")} review={(id,status)=>review("admin_review_product",id,status)} busy={busy}/>
-    <CatalogImportManager stores={catalogStores} products={catalogProducts} reviewStore={reviewCatalogStore} reviewProduct={reviewCatalogProduct} savePrice={saveCatalogPrice} addProduct={addCatalogProduct} addStore={addCatalogStore} busy={busy}/>
+    <CatalogImportManager stores={catalogStores} products={catalogProducts} reviewStore={reviewCatalogStore} reviewProduct={reviewCatalogProduct} savePrice={saveCatalogPrice} verifyImageRights={verifyCatalogImageRights} addProduct={addCatalogProduct} addStore={addCatalogStore} busy={busy}/>
     <ProductOptionsManager products={products.filter(product=>product.status==="approved")}/>
     <form className="courier-invite-form" onSubmit={inviteCourier}><div><b>فتح حساب لمندوب جديد</b><small>أدخل بريده الإلكتروني لإرسال دعوة آمنة لإنشاء الحساب وتعيين كلمة المرور.</small></div><input type="email" required placeholder="courier@example.com" value={courierInviteEmail} onChange={e=>setCourierInviteEmail(e.target.value)}/><button className="primary" disabled={busy}>إرسال دعوة الحساب</button></form>
     <div className="section-title"><div><h3>إدارة المندوبين والتتبع المباشر</h3><p>تظهر هنا مواقع جميع المندوبين المعتمدين لك وحدك. يُعد الموقع متأخراً عند غياب التحديث لأكثر من 60 ثانية.</p></div></div>
@@ -1715,11 +1736,12 @@ function ManagerScreen({stores,products,branches,couriers,courierRoutes,loadCour
 }
 
 
-function CatalogImportManager({stores,products,reviewStore,reviewProduct,savePrice,addProduct,addStore,busy}){
+function CatalogImportManager({stores,products,reviewStore,reviewProduct,savePrice,verifyImageRights,addProduct,addStore,busy}){
   const [tab,setTab]=useState("stores");
   const [query,setQuery]=useState("");
   const [showAll,setShowAll]=useState(false);
   const [priceDrafts,setPriceDrafts]=useState({});
+  const [rightsEvidenceDrafts,setRightsEvidenceDrafts]=useState({});
   const [newProduct,setNewProduct]=useState({storeId:"",name:"",category:"",price:"",sourceUrl:"",imageUrl:""});
   const [newStore,setNewStore]=useState({type:"branch",brandName:"",branchName:"",category:"restaurant",city:"Rabat",area:"",sourceUrl:""});
   const storeNames=new Map(stores.map(store=>[store.id,store.store_name]));
@@ -1744,6 +1766,7 @@ function CatalogImportManager({stores,products,reviewStore,reviewProduct,savePri
       <div><b>{importApprovedStores}</b><span>موافق عليها للاستيراد</span></div>
       <div><b>{products.length}</b><span>سجلات المنتجات</span></div>
       <div><b>{importApprovedProducts}</b><span>منتجات موافق عليها للاستيراد</span></div>
+      <div><b>{imageRightsPending}</b><span>صور تنتظر إثبات الإذن</span></div>
     </div>
     <div className="catalog-import-warning"><b>إدارة التشغيل الأولية</b><p>الأسعار المستوردة من قوائم عامة هي أسعار مرجعية وليست مؤكدة من التاجر. لا تجعل أي منتج قابلاً للطلب قبل تأكيد سعره وربطه بفرع تشغيلي حقيقي. يمكنك إدخال سعر مؤكد يدوياً بعد التحقق منه.</p></div>
     <div className="catalog-import-controls">
@@ -1799,10 +1822,17 @@ function CatalogImportManager({stores,products,reviewStore,reviewProduct,savePri
             <b>{product.product_name}</b>
             <small>{storeNames.get(product.import_store_id)||"متجر غير محدد"} · {product.category||"بدون تصنيف"}</small>
             <small>السعر المرجعي المدرج: {product.jib_price_mad==null?"غير محدد":money(product.jib_price_mad)} · المصدر: {product.price_source_status==="merchant_confirmed"?"مؤكد من التاجر":"قائمة عامة غير مؤكدة"}</small>
-            <small>{product.image_url?"يوجد رابط صورة؛ يلزم فحص الترخيص":"لا توجد صورة"} · {product.image_rights_status==="licensed"||product.image_rights_status==="merchant_supplied"?"حالة الصورة مقبولة":"يلزم أصل مرئي أو صورة مرخصة"}</small>
+            <small>{product.image_url?"يوجد رابط صورة":"لا توجد صورة"} · {product.image_rights_status==="licensed"||product.image_rights_status==="merchant_supplied"?"حق الاستخدام موثق":"الصورة مخفية عن الزبون حتى توثيق الإذن"}</small>
+            {product.image_rights_evidence&&<a href={product.image_rights_evidence} target="_blank" rel="noopener noreferrer">فتح إثبات حق استخدام الصورة</a>}
             {product.source_url&&<a href={product.source_url} target="_blank" rel="noopener noreferrer">مصدر السعر/القائمة</a>}
           </div>
           <div className="catalog-import-actions">
+            {product.image_url&& !["licensed","merchant_supplied"].includes(product.image_rights_status)&&<div className="catalog-image-rights-review">
+              <label>رابط إثبات الإذن المكتوب (وليس رابط الصورة أو صفحة المنتج)
+                <input type="url" placeholder="https://…/image-permission.pdf" value={rightsEvidenceDrafts[product.id]??""} onChange={event=>setRightsEvidenceDrafts(v=>({...v,[product.id]:event.target.value}))}/>
+              </label>
+              <button type="button" className="secondary small-button" disabled={busy||!canVerifyImageRights({imageUrl:product.image_url,evidenceUrl:rightsEvidenceDrafts[product.id]??""})} onClick={()=>verifyImageRights(product.id,rightsEvidenceDrafts[product.id]??"")}>تأكيد حق استخدام الصورة</button>
+            </div>}
             <label className="catalog-price-editor">سعر JIB (DH)<input type="number" min="0" step="0.5" value={priceDrafts[product.id]??(product.jib_price_mad??"")} onChange={e=>setPriceDrafts(v=>({...v,[product.id]:e.target.value}))}/></label>
             <button type="button" className="primary small-button" disabled={busy||String(priceDrafts[product.id]??product.jib_price_mad??"")===""} onClick={()=>savePrice(product.id,priceDrafts[product.id]??product.jib_price_mad)}>حفظ السعر</button>
             <span className={"status "+(product.approval_status==="approved_for_import"?"status-approved":"status-pending")}>{product.approval_status==="approved_for_import"?"موافق للاستيراد":"قيد المراجعة"}</span>
@@ -1812,7 +1842,7 @@ function CatalogImportManager({stores,products,reviewStore,reviewProduct,savePri
       </div>
       {matchingProducts.length>40&&<button type="button" className="secondary catalog-more" onClick={()=>setShowAll(!showAll)}>{showAll?"عرض أقل":"عرض كل المنتجات المتبقية ("+(matchingProducts.length-40)+")"}</button>}
     </>}
-    <p className="muted-note">المنتجات ذات السعر المعتمد تظهر للزبون ويمكن طلبها. المنتجات التي لم تحدد سعرها بعد لا يمكن إضافتها إلى السلة. بيانات الفروع ومواقعها تبقى داخلية.</p>
+    <p className="muted-note">هذا الدليل للتصفح فقط: لا يمكن طلب أي منتج مستورد من داخله، حتى لو اعتمد المدير اسمه أو سعره. لا ينتقل المنتج إلى مسار الطلب إلا بعد ربطه بفرع تشغيلي حقيقي واعتماد التاجر والفرع والقائمة التشغيلية. تبقى روابط الصور مخفية حتى توثيق إذن استخدامها كتابةً.</p>
   </section>;
 }
 
