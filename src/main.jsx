@@ -11,7 +11,7 @@ import { getCurrentPosition, hasLocationSupport, isNativePlatform, requestCourie
 import { BackgroundGeolocation } from "@capgo/background-geolocation";
 import { syncFailedLocationLog } from "./lib/location-log.js";
 import { getOrCreateOrderRequestId, clearOrderRequestId } from "./lib/order-idempotency.js";
-import { filterCustomerDirectory, getCatalogBrandNameForBranch, getCatalogPricePresentation, getCatalogStoreCoverageLabel } from "./lib/customer-catalog.js";
+import { filterCustomerDirectory, getCatalogBrandKey, getCatalogBrandNameForBranch, getCatalogPricePresentation, getCatalogStoreCoverageLabel } from "./lib/customer-catalog.js";
 import { canVerifyImageRights, isHttpsEvidenceUrl } from "./lib/image-rights.js";
 import { describeAuditAction, describeAuditEntity, formatAuditState } from "./lib/admin-audit.js";
 import { CUSTOMER_DELIVERY_FEE_BANDS, COURIER_COMPENSATION_BANDS } from "./lib/delivery-pricing.js";
