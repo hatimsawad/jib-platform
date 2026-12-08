@@ -309,6 +309,17 @@ begin
     raise exception 'Imported catalog image-rights verification must be SECURITY INVOKER and authenticated-only';
   end if;
 
+  v_function := to_regprocedure('public.get_delivery_quote(uuid,double precision,double precision)');
+  if v_function is null
+     or not has_function_privilege('anon',v_function,'EXECUTE')
+     or not has_function_privilege('authenticated',v_function,'EXECUTE')
+     or (select prosecdef from pg_proc where oid=v_function) is distinct from true
+     or position('delivery_fee_enabled' in pg_get_functiondef(v_function)) = 0
+     or position('is_branch_open_now' in pg_get_functiondef(v_function)) = 0
+     or pg_get_function_result(v_function) not ilike '%estimated_distance_km%' then
+    raise exception 'Public delivery quote must expose only guarded branch distance and fees';
+  end if;
+
   v_function := to_regprocedure('private.auto_dispatch_accepted_orders()');
   if v_function is null or has_function_privilege('authenticated',v_function,'EXECUTE') then
     raise exception 'Internal auto-dispatch function must not be directly executable by clients';
@@ -357,7 +368,7 @@ begin
     and has_function_privilege('authenticated',p.oid,'EXECUTE')
     and (
       not coalesce(array_to_string(p.proconfig, ','), '') like '%search_path=%'
-      or has_function_privilege('anon',p.oid,'EXECUTE')
+      or (has_function_privilege('anon',p.oid,'EXECUTE') and p.proname <> 'get_delivery_quote')
       or (p.proname like 'admin_%' and pg_get_functiondef(p.oid) not ilike '%private.is_admin()%')
       or (p.proname not like 'admin_%' and pg_get_functiondef(p.oid) not ilike '%auth.uid()%')
     );
