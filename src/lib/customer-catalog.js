@@ -186,3 +186,23 @@ export function filterCustomerDirectory(records, { category = "all", search = ""
     return searchable.includes(term);
   });
 }
+
+
+export function filterCatalogProducts(products = [], { search = "", category = "all", pricedOnly = false } = {}) {
+  const normalize = (value) => String(value || "")
+    .normalize("NFD")
+    .replace(/\\p{M}/gu, "")
+    .replace(/[’‘`]/g, "'")
+    .replace(/\\s+/g, " ")
+    .trim()
+    .toLocaleLowerCase("ar");
+  const term = normalize(search);
+  return (products || []).filter((product) => {
+    if (category !== "all" && product.category !== category) return false;
+    if (pricedOnly && getCatalogPricePresentation(product).amount === null) return false;
+    if (!term) return true;
+    return [product.product_name, product.category, product.description]
+      .map(normalize)
+      .some((value) => value.includes(term));
+  });
+}
