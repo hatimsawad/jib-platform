@@ -1249,20 +1249,9 @@ function CustomerHome({
   // Show the full approved public catalogue. Ordering remains limited to live,
   // operational branches in the separate "available to order" section.
   const branchListings = catalogStores.filter(store => store.listing_type === "branch_listing");
-  const brandCandidates = catalogStores.filter(store => store.listing_type === "brand_listing");
-  const uniqueBrandListings=new Map();
-  brandCandidates.forEach(store=>{
-    const rawName=String(store.store_name||"").trim();
-    const baseName=/^(paul|marjane market)\s+el menzeh$/i.test(rawName)
-      ?rawName.replace(/\s+el menzeh$/i,"")
-      :rawName.split(" - ")[0].trim();
-    const key=normalizeDirectoryText(baseName);
-    const existing=uniqueBrandListings.get(key);
-    const isParent=normalizeDirectoryText(rawName)===key;
-    const existingIsParent=existing&&normalizeDirectoryText(existing.store_name)===key;
-    if(!existing||(isParent&&!existingIsParent)||(store.partnership_status==="authorized"&&existing.partnership_status!=="authorized"))uniqueBrandListings.set(key,store);
-  });
-  const brandListings=[...uniqueBrandListings.values()];
+  // Keep every approved brand record visible; do not silently collapse catalog
+  // entries that may represent separate branches, coverage areas, or imports.
+  const brandListings = catalogStores.filter(store => store.listing_type === "brand_listing");
   return <>
     <div className="customer-tools">
       <label className="searchbar"><span>⌕</span><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="ابحث عن متجر أو علامة تجارية…" aria-label="البحث عن متجر أو علامة تجارية"/></label>
