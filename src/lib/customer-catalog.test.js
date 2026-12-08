@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   filterCustomerDirectory,
-  getCatalogBrandNameForBranch,
+  getCatalogBrandNameForBranch,\n  getCatalogBrandSourceStores,\n  getCatalogStoreProductCount,
   getCatalogPricePresentation,
   getCatalogStoreCoverageLabel
 } from "./customer-catalog.js";
@@ -110,4 +110,27 @@ test("brand matching strips imported source suffixes and normalizes aliases", as
 test("brand matching keeps distinct grocery brands separate", async () => {
   const { getCatalogBrandKey } = await import("./customer-catalog.js");
   assert.notEqual(getCatalogBrandKey("Marjane Market"), getCatalogBrandKey("Marjane Hyper"));
+});
+
+test("branch names resolve their base brand while preserving branch-specific product sources", () => {
+  const stores = [
+    { id: "kfc-glovo", store_name: "KFC (Glovo Rabat)", listing_type: "brand_listing" },
+    { id: "kfc-carrousel", store_name: "KFC - Carrousel", listing_type: "brand_listing" },
+    { id: "bk-glovo", store_name: "Burger King (Glovo Rabat)", listing_type: "brand_listing" },
+    { id: "mcd", store_name: "McDonald's", listing_type: "brand_listing" }
+  ];
+  const kfcBranch = { store_name: "KFC - Carrousel", listing_type: "branch_listing" };
+  assert.deepEqual(getCatalogBrandSourceStores(kfcBranch, stores).map(row => row.id).sort(), ["kfc-carrousel", "kfc-glovo"]);
+  const bkBranch = { store_name: "Burger King - Arribat Center", listing_type: "branch_listing" };
+  assert.deepEqual(getCatalogBrandSourceStores(bkBranch, stores).map(row => row.id), ["bk-glovo"]);
+});
+
+test("branch product count aggregates unique products across source records", () => {
+  const stores = [
+    { id: "one", store_name: "KFC (Glovo Rabat)", listing_type: "brand_listing" },
+    { id: "two", store_name: "KFC - Carrousel", listing_type: "brand_listing" }
+  ];
+  const branch = { store_name: "KFC - Carrousel", listing_type: "branch_listing" };
+  const names = { one: ["Zinger", "Fries"], two: ["Fries", "Twister"] };
+  assert.equal(getCatalogStoreProductCount(branch, stores, names), 3);
 });
