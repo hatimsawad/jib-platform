@@ -493,3 +493,15 @@ footer{border-top:1px solid var(--line);background:#fff;padding:15px max(18px,ca
   .catalog-brand-card{min-height:190px;padding:9px}
   .catalog-brand-card-head{margin-bottom:9px}
 }
+
+
+/* Customer catalog product discovery */
+.catalog-product-tools{display:flex;flex-direction:column;gap:8px;margin:10px 0 14px}
+.catalog-product-tools .searchbar{width:100%;flex:none}
+.catalog-product-tools .category-row{padding:3px 0 5px}
+.catalog-priced-filter{display:flex;align-items:center;gap:8px;color:#66766c;font-size:11px;font-weight:750}
+.catalog-priced-filter input{width:17px;height:17px;accent-color:var(--green)}
+@media(max-width:560px){
+  .catalog-product-tools{gap:7px;margin:8px 0 11px}
+  .catalog-priced-filter{font-size:10px}
+}
