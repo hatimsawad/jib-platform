@@ -2,7 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   filterCustomerDirectory,
-  getCatalogBrandNameForBranch,\n  getCatalogBrandSourceStores,\n  getCatalogStoreProductCount,
+  getCatalogBrandNameForBranch,
+  getCatalogBrandSourceStores,
+  getCatalogStoreProductCount,
   getCatalogPricePresentation,
   getCatalogStoreCoverageLabel
 } from "./customer-catalog.js";
