@@ -314,3 +314,12 @@ footer{border-top:1px solid var(--line);background:#fff;padding:15px max(18px,ca
 .catalog-image-rights-review{display:grid;gap:8px;min-width:min(100%,260px);padding:10px;border:1px solid var(--border,#dedede);border-radius:12px;background:var(--surface-muted,#f8f8f8)}
 .catalog-image-rights-review label{display:grid;gap:6px;font-size:.82rem;line-height:1.45}
 .catalog-image-rights-review input{width:100%;min-width:0}
+
+
+/* Manager audit trail — sanitized events only. */
+.audit-log-panel{margin:24px 0;padding:16px;border:1px solid var(--border,#dedede);border-radius:16px;background:var(--surface,#fff)}
+.audit-log-row{align-items:flex-start;gap:12px;padding:12px 0;border-bottom:1px solid var(--border,#e7e7e7)}
+.audit-log-row:last-child{border-bottom:0}
+.audit-log-main{display:grid;gap:6px;min-width:0;width:100%}
+.audit-log-main small{white-space:normal;overflow-wrap:anywhere;color:var(--muted,#666)}
+@media(max-width:560px){.audit-log-panel{padding:12px}.audit-log-row{display:block}}
