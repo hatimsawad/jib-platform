@@ -1392,11 +1392,80 @@ function CustomerHome({
     {!session&&<button className="secondary centered" onClick={requestStore}>هل تدير متجراً؟ انضم إلى JIB</button>}
   </>;
 }
+const BRAND_LOGO_DOMAINS = [
+  ["mcdonald","mcdonalds.ma"],
+  ["kfc","kfc.com"],
+  ["burger king","bk.com"],
+  ["tacos avenue","tacosavenue.com"],
+  ["marjane","marjane.ma"],
+  ["bricoma","bricoma.ma"],
+  ["electroplanet","electroplanet.ma"],
+  ["carrefour","carrefour.ma"],
+  ["paul","paul.fr"],
+  ["nespresso","nespresso.com"],
+  ["marwa","marwa.com"],
+  ["yves rocher","yves-rocher.com"],
+  ["pizza hut","pizzahut.com"],
+  ["domino","dominos.com"],
+  ["yoka sushi","yokasushi.com"],
+  ["nys collection","nyscollection.ma"],
+  ["king jouet","king-jouet.ma"]
+];
+
+function getCatalogLogoDomain(name){
+  const key=getCatalogBrandKey(name);
+  return BRAND_LOGO_DOMAINS.find(([brand])=>key.includes(brand))?.[1]||null;
+}
+function getCatalogCategoryGlyph(category){
+  const glyphs={
+    restaurant:"🍽️",cafe:"☕",grocery:"🛒",bakery:"🥐",pharmacy:"✚",
+    parapharmacy:"🧴",beauty:"✨",retail:"🛍️",fashion:"👕",electronics:"📱",
+    electronics_accessories:"🔌",electronics_games:"🎮",home:"🏠",home_improvement:"🛠️",
+    flowers:"🌷",optics:"👓",pet_supplies:"🐾",sports:"⚽",toys:"🧸"
+  };
+  return glyphs[category]||"✦";
+}
+function getBrandMonogram(name){
+  const words=String(name||"JIB").trim().split(/\s+/).filter(Boolean);
+  if(words.length>1)return (words[0][0]+words[1][0]).toUpperCase();
+  return String(words[0]||"J").slice(0,2).toUpperCase();
+}
+function BrandLogo({name,category}){
+  const domain=getCatalogLogoDomain(name);
+  const source=domain?"https://www.google.com/s2/favicons?domain="+domain+"&sz=128":null;
+  const [failed,setFailed]=useState(false);
+  useEffect(()=>setFailed(false),[source]);
+  return <span className="catalog-brand-logo" aria-label={name}>
+    {source&&!failed
+      ?<img src={source} alt="" loading="lazy" decoding="async" onError={()=>setFailed(true)}/>
+      :<span className="catalog-brand-monogram">{getBrandMonogram(name)||getCatalogCategoryGlyph(category)}</span>}
+  </span>;
+}
+function ProductVisual({product}){
+  const [failed,setFailed]=useState(false);
+  useEffect(()=>setFailed(false),[product.image_url]);
+  return <div className="glovo-product-photo catalog-product-photo">
+    {product.image_url&&!failed
+      ?<img src={product.image_url} alt={product.product_name} loading="lazy" decoding="async" onError={()=>setFailed(true)}/>
+      :<div className="product-image-fallback">
+        <span>{getCatalogCategoryGlyph(product.category)}</span>
+        <small>{product.image_url?"الصورة غير متاحة حالياً":"الصورة قيد الإضافة"}</small>
+      </div>}
+    {product.image_url&&!failed&&<img className="jib-product-watermark" src="/jib-mark.svg" alt="" aria-hidden="true" loading="lazy" decoding="async"/>}
+  </div>;
+}
+
 function ImportedCatalogStoreScreen({store,products,loading,back,cartCount,addToCart,openCart,session}){
   const isBranchListing=store.listing_type==="branch_listing";
   return <>
     <button className="back-button" onClick={back}>→ العودة إلى الدليل</button>
-    <div className="glovo-store-hero"><div className="glovo-store-logo" aria-hidden="true">{String(store.store_name||"J").trim().slice(0,1)}</div><div className="glovo-store-title"><h2>{store.store_name}</h2><p>{CATEGORY_LABEL[store.category]||store.category||"متجر"} · {store.area||store.city||"المغرب"}</p><span className="catalog-directory-tag">{isBranchListing?"فرع مدرج في الدليل":"علامة تجارية مدرجة"} · الطلب عبر JIB</span></div></div>
+    <div className="glovo-store-hero catalog-store-hero">
+      <BrandLogo name={store.store_name} category={store.category}/>
+      <div className="glovo-store-title"><h2>{store.store_name}</h2><p>{CATEGORY_LABEL[store.category]||store.category||"متجر"} · {store.city||"المغرب"}</p>
+        <div className="catalog-store-tags"><span className="catalog-directory-tag">علامة مدرجة في دليل JIB</span><span>{store.product_count||products.length||0} منتج في الدليل</span></div>
+        {store.branch_areas?.length>0&&<small className="catalog-store-areas">الفروع/المناطق المدرجة: {store.branch_areas.join(" · ")}</small>}
+      </div>
+    </div>
     <div className="catalog-import-warning"><b>كيف يعمل الطلب؟</b><p>ترسل طلبك إلى JIB أولاً. يراجع الفريق توفر المنتجات والسعر مع المتجر، ثم يؤكد الطلب ويتابع تجهيزه وتوصيله. إدراج العلامة في الدليل لا يعني وجود شراكة تجارية مؤكدة معها.</p></div>
     {cartCount>0&&<div className="merchant-cta"><div><b>سلة الكتالوغ · {cartCount} منتج</b><p>يمكنك مراجعة السلة وإرسال طلبك إلى JIB.</p></div><button className="primary" onClick={openCart}>مراجعة السلة</button></div>}
     <div className="section-title"><div><h3>المنتجات المدرجة</h3><p>{products.length} منتجاً — الأسعار المرجعية ليست عرضاً مؤكداً من التاجر</p></div></div>
@@ -1404,7 +1473,7 @@ function ImportedCatalogStoreScreen({store,products,loading,back,cartCount,addTo
       <div className="glovo-product-grid catalog-product-grid">{products.map(product=>{
         const price=getCatalogPricePresentation(product);
         return <article className="glovo-product-card catalog-product-card" key={product.id}>
-          <div className="glovo-product-photo catalog-product-photo">{product.image_url&&<img src={product.image_url} alt={product.product_name} loading="lazy" decoding="async" onError={event=>{event.currentTarget.hidden=true;const box=event.currentTarget.parentElement;const fallback=box?.querySelector(".jib-product-fallback");if(fallback)fallback.hidden=false;const mark=box?.querySelector(".jib-product-watermark");if(mark)mark.hidden=true;}}/>}{product.image_url&&<img className="jib-product-watermark" src="/jib-mark.svg" alt="" aria-hidden="true" loading="lazy" decoding="async"/>}<span className="jib-product-fallback" hidden={Boolean(product.image_url)}>{String(product.product_name||"J").trim().slice(0,1)}</span></div>
+          <ProductVisual product={product}/>
           <div className="glovo-product-copy"><b>{product.product_name}</b><small>{product.category||"بدون تصنيف"}</small>
             <div className="catalog-product-price"><strong>{price.amount===null?"السعر قيد التحديد":money(price.amount)}</strong><span className={price.merchantConfirmed?"catalog-price-confirmed":"catalog-price-reference"}>{price.label}</span></div>
             {price.amount!==null&&price.amount>0&&<button type="button" className="primary small-button" onClick={()=>addToCart(product)}>أضف إلى السلة</button>}
