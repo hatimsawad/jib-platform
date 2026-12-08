@@ -5,24 +5,53 @@ const BRANCH_BRAND_ALIASES = {
 };
 
 export function getCatalogBrandNameForBranch(branchName) {
-  const name = String(branchName || "").trim();
-  return BRANCH_BRAND_ALIASES[name] || name;
+  const raw = String(branchName || "").trim();
+  const baseName = raw.split(/\\s+-\\s+/)[0].trim();
+  return BRANCH_BRAND_ALIASES[baseName] || baseName || raw;
 }
 
 export function getCatalogBrandKey(value) {
   const name = String(value || "")
     .trim()
-    .replace(/\s+\((?:Glovo(?:\s+Rabat)?|Yassir(?:\s+Rabat)?)\)$/i, "")
+    .replace(/\\s+\\((?:Glovo(?:\\s+Rabat)?|Yassir(?:\\s+Rabat)?)\\)$/i, "")
     .normalize("NFD")
-    .replace(/\p{M}/gu, "")
+    .replace(/\\p{M}/gu, "")
     .replace(/[’‘`]/g, "'")
-    .replace(/\s+/g, " ")
+    .replace(/\\s+/g, " ")
     .toLocaleLowerCase("ar");
   const aliases = {
     "marjane": "marjane hyper",
     "yatout": "yatout home"
   };
   return aliases[name] || name;
+}
+
+export function getCatalogBrandSourceStores(store, catalogStores = []) {
+  if (!store) return [];
+  const rawName = String(store.store_name || "").trim();
+  const isBranch = store.listing_type === "branch_listing";
+  const baseName = isBranch ? getCatalogBrandNameForBranch(rawName) : rawName;
+  const baseKey = getCatalogBrandKey(baseName);
+  const fullKey = getCatalogBrandKey(rawName);
+  return (catalogStores || []).filter((candidate) => {
+    if (candidate.listing_type !== "brand_listing") return false;
+    const candidateRawKey = getCatalogBrandKey(candidate.store_name);
+    const candidateBaseKey = getCatalogBrandKey(getCatalogBrandNameForBranch(candidate.store_name));
+    if (isBranch) return candidateRawKey === baseKey || candidateBaseKey === baseKey || candidateRawKey === fullKey;
+    return candidateRawKey === fullKey || candidateBaseKey === baseKey;
+  });
+}
+
+export function getCatalogStoreProductCount(store, catalogStores = [], productNamesByStore = {}) {
+  const sourceStores = getCatalogBrandSourceStores(store, catalogStores);
+  const names = new Set();
+  for (const source of sourceStores) {
+    for (const name of productNamesByStore[source.id] || []) {
+      const normalized = String(name || "").trim().normalize("NFD").replace(/\\p{M}/gu, "").toLocaleLowerCase("ar");
+      if (normalized) names.add(normalized);
+    }
+  }
+  return names.size;
 }
 
 export function getCatalogStoreCoverageLabel(coverageStatus) {
