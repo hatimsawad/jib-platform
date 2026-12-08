@@ -26,6 +26,28 @@ export function getCatalogBrandKey(value) {
   return aliases[name] || name;
 }
 
+export function groupCatalogBrandListings(records = [], productNamesByStore = {}) {
+  const groups = new Map();
+  for (const record of records || []) {
+    if (record.listing_type !== "brand_listing") continue;
+    const canonicalName = getCatalogBrandNameForBranch(record.store_name);
+    const key = getCatalogBrandKey(canonicalName);
+    if (!key) continue;
+    const existing = groups.get(key);
+    if (!existing) {
+      groups.set(key, { ...record, store_name: canonicalName, source_record_count: 1 });
+      continue;
+    }
+    const currentScore = (productNamesByStore[existing.id] || []).length;
+    const candidateScore = (productNamesByStore[record.id] || []).length;
+    const preferred = candidateScore > currentScore || (candidateScore === currentScore && String(record.store_name || "") === canonicalName)
+      ? record
+      : existing;
+    groups.set(key, { ...preferred, store_name: canonicalName, source_record_count: existing.source_record_count + 1 });
+  }
+  return [...groups.values()].sort((a, b) => String(a.store_name || "").localeCompare(String(b.store_name || ""), "ar"));
+}
+
 export function getCatalogBrandSourceStores(store, catalogStores = []) {
   if (!store) return [];
   const rawName = String(store.store_name || "").trim();
