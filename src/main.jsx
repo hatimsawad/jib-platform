@@ -12,7 +12,7 @@ import { BackgroundGeolocation } from "@capgo/background-geolocation";
 import { syncFailedLocationLog } from "./lib/location-log.js";
 import { getOrCreateOrderRequestId, clearOrderRequestId } from "./lib/order-idempotency.js";
 import { getCatalogBrandNameForBranch, getCatalogPricePresentation, getCatalogStoreCoverageLabel } from "./lib/customer-catalog.js";
-import { canVerifyImageRights } from "./lib/image-rights.js";
+import { canVerifyImageRights, isHttpsEvidenceUrl } from "./lib/image-rights.js";
 import { describeAuditAction, describeAuditEntity, formatAuditState } from "./lib/admin-audit.js";
 import { CUSTOMER_DELIVERY_FEE_BANDS, COURIER_COMPENSATION_BANDS } from "./lib/delivery-pricing.js";
 import { shouldTrackCourierLocation } from "./lib/courier-tracking.js";
@@ -938,6 +938,29 @@ function App() {
     finally{setBusy(false);}
   }
 
+  async function saveCatalogImage(productId, rawImageUrl){
+    const product=catalogImportProducts.find(item=>item.id===productId);
+    const imageUrl=String(rawImageUrl||"").trim();
+    if(!session||!isAdmin){toast("هذا الإجراء متاح لمدير JIB المعتمد فقط.");return;}
+    if(imageUrl&&!isHttpsEvidenceUrl(imageUrl)){toast("يجب أن يكون رابط الصورة HTTPS صالحاً.");return;}
+    if(!product){toast("لم يتم العثور على المنتج في سجل الدليل.");return;}
+    if(imageUrl===(product.image_url||"")){toast("رابط الصورة لم يتغير.");return;}
+    setBusy(true);
+    try{
+      const {error}=await supabase.from("catalog_import_products").update({
+        image_url:imageUrl||null,
+        image_rights_status:"original_required",
+        image_rights_evidence:null,
+        image_rights_verified_at:null,
+        image_rights_verified_by:null
+      }).eq("id",productId);
+      if(error)throw error;
+      await loadManager();
+      toast(imageUrl?"تم حفظ رابط الصورة. بقيت مخفية عن الزبائن حتى توثيق الإذن واعتماد المنتج.":"تم حذف رابط الصورة وإلغاء إثباتها السابق.");
+    }catch(error){toast(errorText(error));}
+    finally{setBusy(false);}
+  }
+
   async function verifyCatalogImageRights(productId, rawEvidenceUrl){
     const product=catalogImportProducts.find(item=>item.id===productId);
     const evidenceUrl=String(rawEvidenceUrl||"").trim();
@@ -1726,7 +1749,7 @@ function ManagerScreen({stores,products,branches,couriers,courierRoutes,loadCour
     <BranchHoursPanel branches={branches.filter(branch=>branch.status==="approved")} save={saveBranchHours} busy={busy}/>
     <ReviewList title="فروع تنتظر المراجعة" rows={branches} getName={x=>x.name} getExtra={x=>(x.store?.name||"متجر")+" · "+x.city+" · "+x.address+" · "+STATUS_LABEL[x.status]} review={(id,status)=>review("admin_review_branch",id,status)} busy={busy}/>
     <ReviewList title="منتجات تنتظر المراجعة" rows={products} getName={x=>x.name} getExtra={x=>(x.store?.name||"متجر")+" · "+money(x.price_mad)+(x.description?" · "+x.description:"")} review={(id,status)=>review("admin_review_product",id,status)} busy={busy}/>
-    <CatalogImportManager stores={catalogStores} products={catalogProducts} reviewStore={reviewCatalogStore} reviewProduct={reviewCatalogProduct} savePrice={saveCatalogPrice} verifyImageRights={verifyCatalogImageRights} addProduct={addCatalogProduct} addStore={addCatalogStore} busy={busy}/>
+    <CatalogImportManager stores={catalogStores} products={catalogProducts} reviewStore={reviewCatalogStore} reviewProduct={reviewCatalogProduct} savePrice={saveCatalogPrice} saveImage={saveCatalogImage} verifyImageRights={verifyCatalogImageRights} addProduct={addCatalogProduct} addStore={addCatalogStore} busy={busy}/>
     <ProductOptionsManager products={products.filter(product=>product.status==="approved")}/>
     <form className="courier-invite-form" onSubmit={inviteCourier}><div><b>فتح حساب لمندوب جديد</b><small>أدخل بريده الإلكتروني لإرسال دعوة آمنة لإنشاء الحساب وتعيين كلمة المرور.</small></div><input type="email" required placeholder="courier@example.com" value={courierInviteEmail} onChange={e=>setCourierInviteEmail(e.target.value)}/><button className="primary" disabled={busy}>إرسال دعوة الحساب</button></form>
     <section className="audit-log-panel">
@@ -1759,12 +1782,13 @@ function ManagerScreen({stores,products,branches,couriers,courierRoutes,loadCour
 }
 
 
-function CatalogImportManager({stores,products,reviewStore,reviewProduct,savePrice,verifyImageRights,addProduct,addStore,busy}){
+function CatalogImportManager({stores,products,reviewStore,reviewProduct,savePrice,saveImage,verifyImageRights,addProduct,addStore,busy}){
   const [tab,setTab]=useState("stores");
   const [query,setQuery]=useState("");
   const [showAll,setShowAll]=useState(false);
   const [priceDrafts,setPriceDrafts]=useState({});
   const [rightsEvidenceDrafts,setRightsEvidenceDrafts]=useState({});
+  const [imageUrlDrafts,setImageUrlDrafts]=useState({});
   const [newProduct,setNewProduct]=useState({storeId:"",name:"",category:"",price:"",sourceUrl:"",imageUrl:""});
   const [newStore,setNewStore]=useState({type:"branch",brandName:"",branchName:"",category:"restaurant",city:"Rabat",area:"",sourceUrl:""});
   const storeNames=new Map(stores.map(store=>[store.id,store.store_name]));
@@ -1773,11 +1797,15 @@ function CatalogImportManager({stores,products,reviewStore,reviewProduct,savePri
   const matchingProducts=products.filter(product=>[product.product_name,product.category,storeNames.get(product.import_store_id)].filter(Boolean).join(" ").toLocaleLowerCase().includes(needle));
   const visibleStores=matchingStores.slice(0,showAll?matchingStores.length:40);
   const visibleProducts=matchingProducts.slice(0,showAll?matchingProducts.length:40);
+  const imageProducts=matchingProducts;
+  const visibleImageProducts=imageProducts.slice(0,showAll?imageProducts.length:40);
   const authorizedStores=stores.filter(store=>store.partnership_status==="authorized").length;
   const importApprovedStores=stores.filter(store=>store.approval_status==="approved_for_import").length;
   const importApprovedProducts=products.filter(product=>product.approval_status==="approved_for_import").length;
   const unresolvedBranches=stores.filter(store=>store.coverage_status==="brand_list_only").length;
-  const imageRightsPending=products.filter(product=>!["licensed","merchant_supplied"].includes(product.image_rights_status)).length;
+  const imagesWithUrl=products.filter(product=>Boolean(product.image_url)).length;
+  const missingImages=products.filter(product=>!product.image_url).length;
+  const imageRightsPending=products.filter(product=>product.image_url&&!["licensed","merchant_supplied"].includes(product.image_rights_status)).length;
   const merchantPrices=products.filter(product=>product.price_source_status==="merchant_confirmed").length;
   return <section className="catalog-import-panel">
     <div className="section-title"><div><h3>إدارة العلامات والمنتجات</h3><p>تحكم في سجلات العلامات والمنتجات والأسعار المرجعية من مكان واحد</p></div><span className="catalog-stage-tag">إدارة JIB</span></div>
@@ -1789,13 +1817,16 @@ function CatalogImportManager({stores,products,reviewStore,reviewProduct,savePri
       <div><b>{importApprovedStores}</b><span>موافق عليها للاستيراد</span></div>
       <div><b>{products.length}</b><span>سجلات المنتجات</span></div>
       <div><b>{importApprovedProducts}</b><span>منتجات موافق عليها للاستيراد</span></div>
+      <div><b>{imagesWithUrl}</b><span>منتجات لها صورة</span></div>
       <div><b>{imageRightsPending}</b><span>صور تنتظر إثبات الإذن</span></div>
+      <div><b>{missingImages}</b><span>منتجات بلا صورة</span></div>
     </div>
     <div className="catalog-import-warning"><b>إدارة التشغيل الأولية</b><p>الأسعار المستوردة من قوائم عامة هي أسعار مرجعية وليست مؤكدة من التاجر. لا تجعل أي منتج قابلاً للطلب قبل تأكيد سعره وربطه بفرع تشغيلي حقيقي. يمكنك إدخال سعر مؤكد يدوياً بعد التحقق منه.</p></div>
     <div className="catalog-import-controls">
       <div className="catalog-tabs">
         <button type="button" className={tab==="stores"?"active":""} onClick={()=>{setTab("stores");setShowAll(false);}}>المتاجر ({stores.length})</button>
         <button type="button" className={tab==="products"?"active":""} onClick={()=>{setTab("products");setShowAll(false);}}>المنتجات ({products.length})</button>
+        <button type="button" className={tab==="images"?"active":""} onClick={()=>{setTab("images");setShowAll(false);}}>الصور والحقوق ({imageRightsPending})</button>
       </div>
       <input aria-label="بحث في سجل الاستيراد" placeholder="ابحث بالاسم أو التصنيف أو المدينة..." value={query} onChange={event=>{setQuery(event.target.value);setShowAll(false);}}/>
     </div>
@@ -1838,6 +1869,32 @@ function CatalogImportManager({stores,products,reviewStore,reviewProduct,savePri
         </article>)}
       </div>
       {matchingStores.length>40&&<button type="button" className="secondary catalog-more" onClick={()=>setShowAll(!showAll)}>{showAll?"عرض أقل":"عرض كل المتاجر المتبقية ("+(matchingStores.length-40)+")"}</button>}
+    </>:tab==="images"?<>
+      <div className="catalog-image-review-intro"><b>مراجعة الصور قبل نشرها</b><p>يمكنك معاينة الصورة داخل لوحة المدير، وإضافة أو استبدال رابطها. لا تظهر الصورة للزبائن إلا بعد توثيق إذن مكتوب صالح واعتماد سجل المنتج والمتجر. تغيير الصورة يلغي إثباتها السابق تلقائياً.</p></div>
+      <div className="catalog-image-review-list">
+        {!visibleImageProducts.length?<p className="muted-note">لا توجد منتجات تطابق البحث.</p>:visibleImageProducts.map(product=><article className="catalog-image-review-row" key={product.id}>
+          <div className="catalog-image-preview">{product.image_url?<img src={product.image_url} alt={"معاينة "+product.product_name} loading="lazy" referrerPolicy="no-referrer"/>:<div className="catalog-image-empty">لا توجد صورة</div>}</div>
+          <div className="catalog-image-review-main">
+            <b>{product.product_name}</b>
+            <small>{storeNames.get(product.import_store_id)||"متجر غير محدد"} · {product.category||"بدون تصنيف"}</small>
+            <span className={"status "+(["licensed","merchant_supplied"].includes(product.image_rights_status)?"status-approved":"status-pending")}>{product.image_rights_status==="licensed"?"ترخيص موثق":product.image_rights_status==="merchant_supplied"?"مقدمة من التاجر":product.image_url?"تحتاج إثبات الإذن":"تحتاج صورة"}</span>
+            {product.image_url&&<a href={product.image_url} target="_blank" rel="noopener noreferrer">فتح الصورة الأصلية</a>}
+            {product.image_rights_evidence&&<a href={product.image_rights_evidence} target="_blank" rel="noopener noreferrer">فتح إثبات حق الاستخدام</a>}
+            <label className="catalog-image-url-editor">رابط الصورة (HTTPS)
+              <input type="url" placeholder="https://…/product-image.jpg" value={imageUrlDrafts[product.id]??(product.image_url||"")} onChange={event=>setImageUrlDrafts(v=>({...v,[product.id]:event.target.value}))}/>
+            </label>
+            <button type="button" className="secondary small-button" disabled={busy||!isHttpsEvidenceUrl(imageUrlDrafts[product.id]??(product.image_url||""))||((imageUrlDrafts[product.id]??(product.image_url||""))===(product.image_url||""))} onClick={()=>saveCatalogImage(product.id,imageUrlDrafts[product.id]??"")}>حفظ رابط الصورة</button>
+            {product.image_url&&!["licensed","merchant_supplied"].includes(product.image_rights_status)&&<div className="catalog-image-rights-review">
+              <label>رابط إثبات الإذن المكتوب (ليس رابط الصورة أو صفحة المنتج)
+                <input type="url" placeholder="https://…/permission.pdf" value={rightsEvidenceDrafts[product.id]??""} onChange={event=>setRightsEvidenceDrafts(v=>({...v,[product.id]:event.target.value}))}/>
+              </label>
+              <button type="button" className="primary small-button" disabled={busy||!canVerifyImageRights({imageUrl:product.image_url,evidenceUrl:rightsEvidenceDrafts[product.id]??""})} onClick={()=>verifyImageRights(product.id,rightsEvidenceDrafts[product.id]??"")}>توثيق إذن استخدام الصورة</button>
+            </div>}
+            <small>حالة إدراج المنتج: {product.approval_status==="approved_for_import"?"معتمد للدليل":"قيد المراجعة"} · حالة السعر: {product.price_source_status==="merchant_confirmed"?"مؤكد من التاجر":"غير مؤكد من التاجر"}</small>
+          </div>
+        </article>)}
+      </div>
+      {imageProducts.length>40&&<button type="button" className="secondary catalog-more" onClick={()=>setShowAll(!showAll)}>{showAll?"عرض أقل":"عرض كل المنتجات المتبقية ("+(imageProducts.length-40)+")"}</button>}
     </>:<>
       <div className="catalog-import-list">
         {!visibleProducts.length?<p className="muted-note">لا توجد منتجات تطابق البحث.</p>:visibleProducts.map(product=><article className="catalog-import-row" key={product.id}>
