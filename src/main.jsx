@@ -50,12 +50,12 @@ const errorText = (error) => {
     KYC_DOCUMENT_NOT_UPLOADED:"لم يتم رفع وثيقة الهوية الخاصة بك بشكل صحيح.",
     LEGAL_NAME_REQUIRED:"أدخل الاسم الكامل كما يظهر في الوثيقة.",
     OWN_KYC_DOCUMENT_PATH_REQUIRED:"مسار وثيقة الهوية غير صالح.",
-    COURIER_NOT_ONLINE:"فعّل حالة الاتصال لاستقبال الطلبات؛ تتبع الموقع مستقل عن حالة الاتصال.",
+    COURIER_NOT_ONLINE:"ابدأ ورديتك لاستقبال الطلبات وتفعيل تتبع الموقع أثناء العمل.",
     COURIER_NOT_ONLINE_OR_LOCATION_STALE:"المندوب غير متصل أو أن آخر تحديث لموقعه تجاوز 60 ثانية.",
     ORDER_NOT_WAITING_FOR_MANUAL_ASSIGNMENT:"لم يعد الطلب ينتظر الإسناد اليدوي؛ حدّث قائمة الطلبات.",
     LOCATION_PERMISSION_REQUIRED:"اسمح للتطبيق باستخدام موقعك لتفعيل التوصيل.",
     BACKGROUND_LOCATION_PERMISSION_REQUIRED:"فعّل إذن الموقع طوال الوقت من إعدادات Android.",
-    LOCATION_NOTIFICATION_PERMISSION_REQUIRED:"اسمح بإشعارات JIB حتى يستمر تتبع الموقع طوال جلسة الدخول.",
+    LOCATION_NOTIFICATION_PERMISSION_REQUIRED:"اسمح بإشعارات JIB حتى يستمر تتبع الموقع أثناء الوردية النشطة.",
     LOCATION_AUTH_CONFIGURATION_MISSING:"إعدادات التتبع غير مكتملة؛ أعد المحاولة لاحقاً.",
     LOCATION_LOG_OWNER_MISMATCH:"يوجد سجل GPS غير مكتمل مرتبط بحساب مندوب آخر. سجّل الدخول بالحساب السابق واتصل بالإنترنت لمزامنته قبل تبديل الحساب.",
     LOCATION_LOG_OWNER_STORAGE_UNAVAILABLE:"تعذر تأمين ملكية سجل GPS على هذا الهاتف؛ لم يبدأ التتبع حفاظاً على خصوصية المندوب.",
@@ -324,7 +324,7 @@ function App() {
   },[screen,session,toast]);
 
   useEffect(() => {
-    if (!shouldTrackCourierLocation({role,userId:session?.user?.id,isApproved:courier?.is_approved}) || !supabaseConfigured) return;
+    if (!shouldTrackCourierLocation({role,userId:session?.user?.id,isApproved:courier?.is_approved,isOnline:courierOnline}) || !supabaseConfigured) return;
     if (!hasLocationSupport()) { setLocationWarning("هذا الجهاز لا يتيح تحديد الموقع."); return; }
     let active=true;
     const native=isNativePlatform();
@@ -389,16 +389,16 @@ function App() {
       if(heartbeatTimer)clearInterval(heartbeatTimer);
       clearInterval(staleTimer);
     };
-  },[role,courier?.is_approved,session?.user?.id]);
+  },[role,courier?.is_approved,courierOnline,session?.user?.id]);
 
   useEffect(()=>{
-    if(!shouldTrackCourierLocation({role,userId:session?.user?.id,isApproved:courier?.is_approved}) || !isNativePlatform() || !session?.access_token)return;
+    if(!shouldTrackCourierLocation({role,userId:session?.user?.id,isApproved:courier?.is_approved,isOnline:courierOnline}) || !isNativePlatform() || !session?.access_token)return;
     updateCourierLocationHeaders(accessTokenRef.current).catch((error)=>setLocationWarning(errorText(error)));
-  },[role,courier?.is_approved,session?.access_token]);
+  },[role,courier?.is_approved,courierOnline,session?.access_token]);
 
 
   useEffect(()=>{
-    if(role!=="courier" || !session?.user?.id || !courier?.is_approved || !isNativePlatform())return;
+    if(role!=="courier" || !session?.user?.id || !courier?.is_approved || !courierOnline || !isNativePlatform())return;
     let active=true;
     let running=false;
 
@@ -445,7 +445,7 @@ function App() {
       document.removeEventListener("visibilitychange",onVisibilityChange);
       clearInterval(timer);
     };
-  },[role,session?.user?.id,courier?.is_approved]);
+  },[role,session?.user?.id,courier?.is_approved,courierOnline]);
 
   async function submitAuth(event) {
     event.preventDefault(); if(!supabaseConfigured)return;
@@ -1065,7 +1065,7 @@ function App() {
         await stopCourierLocationTracking();
       }
       setCourierOnline(next);lastLocationAtRef.current=next?Date.now():null;lastSentAt.current=0;setLocationWarning("");
-      if(!next)toast("أصبحت غير متاح لاستقبال الطلبات؛ يستمر تحديث موقعك حتى تسجيل الخروج.");
+      if(!next)toast("انتهت ورديتك؛ تم إيقاف تتبع الموقع ولن تُسند إليك طلبات حتى تبدأ العمل مجدداً.");
       else toast("أنت متصل ومستعد لاستقبال الطلبات. يستمر تتبع موقعك طوال جلسة الدخول.");
       await loadBootstrap(session.user);
     }catch(error){
@@ -1584,7 +1584,7 @@ function CourierScreen({courier,online,setOnline,warning,jobs,ledger,walletSumma
   if(!courier.is_approved)return <EmptyState title="طلبك قيد المراجعة" body="لم تعتمد الإدارة حساب المندوب بعد. لن يمكنك الاتصال أو استقبال الطلبات قبل الموافقة."/>
   return <>
     <div className="section-title"><div><h2>مساحة المندوب</h2><p>يوزع النظام الطلبات تلقائياً، وتستطيع الإدارة تعديل ترتيب الطلبات المتقاربة في المسار.</p></div></div>
-    <div className="courier-status"><div><b>{online?"أنت متصل":"أنت غير متصل"}</b><p>{online?"تستقبل الطلبات الآن؛ يستمر تتبع موقعك حتى تسجيل الخروج.":"لن تُسند إليك طلبات الآن، لكن يظل موقعك محدثاً حتى تسجيل الخروج."}</p></div><button className={online?"danger":"primary"} disabled={busy} onClick={()=>setOnline(!online)}>{online?"إيقاف الاتصال":"بدء العمل"}</button></div>
+    <div className="courier-status"><div><b>{online?"أنت متصل":"أنت غير متصل"}</b><p>{online?"تستقبل الطلبات الآن؛ يتتبع JIB موقعك أثناء الوردية النشطة فقط.":"لن تُسند إليك طلبات ولن يتتبع JIB موقعك حتى تبدأ الوردية مجدداً."}</p></div><button className={online?"danger":"primary"} disabled={busy} onClick={()=>setOnline(!online)}>{online?"إيقاف الاتصال":"بدء العمل"}</button></div>
     {warning&&<div className="warning-box">{warning}</div>}
     <div className="stats-grid"><div className="stat-card"><span>رصيد مستحقات التوصيل المتبقي</span><strong>{money(earned)}</strong></div><div className="stat-card"><span>COD المتبقي لتسليمه إلى JIB</span><strong>{money(cod)}</strong></div><div className="stat-card"><span>الطلبات النشطة</span><strong>{jobs.length}</strong></div></div>
     <div className="section-title"><div><h3>الطلبات المسندة إليك</h3><p>مرتبة حسب تسلسل المسار الذي حدده النظام أو عدلته الإدارة.</p></div></div>
