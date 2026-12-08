@@ -123,7 +123,7 @@ test("branch names resolve their base brand while preserving branch-specific pro
     { id: "mcd", store_name: "McDonald's", listing_type: "brand_listing" }
   ];
   const kfcBranch = { store_name: "KFC - Carrousel", listing_type: "branch_listing" };
-  assert.deepEqual(getCatalogBrandSourceStores(kfcBranch, stores).map(row => row.id).sort(), ["kfc-carrousel", "kfc-glovo"]);
+  assert.deepEqual(getCatalogBrandSourceStores(kfcBranch, stores).map(row => row.id), ["kfc-carrousel", "kfc-glovo"]);
   const bkBranch = { store_name: "Burger King - Arribat Center", listing_type: "branch_listing" };
   assert.deepEqual(getCatalogBrandSourceStores(bkBranch, stores).map(row => row.id), ["bk-glovo"]);
 });
