@@ -93,3 +93,13 @@ export function restoreCatalogCart(rawValue) {
   if (!firstStoreId) return [];
   return normalized.filter(line => line.catalog_store_id === firstStoreId).slice(0, MAX_CART_LINES);
 }
+
+export function updateCatalogCartQuantity(cart, productId, delta) {
+  if (!Array.isArray(cart) || typeof productId !== "string" ||
+      !Number.isInteger(delta) || delta === 0) return Array.isArray(cart) ? cart : [];
+  return cart.flatMap((line) => {
+    if (line?.id !== productId) return [line];
+    const quantity = Math.max(0, Math.min(50, Number(line.quantity || 0) + delta));
+    return quantity > 0 ? [{ ...line, quantity }] : [];
+  });
+}
