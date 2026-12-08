@@ -66,16 +66,18 @@ export function buildCustomerBrandDirectory(stores = [], products = []) {
         branch_names: [],
         branch_areas: [],
         product_count: 0,
-        priced_count: 0
+        priced_count: 0,
+        _has_brand_record: false
       };
       groups.set(key, group);
     }
 
     if (store.listing_type === "brand_listing") {
       group.source_store_ids.push(store.id);
-      if (displayName.length < group.store_name.length || !group.store_name) {
+      if (!group._has_brand_record || displayName.length < group.store_name.length || !group.store_name) {
         group.store_name = displayName;
       }
+      group._has_brand_record = true;
       if (!group.category && store.category) group.category = store.category;
       if (store.city) group.city = store.city;
       if (store.coverage_status === "verified_listing") group.coverage_status = "verified_listing";
@@ -116,6 +118,7 @@ export function buildCustomerBrandDirectory(stores = [], products = []) {
     const branchNames = [...new Set(group.branch_names)];
     return {
       ...group,
+      _has_brand_record: undefined,
       source_store_ids: sourceIds,
       branch_names: branchNames,
       branch_areas: uniqueAreas,
