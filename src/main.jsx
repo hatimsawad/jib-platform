@@ -659,7 +659,7 @@ function App() {
       if(catalogCart.some(item=>!Number.isFinite(Number(item.price_mad))||Number(item.price_mad)<=0)){toast("هناك منتج بلا سعر؛ حدّد سعره من لوحة JIB Manager أولاً.");return;}
       setBusy(true);
       try{
-        const {error}=await supabase.rpc("create_catalog_order",{p_customer_phone:phoneValue,p_delivery_address:addressValue,p_delivery_city:String(form.city||"Rabat"),p_customer_note:String(form.note||"").trim().slice(0,500),p_items:catalogCart.map(item=>({product_id:item.id,quantity:item.quantity}))});
+        const {error}=await supabase.rpc("create_catalog_order",{p_customer_phone:phoneValue,p_delivery_address:addressValue,p_delivery_city:String(form.city||"Rabat"),p_customer_note:String(form.note||"").trim().slice(0,500),p_customer_latitude:Number(customerLocation.latitude),p_customer_longitude:Number(customerLocation.longitude),p_items:catalogCart.map(item=>({product_id:item.id,quantity:item.quantity}))});
         if(error)throw error;
         setCatalogCart([]);await loadCustomerCatalogOrders();setScreen("catalog-orders");toast("وصل طلبك إلى JIB Manager. ستظهر تحديثاته هنا.");
       }catch(error){toast(errorText(error));}finally{setBusy(false);}
