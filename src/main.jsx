@@ -616,11 +616,12 @@ function App() {
         .in("import_store_id",sourceStoreIds).order("product_name").limit(2000);
       if(error)throw error;
       if(requestId!==catalogLoadSequenceRef.current)return;
+      const sourcePriority=new Map(productStores.map((source,index)=>[source.id,productStores.length-index]));
       const uniqueProducts=new Map();
       for(const product of data||[]){
         const key=(String(product.product_name||"").trim().normalize("NFD").replace(/\p{M}/gu,"").toLocaleLowerCase("ar")+"|"+String(product.category||"").trim().toLocaleLowerCase("ar"));
         const existing=uniqueProducts.get(key);
-        const score=row=>row?.price_source_status==="merchant_confirmed"?3:row?.jib_price_mad!=null?2:row?.observed_price_mad!=null?1:0;
+        const score=row=>(sourcePriority.get(row.import_store_id)||0)*10+(row?.price_source_status==="merchant_confirmed"?3:row?.jib_price_mad!=null?2:row?.observed_price_mad!=null?1:0);
         if(!existing)uniqueProducts.set(key,product);
         else{
           const preferred=score(product)>score(existing)?product:existing;
