@@ -1316,6 +1316,8 @@ function CustomerHome({
   const filteredCatalogStores=filterCustomerDirectory(catalogStores,{category,search});
   const branchListings=filteredCatalogStores.filter(store=>store.listing_type==="branch_listing");
   const brandListings=groupCatalogBrandListings(filteredCatalogStores,catalogProductNamesByStore);
+  const allBrandCount=groupCatalogBrandListings(catalogStores,catalogProductNamesByStore).length;
+  const allBranchCount=catalogStores.filter(store=>store.listing_type==="branch_listing").length;
   const directoryListings=directoryTab==="brands"?brandListings:branchListings;
   const sortedListings=[...directoryListings].sort((a,b)=>(CATEGORY_LABEL[a.category]||a.category||"").localeCompare(CATEGORY_LABEL[b.category]||b.category||"","ar")||String(a.store_name||"").localeCompare(String(b.store_name||""),"ar"));
   const productCount=store=>getCatalogStoreProductCount(store,catalogStores,catalogProductNamesByStore);
@@ -1354,7 +1356,7 @@ function CustomerHome({
       </button>)}</div>}
 
     <div className="section-title catalog-section-title">
-      <div><h2>دليل جميع المتاجر والعلامات</h2><p>{catalogStores.length} سجل معتمد للعرض في دليل JIB — {brandListings.length} علامة و{branchListings.length} فرعاً مسجلاً</p></div>
+      <div><h2>دليل جميع المتاجر والعلامات</h2><p>{catalogStores.length} سجل في دليل JIB — {allBrandCount} علامة مميزة و{allBranchCount} فرعاً مسجلاً</p></div>
       <span className="catalog-directory-tag">دليل JIB</span>
     </div>
     <div className="catalog-directory-tabs" role="tablist" aria-label="نوع الدليل">
