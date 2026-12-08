@@ -33,6 +33,26 @@ begin
     raise exception 'RLS disabled on: %', array_to_string(v_rls_missing,',');
   end if;
 
+  if to_regclass('private.jib_admin_audit_events') is null
+     or not exists (select 1 from pg_class where oid='private.jib_admin_audit_events'::regclass and relrowsecurity) then
+    raise exception 'Private JIB Manager audit table is missing or RLS is disabled';
+  end if;
+  if has_table_privilege('anon','private.jib_admin_audit_events','SELECT')
+     or has_table_privilege('authenticated','private.jib_admin_audit_events','SELECT')
+     or has_table_privilege('anon','private.jib_admin_audit_events','INSERT')
+     or has_table_privilege('authenticated','private.jib_admin_audit_events','INSERT') then
+    raise exception 'Clients must not read or write the private audit table directly';
+  end if;
+
+  v_function := to_regprocedure('public.admin_list_audit_events(integer)');
+  if v_function is null
+     or not has_function_privilege('authenticated',v_function,'EXECUTE')
+     or has_function_privilege('anon',v_function,'EXECUTE')
+     or (select prosecdef from pg_proc where oid=v_function) is distinct from true
+     or position('private.is_admin()' in pg_get_functiondef(v_function)) = 0 then
+    raise exception 'Audit reader must be a manager-guarded SECURITY DEFINER RPC';
+  end if;
+
   if has_function_privilege('anon','public.set_updated_at()','EXECUTE')
      or has_function_privilege('authenticated','public.set_updated_at()','EXECUTE') then
     raise exception 'Clients must not directly execute the timestamp trigger function';
@@ -309,6 +329,21 @@ begin
     raise exception 'Imported catalog image-rights verification must be SECURITY INVOKER and authenticated-only';
   end if;
 
+  v_function := to_regprocedure('private.capture_jib_admin_audit_event()');
+  if v_function is null
+     or has_function_privilege('authenticated',v_function,'EXECUTE')
+     or has_function_privilege('anon',v_function,'EXECUTE')
+     or position('private.is_admin()' in pg_get_functiondef(v_function)) = 0
+     or position('customer_phone' in pg_get_functiondef('private.jib_admin_audit_state(text,jsonb)'::regprocedure)) > 0
+     or position('delivery_address' in pg_get_functiondef('private.jib_admin_audit_state(text,jsonb)'::regprocedure)) > 0
+     or position('latitude' in pg_get_functiondef('private.jib_admin_audit_state(text,jsonb)'::regprocedure)) > 0
+     or position('identity_document_path' in pg_get_functiondef('private.jib_admin_audit_state(text,jsonb)'::regprocedure)) > 0 then
+    raise exception 'Manager audit capture must be private, guarded, and exclude customer/GPS/KYC PII';
+  end if;
+  if not exists(select 1 from pg_trigger where tgrelid='public.delivery_settings'::regclass and tgname='jib_admin_audit_delivery_settings' and not tgisinternal) then
+    raise exception 'Delivery settings manager audit trigger is missing';
+  end if;
+
   v_function := to_regprocedure('public.get_delivery_quote(uuid,double precision,double precision)');
   if v_function is null
      or not has_function_privilege('anon',v_function,'EXECUTE')
@@ -479,6 +514,14 @@ begin
   end if;
 
   begin
+    perform * from public.admin_list_audit_events(10);
+    raise exception 'NON_ADMIN_AUDIT_READ_UNEXPECTEDLY_ALLOWED';
+  exception when others then
+    get stacked diagnostics v_error = message_text;
+    if v_error not like '%ADMIN_REQUIRED%' then raise; end if;
+  end;
+
+  begin
     perform public.admin_verify_catalog_import_image_rights(array[]::uuid[],'https://example.org/permission.pdf');
     raise exception 'NON_ADMIN_IMAGE_RIGHTS_VERIFICATION_UNEXPECTEDLY_ALLOWED';
   exception when others then
@@ -570,5 +613,41 @@ begin
   end if;
 end;
 $native_location_security$;
+
+-- Prove a real manager action creates an audit event while this whole test
+-- transaction remains rollback-only. The delivery setting is restored by ROLLBACK.
+select set_config('request.jwt.claim.sub',(select user_id::text from public.admin_users order by user_id limit 1),true);
+select set_config('request.jwt.claim.role','authenticated',true);
+set local role authenticated;
+
+do $jib_audit_admin_test$
+declare
+  v_updated integer;
+  v_events integer;
+begin
+  if not private.is_admin() then
+    raise exception 'AUDIT_TEST_MANAGER_IDENTITY_NOT_RECOGNISED';
+  end if;
+
+  update public.delivery_settings
+  set delivery_fee_enabled = NOT delivery_fee_enabled
+  where singleton = TRUE;
+  get diagnostics v_updated = row_count;
+  if v_updated <> 1 then
+    raise exception 'AUDIT_TEST_DELIVERY_SETTING_NOT_UPDATED';
+  end if;
+
+  select count(*)::integer INTO v_events
+  from public.admin_list_audit_events(100) e
+  where e.entity_type='delivery_settings'
+    and e.action='update'
+    and e.after_state ? 'delivery_fee_enabled';
+  if v_events < 1 then
+    raise exception 'ADMIN_MUTATION_WAS_NOT_AUDITED';
+  end if;
+end;
+$jib_audit_admin_test$;
+
+reset role;
 
 rollback;
