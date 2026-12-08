@@ -55,13 +55,20 @@ export function getCatalogBrandSourceStores(store, catalogStores = []) {
   const baseName = isBranch ? getCatalogBrandNameForBranch(rawName) : rawName;
   const baseKey = getCatalogBrandKey(baseName);
   const fullKey = getCatalogBrandKey(rawName);
-  return (catalogStores || []).filter((candidate) => {
-    if (candidate.listing_type !== "brand_listing") return false;
-    const candidateRawKey = getCatalogBrandKey(candidate.store_name);
-    const candidateBaseKey = getCatalogBrandKey(getCatalogBrandNameForBranch(candidate.store_name));
-    if (isBranch) return candidateRawKey === baseKey || candidateBaseKey === baseKey || candidateRawKey === fullKey;
-    return candidateRawKey === fullKey || candidateBaseKey === baseKey;
-  });
+  return (catalogStores || [])
+    .filter((candidate) => {
+      if (candidate.listing_type !== "brand_listing") return false;
+      const candidateRawKey = getCatalogBrandKey(candidate.store_name);
+      const candidateBaseKey = getCatalogBrandKey(getCatalogBrandNameForBranch(candidate.store_name));
+      if (isBranch) return candidateRawKey === baseKey || candidateBaseKey === baseKey || candidateRawKey === fullKey;
+      return candidateRawKey === fullKey || candidateBaseKey === baseKey;
+    })
+    .sort((a, b) => {
+      if (!isBranch) return 0;
+      const aExact = getCatalogBrandKey(a.store_name) === fullKey ? 1 : 0;
+      const bExact = getCatalogBrandKey(b.store_name) === fullKey ? 1 : 0;
+      return bExact - aExact;
+    });
 }
 
 export function getCatalogStoreProductCount(store, catalogStores = [], productNamesByStore = {}) {
