@@ -150,3 +150,14 @@ test("directory never merges Marjane Market with Marjane Hyper", () => {
   ], []);
   assert.equal(result.length, 2);
 });
+
+test("directory search includes linked product names and branch areas", () => {
+  const directory = buildCustomerBrandDirectory([
+    { id: "brand-kfc", store_name: "KFC (Glovo Rabat)", listing_type: "brand_listing", category: "restaurant", city: "Rabat" },
+    { id: "branch-kfc", store_name: "KFC - Arribat Center", listing_type: "branch_listing", category: "restaurant", city: "Rabat", area: "Arribat Center" }
+  ], [
+    { import_store_id: "brand-kfc", product_name: "Zinger Burger", category: "Burger", jib_price_mad: 55 }
+  ]);
+  assert.equal(filterCustomerDirectory(directory, { search: "zinger" }).length, 1);
+  assert.equal(filterCustomerDirectory(directory, { search: "arribat" }).length, 1);
+});
