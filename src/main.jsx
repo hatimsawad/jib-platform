@@ -1467,7 +1467,7 @@ function ImportedCatalogStoreScreen({store,products,loading,back,cartCount,addTo
         {store.branch_areas?.length>0&&<small className="catalog-store-areas">الفروع/المناطق المدرجة: {store.branch_areas.join(" · ")}</small>}
       </div>
     </div>
-    <div className="catalog-import-warning"><b>كيف يعمل الطلب؟</b><p>ترسل طلبك إلى JIB أولاً. يراجع الفريق توفر المنتجات والسعر مع المتجر، ثم يؤكد الطلب ويتابع تجهيزه وتوصيله. إدراج العلامة في الدليل لا يعني وجود شراكة تجارية مؤكدة معها.</p></div>
+    <div className="catalog-import-warning"><b>كيف يعمل الطلب؟</b><p>ترسل طلبك إلى JIB، ويتحقق الفريق من توفر المنتجات والسعر قبل تأكيد الطلب، ثم يتابع شراء المشتريات وتوصيلها إليك.</p></div>
     {cartCount>0&&<div className="merchant-cta"><div><b>سلة الكتالوغ · {cartCount} منتج</b><p>يمكنك مراجعة السلة وإرسال طلبك إلى JIB.</p></div><button className="primary" onClick={openCart}>مراجعة السلة</button></div>}
     <div className="section-title"><div><h3>المنتجات المدرجة</h3><p>{products.length} منتجاً — الأسعار المرجعية ليست عرضاً مؤكداً من التاجر</p></div></div>
     {loading?<EmptyState title="جارٍ تحميل المنتجات" body="نحمّل بيانات الدليل."/>:products.length===0?<EmptyState title="صفحة المتجر جاهزة" body="لم تُدرج منتجات لهذه العلامة بعد. ستظهر المنتجات هنا عند استكمال بياناتها."/>:
