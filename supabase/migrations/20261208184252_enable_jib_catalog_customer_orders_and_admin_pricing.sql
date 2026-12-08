@@ -55,8 +55,6 @@ revoke all on function public.create_catalog_order(text,text,text,text,jsonb) fr
 grant execute on function public.create_catalog_order(text,text,text,text,jsonb) to authenticated;
 revoke all on function public.admin_update_catalog_order_status(uuid,text,text) from public,anon;
 grant execute on function public.admin_update_catalog_order_status(uuid,text,text) to authenticated;
-revoke all on function public.admin_update_catalog_order_item_price(uuid,numeric) from public,anon;
-grant execute on function public.admin_update_catalog_order_item_price(uuid,numeric) to authenticated;
 create or replace function public.admin_update_catalog_order_item_price(p_item_id uuid,p_unit_price_mad numeric)
 returns void
 language plpgsql
@@ -79,3 +77,6 @@ begin
     updated_at=now(),managed_by=(select auth.uid()) where o.id=v_order_id;
 end;
 $function$;
+
+revoke all on function public.admin_update_catalog_order_item_price(uuid,numeric) from public,anon;
+grant execute on function public.admin_update_catalog_order_item_price(uuid,numeric) to authenticated;
