@@ -308,3 +308,9 @@ footer{border-top:1px solid var(--line);background:#fff;padding:15px max(18px,ca
 .pricing-card .fee-toggle input{width:auto;flex:none}
 .pricing-card .courier-fee-bands{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 @media(max-width:560px){.pricing-card .pricing-config{flex-basis:100%}.pricing-card .courier-fee-bands{grid-template-columns:1fr}}
+
+
+/* Manager-only proof entry for imported catalog image reuse. */
+.catalog-image-rights-review{display:grid;gap:8px;min-width:min(100%,260px);padding:10px;border:1px solid var(--border,#dedede);border-radius:12px;background:var(--surface-muted,#f8f8f8)}
+.catalog-image-rights-review label{display:grid;gap:6px;font-size:.82rem;line-height:1.45}
+.catalog-image-rights-review input{width:100%;min-width:0}
