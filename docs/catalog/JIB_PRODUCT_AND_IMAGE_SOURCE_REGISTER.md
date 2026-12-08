@@ -67,10 +67,11 @@ KFC Morocco is present in the imported catalog, but no reliable official Morocco
 
 1. Match the image to the exact product variant, size, and package.
 2. Prefer merchant-supplied or official brand-owned image assets.
-3. Record the source URL and explicit reuse authorization/evidence.
-4. Have the JIB Manager verify the image-rights record.
-5. Only then allow the customer catalog view to expose the image.
-6. If no authorized image exists, keep a neutral placeholder rather than inventing or copying a competitor image.
+3. A public product page or image URL proves where the asset was found, not that JIB may republish it commercially.
+4. Store a separate HTTPS link to the written merchant/brand permission or license. Do not use the image URL or public product page as the permission evidence.
+5. JIB Manager records the evidence through the manager-only image-rights review action. The database stores the verifier and timestamp and rejects missing/non-HTTPS image or evidence URLs.
+6. Only then allow the customer catalog view to expose the image.
+7. If no explicit permission exists, keep the neutral placeholder and leave the image hidden.
 
 ## Important distinction
 
