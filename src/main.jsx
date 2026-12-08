@@ -584,7 +584,7 @@ function App() {
     const branchBrandName=isBranchListing?String(store.store_name||"").split(" - ")[0].trim():String(store.store_name||"").trim();
     const normalizedBrandName=getCatalogBrandNameForBranch(branchBrandName);
     let productStores=(isBranchListing||store.listing_type==="brand_listing")
-      ?catalogStores.filter(item=>item.listing_type==="brand_listing"&&String(item.store_name||"").trim().toLocaleLowerCase()===normalizedBrandName.toLocaleLowerCase())
+      ?catalogStores.filter(item=>item.listing_type==="brand_listing"&&getCatalogBrandKey(item.store_name)===getCatalogBrandKey(normalizedBrandName))
       :[];
 
     setSelectedCatalogStore({...store,product_source_name:productStores[0]?.store_name||null});
@@ -599,7 +599,7 @@ function App() {
         const {data,error}=await publicSupabase.from("customer_catalog_stores")
           .select("id,store_name,listing_type")
           .eq("listing_type","brand_listing")
-          .ilike("store_name",normalizedBrandName);
+          .ilike("store_name",normalizedBrandName+"%");
         if(error)throw error;
         productStores=data||[];
       }
@@ -619,7 +619,12 @@ function App() {
         const key=(String(product.product_name||"").trim().toLocaleLowerCase()+"|"+String(product.category||"").trim().toLocaleLowerCase());
         const existing=uniqueProducts.get(key);
         const score=row=>row?.price_source_status==="merchant_confirmed"?3:row?.jib_price_mad!=null?2:row?.observed_price_mad!=null?1:0;
-        if(!existing||score(product)>score(existing))uniqueProducts.set(key,product);
+        if(!existing)uniqueProducts.set(key,product);
+        else{
+          const preferred=score(product)>score(existing)?product:existing;
+          const imageUrl=preferred.image_url||existing.image_url||product.image_url||null;
+          uniqueProducts.set(key,{...preferred,image_url:imageUrl});
+        }
       }
       setCatalogProducts([...uniqueProducts.values()].sort((a,b)=>String(a.product_name||"").localeCompare(String(b.product_name||""),"ar")));
     }catch(error){
