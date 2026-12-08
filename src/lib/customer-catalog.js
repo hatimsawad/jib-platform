@@ -9,6 +9,22 @@ export function getCatalogBrandNameForBranch(branchName) {
   return BRANCH_BRAND_ALIASES[name] || name;
 }
 
+export function getCatalogBrandKey(value) {
+  const name = String(value || "")
+    .trim()
+    .replace(/\\s+\\((?:Glovo(?:\\s+Rabat)?|Yassir(?:\\s+Rabat)?)\\)$/i, "")
+    .normalize("NFD")
+    .replace(/\\p{M}/gu, "")
+    .replace(/[’‘`]/g, "'")
+    .replace(/\\s+/g, " ")
+    .toLocaleLowerCase("ar");
+  const aliases = {
+    "marjane": "marjane hyper",
+    "yatout": "yatout home"
+  };
+  return aliases[name] || name;
+}
+
 export function getCatalogStoreCoverageLabel(coverageStatus) {
   if (coverageStatus === "verified_listing") {
     return "مدرج في قائمة عامة محلية؛ بيانات الفرع الفعلي لم تُربط بعد";
