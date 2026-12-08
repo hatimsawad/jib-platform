@@ -11,7 +11,7 @@ import { getCurrentPosition, hasLocationSupport, isNativePlatform, requestCourie
 import { BackgroundGeolocation } from "@capgo/background-geolocation";
 import { syncFailedLocationLog } from "./lib/location-log.js";
 import { getOrCreateOrderRequestId, clearOrderRequestId } from "./lib/order-idempotency.js";
-import { buildCustomerBrandDirectory, filterCustomerDirectory, getCatalogBrandKey, getCatalogBrandNameForBranch, getCatalogPricePresentation, getCatalogStoreCoverageLabel } from "./lib/customer-catalog.js";
+import { buildCustomerBrandDirectory, filterCatalogProducts, filterCustomerDirectory, getCatalogBrandKey, getCatalogBrandNameForBranch, getCatalogPricePresentation, getCatalogStoreCoverageLabel } from "./lib/customer-catalog.js";
 import { canVerifyImageRights, isHttpsEvidenceUrl } from "./lib/image-rights.js";
 import { describeAuditAction, describeAuditEntity, formatAuditState } from "./lib/admin-audit.js";
 import { CUSTOMER_DELIVERY_FEE_BANDS, COURIER_COMPENSATION_BANDS } from "./lib/delivery-pricing.js";
@@ -1457,6 +1457,11 @@ function ProductVisual({product}){
 }
 
 function ImportedCatalogStoreScreen({store,products,loading,back,cartCount,addToCart,openCart,session}){
+  const [productSearch,setProductSearch]=useState("");
+  const [activeCategory,setActiveCategory]=useState("all");
+  const [pricedOnly,setPricedOnly]=useState(false);
+  const productCategories=[...new Set(products.map(product=>product.category).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"ar"));
+  const visibleProducts=filterCatalogProducts(products,{search:productSearch,category:activeCategory,pricedOnly});
   const isBranchListing=store.listing_type==="branch_listing";
   return <>
     <button className="back-button" onClick={back}>→ العودة إلى الدليل</button>
@@ -1469,9 +1474,17 @@ function ImportedCatalogStoreScreen({store,products,loading,back,cartCount,addTo
     </div>
     <div className="catalog-import-warning"><b>كيف يعمل الطلب؟</b><p>ترسل طلبك إلى JIB، ويتحقق الفريق من توفر المنتجات والسعر قبل تأكيد الطلب، ثم يشتري المندوب المنتجات ويوصلها إليك.</p></div>
     {cartCount>0&&<div className="merchant-cta"><div><b>سلة الكتالوغ · {cartCount} منتج</b><p>يمكنك مراجعة السلة وإرسال طلبك إلى JIB.</p></div><button className="primary" onClick={openCart}>مراجعة السلة</button></div>}
-    <div className="section-title"><div><h3>المنتجات المدرجة</h3><p>{products.length} منتجاً — الأسعار المرجعية ليست عرضاً مؤكداً من التاجر</p></div></div>
-    {loading?<EmptyState title="جارٍ تحميل المنتجات" body="نحمّل بيانات الدليل."/>:products.length===0?<EmptyState title="صفحة المتجر جاهزة" body="لم تُدرج منتجات لهذه العلامة بعد. ستظهر المنتجات هنا عند استكمال بياناتها."/>:
-      <div className="glovo-product-grid catalog-product-grid">{products.map(product=>{
+    <div className="section-title"><div><h3>المنتجات المدرجة</h3><p>{loading?"جارٍ تحميل المنتجات…":visibleProducts.length+" من "+products.length+" منتجاً"}</p></div></div>
+    {!loading&&products.length>0&&<div className="catalog-product-tools">
+      <label className="searchbar"><span>⌕</span><input value={productSearch} onChange={event=>setProductSearch(event.target.value)} placeholder="ابحث داخل منتجات المتجر…" aria-label="البحث داخل منتجات المتجر"/></label>
+      {productCategories.length>1&&<div className="category-row" aria-label="تصنيفات المنتجات">
+        <button type="button" className={activeCategory==="all"?"chip selected":"chip"} onClick={()=>setActiveCategory("all")}>الكل</button>
+        {productCategories.map(category=><button type="button" key={category} className={activeCategory===category?"chip selected":"chip"} onClick={()=>setActiveCategory(category)}>{category}</button>)}
+      </div>}
+      <label className="catalog-priced-filter"><input type="checkbox" checked={pricedOnly} onChange={event=>setPricedOnly(event.target.checked)}/> عرض المنتجات ذات السعر فقط</label>
+    </div>}
+    {loading?<EmptyState title="جارٍ تحميل المنتجات" body="نحمّل بيانات الدليل."/>:products.length===0?<EmptyState title="صفحة المتجر جاهزة" body="لم تُدرج منتجات لهذه العلامة بعد. ستظهر المنتجات هنا عند استكمال بياناتها."/>:visibleProducts.length===0?<EmptyState title="لا توجد منتجات مطابقة" body="جرّب تغيير عبارة البحث أو التصنيف أو إلغاء فلتر المنتجات ذات السعر." action={<button className="secondary" onClick={()=>{setProductSearch("");setActiveCategory("all");setPricedOnly(false);}}>مسح الفلاتر</button>}/>: 
+      <div className="glovo-product-grid catalog-product-grid">{visibleProducts.map(product=>{
         const price=getCatalogPricePresentation(product);
         return <article className="glovo-product-card catalog-product-card" key={product.id}>
           <ProductVisual product={product}/>
