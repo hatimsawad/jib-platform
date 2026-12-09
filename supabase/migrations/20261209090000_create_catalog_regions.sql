@@ -118,3 +118,29 @@ drop trigger if exists jib_admin_audit_catalog_regions on public.catalog_regions
 create trigger jib_admin_audit_catalog_regions
 after insert or update or delete on public.catalog_regions
 for each row execute function private.capture_jib_admin_audit_event();
+
+-- Keep legacy city/area columns aligned when a manager renames a region.
+create or replace function private.sync_catalog_region_store_location()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+begin
+  if new.city is distinct from old.city or new.name is distinct from old.name then
+    update public.catalog_import_stores
+       set city = new.city,
+           area = new.name
+     where region_id = new.id;
+  end if;
+  return new;
+end;
+$function$;
+
+revoke all on function private.sync_catalog_region_store_location()
+  from public, anon, authenticated, service_role;
+
+drop trigger if exists catalog_region_sync_store_location on public.catalog_regions;
+create trigger catalog_region_sync_store_location
+after update of city, name on public.catalog_regions
+for each row execute function private.sync_catalog_region_store_location();
