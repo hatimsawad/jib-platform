@@ -1584,7 +1584,7 @@ function CustomerHome({
         <span className="featured-total">{catalogProducts.length.toLocaleString("ar-MA")} منتج</span>
       </div>
       {catalogProducts.length===0?<div className="live-store-empty"><span>⌕</span><div><b>جارٍ تحميل المنتجات</b><small>ستظهر هنا المنتجات التي أدرجها فريق JIB.</small></div></div>:
-      <div className="customer-featured-grid">{catalogProducts.filter(product=>product.image_url).slice(0,8).map(product=>{
+      <div className="customer-featured-grid">{catalogProducts.slice(0,8).map(product=>{
         const owner=catalogStores.find(store=>(store.source_store_ids||[]).includes(product.import_store_id));
         if(!owner)return null;
         const price=getCatalogPricePresentation(product);
