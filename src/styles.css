@@ -680,3 +680,9 @@ footer{border-top:1px solid var(--line);background:#fff;padding:15px max(18px,ca
  .catalog-region-store-controls{width:100%;justify-content:space-between}
  .catalog-region-store-controls select{flex:1;max-width:none}
 }
+
+.catalog-region-store-item{padding:8px 0;border-bottom:1px solid #f0f3f0}
+.catalog-region-store-item .catalog-region-store{border:0;padding:0}
+.catalog-region-store-edit{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;margin:8px 0 2px;padding:10px;border-radius:10px;background:#f7faf7}
+.catalog-region-store-edit input,.catalog-region-store-edit select{width:100%;min-width:0}
+@media(max-width:650px){.catalog-region-store-edit{grid-template-columns:1fr}.catalog-region-store-edit button{width:100%}}
