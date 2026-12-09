@@ -134,5 +134,5 @@ begin
 end;
 $function$;
 
-revoke all on function public.create_catalog_order(text,text,text,text,double precision,double precision,jsonb) from public;
+revoke all on function public.create_catalog_order(text,text,text,text,double precision,double precision,jsonb) from public, anon;
 grant execute on function public.create_catalog_order(text,text,text,text,double precision,double precision,jsonb) to authenticated;
