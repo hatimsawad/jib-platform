@@ -1171,3 +1171,34 @@ button,a,input,select,textarea,[tabindex]:not([tabindex="-1"]){transition:backgr
   :root:not([data-theme="light"]) .muted-note{color:#a2b1a7}
   :root:not([data-theme="light"]) .modal-backdrop{background:#020805cc;backdrop-filter:blur(8px)}
 }
+
+
+/* Loading and bento compositions */
+.loading-state{padding:18px 0;text-align:center}
+.loading-state>p{margin:9px 0 17px;color:var(--muted);font-size:12px}
+.loading-title{height:23px;width:min(240px,55%);margin:0 auto 12px}
+.loading-skeleton-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.loading-skeleton-card{display:flex;flex-direction:column;gap:9px;padding:10px;border:1px solid var(--line);border-radius:15px;background:var(--soft)}
+.skeleton-image{height:96px;width:100%}
+.skeleton-line{height:11px;width:88%}
+.skeleton-line.short{width:55%}
+.bento-grid{grid-template-columns:repeat(auto-fit,minmax(190px,1fr));align-items:stretch}
+.bento-grid .stat-card{min-height:112px;border-radius:17px;padding:16px;background:linear-gradient(145deg,#fff,#f5f9f6);box-shadow:0 6px 18px #14251c08}
+.bento-grid .stat-card:first-child{grid-column:span 2;background:linear-gradient(135deg,#fff4f4,#fff)}
+.merchant-columns.bento-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.merchant-columns.bento-grid .form-card{border-radius:19px;box-shadow:0 7px 22px #14251c08}
+@media(max-width:620px){
+ .loading-skeleton-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .skeleton-image{height:80px}
+ .bento-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+ .bento-grid .stat-card:first-child{grid-column:span 2}
+ .bento-grid .stat-card{min-height:96px;padding:11px 8px}
+ .merchant-columns.bento-grid{grid-template-columns:1fr}
+}
+:root[data-theme="dark"] .bento-grid .stat-card{background:linear-gradient(145deg,#172b1e,#101f16);border-color:#2a4033;box-shadow:0 8px 22px #0002}
+:root[data-theme="dark"] .bento-grid .stat-card:first-child{background:linear-gradient(135deg,#351d21,#17231b)}
+:root[data-theme="dark"] .loading-skeleton-card{background:#13241a;border-color:#2a4033}
+@media(prefers-color-scheme:dark){
+ :root:not([data-theme="light"]) .bento-grid .stat-card{background:linear-gradient(145deg,#172b1e,#101f16);border-color:#2a4033}
+ :root:not([data-theme="light"]) .loading-skeleton-card{background:#13241a;border-color:#2a4033}
+}
