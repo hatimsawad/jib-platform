@@ -1,7 +1,10 @@
-name: JIB Cloudflare Pages Preview
+name: JIB Preview Build Verification
 
 on:
   push:
+    branches:
+      - fix/jib-customer-images-and-directory
+  pull_request:
     branches:
       - fix/jib-customer-images-and-directory
   workflow_dispatch:
@@ -10,11 +13,11 @@ permissions:
   contents: read
 
 concurrency:
-  group: jib-cloudflare-preview
+  group: jib-preview-check-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  deploy-preview:
+  verify-build:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout JIB
@@ -28,12 +31,8 @@ jobs:
       - name: Install dependencies
         run: npm install
 
-      - name: Build JIB
-        run: npm run build
+      - name: Run tests
+        run: npm test
 
-      - name: Deploy preview to Cloudflare Pages
-        uses: cloudflare/wrangler-action@v3
-        with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          command: pages deploy dist --project-name=${{ vars.CLOUDFLARE_PAGES_PROJECT }} --branch=fix-jib-customer-images-and-directory
+      - name: Build JIB preview
+        run: npm run build
