@@ -61,7 +61,7 @@ export function buildCustomerBrandDirectory(stores = [], products = []) {
         city: store.city || "Rabat",
         coverage_status: store.coverage_status || "brand_list_only",
         partnership_status: store.partnership_status || "unverified",
-        is_orderable: false,
+        is_orderable: store.is_orderable !== false,
         listing_type: "brand_listing",
         source_store_ids: [],
         branch_names: [],
