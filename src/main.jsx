@@ -272,7 +272,7 @@ function App() {
     }
     const approvedStores = storesResult.data || [];
     const openBranches = branchesResult.data || [];
-    setCustomerBranches(openBranches.filter(branch=>Number.isFinite(Number(branch.latitude))&&Number.isFinite(Number(branch.longitude))));
+    setCustomerBranches(openBranches.filter(branch=>branch.latitude!=null&&branch.longitude!=null&&Number.isFinite(Number(branch.latitude))&&Number.isFinite(Number(branch.longitude))));
     const openStoreIds = getOpenStoreIds(openBranches);
     setApprovedStoreCount(approvedStores.length);
     setStores(approvedStores.filter(store => openStoreIds.has(store.id)));
