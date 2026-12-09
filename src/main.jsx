@@ -1689,7 +1689,9 @@ function CatalogCheckoutScreen({cart,total,phone,busy,back,submit,remove,clearCa
         return <div className="list-row" key={item.id}><div><b>{item.product_name}</b><small>{item.store_label} · {money(item.price_mad)} للوحدة</small><small className={price.merchantConfirmed?"catalog-price-confirmed":"catalog-price-reference"}>{price.label}</small></div><div className="row-actions"><button type="button" aria-label={"تقليل "+item.product_name} className="secondary small-button" disabled={busy} onClick={()=>remove(item.id,-1)}>−</button><b>{item.quantity}</b><button type="button" aria-label={"زيادة "+item.product_name} className="secondary small-button" disabled={busy||item.quantity>=50} onClick={()=>remove(item.id,1)}>+</button></div><strong>{money(item.price_mad*item.quantity)}</strong></div>;
       })}</div>
       <div className="checkout-total"><span>المجموع المرجعي للمنتجات</span><strong>{money(total)}</strong></div>
-      <p className="muted-note">هذا المجموع تقديري وفق الأسعار المرجعية الظاهرة. لا يتم الدفع عبر التطبيق حالياً؛ سيتحقق فريق JIB من توفر المنتجات والسعر النهائي ورسوم التوصيل ويتواصل معك قبل التجهيز.</p>
+      <div className="checkout-total"><span>رسوم التوصيل</span><strong>تُحدد بعد مطابقة فرع التجهيز</strong></div>
+      <div className="checkout-total total-due"><span>المبلغ الحالي غير شامل التوصيل</span><strong>{money(total)}</strong></div>
+      <p className="muted-note">طلبات العلامات المدرجة تُرسل إلى JIB Manager لمراجعة الفرع الفعلي والتوفر والسعر ورسوم التوصيل. لا نعرض رسماً تقديرياً قبل تحديد نقطة التجهيز الحقيقية، ولن يُطلب منك تأكيد مبلغ غير معروف.</p>
       <button className="primary full" disabled={busy||!cart.length||!location}>{busy?"جارٍ إرسال الطلب…":"إرسال الطلب إلى JIB"}</button>
     </form>}</section>;
 }
