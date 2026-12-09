@@ -43,6 +43,8 @@ const errorText = (error) => {
     IMAGE_RIGHTS_VERIFICATION_COUNT_MISMATCH:"لم يتم توثيق جميع الصور المطلوبة؛ حدّث القائمة وحاول مجدداً.",
     STORE_NAME_REQUIRED:"أدخل اسم المتجر.",
     INVALID_STORE_CATEGORY:"اختر تصنيفاً صحيحاً.",
+    CATALOG_REGION_UNAVAILABLE:"توقفت هذه المنطقة عن استقبال الطلبات حالياً. اختر متجراً من منطقة متاحة.",
+    CATALOG_STORE_NOT_AVAILABLE:"هذا المتجر لم يعد متاحاً في دليل JIB.",
     BRANCH_NOT_AVAILABLE:"هذا الفرع غير متاح للطلب حالياً.",
     PRODUCT_NOT_AVAILABLE:"أحد المنتجات لم يعد متاحاً أو تغيّر اعتماده. حدّث السلة.",
     PRICE_CHANGED:"تغير سعر أحد المنتجات منذ فتح السلة. حدّث الصفحة وراجع الإجمالي الجديد.",
@@ -682,6 +684,18 @@ function App() {
     setScreen("catalog-store");
 
     try{
+      if(sourceIds.size){
+        const {data:availableSources,error:availabilityError}=await publicSupabase
+          .from("customer_catalog_stores").select("id")
+          .in("id",[...sourceIds]);
+        if(availabilityError)throw availabilityError;
+        if(!availableSources?.length){
+          await loadCustomerCatalog();
+          setScreen("home");
+          toast("توقفت هذه المنطقة أو لم يعد المتجر متاحاً. حدّثنا الدليل لإظهار المتاجر المتاحة.");
+          return;
+        }
+      }
       // Products are stored against their source brand record, while branch
       // records are directory metadata only. Resolve all source rows for the
       // normalized brand so a branch card never opens an empty sibling row.
