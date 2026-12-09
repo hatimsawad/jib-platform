@@ -88,6 +88,14 @@ function App() {
   const [isAdmin,setIsAdmin] = useState(false);
   const [merchantStores,setMerchantStores] = useState([]);
   const [courier,setCourier] = useState(null);
+  const [theme,setTheme] = useState(() => {
+    try {
+      const saved = window.localStorage.getItem("jib-theme");
+      return saved === "dark" || saved === "light" ? saved : "system";
+    } catch {
+      return "system";
+    }
+  });
   const role = ROUTE_ROLE;
   const [loading,setLoading] = useState(true);
   const [busy,setBusy] = useState(false);
@@ -170,6 +178,19 @@ function App() {
   const catalogLoadSequenceRef = useRef(0);
   if (orderSubmissionRef.current === null) orderSubmissionRef.current = createSingleFlight();
   if (catalogOrderSubmissionRef.current === null) catalogOrderSubmissionRef.current = createSingleFlight();
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    try {
+      window.localStorage.setItem("jib-theme",theme);
+    } catch {
+      // Theme persistence is optional; the current session still uses the selected theme.
+    }
+  },[theme]);
+
+  const cycleTheme = useCallback(() => {
+    setTheme(current => current === "system" ? "dark" : current === "dark" ? "light" : "system");
+  },[]);
 
   useEffect(() => {
     try {
@@ -1385,6 +1406,13 @@ function App() {
       </div>
       {role==="customer"?<div className="top-slogan"><strong>Jib وتكايس على jib</strong><span>كل شيأ تحبه في مكان واحد</span></div>:<div className="top-slogan"><strong>{role==="manager"?"JIB Manager":role==="merchant"?"بوابة التاجر":"JIB Livreur"}</strong><span>مساحة عمل مستقلة</span></div>}
       <div className="top-actions">
+        <button
+          type="button"
+          className="theme-toggle"
+          onClick={cycleTheme}
+          aria-label={theme==="system"?"تغيير المظهر، الحالي تلقائي":theme==="dark"?"تغيير المظهر إلى الفاتح":"تغيير المظهر إلى التلقائي"}
+          title={theme==="system"?"المظهر التلقائي":theme==="dark"?"المظهر الداكن":"المظهر الفاتح"}
+        >{theme==="system"?"◐":theme==="dark"?"☾":"☀"}</button>
         {session?<button className="avatar" onClick={signOut} title="تسجيل الخروج">خروج</button>:<button className="avatar" onClick={()=>setAuthOpen(true)}>دخول</button>}
       </div>
     </header>
