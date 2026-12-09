@@ -1,12 +1,39 @@
 const BRANCH_BRAND_ALIASES = {
   "Marjane": "Marjane Hyper",
   "Marjane Market": "Marjane Market",
-  "Yatout": "Yatout Home"
+  "Yatout": "Yatout Home",
+  "McDonald's": "McDonald's",
+  "McDonalds": "McDonald's",
+  "KFC": "KFC",
+  "PAUL": "PAUL",
+  "Paul": "PAUL",
+  "Burger King": "Burger King",
+  "Tacos Avenue": "Tacos Avenue"
 };
+
+const CHAIN_PREFIXES = [
+  "McDonald's", "McDonalds", "KFC", "PAUL", "Paul",
+  "Burger King", "Tacos Avenue"
+];
+
+function stripKnownBranchSuffix(value) {
+  const raw = String(value || "").trim();
+  const normalized = raw.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase("en");
+  for (const prefix of CHAIN_PREFIXES) {
+    const normalizedPrefix = prefix.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase("en");
+    if (normalized.startsWith(normalizedPrefix + " - ") ||
+        normalized.startsWith(normalizedPrefix + " – ") ||
+        normalized.startsWith(normalizedPrefix + " — ")) {
+      return BRANCH_BRAND_ALIASES[prefix] || prefix;
+    }
+  }
+  return raw;
+}
 
 export function getCatalogBrandNameForBranch(branchName) {
   const name = String(branchName || "").trim();
-  return BRANCH_BRAND_ALIASES[name] || name;
+  const canonical = stripKnownBranchSuffix(name);
+  return BRANCH_BRAND_ALIASES[name] || BRANCH_BRAND_ALIASES[canonical] || canonical;
 }
 
 export function getCatalogBrandKey(value) {
@@ -28,8 +55,8 @@ export function getCatalogBrandKey(value) {
 export function getCatalogDisplayName(record = {}) {
   const raw = String(record.store_name || "").trim();
   const base = record.listing_type === "branch_listing"
-    ? raw.split(" - ")[0].trim()
-    : raw;
+    ? getCatalogBrandNameForBranch(raw)
+    : stripKnownBranchSuffix(raw);
   return base.replace(/\s+\((?:Glovo(?:\s+Rabat)?|Yassir(?:\s+Rabat)?)\)$/i, "").trim() || raw;
 }
 
