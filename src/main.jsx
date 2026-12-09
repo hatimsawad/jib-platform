@@ -1332,7 +1332,11 @@ function App() {
           <span className="eyebrow">منصة التوصيل المغربية</span>
           <h1>Jib وتكايس على jib</h1>
           <p>كل شيأ تحبه في مكان واحد</p>
-          <div className="hero-pills"><span>الدفع نقداً عند الاستلام</span><span>متاجر موثقة ومعتمدة</span></div>
+          <div className="hero-pills"><span>الدفع نقداً عند الاستلام</span><span>دليل متاجر ومنتجات</span><span>تأكيد التوفر قبل الطلب</span></div>
+          <div className="hero-actions">
+            <button type="button" className="hero-primary" onClick={()=>document.getElementById("jib-customer-directory")?.scrollIntoView({behavior:"smooth",block:"start"})}>اكتشف المتاجر <span aria-hidden="true">←</span></button>
+            {session&&<button type="button" className="hero-secondary" onClick={()=>setScreen("catalog-orders")}>تتبع طلباتي</button>}
+          </div>
         </div>
         <div className="hero-symbol" aria-hidden="true"><div className="hero-ring"></div><div className="hero-bag">J</div><span className="hero-star">✦</span></div>
       </section>
@@ -1402,7 +1406,7 @@ function CustomerHome({
   const visibleStores = stores;
   return <>
     <div className="customer-tools">
-      <label className="searchbar"><span>⌕</span><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="ابحث عن متجر أو منتج أو علامة…" aria-label="البحث عن متجر أو منتج أو علامة"/></label>
+      <label className="searchbar"><span aria-hidden="true">⌕</span><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="ابحث عن متجر أو منتج أو علامة…" aria-label="البحث عن متجر أو منتج أو علامة"/>{search.trim()&&<button type="button" className="search-clear" onClick={()=>setSearch("")} aria-label="مسح البحث">×</button>}</label>
       <div className="quick-actions">
         {session&&<button className="secondary" onClick={orders}>طلباتي</button>}
         {session&&<button className="secondary" onClick={catalogOrdersAction}>طلبات الكتالوغ</button>}
@@ -1435,7 +1439,7 @@ function CustomerHome({
         </button>)}</div>}
     </section>
 
-    <section className="catalog-directory-section">
+    <section className="catalog-directory-section" id="jib-customer-directory">
       <div className="directory-heading">
         <div><span className="eyebrow">دليل JIB</span><h2>اكتشف المتاجر والعلامات التجارية</h2><p>تظهر العلامات مرة واحدة، وتُربط الفروع بكتالوج العلامة حتى لا تفتح صفحة فارغة.</p></div>
         <div className="directory-total"><strong>{catalogStores.length}</strong><span>علامة تجارية بعد دمج الفروع المكررة</span></div>
@@ -1454,7 +1458,7 @@ function CustomerHome({
             <div className="catalog-brand-card-body">
               <strong>{store.store_name}</strong>
               <small>{CATEGORY_LABEL[store.category]||store.category||"متجر"} · {store.city||"المغرب"}</small>
-              <div className="catalog-brand-details"><span>{branchLabel}</span><span>{relationshipLabel}</span></div>
+              <div className="catalog-brand-details"><span>{branchLabel}</span><span>{store.priced_count>0?store.priced_count+" منتجاً له سعر مرجعي":"الأسعار قيد التحقق"}</span><span>{relationshipLabel}</span></div>
               <span className="catalog-brand-action">استكشف المتجر ←</span>
             </div>
           </button>;
