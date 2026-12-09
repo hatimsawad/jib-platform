@@ -113,6 +113,8 @@ function App() {
   const [approvedStoreCount,setApprovedStoreCount] = useState(0);
   const [catalogStores,setCatalogStores] = useState([]);
   const [catalogProductIndex,setCatalogProductIndex] = useState([]);
+  const [catalogIndexLoading,setCatalogIndexLoading] = useState(false);
+  const [catalogIndexError,setCatalogIndexError] = useState("");
   const [selectedCatalogStore,setSelectedCatalogStore] = useState(null);
   const [catalogProducts,setCatalogProducts] = useState([]);
   const [catalogProductsLoading,setCatalogProductsLoading] = useState(false);
@@ -301,26 +303,29 @@ function App() {
 
   const loadCustomerCatalog = useCallback(async () => {
     if (!supabaseConfigured) return;
-    const [storesResult,productsResult]=await Promise.all([
-      publicSupabase.from("customer_catalog_stores")
-        .select("id,store_name,category,city,area,coverage_status,listing_type,partnership_status")
-        .order("listing_type").order("store_name").limit(500),
-      publicSupabase.from("customer_catalog_products")
-        .select("id,import_store_id,product_name,category,jib_price_mad,observed_price_mad,price_source_status,image_url")
-        .limit(2000)
-    ]);
-    if(storesResult.error){
-      toast(errorText(storesResult.error));
+    setCatalogIndexLoading(true);
+    setCatalogIndexError("");
+    try {
+      const [storesResult,productsResult]=await Promise.all([
+        publicSupabase.from("customer_catalog_stores")
+          .select("id,store_name,category,city,area,coverage_status,listing_type,partnership_status")
+          .order("listing_type").order("store_name").limit(500),
+        publicSupabase.from("customer_catalog_products")
+          .select("id,import_store_id,product_name,category,jib_price_mad,observed_price_mad,price_source_status,image_url")
+          .limit(2000)
+      ]);
+      if(storesResult.error) throw storesResult.error;
+      setCatalogStores(storesResult.data||[]);
+      if(productsResult.error) throw productsResult.error;
+      setCatalogProductIndex(productsResult.data||[]);
+    } catch(error) {
+      const message=errorText(error);
+      setCatalogIndexError(message);
       setCatalogStores([]);
       setCatalogProductIndex([]);
-      return;
-    }
-    setCatalogStores(storesResult.data||[]);
-    if(productsResult.error){
-      toast("تعذر تحميل أعداد المنتجات في الدليل: "+errorText(productsResult.error));
-      setCatalogProductIndex([]);
-    }else{
-      setCatalogProductIndex(productsResult.data||[]);
+      toast("تعذر تحميل دليل JIB: "+message);
+    } finally {
+      setCatalogIndexLoading(false);
     }
   },[toast]);
 
@@ -1450,7 +1455,7 @@ function App() {
           screen==="store"&&selectedStore?<StoreScreen store={selectedStore} branches={branches} products={products} cart={cart} add={addToCart} remove={changeQuantity} clearCart={()=>setCart([])} address={deliveryAddress} setAddress={setDeliveryAddress} phone={profile?.phone||profilePhone} total={cartTotal} deliverySettings={customerDeliverySettings} submit={placeOrder} busy={busy} back={()=>setScreen("home")} customerLocation={customerLocation}/>:
           screen==="orders"&&session?<OrdersScreen orders={orders} liveLocations={liveLocations} cancel={async(id)=>{const {error}=await supabase.rpc("customer_cancel_order",{p_order_id:id});if(error)toast(errorText(error));else toast("تم إلغاء الطلب.");}}/>:
           screen==="orders"&&!session?<EmptyState title="سجّل الدخول أولاً" body="تحتاج إلى حساب لمتابعة طلباتك." action={<button className="primary" onClick={()=>setAuthOpen(true)}>تسجيل الدخول</button>}/>:
-          <>{session&&!isValidContactPhone(profile?.phone)&&<ProfilePhoneCard value={profilePhone} setValue={setProfilePhone} save={saveProfilePhone} busy={busy}/>}<CustomerHome stores={visibleStores} openStoreCount={stores.length} approvedStoreCount={approvedStoreCount} customerBranches={customerBranches} customerLocation={customerLocation} customerLocationStatus={customerLocationStatus} customerLocationError={customerLocationError} captureCustomerLocation={captureCustomerLocation} catalogStores={visibleCatalogStores} catalogProducts={catalogProductIndex} openCatalogStore={openCatalogStore} category={category} setCategory={setCategory} search={search} setSearch={setSearch} openStore={openStore} session={session} auth={()=>setAuthOpen(true)} requestStore={()=>window.location.assign("/merchant")} orders={()=>session?setScreen("orders"):setAuthOpen(true)} catalogOrdersAction={()=>session?setScreen("catalog-orders"):setAuthOpen(true)} catalogCartCount={catalogCart.reduce((sum,item)=>sum+item.quantity,0)} catalogCartTotal={catalogCartTotal} openCatalogCart={()=>setScreen("catalog-checkout")} cartCount={cart.reduce((sum,item)=>sum+item.quantity,0)} cartTotal={cartTotal} savedCartStore={stores.find(store=>store.id===cart[0]?.store_id)||null} resumeCart={()=>{const store=stores.find(item=>item.id===cart[0]?.store_id);if(store)openStore(store);}} clearSavedCart={()=>setCart([])} cartOpen={()=>{if(selectedStore)setScreen("store");else toast("اختر المتجر الذي حفظت منه السلة أولاً.");}} storeForm={newStore} setStoreForm={setNewStore} submitStore={requestStore} busy={busy}/></>
+          <>{session&&!isValidContactPhone(profile?.phone)&&<ProfilePhoneCard value={profilePhone} setValue={setProfilePhone} save={saveProfilePhone} busy={busy}/>}<CustomerHome stores={visibleStores} openStoreCount={stores.length} approvedStoreCount={approvedStoreCount} customerBranches={customerBranches} customerLocation={customerLocation} customerLocationStatus={customerLocationStatus} customerLocationError={customerLocationError} captureCustomerLocation={captureCustomerLocation} catalogStores={visibleCatalogStores} catalogProducts={catalogProductIndex} catalogProductsLoading={catalogIndexLoading} catalogProductsError={catalogIndexError} retryCatalogProducts={loadCustomerCatalog} openCatalogStore={openCatalogStore} category={category} setCategory={setCategory} search={search} setSearch={setSearch} openStore={openStore} session={session} auth={()=>setAuthOpen(true)} requestStore={()=>window.location.assign("/merchant")} orders={()=>session?setScreen("orders"):setAuthOpen(true)} catalogOrdersAction={()=>session?setScreen("catalog-orders"):setAuthOpen(true)} catalogCartCount={catalogCart.reduce((sum,item)=>sum+item.quantity,0)} catalogCartTotal={catalogCartTotal} openCatalogCart={()=>setScreen("catalog-checkout")} cartCount={cart.reduce((sum,item)=>sum+item.quantity,0)} cartTotal={cartTotal} savedCartStore={stores.find(store=>store.id===cart[0]?.store_id)||null} resumeCart={()=>{const store=stores.find(item=>item.id===cart[0]?.store_id);if(store)openStore(store);}} clearSavedCart={()=>setCart([])} cartOpen={()=>{if(selectedStore)setScreen("store");else toast("اختر المتجر الذي حفظت منه السلة أولاً.");}} storeForm={newStore} setStoreForm={setNewStore} submitStore={requestStore} busy={busy}/></>
         }
       </section>
     </main>
@@ -1522,7 +1527,7 @@ function CustomerHomeMap({location,locationStatus,locationError,onLocate}){
 
 function CustomerHome({
   stores,openStore,openStoreCount,approvedStoreCount,customerBranches,customerLocation,customerLocationStatus,customerLocationError,captureCustomerLocation,
-  catalogStores,catalogProducts=[],openCatalogStore,category,setCategory,search,setSearch,
+  catalogStores,catalogProducts=[],catalogProductsLoading=false,catalogProductsError="",retryCatalogProducts,openCatalogStore,category,setCategory,search,setSearch,
   session,auth,orders,catalogOrdersAction,catalogCartCount,catalogCartTotal,openCatalogCart,cartCount,cartTotal,savedCartStore,resumeCart,clearSavedCart,
   requestStore
 }){
@@ -1583,7 +1588,9 @@ function CustomerHome({
         <div><span className="eyebrow">تشكيلة JIB · 02</span><h2>منتجات من الكتالوج</h2><p>نماذج فعلية من المنتجات المدرجة؛ افتح العلامة لمشاهدة بقية المنتجات.</p></div>
         <span className="featured-total">{catalogProducts.length.toLocaleString("ar-MA")} منتج</span>
       </div>
-      {catalogProducts.length===0?<div className="live-store-empty"><span>⌕</span><div><b>جارٍ تحميل المنتجات</b><small>ستظهر هنا المنتجات التي أدرجها فريق JIB.</small></div></div>:
+      {catalogProductsLoading?<LoadingState label="جارٍ تحميل منتجات دليل JIB…"/>:
+      catalogProductsError?<EmptyState title="تعذر تحميل المنتجات" body={catalogProductsError} action={<button type="button" className="secondary" onClick={retryCatalogProducts}>إعادة المحاولة</button>}/>:
+      catalogProducts.length===0?<EmptyState title="لا توجد منتجات معروضة حالياً" body="ستظهر هنا المنتجات التي يعتمدها فريق JIB في الدليل."/>:
       <div className="customer-featured-grid">{catalogProducts.slice(0,8).map(product=>{
         const owner=catalogStores.find(store=>(store.source_store_ids||[]).includes(product.import_store_id));
         if(!owner)return null;
@@ -1703,7 +1710,7 @@ function ImportedCatalogStoreScreen({store,products,loading,back,cartCount,addTo
       </div>}
       <label className="catalog-priced-filter"><input type="checkbox" checked={pricedOnly} onChange={event=>setPricedOnly(event.target.checked)}/> عرض المنتجات ذات السعر فقط</label>
     </div>}
-    {loading?<EmptyState title="جارٍ تحميل المنتجات" body="نحمّل بيانات الدليل."/>:products.length===0?<EmptyState title="صفحة المتجر جاهزة" body="لم تُدرج منتجات لهذه العلامة بعد. ستظهر المنتجات هنا عند استكمال بياناتها."/>:visibleProducts.length===0?<EmptyState title="لا توجد منتجات مطابقة" body="جرّب تغيير عبارة البحث أو التصنيف أو إلغاء فلتر المنتجات ذات السعر." action={<button className="secondary" onClick={()=>{setProductSearch("");setActiveCategory("all");setPricedOnly(false);}}>مسح الفلاتر</button>}/>: 
+    {loading?<LoadingState label="جارٍ تحميل منتجات العلامة…"/>:products.length===0?<EmptyState title="صفحة المتجر جاهزة" body="لم تُدرج منتجات لهذه العلامة بعد. ستظهر المنتجات هنا عند استكمال بياناتها."/>:visibleProducts.length===0?<EmptyState title="لا توجد منتجات مطابقة" body="جرّب تغيير عبارة البحث أو التصنيف أو إلغاء فلتر المنتجات ذات السعر." action={<button className="secondary" onClick={()=>{setProductSearch("");setActiveCategory("all");setPricedOnly(false);}}>مسح الفلاتر</button>}/>: 
       <div className="glovo-product-grid catalog-product-grid">{visibleProducts.map(product=>{
         const price=getCatalogPricePresentation(product);
         return <article className="glovo-product-card catalog-product-card" key={product.id}>
