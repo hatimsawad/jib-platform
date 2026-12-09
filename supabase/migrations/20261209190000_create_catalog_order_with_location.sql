@@ -136,3 +136,9 @@ $function$;
 
 revoke all on function public.create_catalog_order(text,text,text,text,double precision,double precision,jsonb) from public, anon;
 grant execute on function public.create_catalog_order(text,text,text,text,double precision,double precision,jsonb) to authenticated;
+
+-- The legacy five-argument RPC accepts catalog orders without customer GPS.
+-- Keep the function definition for migration history, but make it unreachable
+-- through the Data API; only the seven-argument location-required RPC remains.
+revoke all on function public.create_catalog_order(text,text,text,text,jsonb)
+  from public, anon, authenticated;
