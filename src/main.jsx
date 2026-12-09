@@ -101,6 +101,7 @@ function App() {
   const [profilePhone,setProfilePhone] = useState("");
   const [screen,setScreen] = useState("home");
   const [stores,setStores] = useState([]);
+  const [customerBranches,setCustomerBranches] = useState([]);
   const [approvedStoreCount,setApprovedStoreCount] = useState(0);
   const [catalogStores,setCatalogStores] = useState([]);
   const [catalogProductIndex,setCatalogProductIndex] = useState([]);
@@ -259,17 +260,20 @@ function App() {
         .select("id,name,category,description,city,logo_url,status")
         .eq("status","approved").order("name").limit(100),
       publicSupabase.from("customer_store_branches")
-        .select("store_id,status,is_open,hours_mode,timezone,opening_hours,availability_override")
+        .select("id,store_id,name,address,city,latitude,longitude,status,is_open,hours_mode,timezone,opening_hours,availability_override")
         .eq("status","approved").eq("is_open",true).limit(500)
     ]);
     if (storesResult.error || branchesResult.error) {
       toast(errorText(storesResult.error || branchesResult.error));
       setStores([]);
+      setCustomerBranches([]);
       setApprovedStoreCount(0);
       return;
     }
     const approvedStores = storesResult.data || [];
-    const openStoreIds = getOpenStoreIds(branchesResult.data || []);
+    const openBranches = branchesResult.data || [];
+    setCustomerBranches(openBranches.filter(branch=>Number.isFinite(Number(branch.latitude))&&Number.isFinite(Number(branch.longitude))));
+    const openStoreIds = getOpenStoreIds(openBranches);
     setApprovedStoreCount(approvedStores.length);
     setStores(approvedStores.filter(store => openStoreIds.has(store.id)));
   },[toast]);
@@ -1418,7 +1422,7 @@ function App() {
           screen==="store"&&selectedStore?<StoreScreen store={selectedStore} branches={branches} products={products} cart={cart} add={addToCart} remove={changeQuantity} clearCart={()=>setCart([])} address={deliveryAddress} setAddress={setDeliveryAddress} phone={profile?.phone||profilePhone} total={cartTotal} deliverySettings={customerDeliverySettings} submit={placeOrder} busy={busy} back={()=>setScreen("home")} customerLocation={customerLocation}/>:
           screen==="orders"&&session?<OrdersScreen orders={orders} liveLocations={liveLocations} cancel={async(id)=>{const {error}=await supabase.rpc("customer_cancel_order",{p_order_id:id});if(error)toast(errorText(error));else toast("تم إلغاء الطلب.");}}/>:
           screen==="orders"&&!session?<EmptyState title="سجّل الدخول أولاً" body="تحتاج إلى حساب لمتابعة طلباتك." action={<button className="primary" onClick={()=>setAuthOpen(true)}>تسجيل الدخول</button>}/>:
-          <>{session&&!isValidContactPhone(profile?.phone)&&<ProfilePhoneCard value={profilePhone} setValue={setProfilePhone} save={saveProfilePhone} busy={busy}/>}<CustomerHome stores={visibleStores} openStoreCount={stores.length} approvedStoreCount={approvedStoreCount} catalogStores={visibleCatalogStores} catalogProducts={catalogProductIndex} openCatalogStore={openCatalogStore} category={category} setCategory={setCategory} search={search} setSearch={setSearch} openStore={openStore} session={session} auth={()=>setAuthOpen(true)} requestStore={()=>window.location.assign("/merchant")} orders={()=>session?setScreen("orders"):setAuthOpen(true)} catalogOrdersAction={()=>session?setScreen("catalog-orders"):setAuthOpen(true)} catalogCartCount={catalogCart.reduce((sum,item)=>sum+item.quantity,0)} catalogCartTotal={catalogCartTotal} openCatalogCart={()=>setScreen("catalog-checkout")} cartCount={cart.reduce((sum,item)=>sum+item.quantity,0)} cartTotal={cartTotal} savedCartStore={stores.find(store=>store.id===cart[0]?.store_id)||null} resumeCart={()=>{const store=stores.find(item=>item.id===cart[0]?.store_id);if(store)openStore(store);}} clearSavedCart={()=>setCart([])} cartOpen={()=>{if(selectedStore)setScreen("store");else toast("اختر المتجر الذي حفظت منه السلة أولاً.");}} storeForm={newStore} setStoreForm={setNewStore} submitStore={requestStore} busy={busy}/></>
+          <>{session&&!isValidContactPhone(profile?.phone)&&<ProfilePhoneCard value={profilePhone} setValue={setProfilePhone} save={saveProfilePhone} busy={busy}/>}<CustomerHome stores={visibleStores} openStoreCount={stores.length} approvedStoreCount={approvedStoreCount} customerBranches={customerBranches} customerLocation={customerLocation} customerLocationStatus={customerLocationStatus} customerLocationError={customerLocationError} captureCustomerLocation={captureCustomerLocation} catalogStores={visibleCatalogStores} catalogProducts={catalogProductIndex} openCatalogStore={openCatalogStore} category={category} setCategory={setCategory} search={search} setSearch={setSearch} openStore={openStore} session={session} auth={()=>setAuthOpen(true)} requestStore={()=>window.location.assign("/merchant")} orders={()=>session?setScreen("orders"):setAuthOpen(true)} catalogOrdersAction={()=>session?setScreen("catalog-orders"):setAuthOpen(true)} catalogCartCount={catalogCart.reduce((sum,item)=>sum+item.quantity,0)} catalogCartTotal={catalogCartTotal} openCatalogCart={()=>setScreen("catalog-checkout")} cartCount={cart.reduce((sum,item)=>sum+item.quantity,0)} cartTotal={cartTotal} savedCartStore={stores.find(store=>store.id===cart[0]?.store_id)||null} resumeCart={()=>{const store=stores.find(item=>item.id===cart[0]?.store_id);if(store)openStore(store);}} clearSavedCart={()=>setCart([])} cartOpen={()=>{if(selectedStore)setScreen("store");else toast("اختر المتجر الذي حفظت منه السلة أولاً.");}} storeForm={newStore} setStoreForm={setNewStore} submitStore={requestStore} busy={busy}/></>
         }
       </section>
     </main>
@@ -1456,14 +1460,41 @@ function MerchantEntry({session,auth,storeForm,setStoreForm,submitStore,busy}){
     <button className="primary" disabled={busy}>{busy?"جارٍ الإرسال…":"إرسال طلب إدراج المتجر"}</button>
   </form>;
 }
-function CustomerHome({
-  stores,openStore,openStoreCount,approvedStoreCount,
+
+function distanceBetweenKm(aLat,aLon,bLat,bLon){
+  const rad=value=>value*Math.PI/180,earth=6371;
+  const dLat=rad(bLat-aLat),dLon=rad(bLon-aLon);
+  const h=Math.sin(dLat/2)**2+Math.cos(rad(aLat))*Math.cos(rad(bLat))*Math.sin(dLon/2)**2;
+  return 2*earth*Math.asin(Math.sqrt(h));
+}
+function CustomerHomeMap({location,locationStatus,locationError,branches,onLocate,openStore}){
+  const nearby=[...branches].map(branch=>({...branch,distanceKm:location?distanceBetweenKm(Number(location.latitude),Number(location.longitude),Number(branch.latitude),Number(branch.longitude)):null}))
+    .sort((a,b)=>(a.distanceKm??Infinity)-(b.distanceKm??Infinity));
+  const mapBranches=branches.map(branch=>({id:branch.id,storeId:branch.store_id,name:branch.name||"فرع JIB",storeName:branch.store_name||"",address:branch.address||"",lat:Number(branch.latitude),lon:Number(branch.longitude)}));
+  const center=location?[Number(location.latitude),Number(location.longitude)]:[33.9716,-6.8498];
+  const mapData=JSON.stringify({center,location:location?{lat:Number(location.latitude),lon:Number(location.longitude)}:null,branches:mapBranches}).replace(/</g,"\\u003c").replace(/>/g,"\\u003e").replace(/&/g,"\\u0026");
+  const srcDoc=`<!doctype html><html lang="ar"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"><style>html,body,#map{height:100%;width:100%;margin:0;background:#eef3ef}.leaflet-container{font-family:Arial,sans-serif}.pin{width:18px;height:18px;border:3px solid white;border-radius:50% 50% 50% 0;transform:rotate(-45deg);box-shadow:0 2px 8px #0005}.you{background:#168b57}.branch{background:#d83c43}.legend{position:absolute;z-index:1000;bottom:12px;right:12px;background:#fff;padding:8px 10px;border-radius:10px;box-shadow:0 1px 6px #0003;font:12px Arial;direction:rtl}.legend span{margin-left:10px}.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-left:4px}</style></head><body><div id="map"></div><div class="legend"><span><i class="dot" style="background:#168b57"></i>موقعك</span><span><i class="dot" style="background:#d83c43"></i>فروع JIB</span></div><script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"><\/script><script>const data=${mapData};const map=L.map('map').setView(data.center,data.location?14:11);L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap'}).addTo(map);const points=[];const pin=(kind)=>L.divIcon({className:'',html:'<div class="pin '+kind+'"></div>',iconSize:[24,28],iconAnchor:[12,25]});if(data.location){const p=L.marker([data.location.lat,data.location.lon],{icon:pin('you')}).addTo(map).bindPopup('موقعك الحالي');points.push(p.getLatLng());}data.branches.forEach(b=>{if(!Number.isFinite(b.lat)||!Number.isFinite(b.lon))return;const p=L.marker([b.lat,b.lon],{icon:pin('branch')}).addTo(map).bindPopup('<b>'+String(b.name).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))+'</b><br>'+String(b.address).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])));points.push(p.getLatLng());});if(points.length>1)map.fitBounds(L.latLngBounds(points).pad(.18));<\/script></body></html>`;
+  return <section className="customer-home-map" aria-label="خريطة موقعك والفروع القريبة">
+    <div className="customer-home-map-heading"><div><span className="eyebrow">JIB NEAR YOU</span><h2>المتاجر والفروع القريبة منك</h2><p>{location?"تم تحديد موقعك. تظهر الفروع التشغيلية المعتمدة على الخريطة.":"اسمح بتحديد موقعك لعرض أقرب الفروع والمسافات بدقة."}</p></div><button type="button" className="secondary" onClick={onLocate} disabled={locationStatus==="locating"}>{locationStatus==="locating"?"جارٍ تحديد موقعك…":location?"تحديث موقعي":"تحديد موقعي"}</button></div>
+    {locationStatus==="denied"||locationStatus==="error"||locationStatus==="unavailable"?<p className="customer-map-error" role="status">{locationError||"تعذر تحديد الموقع. يمكنك إعادة المحاولة من إعدادات الهاتف."}</p>:null}
+    <div className="customer-home-map-frame"><iframe title="خريطة JIB للفروع القريبة وموقع الزبون" srcDoc={srcDoc} loading="eager" referrerPolicy="strict-origin-when-cross-origin"/></div>
+    <div className="customer-nearby-list"><div className="customer-nearby-title"><b>الفروع المفتوحة القريبة</b><span>{nearby.length} فرع بإحداثيات معتمدة</span></div>
+      {nearby.length===0?<p className="muted-note">لا توجد حالياً فروع مفتوحة ذات إحداثيات معتمدة لعرضها.</p>:nearby.slice(0,5).map(branch=><button type="button" className="customer-nearby-row" key={branch.id} onClick={()=>{const store=stores.find(item=>item.id===branch.store_id);if(store)openStore(store);}}>
+        <span className="nearby-pin-dot"/><span className="nearby-copy"><b>{branch.name}</b><small>{branch.address||branch.city||"عنوان الفرع غير متوفر"}</small></span><strong>{branch.distanceKm==null?"—":branch.distanceKm<1?Math.round(branch.distanceKm*1000)+" م":branch.distanceKm.toFixed(1)+" كم"}</strong>
+      </button>)}
+    </div>
+    <small className="customer-map-attribution">الخريطة © OpenStreetMap · تظهر فقط الفروع المعتمدة والمفتوحة ذات الإحداثيات المسجلة.</small>
+  </section>;
+}
+\nfunction CustomerHome({
+  stores,openStore,openStoreCount,approvedStoreCount,customerBranches,customerLocation,customerLocationStatus,customerLocationError,captureCustomerLocation,
   catalogStores,catalogProducts=[],openCatalogStore,category,setCategory,search,setSearch,
   session,auth,orders,catalogOrdersAction,catalogCartCount,catalogCartTotal,openCatalogCart,cartCount,cartTotal,savedCartStore,resumeCart,clearSavedCart,
   requestStore
 }){
   const visibleStores = stores;
   return <>
+    <CustomerHomeMap location={customerLocation} locationStatus={customerLocationStatus} locationError={customerLocationError} branches={customerBranches||[]} onLocate={captureCustomerLocation} openStore={openStore}/>
     <div className="customer-tools">
       <label className="searchbar"><span aria-hidden="true">⌕</span><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="ابحث عن متجر أو منتج أو علامة…" aria-label="البحث عن متجر أو منتج أو علامة"/>{search.trim()&&<button type="button" className="search-clear" onClick={()=>setSearch("")} aria-label="مسح البحث">×</button>}</label>
       <div className="quick-actions">
