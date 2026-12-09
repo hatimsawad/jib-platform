@@ -2123,7 +2123,8 @@ function CatalogRegionManager({stores,products,regions,addStore,createRegion,upd
   const [expanded,setExpanded]=useState("");
   const [drafts,setDrafts]=useState({});
   const [createDraft,setCreateDraft]=useState({city:"Rabat",name:"",notes:""});
-  const [editing,setEditing]=useState("");\n  const [editingStore,setEditingStore]=useState("");\n  const [storeEdits,setStoreEdits]=useState({});
+  const [editing,setEditing]=useState("");
+  const [editingStore,setEditingStore]=useState("");\n  const [storeEdits,setStoreEdits]=useState({});
   const [regionEdits,setRegionEdits]=useState({});
   const needle=search.trim().toLocaleLowerCase();
   const filtered=regions.filter(region=>!needle||[region.city,region.name,...stores.filter(store=>store.region_id===region.id).map(store=>store.store_name)].join(" ").toLocaleLowerCase().includes(needle));
