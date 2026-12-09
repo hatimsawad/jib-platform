@@ -2145,7 +2145,8 @@ function CatalogRegionManager({stores,products,regions,addStore,createRegion,upd
       <div className="catalog-region-grid">{filtered.map(region=>{
         const regionStores=stores.filter(store=>store.region_id===region.id);
         const approved=regionStores.filter(store=>store.approval_status==="approved_for_import").length;
-        const pending=regionStores.length-approved;
+        const pending=regionStores.filter(store=>store.approval_status==="pending").length;
+        const rejected=regionStores.filter(store=>store.approval_status==="rejected").length;
         const open=expanded===region.id;
         const draft=drafts[region.id]||{};
         const edit=regionEdits[region.id]||region;
@@ -2155,7 +2156,7 @@ function CatalogRegionManager({stores,products,regions,addStore,createRegion,upd
             <span className="catalog-region-counts"><strong>{regionStores.length}</strong><small>متجر</small></span>
             <span className="catalog-region-chevron">{open?"−":"＋"}</span>
           </button>
-          <div className="catalog-region-summary"><span>{approved} معتمد</span><span>{pending} قيد المراجعة</span><span>{region.is_active?"المنطقة مفعلة":"المنطقة متوقفة"}</span><span>{region.service_enabled?"إعداد الطلبات مفعّل":"إعداد الطلبات متوقف"}</span></div>
+          <div className="catalog-region-summary"><span>{approved} معتمد</span><span>{pending} قيد المراجعة</span><span>{rejected} مرفوض</span><span>{region.is_active?"المنطقة مفعلة":"المنطقة متوقفة"}</span><span>{region.service_enabled?"إعداد الطلبات مفعّل":"إعداد الطلبات متوقف"}</span></div>
           {open&&<>
             <div className="catalog-region-settings">
               <div className="catalog-region-actions">
@@ -2177,7 +2178,7 @@ function CatalogRegionManager({stores,products,regions,addStore,createRegion,upd
                 <div className="catalog-region-store">
                   <div><b>{store.store_name}</b><small>{store.category||"بدون تصنيف"} · {count} منتج</small></div>
                   <div className="catalog-region-store-controls">
-                    <span className={"status "+(store.approval_status==="approved_for_import"?"status-approved":"status-pending")}>{store.approval_status==="approved_for_import"?"معتمد":"قيد المراجعة"}</span>
+                    <span className={"status "+(store.approval_status==="approved_for_import"?"status-approved":store.approval_status==="rejected"?"status-rejected":"status-pending")}>{store.approval_status==="approved_for_import"?"معتمد":store.approval_status==="rejected"?"مرفوض":"قيد المراجعة"}</span>
                     <select aria-label={"نقل "+store.store_name+" إلى منطقة أخرى"} value={store.region_id||""} disabled={busy} onChange={event=>moveStore(store.id,event.target.value)}>
                       <option value={region.id}>هذه المنطقة</option>
                       {regions.filter(item=>item.id!==region.id).map(item=><option key={item.id} value={item.id}>{item.city} · {item.name}</option>)}
