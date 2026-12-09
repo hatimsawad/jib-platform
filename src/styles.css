@@ -657,3 +657,26 @@ footer{border-top:1px solid var(--line);background:#fff;padding:15px max(18px,ca
  .catalog-region-add-form{grid-template-columns:1fr}
  .catalog-region-add-form>b,.catalog-region-add-form>small,.catalog-region-add-form>button{grid-column:1}
 }
+
+/* JIB Manager: standalone region CRUD and store reassignment */
+.catalog-region-create{display:grid;grid-template-columns:1fr 1fr 1.2fr auto;gap:9px;align-items:center;margin:12px 0;padding:13px;border:1px solid #dce8df;border-radius:13px;background:#fff}
+.catalog-region-create>b{grid-column:1/-1;color:#1c4a2d;font-size:12px}
+.catalog-region-create input{width:100%;min-width:0}
+.catalog-region-create button{white-space:nowrap}
+.catalog-region-settings{margin-top:10px;padding:10px;border-radius:11px;background:#f7faf7}
+.catalog-region-actions{display:flex;gap:7px;flex-wrap:wrap}
+.catalog-region-edit-form{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.catalog-region-edit-form input{min-width:0;width:100%}
+.catalog-region-edit-form input:nth-child(3),.catalog-region-edit-form button{grid-column:1/-1}
+.catalog-region-store-controls{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.catalog-region-store-controls select{max-width:180px;min-width:120px;font-size:11px;padding:7px}
+.catalog-region-store{align-items:flex-start}
+@media(max-width:650px){
+ .catalog-region-create{grid-template-columns:1fr}
+ .catalog-region-create>b{grid-column:1}
+ .catalog-region-edit-form{grid-template-columns:1fr}
+ .catalog-region-edit-form input,.catalog-region-edit-form button{grid-column:1}
+ .catalog-region-store{flex-direction:column}
+ .catalog-region-store-controls{width:100%;justify-content:space-between}
+ .catalog-region-store-controls select{flex:1;max-width:none}
+}
