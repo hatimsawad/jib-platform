@@ -1572,6 +1572,7 @@ function ImportedCatalogStoreScreen({store,products,loading,back,cartCount,addTo
         </article>;
       })}</div>}
     <p className="muted-note">الأسعار المعروضة مرجعية؛ يتواصل JIB معك لتأكيد التوفر والسعر النهائي قبل التجهيز.</p>
+    {cartCount>0&&<div className="catalog-cart-dock" role="region" aria-label="ملخص سلة التسوق"><div><b>سلتك جاهزة للمراجعة</b><span>{cartCount} منتج في السلة · الأسعار النهائية يؤكدها فريق JIB</span></div><button type="button" className="primary" onClick={openCart}>مراجعة السلة <span aria-hidden="true">←</span></button></div>}
   </>;
 }
 function CatalogCheckoutScreen({cart,total,phone,busy,back,submit,remove,location,locationStatus,locationError,captureLocation}){
