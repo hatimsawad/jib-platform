@@ -1097,6 +1097,14 @@ function App() {
     catch(error){toast(errorText(error));}
     finally{setBusy(false);}
   }
+  async function updateCatalogStore(storeId,changes){
+    const storeName=String(changes.store_name||"").trim(),category=String(changes.category||"other").trim();
+    if(storeName.length<2||storeName.length>160){toast("اسم المتجر يجب أن يتراوح بين حرفين و160 حرفاً.");return false;}
+    setBusy(true);
+    try{const {error}=await supabase.from("catalog_import_stores").update({store_name:storeName,category}).eq("id",storeId);if(error)throw error;await loadManager();toast("تم حفظ بيانات المتجر.");return true;}
+    catch(error){toast(errorText(error));return false;}
+    finally{setBusy(false);}
+  }
   async function moveCatalogStore(storeId,regionId){
     const region=managerCatalogRegions.find(item=>item.id===regionId);
     if(!region){toast("اختر منطقة صالحة.");return;}
@@ -2110,12 +2118,12 @@ function ManagerScreen({stores,products,branches,couriers,courierRoutes,loadCour
 }
 
 
-function CatalogRegionManager({stores,products,regions,addStore,createRegion,updateRegion,deleteRegion,moveStore,busy}){
+function CatalogRegionManager({stores,products,regions,addStore,createRegion,updateRegion,deleteRegion,moveStore,updateStore,busy}){
   const [search,setSearch]=useState("");
   const [expanded,setExpanded]=useState("");
   const [drafts,setDrafts]=useState({});
   const [createDraft,setCreateDraft]=useState({city:"Rabat",name:"",notes:""});
-  const [editing,setEditing]=useState("");
+  const [editing,setEditing]=useState("");\n  const [editingStore,setEditingStore]=useState("");\n  const [storeEdits,setStoreEdits]=useState({});
   const [regionEdits,setRegionEdits]=useState({});
   const needle=search.trim().toLocaleLowerCase();
   const filtered=regions.filter(region=>!needle||[region.city,region.name,...stores.filter(store=>store.region_id===region.id).map(store=>store.store_name)].join(" ").toLocaleLowerCase().includes(needle));
@@ -2163,16 +2171,26 @@ function CatalogRegionManager({stores,products,regions,addStore,createRegion,upd
             </div>
             <div className="catalog-region-stores">{regionStores.length?regionStores.slice().sort((a,b)=>a.store_name.localeCompare(b.store_name,"ar")).map(store=>{
               const count=products.filter(product=>product.import_store_id===store.id).length;
-              return <div className="catalog-region-store" key={store.id}>
-                <div><b>{store.store_name}</b><small>{store.category||"بدون تصنيف"} · {count} منتج</small></div>
-                <div className="catalog-region-store-controls">
-                  <span className={"status "+(store.approval_status==="approved_for_import"?"status-approved":"status-pending")}>{store.approval_status==="approved_for_import"?"معتمد":"قيد المراجعة"}</span>
-                  <select aria-label={"نقل "+store.store_name+" إلى منطقة أخرى"} value={store.region_id||""} disabled={busy} onChange={event=>moveStore(store.id,event.target.value)}>
-                    <option value={region.id}>هذه المنطقة</option>
-                    {regions.filter(item=>item.id!==region.id).map(item=><option key={item.id} value={item.id}>{item.city} · {item.name}</option>)}
-                  </select>
+              return <article className="catalog-region-store-item" key={store.id}>
+                <div className="catalog-region-store">
+                  <div><b>{store.store_name}</b><small>{store.category||"بدون تصنيف"} · {count} منتج</small></div>
+                  <div className="catalog-region-store-controls">
+                    <span className={"status "+(store.approval_status==="approved_for_import"?"status-approved":"status-pending")}>{store.approval_status==="approved_for_import"?"معتمد":"قيد المراجعة"}</span>
+                    <select aria-label={"نقل "+store.store_name+" إلى منطقة أخرى"} value={store.region_id||""} disabled={busy} onChange={event=>moveStore(store.id,event.target.value)}>
+                      <option value={region.id}>هذه المنطقة</option>
+                      {regions.filter(item=>item.id!==region.id).map(item=><option key={item.id} value={item.id}>{item.city} · {item.name}</option>)}
+                    </select>
+                    <button type="button" className="secondary small-button" disabled={busy} onClick={()=>{setEditingStore(editingStore===store.id?"":store.id);setStoreEdits(v=>({...v,[store.id]:{store_name:store.store_name,category:store.category||"other"}}));}}>تعديل</button>
+                  </div>
                 </div>
-              </div>;
+                {editingStore===store.id&&<form className="catalog-region-store-edit" onSubmit={async event=>{event.preventDefault();const ok=await updateStore(store.id,storeEdits[store.id]||{});if(ok)setEditingStore("");}}>
+                  <input required minLength="2" maxLength="160" aria-label="اسم المتجر" value={storeEdits[store.id]?.store_name||""} onChange={event=>setStoreEdits(v=>({...v,[store.id]:{...(v[store.id]||{}),store_name:event.target.value}}))}/>
+                  <select aria-label="تصنيف المتجر" value={storeEdits[store.id]?.category||"other"} onChange={event=>setStoreEdits(v=>({...v,[store.id]:{...(v[store.id]||{}),category:event.target.value}}))}>
+                    <option value="restaurant">مطعم</option><option value="cafe">مقهى</option><option value="grocery">بقالة / سوبرماركت</option><option value="bakery">مخبزة</option><option value="pharmacy">صيدلية</option><option value="retail">متجر</option><option value="electronics">إلكترونيات</option><option value="other">أخرى</option>
+                  </select>
+                  <button className="primary small-button" disabled={busy}>حفظ</button>
+                </form>}
+              </article>;
             }):<p className="muted-note">هذه المنطقة فارغة حالياً. يمكنك إضافة أول متجر إليها.</p>}</div>
             <form className="catalog-region-add-form" onSubmit={async event=>{
               event.preventDefault();
@@ -2237,7 +2255,7 @@ function CatalogImportManager({stores,products,reviewStore,reviewProduct,savePri
       <div><b>{missingImages}</b><span>منتجات بلا صورة</span></div>
     </div>
     <div className="catalog-import-warning"><b>إدارة التشغيل الأولية</b><p>الأسعار المستوردة من القوائم العامة أسعار مرجعية. يمكن للزبون إرسال طلب بالسعر المرجعي، ثم يراجع JIB التوفر والسعر النهائي يدوياً قبل تأكيده. المنتجات بلا سعر تبقى ظاهرة ولا يمكن شراؤها حتى تحدد سعرها.</p></div>
-    <CatalogRegionManager stores={stores} products={products} regions={managerCatalogRegions} addStore={addStore} createRegion={createCatalogRegion} updateRegion={updateCatalogRegion} deleteRegion={deleteCatalogRegion} moveStore={moveCatalogStore} busy={busy}/>
+    <CatalogRegionManager stores={stores} products={products} regions={managerCatalogRegions} addStore={addStore} createRegion={createCatalogRegion} updateRegion={updateCatalogRegion} deleteRegion={deleteCatalogRegion} moveStore={moveCatalogStore} updateStore={updateCatalogStore} busy={busy}/>
     <div className="catalog-import-controls">
       <div className="catalog-tabs">
         <button type="button" className={tab==="stores"?"active":""} onClick={()=>{setTab("stores");setShowAll(false);}}>المتاجر ({stores.length})</button>
