@@ -1487,7 +1487,6 @@ function CustomerHome({
 }){
   const visibleStores = stores;
   return <>
-    <CustomerHomeMap location={customerLocation} locationStatus={customerLocationStatus} locationError={customerLocationError} onLocate={captureCustomerLocation}/>
     <div className="customer-tools">
       <label className="searchbar"><span aria-hidden="true">⌕</span><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="ابحث عن متجر أو منتج أو علامة…" aria-label="البحث عن متجر أو منتج أو علامة"/>{search.trim()&&<button type="button" className="search-clear" onClick={()=>setSearch("")} aria-label="مسح البحث">×</button>}</label>
       <div className="quick-actions">
@@ -1566,6 +1565,8 @@ function CustomerHome({
     </section>
 
 
+
+    <CustomerHomeMap location={customerLocation} locationStatus={customerLocationStatus} locationError={customerLocationError} onLocate={captureCustomerLocation}/>
 
     {!session&&<button className="primary centered" onClick={auth}>إنشاء حساب / تسجيل الدخول</button>}
     {!session&&<button className="secondary centered" onClick={requestStore}>هل تدير متجراً؟ انضم إلى JIB</button>}
