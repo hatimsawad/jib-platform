@@ -12,6 +12,7 @@ import { BackgroundGeolocation } from "@capgo/background-geolocation";
 import { syncFailedLocationLog } from "./lib/location-log.js";
 import { getOrCreateOrderRequestId, clearOrderRequestId } from "./lib/order-idempotency.js";
 import { buildCustomerBrandDirectory, filterCatalogProducts, filterCustomerDirectory, getCatalogBrandKey, getCatalogBrandNameForBranch, getCatalogPricePresentation, getCatalogStoreCoverageLabel } from "./lib/customer-catalog.js";
+import { isCatalogOrderSchemaMismatch } from "./lib/catalog-order-errors.js";
 import { canVerifyImageRights, isHttpsEvidenceUrl } from "./lib/image-rights.js";
 import { describeAuditAction, describeAuditEntity, formatAuditState } from "./lib/admin-audit.js";
 import { CUSTOMER_DELIVERY_FEE_BANDS, COURIER_COMPENSATION_BANDS } from "./lib/delivery-pricing.js";
@@ -666,7 +667,13 @@ function App() {
         const {error}=await supabase.rpc("create_catalog_order",{p_customer_phone:phoneValue,p_delivery_address:addressValue,p_delivery_city:String(form.city||"Rabat"),p_customer_note:String(form.note||"").trim().slice(0,500),p_customer_latitude:Number(customerLocation.latitude),p_customer_longitude:Number(customerLocation.longitude),p_items:catalogCart.map(item=>({product_id:item.id,quantity:item.quantity}))});
         if(error)throw error;
         setCatalogCart([]);await loadCustomerCatalogOrders();setScreen("catalog-orders");toast("وصل طلبك إلى JIB Manager. ستظهر تحديثاته هنا.");
-      }catch(error){toast(errorText(error));}finally{setBusy(false);}
+      }catch(error){
+        if(isCatalogOrderSchemaMismatch(error)){
+          toast("لم يُرسل الطلب: قاعدة بيانات JIB لم تُحدّث بعد لدعم طلبات GPS والتحقق من مناطق التوصيل. لم يتم إنشاء أي طلب. يجب تطبيق ترحيلات قاعدة البيانات المعتمدة أولاً.");
+        }else{
+          toast(errorText(error));
+        }
+      }finally{setBusy(false);}
     });
   }
 
@@ -2240,7 +2247,7 @@ function CatalogRegionManager({stores,products,regions,addStore,createRegion,upd
   </section>;
 }
 
-function CatalogImportManager({stores,products,regions,reviewStore,reviewProduct,savePrice,clearPrice,saveImage,verifyImageRights,addProduct,addStore,createRegion,updateRegion,deleteRegion,moveStore,updateStore,busy}){
+function CatalogImportManager({stores,products,regions=[],reviewStore,reviewProduct,savePrice,clearPrice,saveImage,verifyImageRights,addProduct,addStore,createRegion,updateRegion,deleteRegion,moveStore,updateStore,busy}){
   const [tab,setTab]=useState("stores");
   const [query,setQuery]=useState("");
   const [showAll,setShowAll]=useState(false);
@@ -2280,7 +2287,8 @@ function CatalogImportManager({stores,products,regions,reviewStore,reviewProduct
       <div><b>{missingImages}</b><span>منتجات بلا صورة</span></div>
     </div>
     <div className="catalog-import-warning"><b>إدارة التشغيل الأولية</b><p>الأسعار المستوردة من القوائم العامة أسعار مرجعية. يمكن للزبون إرسال طلب بالسعر المرجعي، ثم يراجع JIB التوفر والسعر النهائي يدوياً قبل تأكيده. المنتجات بلا سعر تبقى ظاهرة ولا يمكن شراؤها حتى تحدد سعرها.</p></div>
-    <CatalogRegionManager stores={stores} products={products} regions={managerCatalogRegions} addStore={addStore} createRegion={createCatalogRegion} updateRegion={updateCatalogRegion} deleteRegion={deleteCatalogRegion} moveStore={moveCatalogStore} updateStore={updateCatalogStore} busy={busy}/>
+    {regions.length===0&&<div className="catalog-import-warning catalog-region-closed"><b>إعداد مناطق التوصيل غير متاح في قاعدة البيانات الحالية</b><p>قائمة المناطق لا تُحمّل حالياً. يجب تطبيق ترحيلات JIB الخاصة بالمناطق والتحقق من التوفر قبل تفعيل إدارة المناطق أو استقبال طلبات GPS. لن يتم حذف العلامات أو المنتجات بسبب ذلك.</p></div>}
+    <CatalogRegionManager stores={stores} products={products} regions={regions} addStore={addStore} createRegion={createCatalogRegion} updateRegion={updateCatalogRegion} deleteRegion={deleteCatalogRegion} moveStore={moveCatalogStore} updateStore={updateCatalogStore} busy={busy}/>
     <div className="catalog-import-controls">
       <div className="catalog-tabs">
         <button type="button" className={tab==="stores"?"active":""} onClick={()=>{setTab("stores");setShowAll(false);}}>المتاجر ({stores.length})</button>
