@@ -4,6 +4,8 @@ on:
   pull_request:
     branches:
       - feat/customer-order-experience
+      - fix/jib-catalog-directory-redesign
+      - fix/jib-customer-images-and-directory
     paths:
       - "src/**"
       - "package.json"
@@ -21,6 +23,8 @@ on:
       - "vite.config.*"
       - "supabase/migrations/**"
       - ".github/workflows/jib-catalog-verify.yml"
+
+  workflow_dispatch:
 
 permissions:
   contents: read
