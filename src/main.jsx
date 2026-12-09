@@ -1692,7 +1692,7 @@ function ImportedCatalogStoreScreen({store,products,loading,back,cartCount,addTo
         {store.branch_areas?.length>0&&<small className="catalog-store-areas">الفروع/المناطق المدرجة: {store.branch_areas.join(" · ")}</small>}
       </div>
     </div>
-    <div className={orderable?"catalog-import-warning":"catalog-import-warning catalog-region-closed"}><b>{orderable?"كيف يعمل الطلب؟":"المتجر ظاهر في الدليل — الطلب متوقف مؤقتاً"}</b><p>{orderable?"ترسل طلبك إلى JIB، ويتحقق الفريق من توفر المنتجات والسعر قبل تأكيد الطلب، ثم يشتري المندوب المنتجات ويوصلها إليك.":"نحتفظ بالمتجر ومنتجاته ظاهرة في الدليل، لكن المنطقة لا تستقبل طلبات حالياً. يمكنك تصفح المنتجات والعودة لاحقاً."}</p></div>
+    <div className={orderable?"catalog-import-warning":"catalog-import-warning catalog-region-closed"}><b>{orderable?"كيف يعمل الطلب؟":"المتجر ظاهر في الدليل — الطلب متوقف مؤقتاً"}</b><p>{orderable?"ترسل طلب مراجعة إلى فريق JIB. يتحقق الفريق من وجود فرع تجهيز فعلي، وتوفر المنتجات، والسعر النهائي ورسوم التوصيل. لن يتم تأكيد الشراء أو التوصيل حتى تصلك تفاصيل التنفيذ وتوافق عليها.":"نحتفظ بالمتجر ومنتجاته ظاهرة في الدليل، لكن المنطقة لا تستقبل طلبات حالياً. يمكنك تصفح المنتجات والعودة لاحقاً."}</p></div>
     {cartCount>0&&<div className="merchant-cta"><div><b>سلة الكتالوغ · {cartCount} منتج</b><p>يمكنك مراجعة السلة وإرسال طلبك إلى JIB.</p></div><button className="primary" onClick={openCart}>مراجعة السلة</button></div>}
     <div className="section-title"><div><h3>المنتجات المدرجة</h3><p>{loading?"جارٍ تحميل المنتجات…":visibleProducts.length+" من "+products.length+" منتجاً"}</p></div></div>
     {!loading&&products.length>0&&<div className="catalog-product-tools">
@@ -1762,14 +1762,14 @@ function CatalogCheckoutScreen({cart,total,phone,busy,back,submit,remove,clearCa
 const CATALOG_ORDER_STEPS=[
   ["placed","استلام الطلب"],
   ["confirmed","تأكيد الطلب"],
-  ["preparing","شراء وتجهيز المنتجات"],
-  ["ready_for_pickup","جاهز للتوصيل"],
-  ["out_for_delivery","في الطريق إليك"],
+  ["preparing","تجهيز الطلب"],
+  ["ready_for_pickup","تم تجهيز الطلب"],
+  ["out_for_delivery","قيد التوصيل"],
   ["delivered","تم التسليم"]
 ];
 const CATALOG_ORDER_STATUS={placed:"طلب جديد",confirmed:"تم تأكيد الطلب",preparing:"قيد التجهيز",ready_for_pickup:"جاهز للتوصيل",out_for_delivery:"في الطريق إليك",delivered:"تم التسليم",cancelled:"ملغى"};
 function CatalogOrdersScreen({orders,back}){
-  return <section><button className="back-button" onClick={back}>→ العودة</button><div className="section-title"><div><h2>طلباتي من دليل JIB</h2><p>تابع حالة الطلب والتحديثات التي يضيفها فريق JIB</p></div></div>
+  return <section><button className="back-button" onClick={back}>→ العودة</button><div className="section-title"><div><h2>طلباتي من دليل JIB</h2><p>تابع حالة الطلب والتحديثات التي يضيفها فريق JIB</p></div></div>\n    <p className="muted-note">طلبات الدليل تمر بمراجعة يدوية للتوفر والسعر وفرع التنفيذ. لا يتوفر لها حالياً تتبع GPS مباشر للمندوب مثل الطلبات التشغيلية المعتمدة.</p>
     {!orders.length?<EmptyState title="لا توجد طلبات بعد" body="ستظهر هنا الطلبات التي أرسلتها عبر دليل المتاجر."/>:<div className="order-list">{orders.map(order=>{
       const currentStep=CATALOG_ORDER_STEPS.findIndex(([status])=>status===order.status);
       const cancelled=order.status==="cancelled";
