@@ -1353,7 +1353,7 @@ function App() {
           role==="courier"&&!session?<EmptyState title="بوابة المندوب" body="سجّل الدخول أو أنشئ حساباً قبل تقديم طلب الانضمام كمندوب." action={<button className="primary" onClick={()=>setAuthOpen(true)}>تسجيل الدخول أو إنشاء حساب</button>}/>:
           role==="courier"&&!courier?<CourierApply form={courierForm} setForm={setCourierForm} kycFile={kycFile} setKycFile={setKycFile} submit={applyCourier} busy={busy}/>:
           screen==="catalog-store"&&selectedCatalogStore?<ImportedCatalogStoreScreen store={selectedCatalogStore} products={catalogProducts} loading={catalogProductsLoading} back={()=>setScreen("home")} cartCount={catalogCart.filter(item=>item.catalog_store_id===selectedCatalogStore.id).reduce((sum,item)=>sum+item.quantity,0)} addToCart={addCatalogToCart} openCart={()=>setScreen("catalog-checkout")} session={session}/>:
-          screen==="catalog-checkout"&&session?<CatalogCheckoutScreen cart={catalogCart} total={catalogCartTotal} phone={profile?.phone||profilePhone} busy={busy} back={()=>setScreen("catalog-store")} submit={submitCatalogOrder} remove={changeCatalogQuantity} location={customerLocation} locationStatus={customerLocationStatus} locationError={customerLocationError} captureLocation={captureCustomerLocation}/>:
+          screen==="catalog-checkout"&&session?<CatalogCheckoutScreen cart={catalogCart} total={catalogCartTotal} phone={profile?.phone||profilePhone} busy={busy} back={()=>setScreen("catalog-store")} submit={submitCatalogOrder} remove={changeCatalogQuantity} clearCart={()=>setCatalogCart([])} storeName={selectedCatalogStore?.store_name} location={customerLocation} locationStatus={customerLocationStatus} locationError={customerLocationError} captureLocation={captureCustomerLocation}/>:
           screen==="catalog-orders"&&session?<CatalogOrdersScreen orders={catalogOrders} back={()=>setScreen("home")}/>:
           (screen==="catalog-checkout"||screen==="catalog-orders")&&!session?<EmptyState title="سجّل الدخول أولاً" body="تحتاج إلى حساب لإرسال الطلب ومتابعة حالته." action={<button className="primary" onClick={()=>setAuthOpen(true)}>تسجيل الدخول</button>}/>:
           screen==="store"&&selectedStore?<StoreScreen store={selectedStore} branches={branches} products={products} cart={cart} add={addToCart} remove={changeQuantity} clearCart={()=>setCart([])} address={deliveryAddress} setAddress={setDeliveryAddress} phone={profile?.phone||profilePhone} total={cartTotal} deliverySettings={customerDeliverySettings} submit={placeOrder} busy={busy} back={()=>setScreen("home")} customerLocation={customerLocation}/>:
@@ -1575,12 +1575,12 @@ function ImportedCatalogStoreScreen({store,products,loading,back,cartCount,addTo
     {cartCount>0&&<div className="catalog-cart-dock" role="region" aria-label="ملخص سلة التسوق"><div><b>سلتك جاهزة للمراجعة</b><span>{cartCount} منتج في السلة · الأسعار النهائية يؤكدها فريق JIB</span></div><button type="button" className="primary" onClick={openCart}>مراجعة السلة <span aria-hidden="true">←</span></button></div>}
   </>;
 }
-function CatalogCheckoutScreen({cart,total,phone,busy,back,submit,remove,location,locationStatus,locationError,captureLocation}){
+function CatalogCheckoutScreen({cart,total,phone,busy,back,submit,remove,clearCart,storeName,location,locationStatus,locationError,captureLocation}){
   const [form,setForm]=useState({phone:phone||"",address:"",city:"Rabat",note:""});
   const set=(key,value)=>setForm(current=>({...current,[key]:value}));
   return <section className="catalog-checkout"><button className="back-button" type="button" onClick={back}>→ العودة إلى المنتجات</button>
-    <div className="section-title"><div><h2>مراجعة وإرسال الطلب</h2><p>راجع الكميات وعنوانك قبل إرسال الطلب إلى فريق JIB</p></div></div>
-    <form className="catalog-checkout-form" onSubmit={event=>submit(event,form)}>
+    <div className="section-title"><div><h2>مراجعة وإرسال الطلب</h2><p>{storeName?storeName+" · ":""}راجع الكميات وعنوانك قبل إرسال الطلب إلى فريق JIB</p></div>{cart.length>0&&<button type="button" className="secondary small-button" onClick={clearCart} disabled={busy}>إفراغ السلة</button>}</div>
+    {!cart.length?<EmptyState title="سلتك فارغة" body="أضف المنتجات التي تريدها من صفحة المتجر، وستظهر هنا لمراجعتها." action={<button type="button" className="primary" onClick={back}>العودة إلى المنتجات</button>}/>:<form className="catalog-checkout-form" onSubmit={event=>submit(event,form)}>
       <div className={location ? "customer-location-panel is-ready" : "customer-location-panel is-required"} role="status" aria-live="polite">
         <div><b>{location ? "تم تحديد موقعك" : "تحديد الموقع مطلوب لإتمام الطلب"}</b>
           <p>{location ? "تم التقاط إحداثيات موقعك بنجاح. لن يتم إرسال الطلب إذا لم يكن الموقع متاحاً." : (locationError || (locationStatus==="locating" ? "جارٍ تحديد موقعك…" : "اسمح لـ JIB بالوصول إلى موقعك الجغرافي."))}</p>
@@ -1602,7 +1602,7 @@ function CatalogCheckoutScreen({cart,total,phone,busy,back,submit,remove,locatio
       <div className="checkout-total"><span>المجموع المرجعي للمنتجات</span><strong>{money(total)}</strong></div>
       <p className="muted-note">هذا المجموع تقديري وفق الأسعار المرجعية الظاهرة. لا يتم الدفع عبر التطبيق حالياً؛ سيتحقق فريق JIB من توفر المنتجات والسعر النهائي ورسوم التوصيل ويتواصل معك قبل التجهيز.</p>
       <button className="primary full" disabled={busy||!cart.length||!location}>{busy?"جارٍ إرسال الطلب…":"إرسال الطلب إلى JIB"}</button>
-    </form></section>;
+    </form>}</section>;
 }
 const CATALOG_ORDER_STEPS=[
   ["placed","استلام الطلب"],
