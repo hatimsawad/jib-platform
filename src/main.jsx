@@ -2145,12 +2145,13 @@ function CatalogRegionManager({stores,products,regions,addStore,createRegion,upd
             <span className="catalog-region-counts"><strong>{regionStores.length}</strong><small>متجر</small></span>
             <span className="catalog-region-chevron">{open?"−":"＋"}</span>
           </button>
-          <div className="catalog-region-summary"><span>{approved} معتمد</span><span>{pending} قيد المراجعة</span><span>{region.is_active?"المنطقة مفعلة":"المنطقة متوقفة"}</span></div>
+          <div className="catalog-region-summary"><span>{approved} معتمد</span><span>{pending} قيد المراجعة</span><span>{region.is_active?"المنطقة مفعلة":"المنطقة متوقفة"}</span><span>{region.service_enabled?"إعداد الطلبات مفعّل":"إعداد الطلبات متوقف"}</span></div>
           {open&&<>
             <div className="catalog-region-settings">
               <div className="catalog-region-actions">
                 <button type="button" className="secondary small-button" disabled={busy} onClick={()=>{setEditing(editing===region.id?"":region.id);setRegionEdit(region.id,"city",region.city);setRegionEdit(region.id,"name",region.name);setRegionEdit(region.id,"notes",region.notes||"");}}>تعديل البيانات</button>
                 <button type="button" className="secondary small-button" disabled={busy} onClick={()=>updateRegion(region.id,{is_active:!region.is_active})}>{region.is_active?"إيقاف المنطقة":"تفعيل المنطقة"}</button>
+                <button type="button" className="secondary small-button" disabled={busy} onClick={()=>updateRegion(region.id,{service_enabled:!region.service_enabled})}>{region.service_enabled?"إيقاف استقبال الطلبات":"السماح باستقبال الطلبات"}</button>
                 <button type="button" className="danger small-button" disabled={busy||regionStores.length>0} title={regionStores.length?"انقل المتاجر أولاً":"حذف المنطقة الفارغة"} onClick={()=>deleteRegion(region.id)}>حذف</button>
               </div>
               {editing===region.id&&<form className="catalog-region-edit-form" onSubmit={event=>{event.preventDefault();updateRegion(region.id,edit);setEditing("");}}>
