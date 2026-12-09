@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;600;700;800;900&display=swap');
 :root{font-family:'Cairo',Tahoma,Arial,sans-serif;color:#17231f;background:#f5f8f6;font-synthesis:none;text-rendering:optimizeLegibility;--red:#df2535;--red-dark:#b91f30;--green:#13834d;--green-dark:#0e6239;--ink:#17231f;--muted:#7c8a82;--line:#e5ece7;--soft:#f6f9f7}
 *{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;min-width:320px;background:#f5f8f6}button,input,select,textarea{font:inherit}button{cursor:pointer;border:0}button:disabled{opacity:.55;cursor:not-allowed}input,select,textarea{color:var(--ink)}img{max-width:100%;display:block}
 .app-shell{min-height:100vh;display:flex;flex-direction:column}.topbar{height:76px;background:#fff;display:flex;align-items:center;justify-content:space-between;padding:0 max(20px,calc((100% - 1160px)/2));border-bottom:1px solid var(--line);position:sticky;top:0;z-index:8}
@@ -951,3 +951,223 @@ footer{background:#fff;border-top-color:#e7ede8}
  .customer-home-map-frame{height:205px}
 }
 @media(prefers-reduced-motion:reduce){.catalog-brand-card:hover,.customer-featured-card:hover{transform:none}}
+
+
+/* JIB 2027 design foundation: accessible motion, brand tokens and theme modes */
+:root{
+  font-family:'Tajawal',Tahoma,Arial,sans-serif;
+  --red:#D62828;
+  --red-dark:#B91F1F;
+  --green:#0B7A3E;
+  --green-dark:#075B2D;
+  --gold:#C9A227;
+  --ink:#17231f;
+  --muted:#738178;
+  --line:#e2eae4;
+  --soft:#f5f8f6;
+  color-scheme:light;
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --ink:#edf5ef;
+  --muted:#a2b1a7;
+  --line:#2a4033;
+  --soft:#13231a;
+  background:#0b1710;
+}
+@media(prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --ink:#edf5ef;
+    --muted:#a2b1a7;
+    --line:#2a4033;
+    --soft:#13231a;
+    background:#0b1710;
+  }
+}
+button,input,select,textarea{font-family:inherit}
+button,a,input,select,textarea,[tabindex]:not([tabindex="-1"]){transition:background-color .18s ease,border-color .18s ease,color .18s ease,box-shadow .18s ease,transform .18s ease}
+:focus-visible{outline:3px solid #C9A227;outline-offset:3px}
+.theme-toggle{
+  width:40px;height:40px;display:grid;place-items:center;border-radius:13px;
+  border:1px solid var(--line);background:rgba(255,255,255,.72);color:var(--green-dark);
+  font-size:19px;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+}
+.theme-toggle:hover{transform:translateY(-1px);border-color:#9dc8aa}
+.primary{background:linear-gradient(135deg,#D62828,#B91F1F)}
+.secondary{background:#eaf5ee;border-color:#d5e9dc;color:#075B2D}
+.glovo-category.active,.glovo-add,.glovo-add-label,.glovo-sticky-basket{background:#0B7A3E}
+.glovo-quantity{background:#eaf5ee;color:#075B2D}
+.skeleton{
+  position:relative;overflow:hidden;border-radius:12px;
+  background:linear-gradient(90deg,#edf2ee 20%,#f8faf8 38%,#edf2ee 58%);
+  background-size:220% 100%;animation:jib-skeleton-shimmer 1.35s ease-in-out infinite;
+}
+@keyframes jib-skeleton-shimmer{0%{background-position:100% 0}100%{background-position:-120% 0}}
+@media(prefers-reduced-motion:reduce){.skeleton{animation:none}button,a,input,select,textarea,[tabindex]:not([tabindex="-1"]){transition:none}}
+
+/* Full dark surface: preserve the same JIB identity across all workspaces */
+:root[data-theme="dark"] body,
+:root[data-theme="dark"] .app-shell,
+:root[data-theme="dark"] main,
+:root[data-theme="dark"] footer,
+:root[data-theme="dark"] .topbar,
+:root[data-theme="dark"] .content,
+:root[data-theme="dark"] .modal,
+:root[data-theme="dark"] .store-card,
+:root[data-theme="dark"] .product-card,
+:root[data-theme="dark"] .order-card,
+:root[data-theme="dark"] .form-card,
+:root[data-theme="dark"] .cart-panel,
+:root[data-theme="dark"] .glovo-cart-panel,
+:root[data-theme="dark"] .glovo-product-card,
+:root[data-theme="dark"] .glovo-store-hero,
+:root[data-theme="dark"] .catalog-brand-card,
+:root[data-theme="dark"] .customer-featured-products,
+:root[data-theme="dark"] .customer-home-map,
+:root[data-theme="dark"] .option-admin-group{
+  background:#101f16;color:var(--ink);border-color:var(--line);
+}
+:root[data-theme="dark"] .topbar,
+:root[data-theme="dark"] footer{background:#0d1a12}
+:root[data-theme="dark"] .hero{background:linear-gradient(115deg,#a91f27 0%,#8d1d29 62%,#651a27 100%)}
+:root[data-theme="dark"] .searchbar,
+:root[data-theme="dark"] .store-meta,
+:root[data-theme="dark"] .product-info,
+:root[data-theme="dark"] .store-heading,
+:root[data-theme="dark"] .checkout-branch,
+:root[data-theme="dark"] .pickup-details,
+:root[data-theme="dark"] .item-snapshot,
+:root[data-theme="dark"] .order-progress-wrap,
+:root[data-theme="dark"] .pricing-card,
+:root[data-theme="dark"] .courier-status,
+:root[data-theme="dark"] .status-banner,
+:root[data-theme="dark"] .empty-state,
+:root[data-theme="dark"] .cart-panel,
+:root[data-theme="dark"] .glovo-cart-panel,
+:root[data-theme="dark"] .customer-home-map-frame{
+  background:#15271c;color:var(--ink);border-color:var(--line);
+}
+:root[data-theme="dark"] .chip,
+:root[data-theme="dark"] .glovo-category,
+:root[data-theme="dark"] .secondary,
+:root[data-theme="dark"] .theme-toggle{
+  background:#1a3022;color:#cce8d4;border-color:#31513c;
+}
+:root[data-theme="dark"] .chip.selected,
+:root[data-theme="dark"] .glovo-category.active{background:#0B7A3E;color:#fff;border-color:#0B7A3E}
+:root[data-theme="dark"] .danger{background:#3b1d22;color:#ffcbd0;border-color:#65313a}
+:root[data-theme="dark"] .primary{background:linear-gradient(135deg,#e13a3a,#b91f1f);color:#fff}
+:root[data-theme="dark"] .form-grid input,
+:root[data-theme="dark"] .form-grid select,
+:root[data-theme="dark"] .form-grid textarea,
+:root[data-theme="dark"] .form-card input,
+:root[data-theme="dark"] .form-card select,
+:root[data-theme="dark"] .form-card textarea,
+:root[data-theme="dark"] .modal input,
+:root[data-theme="dark"] .pricing-card input,
+:root[data-theme="dark"] .address-label textarea,
+:root[data-theme="dark"] .branch-select,
+:root[data-theme="dark"] .checkout-field input,
+:root[data-theme="dark"] .checkout-field select{
+  background:#0c1911;color:#edf5ef;border-color:#35513e;
+}
+:root[data-theme="dark"] .top-slogan strong,
+:root[data-theme="dark"] .brand-name b,
+:root[data-theme="dark"] .section-title h2,
+:root[data-theme="dark"] .section-title h3,
+:root[data-theme="dark"] .directory-heading h2,
+:root[data-theme="dark"] .glovo-cart-heading h3,
+:root[data-theme="dark"] .store-meta strong,
+:root[data-theme="dark"] .product-info b,
+:root[data-theme="dark"] .glovo-product-copy>b,
+:root[data-theme="dark"] .order-card .row-between b,
+:root[data-theme="dark"] .list-row b,
+:root[data-theme="dark"] .form-card h3{color:#edf5ef}
+:root[data-theme="dark"] .top-slogan span,
+:root[data-theme="dark"] .store-meta small,
+:root[data-theme="dark"] .product-info small,
+:root[data-theme="dark"] .glovo-product-copy>small,
+:root[data-theme="dark"] .order-card p,
+:root[data-theme="dark"] .list-row small,
+:root[data-theme="dark"] .section-title p,
+:root[data-theme="dark"] .muted-note,
+:root[data-theme="dark"] footer{color:#a2b1a7}
+:root[data-theme="dark"] .promo-strip,
+:root[data-theme="dark"] .directory-promo{background:linear-gradient(110deg,#142a1c,#1c2b1e);color:#d9f0df;border-color:#31513c}
+:root[data-theme="dark"] .promo-strip span{color:#a8c3b0}
+:root[data-theme="dark"] .status-approved,
+:root[data-theme="dark"] .status-delivered{background:#153c27;color:#a9e4bd}
+:root[data-theme="dark"] .status-pending,
+:root[data-theme="dark"] .status-placed,
+:root[data-theme="dark"] .status-accepted,
+:root[data-theme="dark"] .status-assigned,
+:root[data-theme="dark"] .status-picked_up{background:#3b311c;color:#f2d48d}
+:root[data-theme="dark"] .status-rejected,
+:root[data-theme="dark"] .status-suspended,
+:root[data-theme="dark"] .status-cancelled{background:#3b1d22;color:#ffcbd0}
+:root[data-theme="dark"] .modal-backdrop{background:#020805cc;backdrop-filter:blur(8px)}
+:root[data-theme="dark"] .toast{background:#eaf5ee;color:#10251a}
+:root[data-theme="dark"] .empty-icon{background:#1c3a28;color:#8fdaa8}
+:root[data-theme="dark"] .glovo-product-photo,
+:root[data-theme="dark"] .product-image,
+:root[data-theme="dark"] .store-art{background:#1b3022;color:#9cc8a8}
+@media(prefers-color-scheme:dark){
+  :root:not([data-theme="light"]) body,
+  :root:not([data-theme="light"]) .app-shell,
+  :root:not([data-theme="light"]) main,
+  :root:not([data-theme="light"]) footer,
+  :root:not([data-theme="light"]) .topbar,
+  :root:not([data-theme="light"]) .content,
+  :root:not([data-theme="light"]) .modal,
+  :root:not([data-theme="light"]) .store-card,
+  :root:not([data-theme="light"]) .product-card,
+  :root:not([data-theme="light"]) .order-card,
+  :root:not([data-theme="light"]) .form-card,
+  :root:not([data-theme="light"]) .cart-panel,
+  :root:not([data-theme="light"]) .glovo-cart-panel,
+  :root:not([data-theme="light"]) .glovo-product-card,
+  :root:not([data-theme="light"]) .glovo-store-hero,
+  :root:not([data-theme="light"]) .catalog-brand-card,
+  :root:not([data-theme="light"]) .customer-featured-products,
+  :root:not([data-theme="light"]) .customer-home-map,
+  :root:not([data-theme="light"]) .option-admin-group{background:#101f16;color:var(--ink);border-color:var(--line)}
+  :root:not([data-theme="light"]) .topbar,
+  :root:not([data-theme="light"]) footer{background:#0d1a12}
+  :root:not([data-theme="light"]) .searchbar,
+  :root:not([data-theme="light"]) .store-heading,
+  :root:not([data-theme="light"]) .checkout-branch,
+  :root:not([data-theme="light"]) .pricing-card,
+  :root:not([data-theme="light"]) .courier-status,
+  :root:not([data-theme="light"]) .status-banner,
+  :root:not([data-theme="light"]) .empty-state{background:#15271c;color:var(--ink);border-color:var(--line)}
+  :root:not([data-theme="light"]) .theme-toggle,
+  :root:not([data-theme="light"]) .chip,
+  :root:not([data-theme="light"]) .glovo-category,
+  :root:not([data-theme="light"]) .secondary{background:#1a3022;color:#cce8d4;border-color:#31513c}
+  :root:not([data-theme="light"]) .primary{background:linear-gradient(135deg,#e13a3a,#b91f1f);color:#fff}
+  :root:not([data-theme="light"]) .danger{background:#3b1d22;color:#ffcbd0;border-color:#65313a}
+  :root:not([data-theme="light"]) .form-grid input,
+  :root:not([data-theme="light"]) .form-grid select,
+  :root:not([data-theme="light"]) .form-grid textarea,
+  :root:not([data-theme="light"]) .form-card input,
+  :root:not([data-theme="light"]) .form-card select,
+  :root:not([data-theme="light"]) .form-card textarea,
+  :root:not([data-theme="light"]) .modal input,
+  :root:not([data-theme="light"]) .pricing-card input,
+  :root:not([data-theme="light"]) .address-label textarea,
+  :root:not([data-theme="light"]) .branch-select{background:#0c1911;color:#edf5ef;border-color:#35513e}
+  :root:not([data-theme="light"]) .top-slogan strong,
+  :root:not([data-theme="light"]) .brand-name b,
+  :root:not([data-theme="light"]) .section-title h2,
+  :root:not([data-theme="light"]) .section-title h3,
+  :root:not([data-theme="light"]) .store-meta strong,
+  :root:not([data-theme="light"]) .product-info b,
+  :root:not([data-theme="light"]) .glovo-product-copy>b{color:#edf5ef}
+  :root:not([data-theme="light"]) .top-slogan span,
+  :root:not([data-theme="light"]) .store-meta small,
+  :root:not([data-theme="light"]) .product-info small,
+  :root:not([data-theme="light"]) .glovo-product-copy>small,
+  :root:not([data-theme="light"]) .muted-note{color:#a2b1a7}
+  :root:not([data-theme="light"]) .modal-backdrop{background:#020805cc;backdrop-filter:blur(8px)}
+}
