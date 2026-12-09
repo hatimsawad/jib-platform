@@ -175,3 +175,20 @@ test("catalog product search matches names and categories without accent sensiti
   assert.deepEqual(filterCatalogProducts(rows, { pricedOnly: true }), [rows[0], rows[2]]);
   assert.deepEqual(filterCatalogProducts(rows, { search: "burger", pricedOnly: true }), []);
 });
+
+test("customer brand directory keeps region orderability without hiding the brand", () => {
+  const directory = buildCustomerBrandDirectory([
+    { id: "brand-live", store_name: "KFC", listing_type: "brand_listing", category: "restaurant", is_orderable: true },
+    { id: "brand-paused", store_name: "KFC", listing_type: "brand_listing", category: "restaurant", is_orderable: false }
+  ], []);
+  assert.equal(directory.length, 1);
+  assert.equal(directory[0].is_orderable, true);
+});
+
+test("customer brand directory marks a paused-only brand as visible but not orderable", () => {
+  const directory = buildCustomerBrandDirectory([
+    { id: "brand-paused", store_name: "Marjane", listing_type: "brand_listing", category: "grocery", is_orderable: false }
+  ], []);
+  assert.equal(directory.length, 1);
+  assert.equal(directory[0].is_orderable, false);
+});
