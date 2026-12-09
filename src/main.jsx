@@ -1039,7 +1039,7 @@ function App() {
     const city=String(form.city||"Rabat").trim();
     const area=String(form.area||"").trim();
     const sourceUrl=String(form.sourceUrl||"").trim();
-    if(brandName.length<2||(form.type==="branch"&&branchName.length<2)||area.length<3||!sourceUrl){toast("أدخل اسم العلامة والمنطقة ورابط مصدر عام صالح.");return false;}
+    if(brandName.length<2||(form.type==="branch"&&branchName.length<2)||area.length<2||!sourceUrl){toast("أدخل اسم العلامة والمنطقة ورابط مصدر عام صالح.");return false;}
     const normalizeSlug=value=>value.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
     const slug=normalizeSlug(form.type==="branch"?brandName+"-"+branchName:brandName)||crypto.randomUUID();
     const externalKey=form.type==="branch"?"branch:manual-"+slug:"manual-brand:"+slug;
