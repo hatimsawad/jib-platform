@@ -623,3 +623,37 @@ footer{border-top:1px solid var(--line);background:#fff;padding:15px max(18px,ca
   .catalog-checkout-form .list-row>strong{margin-inline-start:0}
   .catalog-checkout>.section-title{align-items:flex-start}
 }
+
+/* JIB Manager: region-first store directory */
+.catalog-region-manager{margin:22px 0;padding:18px;border:1px solid #dce8df;border-radius:18px;background:#fbfdfb}
+.catalog-region-search{width:100%;margin:4px 0 14px}
+.catalog-region-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.catalog-region-card{min-width:0;padding:13px;border:1px solid #e1e9e3;border-radius:14px;background:#fff}
+.catalog-region-head{width:100%;display:flex;align-items:center;gap:12px;text-align:start;border:0;background:transparent;padding:2px;color:inherit;cursor:pointer}
+.catalog-region-head>span:first-child{display:flex;flex:1;min-width:0;flex-direction:column;gap:4px}
+.catalog-region-head b{font-size:14px;color:#193d29}
+.catalog-region-head small{font-size:11px;color:#75847a}
+.catalog-region-counts{display:flex;align-items:baseline;gap:5px;color:#247346}
+.catalog-region-counts strong{font-size:20px}
+.catalog-region-chevron{width:30px;height:30px;display:grid;place-items:center;border-radius:9px;background:#eef5ef;color:#247346;font-size:18px}
+.catalog-region-summary{display:flex;gap:8px;flex-wrap:wrap;margin:11px 0 8px}
+.catalog-region-summary span{font-size:10px;padding:5px 8px;border-radius:20px;background:#f0f5f1;color:#52675a}
+.catalog-region-stores{display:flex;flex-direction:column;gap:7px;margin:12px 0;padding-top:10px;border-top:1px solid #edf1ed}
+.catalog-region-store{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid #f0f3f0}
+.catalog-region-store>div{display:flex;min-width:0;flex-direction:column;gap:3px}
+.catalog-region-store b{font-size:12px;overflow-wrap:anywhere}
+.catalog-region-store small{font-size:10px;color:#77847b}
+.catalog-region-store .status{flex:none;font-size:9px}
+.catalog-region-add-link{width:100%;margin-top:5px;padding:9px;border:1px dashed #b8cbbb;border-radius:10px;background:#f6faf6;color:#24643d;font-size:11px;cursor:pointer}
+.catalog-region-add-form{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:13px;padding:12px;border-radius:12px;background:#f5f9f5}
+.catalog-region-add-form>b,.catalog-region-add-form>small,.catalog-region-add-form>button{grid-column:1/-1}
+.catalog-region-add-form>b{font-size:12px;color:#1c4a2d}
+.catalog-region-add-form input,.catalog-region-add-form select{min-width:0;width:100%}
+.catalog-region-add-form>small{font-size:10px;line-height:1.6;color:#738076}
+@media(max-width:650px){
+ .catalog-region-manager{padding:12px;margin:16px 0}
+ .catalog-region-grid{grid-template-columns:1fr;gap:9px}
+ .catalog-region-card{padding:11px}
+ .catalog-region-add-form{grid-template-columns:1fr}
+ .catalog-region-add-form>b,.catalog-region-add-form>small,.catalog-region-add-form>button{grid-column:1}
+}
