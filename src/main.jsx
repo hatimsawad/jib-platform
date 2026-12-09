@@ -1467,7 +1467,7 @@ function distanceBetweenKm(aLat,aLon,bLat,bLon){
   const h=Math.sin(dLat/2)**2+Math.cos(rad(aLat))*Math.cos(rad(bLat))*Math.sin(dLon/2)**2;
   return 2*earth*Math.asin(Math.sqrt(h));
 }
-function CustomerHomeMap({location,locationStatus,locationError,branches,onLocate,openStore}){
+function CustomerHomeMap({location,locationStatus,locationError,branches,stores,onLocate,openStore}){
   const nearby=[...branches].map(branch=>({...branch,distanceKm:location?distanceBetweenKm(Number(location.latitude),Number(location.longitude),Number(branch.latitude),Number(branch.longitude)):null}))
     .sort((a,b)=>(a.distanceKm??Infinity)-(b.distanceKm??Infinity));
   const mapBranches=branches.map(branch=>({id:branch.id,storeId:branch.store_id,name:branch.name||"فرع JIB",storeName:branch.store_name||"",address:branch.address||"",lat:Number(branch.latitude),lon:Number(branch.longitude)}));
@@ -1494,7 +1494,7 @@ function CustomerHomeMap({location,locationStatus,locationError,branches,onLocat
 }){
   const visibleStores = stores;
   return <>
-    <CustomerHomeMap location={customerLocation} locationStatus={customerLocationStatus} locationError={customerLocationError} branches={customerBranches||[]} onLocate={captureCustomerLocation} openStore={openStore}/>
+    <CustomerHomeMap location={customerLocation} locationStatus={customerLocationStatus} locationError={customerLocationError} branches={customerBranches||[]} stores={stores} onLocate={captureCustomerLocation} openStore={openStore}/>
     <div className="customer-tools">
       <label className="searchbar"><span aria-hidden="true">⌕</span><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="ابحث عن متجر أو منتج أو علامة…" aria-label="البحث عن متجر أو منتج أو علامة"/>{search.trim()&&<button type="button" className="search-clear" onClick={()=>setSearch("")} aria-label="مسح البحث">×</button>}</label>
       <div className="quick-actions">
