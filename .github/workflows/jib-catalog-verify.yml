@@ -9,6 +9,7 @@ on:
       - "package.json"
       - "package-lock.json"
       - "vite.config.*"
+      - "supabase/migrations/**"
       - ".github/workflows/jib-catalog-verify.yml"
   push:
     branches:
@@ -18,6 +19,7 @@ on:
       - "package.json"
       - "package-lock.json"
       - "vite.config.*"
+      - "supabase/migrations/**"
       - ".github/workflows/jib-catalog-verify.yml"
 
 permissions:
