@@ -137,6 +137,7 @@ function App() {
   const [managerProducts,setManagerProducts] = useState([]);
   const [catalogImportStores,setCatalogImportStores] = useState([]);
   const [catalogImportProducts,setCatalogImportProducts] = useState([]);
+  const [managerCatalogRegions,setManagerCatalogRegions] = useState([]);
   const [managerSettlements,setManagerSettlements] = useState([]);
   const [managerOrders,setManagerOrders] = useState([]);
   const [managerAuditEvents,setManagerAuditEvents] = useState([]);
@@ -925,7 +926,7 @@ function App() {
   }
 
   async function loadManager(){
-    const [s,p,b,c,settings,settlements,allOrders,importStores,importProducts,auditEvents,catalogOrdersResult]=await Promise.all([
+    const [s,p,b,c,settings,settlements,allOrders,importStores,importProducts,auditEvents,catalogOrdersResult,regionsResult]=await Promise.all([
       supabase.from("stores").select("id,name,category,city,phone,description,status,created_at").order("created_at",{ascending:false}).limit(200),
       supabase.from("products").select("id,name,store_id,status,price_mad,description,store:stores(name)").order("created_at",{ascending:false}).limit(200),
       supabase.from("store_branches").select("id,name,store_id,status,is_open,address,city,hours_mode,timezone,opening_hours,availability_override,store:stores(name)").order("created_at",{ascending:false}).limit(200),
@@ -933,14 +934,15 @@ function App() {
       publicSupabase.from("delivery_settings").select("delivery_fee_enabled").eq("singleton",true).maybeSingle(),
       supabase.from("courier_settlements").select("id,courier_id,period_start,period_end,delivery_earnings_mad,status,created_at,paid_at").order("created_at",{ascending:false}).limit(100),
       supabase.from("orders").select("id,status,total_mad,created_at,merchant_accepted_at,courier_assigned_at,customer_phone,delivery_address,payment_status,courier_id,courier_route_sequence,store:stores(name),branch:store_branches!orders_branch_store_match(name,address),order_items(product_name_snapshot,quantity,line_total_mad,customization_snapshot,customization_total_mad)").order("created_at",{ascending:false}).limit(200),
-      supabase.from("catalog_import_stores").select("id,store_name,category,city,area,external_key,coverage_status,partnership_status,approval_status,source_url,evidence").order("store_name").limit(500),
+      supabase.from("catalog_import_stores").select("id,store_name,category,city,area,region_id,external_key,coverage_status,partnership_status,approval_status,source_url,evidence").order("store_name").limit(500),
       supabase.from("catalog_import_products").select("id,import_store_id,product_name,category,observed_price_mad,jib_price_mad,price_source_status,image_url,image_rights_status,image_rights_evidence,image_rights_verified_at,approval_status,source_url").order("product_name").limit(1000),
       supabase.rpc("admin_list_audit_events",{p_limit:100}),
-      supabase.from("catalog_orders").select("id,status,customer_id,customer_phone,delivery_address,delivery_city,customer_latitude,customer_longitude,customer_note,manager_note,subtotal_mad,created_at,updated_at,catalog_order_items(id,store_name_snapshot,product_name_snapshot,unit_price_mad,quantity,line_total_mad)").order("created_at",{ascending:false}).limit(200)
+      supabase.from("catalog_orders").select("id,status,customer_id,customer_phone,delivery_address,delivery_city,customer_latitude,customer_longitude,customer_note,manager_note,subtotal_mad,created_at,updated_at,catalog_order_items(id,store_name_snapshot,product_name_snapshot,unit_price_mad,quantity,line_total_mad)").order("created_at",{ascending:false}).limit(200),
+      supabase.from("catalog_regions").select("id,city,name,is_active,service_enabled,notes,created_at,updated_at").order("city").order("name")
     ]);
-    for(const e of [s.error,p.error,b.error,c.error,settings.error,settlements.error,allOrders.error,importStores.error,importProducts.error,auditEvents.error,catalogOrdersResult.error])if(e)toast(errorText(e));
+    for(const e of [s.error,p.error,b.error,c.error,settings.error,settlements.error,allOrders.error,importStores.error,importProducts.error,auditEvents.error,catalogOrdersResult.error,regionsResult.error])if(e)toast(errorText(e));
     setManagerStores(s.data||[]);setManagerProducts(p.data||[]);
-    setCatalogImportStores(importStores.data||[]);setCatalogImportProducts(importProducts.data||[]);setManagerCatalogOrders(catalogOrdersResult.data||[]);
+    setCatalogImportStores(importStores.data||[]);setCatalogImportProducts(importProducts.data||[]);setManagerCatalogOrders(catalogOrdersResult.data||[]);setManagerCatalogRegions(regionsResult.data||[]);
     const assignedCourierIds=[...new Set((allOrders.data||[])
       .filter(order=>["assigned","picked_up"].includes(order.status)&&order.courier_id)
       .map(order=>order.courier_id))];
@@ -1054,7 +1056,7 @@ function App() {
       if(batchError)throw batchError;
       const {error}=await supabase.from("catalog_import_stores").insert({
         batch_id:batch.id,external_key:externalKey,store_name:storeName,category:form.category||"other",
-        city,area,source_url:sourceUrl,
+        city,area,region_id:form.regionId||null,source_url:sourceUrl,
         evidence:"Added through JIB Manager. Public directory approval is separate from partnership authorization and operational branch verification.",
         coverage_status:form.type==="branch"?"unverified":"brand_list_only",
         partnership_status:"unverified",approval_status:"pending"
@@ -1064,6 +1066,46 @@ function App() {
     }catch(error){toast(errorText(error));return false;}
     finally{setBusy(false);}
   }
+  async function createCatalogRegion(form){
+    const city=String(form.city||"").trim(),name=String(form.name||"").trim();
+    if(city.length<2||name.length<2){toast("أدخل اسم المدينة والمنطقة بشكل صحيح.");return false;}
+    setBusy(true);
+    try{const {error}=await supabase.from("catalog_regions").insert({city,name,is_active:true,service_enabled:true,notes:String(form.notes||"").trim()||null});if(error)throw error;await loadManager();toast("تم إنشاء المنطقة المستقلة بنجاح.");return true;}
+    catch(error){toast(errorText(error));return false;}
+    finally{setBusy(false);}
+  }
+  async function updateCatalogRegion(regionId,changes){
+    const allowed={};
+    if(typeof changes.city==="string")allowed.city=changes.city.trim();
+    if(typeof changes.name==="string")allowed.name=changes.name.trim();
+    if(typeof changes.is_active==="boolean")allowed.is_active=changes.is_active;
+    if(typeof changes.service_enabled==="boolean")allowed.service_enabled=changes.service_enabled;
+    if(typeof changes.notes==="string")allowed.notes=changes.notes.trim()||null;
+    if(("city" in allowed&&allowed.city.length<2)||("name" in allowed&&allowed.name.length<2)){toast("اسم المدينة والمنطقة يجب ألا يقل عن حرفين.");return;}
+    if(!Object.keys(allowed).length)return;
+    allowed.updated_at=new Date().toISOString();setBusy(true);
+    try{const {error}=await supabase.from("catalog_regions").update(allowed).eq("id",regionId);if(error)throw error;await loadManager();toast("تم حفظ إعدادات المنطقة.");}
+    catch(error){toast(errorText(error));}
+    finally{setBusy(false);}
+  }
+  async function deleteCatalogRegion(regionId){
+    const assigned=catalogImportStores.filter(store=>store.region_id===regionId).length;
+    if(assigned){toast("لا يمكن حذف المنطقة قبل نقل جميع متاجرها إلى مناطق أخرى.");return;}
+    if(!window.confirm("هل تريد حذف هذه المنطقة الفارغة؟"))return;
+    setBusy(true);
+    try{const {error}=await supabase.from("catalog_regions").delete().eq("id",regionId);if(error)throw error;await loadManager();toast("تم حذف المنطقة الفارغة.");}
+    catch(error){toast(errorText(error));}
+    finally{setBusy(false);}
+  }
+  async function moveCatalogStore(storeId,regionId){
+    const region=managerCatalogRegions.find(item=>item.id===regionId);
+    if(!region){toast("اختر منطقة صالحة.");return;}
+    setBusy(true);
+    try{const {error}=await supabase.from("catalog_import_stores").update({region_id:region.id,city:region.city,area:region.name}).eq("id",storeId);if(error)throw error;await loadManager();toast("تم نقل المتجر إلى المنطقة المحددة.");}
+    catch(error){toast(errorText(error));}
+    finally{setBusy(false);}
+  }
+
   async function reviewCatalogStore(storeId,approved){
     setBusy(true);
     try{
@@ -2068,64 +2110,89 @@ function ManagerScreen({stores,products,branches,couriers,courierRoutes,loadCour
 }
 
 
-function CatalogRegionManager({stores,products,addStore,busy}){
+function CatalogRegionManager({stores,products,regions,addStore,createRegion,updateRegion,deleteRegion,moveStore,busy}){
   const [search,setSearch]=useState("");
   const [expanded,setExpanded]=useState("");
   const [drafts,setDrafts]=useState({});
-  const groups=new Map();
-  stores.forEach(store=>{
-    const city=String(store.city||"مدينة غير محددة").trim();
-    const area=String(store.area||"منطقة غير محددة").trim();
-    const key=city+"::"+area;
-    if(!groups.has(key))groups.set(key,{key,city,area,stores:[]});
-    groups.get(key).stores.push(store);
-  });
+  const [createDraft,setCreateDraft]=useState({city:"Rabat",name:"",notes:""});
+  const [editing,setEditing]=useState("");
+  const [regionEdits,setRegionEdits]=useState({});
   const needle=search.trim().toLocaleLowerCase();
-  const regions=[...groups.values()].filter(region=>!needle||[region.city,region.area,...region.stores.map(store=>store.store_name)].join(" ").toLocaleLowerCase().includes(needle)).sort((a,b)=>a.city.localeCompare(b.city,"ar")||a.area.localeCompare(b.area,"ar"));
+  const filtered=regions.filter(region=>!needle||[region.city,region.name,...stores.filter(store=>store.region_id===region.id).map(store=>store.store_name)].join(" ").toLocaleLowerCase().includes(needle));
   const setDraft=(key,field,value)=>setDrafts(current=>({...current,[key]:{...(current[key]||{}),[field]:value}}));
+  const setRegionEdit=(id,field,value)=>setRegionEdits(current=>({...current,[id]:{...(current[id]||{}),[field]:value}}));
   return <section className="catalog-region-manager">
-    <div className="section-title"><div><h3>المناطق والمتاجر</h3><p>كل منطقة تعرض المتاجر المسجلة فيها، ويمكنك إضافة متجر مباشرة إلى المنطقة المناسبة.</p></div><span className="catalog-stage-tag">{regions.length} منطقة</span></div>
+    <div className="section-title"><div><h3>إدارة المناطق والمتاجر</h3><p>أنشئ مناطق فارغة، وعدّلها، وانقل المتاجر بينها، وتحكم في حالة كل منطقة يدوياً.</p></div><span className="catalog-stage-tag">{regions.length} منطقة</span></div>
+    <form className="catalog-region-create" onSubmit={async event=>{event.preventDefault();const ok=await createRegion(createDraft);if(ok)setCreateDraft({city:"Rabat",name:"",notes:""});}}>
+      <b>إنشاء منطقة جديدة</b>
+      <input required minLength="2" placeholder="المدينة (مثلاً الرباط)" value={createDraft.city} onChange={event=>setCreateDraft(v=>({...v,city:event.target.value}))}/>
+      <input required minLength="2" placeholder="اسم الحي أو المنطقة" value={createDraft.name} onChange={event=>setCreateDraft(v=>({...v,name:event.target.value}))}/>
+      <input placeholder="ملاحظات داخلية (اختياري)" value={createDraft.notes} onChange={event=>setCreateDraft(v=>({...v,notes:event.target.value}))}/>
+      <button className="primary" disabled={busy}>إنشاء المنطقة</button>
+    </form>
     <input className="catalog-region-search" aria-label="البحث عن منطقة أو متجر" placeholder="ابحث باسم المنطقة أو المدينة أو المتجر..." value={search} onChange={event=>setSearch(event.target.value)}/>
-    {!regions.length?<p className="muted-note">لا توجد مناطق مطابقة. أضف متجراً من خلال سجل المتاجر لتظهر منطقته هنا.</p>:
-      <div className="catalog-region-grid">{regions.map(region=>{
-        const open=expanded===region.key;
-        const draft=drafts[region.key]||{};
-        const approved=region.stores.filter(store=>store.approval_status==="approved_for_import").length;
-        const pending=region.stores.length-approved;
-        return <article className="catalog-region-card" key={region.key}>
-          <button type="button" className="catalog-region-head" aria-expanded={open} onClick={()=>setExpanded(open?"":region.key)}>
-            <span><b>{region.area}</b><small>{region.city}</small></span>
-            <span className="catalog-region-counts"><strong>{region.stores.length}</strong><small>متجر</small></span>
+    {!filtered.length?<p className="muted-note">لا توجد مناطق مطابقة. أنشئ منطقة جديدة من النموذج أعلاه.</p>:
+      <div className="catalog-region-grid">{filtered.map(region=>{
+        const regionStores=stores.filter(store=>store.region_id===region.id);
+        const approved=regionStores.filter(store=>store.approval_status==="approved_for_import").length;
+        const pending=regionStores.length-approved;
+        const open=expanded===region.id;
+        const draft=drafts[region.id]||{};
+        const edit=regionEdits[region.id]||region;
+        return <article className="catalog-region-card" key={region.id}>
+          <button type="button" className="catalog-region-head" aria-expanded={open} onClick={()=>setExpanded(open?"":region.id)}>
+            <span><b>{region.name}</b><small>{region.city}</small></span>
+            <span className="catalog-region-counts"><strong>{regionStores.length}</strong><small>متجر</small></span>
             <span className="catalog-region-chevron">{open?"−":"＋"}</span>
           </button>
-          <div className="catalog-region-summary"><span>{approved} معتمد</span><span>{pending} قيد المراجعة</span></div>
+          <div className="catalog-region-summary"><span>{approved} معتمد</span><span>{pending} قيد المراجعة</span><span>{region.is_active?"المنطقة مفعلة":"المنطقة متوقفة"}</span></div>
           {open&&<>
-            <div className="catalog-region-stores">{region.stores.slice().sort((a,b)=>a.store_name.localeCompare(b.store_name,"ar")).map(store=>{
+            <div className="catalog-region-settings">
+              <div className="catalog-region-actions">
+                <button type="button" className="secondary small-button" disabled={busy} onClick={()=>{setEditing(editing===region.id?"":region.id);setRegionEdit(region.id,"city",region.city);setRegionEdit(region.id,"name",region.name);setRegionEdit(region.id,"notes",region.notes||"");}}>تعديل البيانات</button>
+                <button type="button" className="secondary small-button" disabled={busy} onClick={()=>updateRegion(region.id,{is_active:!region.is_active})}>{region.is_active?"إيقاف المنطقة":"تفعيل المنطقة"}</button>
+                <button type="button" className="danger small-button" disabled={busy||regionStores.length>0} title={regionStores.length?"انقل المتاجر أولاً":"حذف المنطقة الفارغة"} onClick={()=>deleteRegion(region.id)}>حذف</button>
+              </div>
+              {editing===region.id&&<form className="catalog-region-edit-form" onSubmit={event=>{event.preventDefault();updateRegion(region.id,edit);setEditing("");}}>
+                <input required minLength="2" aria-label="المدينة" value={edit.city||""} onChange={event=>setRegionEdit(region.id,"city",event.target.value)}/>
+                <input required minLength="2" aria-label="اسم المنطقة" value={edit.name||""} onChange={event=>setRegionEdit(region.id,"name",event.target.value)}/>
+                <input aria-label="ملاحظات المنطقة" placeholder="ملاحظات داخلية" value={edit.notes||""} onChange={event=>setRegionEdit(region.id,"notes",event.target.value)}/>
+                <button className="primary" disabled={busy}>حفظ التعديلات</button>
+              </form>}
+            </div>
+            <div className="catalog-region-stores">{regionStores.length?regionStores.slice().sort((a,b)=>a.store_name.localeCompare(b.store_name,"ar")).map(store=>{
               const count=products.filter(product=>product.import_store_id===store.id).length;
               return <div className="catalog-region-store" key={store.id}>
                 <div><b>{store.store_name}</b><small>{store.category||"بدون تصنيف"} · {count} منتج</small></div>
-                <span className={"status "+(store.approval_status==="approved_for_import"?"status-approved":"status-pending")}>{store.approval_status==="approved_for_import"?"معتمد": "قيد المراجعة"}</span>
+                <div className="catalog-region-store-controls">
+                  <span className={"status "+(store.approval_status==="approved_for_import"?"status-approved":"status-pending")}>{store.approval_status==="approved_for_import"?"معتمد":"قيد المراجعة"}</span>
+                  <select aria-label={"نقل "+store.store_name+" إلى منطقة أخرى"} value={store.region_id||""} disabled={busy} onChange={event=>moveStore(store.id,event.target.value)}>
+                    <option value={region.id}>هذه المنطقة</option>
+                    {regions.filter(item=>item.id!==region.id).map(item=><option key={item.id} value={item.id}>{item.city} · {item.name}</option>)}
+                  </select>
+                </div>
               </div>;
-            })}</div>
+            }):<p className="muted-note">هذه المنطقة فارغة حالياً. يمكنك إضافة أول متجر إليها.</p>}</div>
             <form className="catalog-region-add-form" onSubmit={async event=>{
               event.preventDefault();
-              const ok=await addStore({type:"branch",brandName:draft.brandName||"",branchName:draft.branchName||"",category:draft.category||"restaurant",city:region.city,area:region.area,sourceUrl:draft.sourceUrl||""});
-              if(ok)setDrafts(current=>({...current,[region.key]:{category:"restaurant"}}));
+              const ok=await addStore({type:"branch",brandName:draft.brandName||"",branchName:draft.branchName||"",category:draft.category||"restaurant",city:region.city,area:region.name,regionId:region.id,sourceUrl:draft.sourceUrl||""});
+              if(ok)setDrafts(current=>({...current,[region.id]:{category:"restaurant"}}));
             }}>
-              <b>إضافة متجر إلى {region.area}</b>
-              <input required minLength="2" placeholder="اسم العلامة التجارية" value={draft.brandName||""} onChange={event=>setDraft(region.key,"brandName",event.target.value)}/>
-              <input required minLength="2" placeholder="اسم الفرع أو المتجر في هذه المنطقة" value={draft.branchName||""} onChange={event=>setDraft(region.key,"branchName",event.target.value)}/>
-              <select value={draft.category||"restaurant"} onChange={event=>setDraft(region.key,"category",event.target.value)}>
+              <b>إضافة متجر إلى {region.name}</b>
+              <input required minLength="2" placeholder="اسم العلامة التجارية" value={draft.brandName||""} onChange={event=>setDraft(region.id,"brandName",event.target.value)}/>
+              <input required minLength="2" placeholder="اسم الفرع أو المتجر" value={draft.branchName||""} onChange={event=>setDraft(region.id,"branchName",event.target.value)}/>
+              <select value={draft.category||"restaurant"} onChange={event=>setDraft(region.id,"category",event.target.value)}>
                 <option value="restaurant">مطعم</option><option value="cafe">مقهى</option><option value="grocery">بقالة / سوبرماركت</option><option value="bakery">مخبزة / حلويات</option><option value="pharmacy">صيدلية</option><option value="retail">متجر</option><option value="electronics">إلكترونيات</option><option value="other">أخرى</option>
               </select>
-              <input required type="url" placeholder="رابط الموقع الرسمي أو Google Maps" value={draft.sourceUrl||""} onChange={event=>setDraft(region.key,"sourceUrl",event.target.value)}/>
+              <input required type="url" placeholder="رابط الموقع الرسمي أو Google Maps" value={draft.sourceUrl||""} onChange={event=>setDraft(region.id,"sourceUrl",event.target.value)}/>
               <button className="primary" disabled={busy}>إضافة المتجر إلى هذه المنطقة</button>
-              <small>سيُضاف المتجر إلى قائمة المراجعة أولاً، ولن يظهر للزبائن قبل اعتماده.</small>
+              <small>سيُضاف إلى قائمة المراجعة أولاً، ولن يظهر للزبائن قبل اعتماده.</small>
             </form>
           </>}
-          {!open&&<button type="button" className="catalog-region-add-link" onClick={()=>setExpanded(region.key)}>عرض المتاجر وإضافة متجر لهذه المنطقة ←</button>}
+          {!open&&<button type="button" className="catalog-region-add-link" onClick={()=>setExpanded(region.id)}>عرض المتاجر وإضافة متجر لهذه المنطقة ←</button>}
         </article>;
       })}</div>}
+    <p className="muted-note">حالة المنطقة محفوظة في لوحة الإدارة. ربط إيقاف المنطقة بظهورها للزبائن وإيقاف الطلبات عنها يأتي في خطوة ربط التوفر الجغرافي.</p>
   </section>;
 }
 
@@ -2169,7 +2236,7 @@ function CatalogImportManager({stores,products,reviewStore,reviewProduct,savePri
       <div><b>{missingImages}</b><span>منتجات بلا صورة</span></div>
     </div>
     <div className="catalog-import-warning"><b>إدارة التشغيل الأولية</b><p>الأسعار المستوردة من القوائم العامة أسعار مرجعية. يمكن للزبون إرسال طلب بالسعر المرجعي، ثم يراجع JIB التوفر والسعر النهائي يدوياً قبل تأكيده. المنتجات بلا سعر تبقى ظاهرة ولا يمكن شراؤها حتى تحدد سعرها.</p></div>
-    <CatalogRegionManager stores={stores} products={products} addStore={addStore} busy={busy}/>
+    <CatalogRegionManager stores={stores} products={products} regions={managerCatalogRegions} addStore={addStore} createRegion={createCatalogRegion} updateRegion={updateCatalogRegion} deleteRegion={deleteCatalogRegion} moveStore={moveCatalogStore} busy={busy}/>
     <div className="catalog-import-controls">
       <div className="catalog-tabs">
         <button type="button" className={tab==="stores"?"active":""} onClick={()=>{setTab("stores");setShowAll(false);}}>المتاجر ({stores.length})</button>
