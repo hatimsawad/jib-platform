@@ -277,7 +277,7 @@ function App() {
     if (!supabaseConfigured) return;
     const [storesResult,productsResult]=await Promise.all([
       publicSupabase.from("customer_catalog_stores")
-        .select("id,store_name,category,city,area,coverage_status,listing_type,partnership_status")
+        .select("id,store_name,category,city,area,coverage_status,listing_type,partnership_status,is_orderable")
         .order("listing_type").order("store_name").limit(500),
       publicSupabase.from("customer_catalog_products")
         .select("import_store_id,product_name,category,jib_price_mad,observed_price_mad")
@@ -684,18 +684,6 @@ function App() {
     setScreen("catalog-store");
 
     try{
-      if(sourceIds.size){
-        const {data:availableSources,error:availabilityError}=await publicSupabase
-          .from("customer_catalog_stores").select("id")
-          .in("id",[...sourceIds]);
-        if(availabilityError)throw availabilityError;
-        if(!availableSources?.length){
-          await loadCustomerCatalog();
-          setScreen("home");
-          toast("توقفت هذه المنطقة أو لم يعد المتجر متاحاً. حدّثنا الدليل لإظهار المتاجر المتاحة.");
-          return;
-        }
-      }
       // Products are stored against their source brand record, while branch
       // records are directory metadata only. Resolve all source rows for the
       // normalized brand so a branch card never opens an empty sibling row.
@@ -1573,30 +1561,31 @@ function getBrandMonogram(name){
 }
 function BrandLogo({name,category}){
   const domain=getCatalogLogoDomain(name);
-  const source=domain?"https://www.google.com/s2/favicons?domain="+domain+"&sz=128":null;
-  const [failed,setFailed]=useState(false);
-  useEffect(()=>setFailed(false),[source]);
+  const sources=domain?["https://"+domain+"/favicon.ico","https://www.google.com/s2/favicons?domain="+domain+"&sz=128","https://icons.duckduckgo.com/ip3/"+domain+".ico"]:[];
+  const [sourceIndex,setSourceIndex]=useState(0);
+  useEffect(()=>setSourceIndex(0),[domain]);
+  const source=sources[sourceIndex]||null;
   return <span className="catalog-brand-logo" aria-label={name}>
-    {source&&!failed
-      ?<img src={source} alt="" loading="lazy" decoding="async" onError={()=>setFailed(true)}/>
-      :<span className="catalog-brand-monogram">{getBrandMonogram(name)||getCatalogCategoryGlyph(category)}</span>}
+    {source?<img src={source} alt={name+" logo"} loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={()=>setSourceIndex(index=>index+1)}/>:<span className="catalog-brand-monogram">{getBrandMonogram(name)||getCatalogCategoryGlyph(category)}</span>}
   </span>;
 }
 function ProductVisual({product}){
   const [failed,setFailed]=useState(false);
   useEffect(()=>setFailed(false),[product.image_url]);
+  const safeImageUrl=typeof product.image_url==="string"&&/^https:\/\//i.test(product.image_url.trim())?product.image_url.trim():null;
   return <div className="glovo-product-photo catalog-product-photo">
-    {product.image_url&&!failed
-      ?<img src={product.image_url} alt={product.product_name} loading="lazy" decoding="async" onError={()=>setFailed(true)}/>
+    {safeImageUrl&&!failed
+      ?<img src={safeImageUrl} alt={product.product_name} loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={()=>setFailed(true)}/>
       :<div className="product-image-fallback">
         <span>{getCatalogCategoryGlyph(product.category)}</span>
-        <small>{product.image_url?"الصورة غير متاحة حالياً":"الصورة قيد الإضافة"}</small>
+        <small>{safeImageUrl?"تعذر تحميل الصورة":"الصورة قيد الإضافة"}</small>
       </div>}
-    {product.image_url&&!failed&&<img className="jib-product-watermark" src="/jib-mark.svg" alt="" aria-hidden="true" loading="lazy" decoding="async"/>}
+    {safeImageUrl&&!failed&&<img className="jib-product-watermark" src="/jib-mark.svg" alt="" aria-hidden="true" loading="lazy" decoding="async"/>}
   </div>;
 }
 
 function ImportedCatalogStoreScreen({store,products,loading,back,cartCount,addToCart,openCart,session}){
+  const orderable=store?.is_orderable===true;
   const [productSearch,setProductSearch]=useState("");
   const [activeCategory,setActiveCategory]=useState("all");
   const [pricedOnly,setPricedOnly]=useState(false);
@@ -1611,7 +1600,7 @@ function ImportedCatalogStoreScreen({store,products,loading,back,cartCount,addTo
         {store.branch_areas?.length>0&&<small className="catalog-store-areas">الفروع/المناطق المدرجة: {store.branch_areas.join(" · ")}</small>}
       </div>
     </div>
-    <div className="catalog-import-warning"><b>كيف يعمل الطلب؟</b><p>ترسل طلبك إلى JIB، ويتحقق الفريق من توفر المنتجات والسعر قبل تأكيد الطلب، ثم يشتري المندوب المنتجات ويوصلها إليك.</p></div>
+    <div className={orderable?"catalog-import-warning":"catalog-import-warning catalog-region-closed"}><b>{orderable?"كيف يعمل الطلب؟":"المتجر ظاهر في الدليل — الطلب متوقف مؤقتاً"}</b><p>{orderable?"ترسل طلبك إلى JIB، ويتحقق الفريق من توفر المنتجات والسعر قبل تأكيد الطلب، ثم يشتري المندوب المنتجات ويوصلها إليك.":"نحتفظ بالمتجر ومنتجاته ظاهرة في الدليل، لكن المنطقة لا تستقبل طلبات حالياً. يمكنك تصفح المنتجات والعودة لاحقاً."}</p></div>
     {cartCount>0&&<div className="merchant-cta"><div><b>سلة الكتالوغ · {cartCount} منتج</b><p>يمكنك مراجعة السلة وإرسال طلبك إلى JIB.</p></div><button className="primary" onClick={openCart}>مراجعة السلة</button></div>}
     <div className="section-title"><div><h3>المنتجات المدرجة</h3><p>{loading?"جارٍ تحميل المنتجات…":visibleProducts.length+" من "+products.length+" منتجاً"}</p></div></div>
     {!loading&&products.length>0&&<div className="catalog-product-tools">
@@ -1629,7 +1618,7 @@ function ImportedCatalogStoreScreen({store,products,loading,back,cartCount,addTo
           <ProductVisual product={product}/>
           <div className="glovo-product-copy"><b>{product.product_name}</b><small>{product.category||"بدون تصنيف"}</small>
             <div className="catalog-product-price"><strong>{price.amount===null?"السعر قيد التحديد":money(price.amount)}</strong><span className={price.merchantConfirmed?"catalog-price-confirmed":"catalog-price-reference"}>{price.label}</span></div>
-            {price.amount!==null&&price.amount>0&&<button type="button" className="primary small-button" onClick={()=>addToCart(product)}>أضف إلى السلة</button>}
+            {price.amount!==null&&price.amount>0&&<button type="button" className="primary small-button" disabled={!orderable} onClick={()=>addToCart(product)}>{orderable?"أضف إلى السلة":"الطلب متوقف مؤقتاً"}</button>}
             {price.amount===0&&<small className="muted-note">السعر يحتاج إلى مراجعة قبل البيع.</small>}
             {price.amount===null&&<small className="muted-note">سيحدد JIB السعر قبل إتاحة الشراء.</small>}
           </div>
