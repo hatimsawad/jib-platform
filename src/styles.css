@@ -607,3 +607,19 @@ footer{border-top:1px solid var(--line);background:#fff;padding:15px max(18px,ca
   .catalog-cart-dock>div>span{font-size:8px;max-width:190px}
   .catalog-cart-dock>button{min-height:37px;padding:8px 10px;font-size:10px}
 }
+
+
+/* Checkout line items remain readable on narrow customer screens */
+.catalog-checkout-form .list-row{align-items:center;flex-wrap:wrap;padding:12px;gap:9px}
+.catalog-checkout-form .list-row>div:first-child{flex:1 1 150px}
+.catalog-checkout-form .list-row>strong{margin-inline-start:auto;white-space:nowrap}
+.catalog-checkout-form .row-actions{align-items:center}
+.catalog-checkout>.section-title{align-items:center;gap:12px}
+.catalog-checkout>.section-title>button{flex:none}
+@media(max-width:420px){
+  .catalog-checkout-form .list-row{gap:7px}
+  .catalog-checkout-form .list-row>div:first-child{flex-basis:100%}
+  .catalog-checkout-form .row-actions button{min-width:34px;min-height:34px}
+  .catalog-checkout-form .list-row>strong{margin-inline-start:0}
+  .catalog-checkout>.section-title{align-items:flex-start}
+}
