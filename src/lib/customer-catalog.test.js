@@ -192,3 +192,16 @@ test("customer brand directory marks a paused-only brand as visible but not orde
   assert.equal(directory.length, 1);
   assert.equal(directory[0].is_orderable, false);
 });
+
+
+test("legacy customer directory schema keeps approved listings browseable and orderable", () => {
+  const directory = buildCustomerBrandDirectory([
+    { id: "brand-paul", store_name: "PAUL", listing_type: "brand_listing", category: "bakery" }
+  ], [
+    { import_store_id: "brand-paul", product_name: "Benoiton nordique", category: "Sandwich", image_url: "https://images.example.test/paul.jpg", jib_price_mad: 35, price_source_status: "public_listing" }
+  ]);
+  assert.equal(directory.length, 1);
+  assert.equal(directory[0].is_orderable, true);
+  assert.equal(directory[0].product_count, 1);
+  assert.deepEqual(directory[0].source_store_ids, ["brand-paul"]);
+});
