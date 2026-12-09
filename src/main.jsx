@@ -1081,11 +1081,11 @@ function App() {
     if(typeof changes.is_active==="boolean")allowed.is_active=changes.is_active;
     if(typeof changes.service_enabled==="boolean")allowed.service_enabled=changes.service_enabled;
     if(typeof changes.notes==="string")allowed.notes=changes.notes.trim()||null;
-    if(("city" in allowed&&allowed.city.length<2)||("name" in allowed&&allowed.name.length<2)){toast("اسم المدينة والمنطقة يجب ألا يقل عن حرفين.");return;}
-    if(!Object.keys(allowed).length)return;
+    if(("city" in allowed&&allowed.city.length<2)||("name" in allowed&&allowed.name.length<2)){toast("اسم المدينة والمنطقة يجب ألا يقل عن حرفين.");return false;}
+    if(!Object.keys(allowed).length)return false;
     allowed.updated_at=new Date().toISOString();setBusy(true);
-    try{const {error}=await supabase.from("catalog_regions").update(allowed).eq("id",regionId);if(error)throw error;await loadManager();toast("تم حفظ إعدادات المنطقة.");}
-    catch(error){toast(errorText(error));}
+    try{const {error}=await supabase.from("catalog_regions").update(allowed).eq("id",regionId);if(error)throw error;await loadManager();toast("تم حفظ إعدادات المنطقة.");return true;}
+    catch(error){toast(errorText(error));return false;}
     finally{setBusy(false);}
   }
   async function deleteCatalogRegion(regionId){
@@ -2164,7 +2164,7 @@ function CatalogRegionManager({stores,products,regions,addStore,createRegion,upd
                 <button type="button" className="secondary small-button" disabled={busy} onClick={()=>updateRegion(region.id,{service_enabled:!region.service_enabled})}>{region.service_enabled?"إيقاف استقبال الطلبات":"السماح باستقبال الطلبات"}</button>
                 <button type="button" className="danger small-button" disabled={busy||regionStores.length>0} title={regionStores.length?"انقل المتاجر أولاً":"حذف المنطقة الفارغة"} onClick={()=>deleteRegion(region.id)}>حذف</button>
               </div>
-              {editing===region.id&&<form className="catalog-region-edit-form" onSubmit={event=>{event.preventDefault();updateRegion(region.id,edit);setEditing("");}}>
+              {editing===region.id&&<form className="catalog-region-edit-form" onSubmit={async event=>{event.preventDefault();const ok=await updateRegion(region.id,edit);if(ok)setEditing("");}}>
                 <input required minLength="2" aria-label="المدينة" value={edit.city||""} onChange={event=>setRegionEdit(region.id,"city",event.target.value)}/>
                 <input required minLength="2" aria-label="اسم المنطقة" value={edit.name||""} onChange={event=>setRegionEdit(region.id,"name",event.target.value)}/>
                 <input aria-label="ملاحظات المنطقة" placeholder="ملاحظات داخلية" value={edit.notes||""} onChange={event=>setRegionEdit(region.id,"notes",event.target.value)}/>
