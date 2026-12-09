@@ -1654,6 +1654,15 @@ function ImportedCatalogStoreScreen({store,products,loading,back,cartCount,addTo
     {cartCount>0&&<div className="catalog-cart-dock" role="region" aria-label="ملخص سلة التسوق"><div><b>سلتك جاهزة للمراجعة</b><span>{cartCount} منتج في السلة · الأسعار النهائية يؤكدها فريق JIB</span></div><button type="button" className="primary" onClick={openCart}>مراجعة السلة <span aria-hidden="true">←</span></button></div>}
   </>;
 }
+function CustomerLocationMap({location}){
+  if(!location||!Number.isFinite(Number(location.latitude))||!Number.isFinite(Number(location.longitude)))return <div className="location-map-empty">سيظهر دبوس موقع التسليم هنا بعد تحديد GPS.</div>;
+  const lat=Number(location.latitude),lon=Number(location.longitude),span=0.012;
+  const bbox=[lon-span,lat-span,lon+span,lat+span].join("%2C");
+  const mapUrl="https://www.openstreetmap.org/export/embed.html?bbox="+bbox+"&layer=mapnik&marker="+lat+"%2C"+lon;
+  const openUrl="https://www.openstreetmap.org/?mlat="+lat+"&mlon="+lon+"#map=17/"+lat+"/"+lon;
+  return <div className="customer-location-map"><iframe title="خريطة موقع التسليم" src={mapUrl} loading="lazy" referrerPolicy="no-referrer-when-downgrade"/><a href={openUrl} target="_blank" rel="noreferrer">فتح الخريطة الكاملة</a><small>الدبوس يمثل الإحداثيات التي التقطها GPS. راجع العنوان قبل التأكيد.</small></div>;
+}
+
 function CatalogCheckoutScreen({cart,total,phone,busy,back,submit,remove,clearCart,storeName,location,locationStatus,locationError,captureLocation}){
   const [form,setForm]=useState({phone:phone||"",address:"",city:"Rabat",note:""});
   const set=(key,value)=>setForm(current=>({...current,[key]:value}));
@@ -1669,6 +1678,7 @@ function CatalogCheckoutScreen({cart,total,phone,busy,back,submit,remove,clearCa
           {locationStatus==="locating" ? "جارٍ التحديد…" : location ? "تحديث الموقع" : "تفعيل / إعادة المحاولة"}
         </button>
       </div>
+      <CustomerLocationMap location={location}/>
       <label>رقم الهاتف<input type="tel" inputMode="tel" autoComplete="tel" required maxLength={24} value={form.phone} onChange={e=>set("phone",e.target.value)} placeholder="+212 6…"/></label>
       <label>المدينة<select value={form.city} onChange={e=>set("city",e.target.value)}><option value="Rabat">الرباط</option><option value="Salé">سلا</option><option value="Témara">تمارة</option></select></label>
       <label>عنوان التوصيل بالتفصيل<textarea required minLength={8} maxLength={500} autoComplete="street-address" value={form.address} onChange={e=>set("address",e.target.value)} placeholder="الحي، الشارع، رقم المنزل، علامة مميزة…"/></label>
@@ -1916,6 +1926,7 @@ function StoreScreen({store,branches,products,cart,add,remove,clearCart,address,
         <label className="checkout-field">ملاحظة للمندوب (اختياري)<textarea value={deliveryNote} onChange={event=>setDeliveryNote(event.target.value)} placeholder="مثلاً: اتصل بي عند الوصول، أو اترك الطلب عند البوابة…" rows="2"/></label>
         <div className="checkout-location"><div><b>موقع التسليم</b><small>{dropoff?("تم تحديد الموقع · دقة تقريبية "+Math.round(dropoff.accuracy||0)+" متر"):"حدد موقعك لتوجيه المندوب إلى نقطة التسليم."}</small></div><button type="button" className={dropoff?"secondary":"primary"} disabled={locating} onClick={captureDropoff}>{locating?"جارٍ تحديد الموقع…":dropoff?"تحديث موقعي":"تحديد موقعي"}</button></div>
         {locationError&&<p className="checkout-error" role="alert">{locationError}</p>}{deliveryQuoteError&&<p className="checkout-error" role="alert">{deliveryQuoteError}</p>}
+        <CustomerLocationMap location={dropoff}/>
         <div className="checkout-payment"><b>طريقة الدفع</b><div><span className="cash-icon">د.م</span><span><strong>نقداً عند الاستلام</strong><small>تدفع للمندوب عند استلام الطلب.</small></span><span className="payment-selected">✓</span></div></div>
         <div className="checkout-final-total"><span>المجموع النهائي عند الاستلام</span><strong>{deliveryQuote?money(total+Number(deliveryQuote.customer_delivery_fee_mad)):"حدد موقعك لحساب الإجمالي"}</strong></div>
         <button className="primary full checkout-submit" disabled={busy||!deliveryQuote||!cart.length||!activeBranch||!deliverySettings?.delivery_fee_enabled||address.trim().length<8||!isValidContactPhone(customerPhone)||!dropoff} onClick={()=>submit(activeBranch?.id,customerPhone,address,deliveryNote,dropoff,deliveryQuote)}>{busy?"جارٍ إرسال الطلب…":"تأكيد الطلب وإرساله إلى المتجر"}</button>
