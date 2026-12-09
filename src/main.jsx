@@ -1434,7 +1434,7 @@ function App() {
       </>}
 
       <section className="content">
-        {!supabaseConfigured?<SetupState/>:loading?<EmptyState title="جارٍ الاتصال" body="نجهز حسابك ونحمّل المتاجر الحقيقية المعتمدة."/>:
+        {!supabaseConfigured?<SetupState/>:loading?<LoadingState label="جارٍ الاتصال وتحميل المتاجر والبيانات المعتمدة…"/>:
           role==="manager"&&!isAdmin?<EmptyState title="مساحة JIB Manager خاصة" body={session?"هذا الحساب لا يملك صلاحية إدارة JIB.":"سجّل الدخول بحساب المدير المعتمد للوصول إلى لوحة الإدارة."} action={!session?<button className="primary" onClick={()=>setAuthOpen(true)}>تسجيل الدخول</button>:null}/>:
           role==="manager"&&isAdmin?<ManagerScreen stores={managerStores} products={managerProducts} branches={pendingBranches} couriers={managerCouriers} courierRoutes={managerCourierRoutes} loadCourierRoute={loadCourierRoute} reorderOrder={reorderCourierOrder} inviteCourier={inviteCourier} courierInviteEmail={courierInviteEmail} setCourierInviteEmail={setCourierInviteEmail} settlements={managerSettlements} orders={managerOrders} auditEvents={managerAuditEvents} catalogStores={catalogImportStores} catalogProducts={catalogImportProducts} catalogOrders={managerCatalogOrders} catalogOrderStatus={updateCatalogOrderStatus} catalogOrderPrice={updateCatalogOrderItemPrice} reviewCatalogStore={reviewCatalogStore} reviewCatalogProduct={reviewCatalogProduct} saveCatalogPrice={saveCatalogPrice} clearCatalogPrice={clearCatalogPrice} verifyCatalogImageRights={verifyCatalogImageRights} addCatalogProduct={addCatalogProduct} addCatalogStore={addCatalogStore} createSettlement={createCourierSettlement} markSettlementPaid={markCourierSettlementPaid} reconcileCOD={reconcileCOD} review={reviewEntity} busy={busy} saveDeliverySettings={saveDeliverySettings} deliveryFeeEnabled={deliveryFeeEnabled} saveBranchHours={saveBranchHours}/>:
           role==="merchant"&&!merchantStores.length?<MerchantEntry session={session} auth={()=>setAuthOpen(true)} storeForm={newStore} setStoreForm={setNewStore} submitStore={requestStore} busy={busy}/>:
@@ -1476,6 +1476,19 @@ function App() {
 function ProfilePhoneCard({value,setValue,save,busy}){return <form className="form-card narrow-form" onSubmit={save}><div className="section-title"><div><h3>أكمل بيانات حسابك</h3><p>نحتاج رقم هاتف صحيحاً لتأكيد الطلب والتواصل بشأن التوصيل.</p></div></div><label>رقم الهاتف<input type="tel" inputMode="tel" autoComplete="tel" required minLength="8" value={value} onChange={e=>setValue(e.target.value)} placeholder="+212 6…"/></label><button className="primary" disabled={busy}>{busy?"جارٍ الحفظ…":"حفظ رقم الهاتف"}</button></form>;}
 function SetupState(){return <EmptyState title="تعذر الاتصال بقاعدة البيانات" body="لم يتمكن هذا الإصدار من تهيئة اتصال JIB. راجع إعدادات بيئة النشر واتصال Supabase. لا نعرض بيانات تجريبية أو متاجر وهمية."/>;}
 function EmptyState({title,body,action}){return <div className="empty-state"><span className="empty-icon">⌖</span><h3>{title}</h3><p>{body}</p>{action}</div>;}
+function LoadingState({label="جارٍ تحميل البيانات"}){
+  return <section className="loading-state" role="status" aria-live="polite">
+    <div className="skeleton loading-title" aria-hidden="true"/>
+    <p>{label}</p>
+    <div className="loading-skeleton-grid" aria-hidden="true">
+      {Array.from({length:4},(_,index)=><article className="loading-skeleton-card" key={index}>
+        <div className="skeleton skeleton-image"/>
+        <div className="skeleton skeleton-line"/>
+        <div className="skeleton skeleton-line short"/>
+      </article>)}
+    </div>
+  </section>;
+}
 function MerchantEntry({session,auth,storeForm,setStoreForm,submitStore,busy}){
   if(!session)return <EmptyState title="بوابة التاجر" body="سجّل الدخول أو أنشئ حساباً، ثم قدّم بيانات متجرك لمراجعة JIB Manager." action={<button className="primary" onClick={auth}>تسجيل الدخول أو إنشاء حساب</button>}/>;
   return <form className="form-card narrow-form" onSubmit={submitStore}>
@@ -2021,7 +2034,7 @@ function MerchantScreen({stores,selectedStoreId,setSelectedStoreId,orders,produc
     <div className="section-title"><div><h2>مساحة التاجر</h2><p>تحديث الكتالوج وإدارة الطلبات للمتاجر المرتبطة بحسابك</p></div></div>
     {stores.length>1&&<select className="branch-select" value={selectedStoreId} onChange={e=>setSelectedStoreId(e.target.value)}>{stores.map(s=><option value={s.id} key={s.id}>{s.name} — {STATUS_LABEL[s.status]}</option>)}</select>}
     {activeStore&&<div className="status-banner"><b>{activeStore.name}</b><span className={"status status-"+activeStore.status}>{STATUS_LABEL[activeStore.status]}</span><p>{activeStore.status==="approved"?"المتجر معتمد. يمكنك إضافة الفروع والمنتجات لإرسالها للمراجعة.":"لن يظهر المتجر للزبائن قبل موافقة JIB Manager."}</p></div>}
-    {canManageStoreCatalog(activeStore?.status)?<div className="merchant-columns">
+    {canManageStoreCatalog(activeStore?.status)?<div className="merchant-columns bento-grid">
       <form className="form-card" onSubmit={addProduct}><h3>إضافة منتج</h3>
         <label>اسم المنتج<input required value={product.name} onChange={e=>setProduct({...product,name:e.target.value})}/></label>
         <label>السعر بالدرهم<input required type="number" min="0.01" step="0.01" value={product.price} onChange={e=>setProduct({...product,price:e.target.value})}/></label>
@@ -2129,7 +2142,7 @@ function ManagerScreen({stores,products,branches,couriers,courierRoutes,loadCour
   };
   return <>
     <div className="section-title"><div><h2>JIB Manager</h2><p>مركز قيادة JIB — مراقبة الطلبات والتغطية والموارد والتنبيهات التشغيلية.</p></div></div>
-    <div className="stats-grid">
+    <div className="stats-grid bento-grid">
       <div className="stat-card"><span>الطلبات النشطة</span><strong>{metrics.activeOrders}</strong><small>جديدة أو قيد التنفيذ</small></div>
       <div className="stat-card"><span>تنتظر قبول المتجر</span><strong>{metrics.waitingMerchant}</strong><small>طلبات وصلت للمتجر</small></div>
       <div className="stat-card"><span>تنتظر مندوباً</span><strong>{metrics.waitingCourier}</strong><small>تم قبولها ولم تُسند</small></div>
