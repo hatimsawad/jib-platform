@@ -1486,7 +1486,8 @@ function CustomerHomeMap({location,locationStatus,locationError,branches,stores,
     <small className="customer-map-attribution">الخريطة © OpenStreetMap · تظهر فقط الفروع المعتمدة والمفتوحة ذات الإحداثيات المسجلة.</small>
   </section>;
 }
-\nfunction CustomerHome({
+
+function CustomerHome({
   stores,openStore,openStoreCount,approvedStoreCount,customerBranches,customerLocation,customerLocationStatus,customerLocationError,captureCustomerLocation,
   catalogStores,catalogProducts=[],openCatalogStore,category,setCategory,search,setSearch,
   session,auth,orders,catalogOrdersAction,catalogCartCount,catalogCartTotal,openCatalogCart,cartCount,cartTotal,savedCartStore,resumeCart,clearSavedCart,
