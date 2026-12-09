@@ -61,6 +61,7 @@ export function buildCustomerBrandDirectory(stores = [], products = []) {
         city: store.city || "Rabat",
         coverage_status: store.coverage_status || "brand_list_only",
         partnership_status: store.partnership_status || "unverified",
+        is_orderable: false,
         listing_type: "brand_listing",
         source_store_ids: [],
         branch_names: [],
@@ -73,6 +74,7 @@ export function buildCustomerBrandDirectory(stores = [], products = []) {
     }
 
     if (store.listing_type === "brand_listing") {
+      group.is_orderable = group.is_orderable || store.is_orderable === true;
       group.source_store_ids.push(store.id);
       if (!group._has_brand_record || displayName.length < group.store_name.length || !group.store_name) {
         group.store_name = displayName;
