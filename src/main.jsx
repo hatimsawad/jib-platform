@@ -1680,13 +1680,11 @@ function ImportedCatalogStoreScreen({store,products,loading,back,cartCount,addTo
 }
 function CustomerLocationMap({location}){
   if(!location||!Number.isFinite(Number(location.latitude))||!Number.isFinite(Number(location.longitude)))return <div className="location-map-empty">سيظهر دبوس موقع التسليم هنا بعد تحديد GPS.</div>;
-  const lat=Number(location.latitude),lon=Number(location.longitude),span=0.012;
-  const bbox=[lon-span,lat-span,lon+span,lat+span].join("%2C");
-  const mapUrl="https://www.openstreetmap.org/export/embed.html?bbox="+bbox+"&layer=mapnik&marker="+lat+"%2C"+lon;
-  const openUrl="https://www.openstreetmap.org/?mlat="+lat+"&mlon="+lon+"#map=17/"+lat+"/"+lon;
-  return <div className="customer-location-map"><iframe title="خريطة موقع التسليم" src={mapUrl} loading="lazy" referrerPolicy="no-referrer-when-downgrade"/><a href={openUrl} target="_blank" rel="noreferrer">فتح الخريطة الكاملة</a><small>الدبوس يمثل الإحداثيات التي التقطها GPS. راجع العنوان قبل التأكيد.</small></div>;
+  const lat=Number(location.latitude),lon=Number(location.longitude);
+  const mapData=JSON.stringify({lat,lon}).replace(/</g,"\\u003c").replace(/>/g,"\\u003e").replace(/&/g,"\\u0026");
+  const srcDoc=`<!doctype html><html lang="ar"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"><style>html,body,#map{height:100%;width:100%;margin:0;background:#18231e}.leaflet-container{font-family:Arial,sans-serif}.pin{width:19px;height:19px;background:#168b57;border:3px solid white;border-radius:50% 50% 50% 0;transform:rotate(-45deg);box-shadow:0 2px 9px #0009}.leaflet-control-attribution{font-size:9px}</style></head><body><div id="map"></div><script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"><\\/script><script>const point=${mapData};const map=L.map('map',{zoomControl:true}).setView([point.lat,point.lon],17);L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Tiles &copy; Esri — Sources: Esri, Maxar, Earthstar Geographics'}).addTo(map);L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Labels &copy; Esri'}).addTo(map);L.marker([point.lat,point.lon],{icon:L.divIcon({className:'',html:'<div class="pin"></div>',iconSize:[25,28],iconAnchor:[12,25]})}).addTo(map).bindPopup('موقع التسليم').openPopup();</script></body></html>`;
+  return <div className="customer-location-map"><iframe title="خريطة القمر الصناعي لموقع التسليم" srcDoc={srcDoc} loading="lazy" referrerPolicy="strict-origin-when-cross-origin"/><small>دبوس واحد يحدد موقع GPS الذي التقطه هاتفك. راجع العنوان قبل التأكيد. صور الأقمار الصناعية © Esri.</small></div>;
 }
-
 function CatalogCheckoutScreen({cart,total,phone,busy,back,submit,remove,clearCart,storeName,location,locationStatus,locationError,captureLocation}){
   const [form,setForm]=useState({phone:phone||"",address:"",city:"Rabat",note:""});
   const set=(key,value)=>setForm(current=>({...current,[key]:value}));
