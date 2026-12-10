@@ -104,6 +104,7 @@ function App() {
   const [authMode,setAuthMode] = useState("signin");
   const [email,setEmail] = useState("");
   const [password,setPassword] = useState("");
+  const [showPassword,setShowPassword] = useState(false);
   const [fullName,setFullName] = useState("");
   const [phone,setPhone] = useState("");
   const [profilePhone,setProfilePhone] = useState("");
@@ -1467,7 +1468,7 @@ function App() {
         <span className="eyebrow">حساب JIB</span><h2>{authMode==="signup"?"إنشاء حساب جديد":authMode==="reset"?"استعادة كلمة المرور":authMode==="newpassword"?"تعيين كلمة مرور جديدة":"تسجيل الدخول"}</h2>
         {authMode==="signup"&&<><label>الاسم الكامل</label><input autoComplete="name" required value={fullName} onChange={e=>setFullName(e.target.value)} placeholder="اسمك الكامل"/><label>رقم الهاتف</label><input type="tel" inputMode="tel" autoComplete="tel" required minLength="8" value={phone} onChange={e=>setPhone(e.target.value)} placeholder="+212 6…"/></>}
         <label>البريد الإلكتروني</label><input type="email" autoComplete="email" required value={email} onChange={e=>setEmail(e.target.value)} placeholder="name@example.com"/>
-        {authMode!=="reset"&&<><label>{authMode==="newpassword"?"كلمة المرور الجديدة":"كلمة المرور"}</label><input type="password" autoComplete={authMode==="signup"||authMode==="newpassword"?"new-password":"current-password"} minLength="8" required value={password} onChange={e=>setPassword(e.target.value)} placeholder="8 أحرف على الأقل"/></>}
+        {authMode!=="reset"&&<><label>{authMode==="newpassword"?"كلمة المرور الجديدة":"كلمة المرور"}</label><div className="password-control"><input id="jib-auth-password" type={showPassword?"text":"password"} autoComplete={authMode==="signup"||authMode==="newpassword"?"new-password":"current-password"} minLength="8" required value={password} onChange={e=>setPassword(e.target.value)} placeholder="8 أحرف على الأقل"/><button type="button" className="password-visibility" onClick={()=>setShowPassword(value=>!value)} aria-label={showPassword?"إخفاء كلمة المرور":"إظهار كلمة المرور"} aria-pressed={showPassword}>{showPassword?"إخفاء":"إظهار"}</button></div></>}
         <button className="primary full" disabled={busy}>{busy?"جارٍ التنفيذ…":authMode==="signup"?"إنشاء الحساب":authMode==="reset"?"إرسال رابط الاستعادة":authMode==="newpassword"?"تحديث كلمة المرور":"تسجيل الدخول"}</button>
         {(authMode==="signin"||authMode==="signup")&&<button type="button" className="text-button full" onClick={()=>setAuthMode(authMode==="signup"?"signin":"signup")}>{authMode==="signup"?"لديك حساب؟ سجّل الدخول":"ليس لديك حساب؟ أنشئ حساباً"}</button>}
         {authMode==="signin"&&<button type="button" className="text-button full" onClick={()=>setAuthMode("reset")}>نسيت كلمة المرور؟</button>}
