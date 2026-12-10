@@ -89,8 +89,8 @@ Never put private contracts, signatures, personal data, credentials, or storage 
 - The linked live catalog has 823 imported product rows with image URLs retained for manager review; zero imported images have verified reuse evidence.
 - The live operational catalog has 180 product rows; 179 have image URLs and recorded rights evidence, and one has no image.
 - Feature branch `catalog/universal-product-customization` now contains the v1.2 implementation draft: visual-review fields, private review audit, manager-only approval RPCs for imported and operational products, customer-view gating, and the customer-side `ImageWithFallback` component.
-- The imported-catalog manager UI now records source type, visual-review notes, and the characteristics checked before approval. Operational-product approval has an RPC but its manager UI is still outstanding.
+- The JIB Manager image-review screen now covers both imported catalog products and operational products, recording source type, visual-review notes, and the characteristics checked before approval.
 - The migration is NOT applied to Supabase. Existing operational images have not yet been visually reviewed under v1.2; when the migration is eventually applied, they will remain hidden from customer views until reviewed and approved.
 - No replacement images have yet been generated, acquired, uploaded, or approved. Automated logo/person detection, image dimension/fetch checks, and complete source-specific licence metadata capture remain outstanding.
-- The JavaScript and pgTAP tests are committed but have not been run against a complete repository build and a disposable clean-bootstrap database.
+- The JavaScript helper's five focused policy cases were run locally and passed. The full repository test/build suite and pgTAP migration tests have not been run against a complete checkout and disposable clean-bootstrap database.
 - No live image URLs, product rows, or approvals were changed.
