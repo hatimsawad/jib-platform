@@ -957,7 +957,7 @@ function App() {
       .subscribe();
     const timer=setInterval(loadMerchant,15000);
     return ()=>{clearInterval(timer);supabase.removeChannel(channel);};
-  },[role,merchantStoreId]);
+  },[role,merchantStoreId,isAdmin]);
 
   async function acceptMerchantOrder(orderId){
     setBusy(true);
