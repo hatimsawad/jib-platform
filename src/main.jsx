@@ -14,6 +14,7 @@ import { getOrCreateOrderRequestId, clearOrderRequestId } from "./lib/order-idem
 import { buildCustomerBrandDirectory, filterCatalogProducts, filterCustomerDirectory, getCatalogBrandKey, getCatalogBrandNameForBranch, getCatalogPricePresentation, getCatalogStoreCoverageLabel } from "./lib/customer-catalog.js";
 import { isCatalogOrderSchemaMismatch } from "./lib/catalog-order-errors.js";
 import { canVerifyImageRights, isHttpsEvidenceUrl } from "./lib/image-rights.js";
+import { getProductImageFallback, isApprovedProductImage, shouldLabelIllustrativeImage } from "./lib/product-image-policy.js";
 import { describeAuditAction, describeAuditEntity, formatAuditState } from "./lib/admin-audit.js";
 import { CUSTOMER_DELIVERY_FEE_BANDS, COURIER_COMPENSATION_BANDS } from "./lib/delivery-pricing.js";
 import { shouldTrackCourierLocation } from "./lib/courier-tracking.js";
@@ -312,7 +313,7 @@ function App() {
           .select("id,store_name,category,city,area,coverage_status,listing_type,partnership_status")
           .order("listing_type").order("store_name").limit(500),
         publicSupabase.from("customer_catalog_products")
-          .select("id,import_store_id,product_name,category,jib_price_mad,observed_price_mad,price_source_status,image_url")
+          .select("id,import_store_id,product_name,category,jib_price_mad,observed_price_mad,price_source_status,image_url,image_source_type,image_visual_match_status")
           .limit(2000)
       ]);
       if(storesResult.error) throw storesResult.error;
@@ -736,7 +737,7 @@ function App() {
         return;
       }
       const {data,error}=await publicSupabase.from("customer_catalog_products")
-        .select("id,import_store_id,product_name,category,observed_price_mad,jib_price_mad,price_source_status,image_url")
+        .select("id,import_store_id,product_name,category,observed_price_mad,jib_price_mad,price_source_status,image_url,image_source_type,image_visual_match_status")
         .in("import_store_id",sourceStoreIds).order("product_name").limit(1000);
       if(error)throw error;
       if(requestId!==catalogLoadSequenceRef.current)return;
@@ -1680,16 +1681,18 @@ function BrandLogo({name,category}){
 }
 function ProductVisual({product}){
   const [failed,setFailed]=useState(false);
-  useEffect(()=>setFailed(false),[product.image_url]);
-  const safeImageUrl=typeof product.image_url==="string"&&/^https:\/\//i.test(product.image_url.trim())?product.image_url.trim():null;
+  useEffect(()=>setFailed(false),[product.image_url,product.image_visual_match_status,product.image_source_type]);
+  const approvedImage=isApprovedProductImage(product);
+  const safeImageUrl=approvedImage?product.image_url.trim():null;
   return <div className="glovo-product-photo catalog-product-photo">
     {safeImageUrl&&!failed
       ?<img src={safeImageUrl} alt={product.product_name} loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={()=>setFailed(true)}/>
       :<div className="product-image-fallback">
         <span>{getCatalogCategoryGlyph(product.category)}</span>
-        <small>{safeImageUrl?"تعذر تحميل الصورة":"الصورة قيد الإضافة"}</small>
+        <small>{safeImageUrl?"تعذر تحميل الصورة":getProductImageFallback(product)}</small>
       </div>}
     {safeImageUrl&&!failed&&<img className="jib-product-watermark" src="/jib-mark.svg" alt="" aria-hidden="true" loading="lazy" decoding="async"/>}
+    {safeImageUrl&&!failed&&shouldLabelIllustrativeImage(product)&&<small className="jib-image-illustrative-label">صورة توضيحية</small>}
   </div>;
 }
 
