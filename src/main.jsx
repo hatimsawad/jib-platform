@@ -697,7 +697,7 @@ function App() {
       try{
         const {error}=await supabase.rpc("create_catalog_order",{p_customer_phone:phoneValue,p_delivery_address:addressValue,p_delivery_city:String(form.city||"Rabat"),p_customer_note:String(form.note||"").trim().slice(0,500),p_customer_latitude:Number(customerLocation.latitude),p_customer_longitude:Number(customerLocation.longitude),p_items:catalogCart.map(item=>({product_id:item.id,quantity:item.quantity}))});
         if(error)throw error;
-        setCatalogCart([]);await loadCustomerCatalogOrders();setScreen("catalog-orders");toast("وصل طلبك إلى JIB Manager. ستظهر تحديثاته هنا.");
+        setCatalogCart([]);await loadCustomerCatalogOrders();setScreen("catalog-orders");toast("وصل طلبك إلى حساب التاجر الموحد لدى JIB. ستظهر تحديثاته هنا.");
       }catch(error){
         if(isCatalogOrderSchemaMismatch(error)){
           toast("لم يُرسل الطلب: قاعدة بيانات JIB لم تُحدّث بعد لدعم طلبات GPS والتحقق من مناطق التوصيل. لم يتم إنشاء أي طلب. يجب تطبيق ترحيلات قاعدة البيانات المعتمدة أولاً.");
@@ -935,14 +935,18 @@ function App() {
 
   async function loadMerchant(){
     if(!merchantStoreId)return;
-    const [{data,error},{data:productsData,error:productsError},{data:branchesData,error:branchesError}]=await Promise.all([
+    const [ordersResult,productsResult,branchesResult,catalogResult]=await Promise.all([
       supabase.from("orders").select("id,status,subtotal_mad,delivery_fee_mad,total_mad,created_at,delivery_address,branch_id,payment_status,customer_phone,order_items(product_name_snapshot,quantity,line_total_mad,customization_snapshot,customization_total_mad)").eq("store_id",merchantStoreId).order("created_at",{ascending:false}).limit(50),
       supabase.from("products").select("id,name,price_mad,status,is_available").eq("store_id",merchantStoreId).order("created_at",{ascending:false}).limit(100),
-      supabase.from("store_branches").select("id,name,status,is_open").eq("store_id",merchantStoreId).order("created_at",{ascending:false}).limit(50)
+      supabase.from("store_branches").select("id,name,status,is_open").eq("store_id",merchantStoreId).order("created_at",{ascending:false}).limit(50),
+      isAdmin
+        ? supabase.from("catalog_orders").select("id,status,customer_id,customer_phone,delivery_address,delivery_city,customer_latitude,customer_longitude,customer_note,manager_note,subtotal_mad,created_at,updated_at,catalog_order_items(id,store_name_snapshot,product_name_snapshot,unit_price_mad,quantity,line_total_mad)").order("created_at",{ascending:false}).limit(200)
+        : Promise.resolve({data:[],error:null})
     ]);
-    if(error)toast(errorText(error));else setMerchantOrders(data||[]);
-    if(productsError)toast(errorText(productsError));else setPendingProducts(productsData||[]);
-    if(branchesError)toast(errorText(branchesError));else setPendingBranches(branchesData||[]);
+    if(ordersResult.error)toast(errorText(ordersResult.error));else setMerchantOrders(ordersResult.data||[]);
+    if(productsResult.error)toast(errorText(productsResult.error));else setPendingProducts(productsResult.data||[]);
+    if(branchesResult.error)toast(errorText(branchesResult.error));else setPendingBranches(branchesResult.data||[]);
+    if(catalogResult.error)toast(errorText(catalogResult.error));else setManagerCatalogOrders(catalogResult.data||[]);
   }
   useEffect(()=>{if(role==="merchant"&&merchantStores.length){if(!merchantStoreId||!merchantStores.some(s=>s.id===merchantStoreId))setMerchantStoreId(merchantStores[0].id);}},[role,merchantStores,merchantStoreId]);
   useEffect(()=>{
@@ -1444,7 +1448,7 @@ function App() {
           role==="manager"&&!isAdmin?<EmptyState title="مساحة JIB Manager خاصة" body={session?"هذا الحساب لا يملك صلاحية إدارة JIB.":"سجّل الدخول بحساب المدير المعتمد للوصول إلى لوحة الإدارة."} action={!session?<button className="primary" onClick={()=>setAuthOpen(true)}>تسجيل الدخول</button>:null}/>:
           role==="manager"&&isAdmin?<ManagerScreen stores={managerStores} products={managerProducts} branches={pendingBranches} couriers={managerCouriers} courierRoutes={managerCourierRoutes} loadCourierRoute={loadCourierRoute} reorderOrder={reorderCourierOrder} inviteCourier={inviteCourier} courierInviteEmail={courierInviteEmail} setCourierInviteEmail={setCourierInviteEmail} settlements={managerSettlements} orders={managerOrders} auditEvents={managerAuditEvents} catalogStores={catalogImportStores} catalogProducts={catalogImportProducts} catalogOrders={managerCatalogOrders} catalogOrderStatus={updateCatalogOrderStatus} catalogOrderPrice={updateCatalogOrderItemPrice} reviewCatalogStore={reviewCatalogStore} reviewCatalogProduct={reviewCatalogProduct} saveCatalogPrice={saveCatalogPrice} clearCatalogPrice={clearCatalogPrice} verifyCatalogImageRights={verifyCatalogImageRights} addCatalogProduct={addCatalogProduct} addCatalogStore={addCatalogStore} createSettlement={createCourierSettlement} markSettlementPaid={markCourierSettlementPaid} reconcileCOD={reconcileCOD} review={reviewEntity} busy={busy} saveDeliverySettings={saveDeliverySettings} deliveryFeeEnabled={deliveryFeeEnabled} saveBranchHours={saveBranchHours}/>:
           role==="merchant"&&!merchantStores.length?<MerchantEntry session={session} auth={()=>setAuthOpen(true)} storeForm={newStore} setStoreForm={setNewStore} submitStore={requestStore} busy={busy}/>:
-          role==="merchant"&&merchantStores.length?<MerchantScreen stores={merchantStores} selectedStoreId={merchantStoreId} setSelectedStoreId={setMerchantStoreId} orders={merchantOrders} products={pendingProducts} branches={pendingBranches.filter((b)=>b.store_id===merchantStoreId)} setBranchOpen={setMerchantBranchOpen} setProductAvailable={setMerchantProductAvailable} addProduct={addProduct} addBranch={addBranch} product={newProduct} setProduct={setNewProduct} branch={newBranch} setBranch={setNewBranch} accept={acceptMerchantOrder} busy={busy}/>:
+          role==="merchant"&&merchantStores.length?<MerchantScreen stores={merchantStores} selectedStoreId={merchantStoreId} setSelectedStoreId={setMerchantStoreId} orders={merchantOrders} products={pendingProducts} branches={pendingBranches.filter((b)=>b.store_id===merchantStoreId)} setBranchOpen={setMerchantBranchOpen} setProductAvailable={setMerchantProductAvailable} addProduct={addProduct} addBranch={addBranch} product={newProduct} setProduct={setNewProduct} branch={newBranch} setBranch={setNewBranch} accept={acceptMerchantOrder} centralOrders={isAdmin?managerCatalogOrders:[]} updateCentralOrderStatus={updateCatalogOrderStatus} updateCentralOrderPrice={updateCatalogOrderItemPrice} isCentralOperator={isAdmin} busy={busy}/>:
           role==="courier"&&courier&&!courier.is_approved&&courier.kyc_status==="rejected"?<CourierApply courier={courier} form={courierForm} setForm={setCourierForm} kycFile={kycFile} setKycFile={setKycFile} submit={applyCourier} busy={busy}/>:
           role==="courier"&&courier?<CourierScreen courier={courier} online={courierOnline} setOnline={setOnline} warning={locationWarning} jobs={courierJobs} ledger={ledger} walletSummary={walletSummary} step={courierStep} busy={busy}/>:
           role==="courier"&&!session?<EmptyState title="بوابة المندوب" body="سجّل الدخول أو أنشئ حساباً قبل تقديم طلب الانضمام كمندوب." action={<button className="primary" onClick={()=>setAuthOpen(true)}>تسجيل الدخول أو إنشاء حساب</button>}/>:
@@ -2041,13 +2045,13 @@ function OrdersScreen({orders,cancel,liveLocations=[]}){
     {order.status==="placed"&&<button className="danger small-button" onClick={()=>cancel(order.id)}>إلغاء الطلب</button>}
   </article>)}</div></>;
 }
-function MerchantScreen({stores,selectedStoreId,setSelectedStoreId,orders,products,branches,setBranchOpen,setProductAvailable,addProduct,addBranch,product,setProduct,branch,setBranch,accept,busy}){
+function MerchantScreen({stores,selectedStoreId,setSelectedStoreId,orders,products,branches,setBranchOpen,setProductAvailable,addProduct,addBranch,product,setProduct,branch,setBranch,accept,centralOrders=[],updateCentralOrderStatus,updateCentralOrderPrice,isCentralOperator=false,busy}){
   const activeStore=stores.find(s=>s.id===selectedStoreId);
   return <>
-    <div className="section-title"><div><h2>مساحة التاجر</h2><p>تحديث الكتالوج وإدارة الطلبات للمتاجر المرتبطة بحسابك</p></div></div>
+    <div className="merchant-workspace-hero"><div><span className="eyebrow">JIB MERCHANT</span><h2>مساحة التاجر الموحدة</h2><p>صندوق واحد لاستقبال طلبات زبائن JIB، مع الاحتفاظ باسم كل متجر ومنتجاته داخل الطلب.</p></div><span className="merchant-workspace-mark">JIB</span></div>
     {stores.length>1&&<select className="branch-select" value={selectedStoreId} onChange={e=>setSelectedStoreId(e.target.value)}>{stores.map(s=><option value={s.id} key={s.id}>{s.name} — {STATUS_LABEL[s.status]}</option>)}</select>}
     {activeStore&&<div className="status-banner"><b>{activeStore.name}</b><span className={"status status-"+activeStore.status}>{STATUS_LABEL[activeStore.status]}</span><p>{activeStore.status==="approved"?"المتجر معتمد. يمكنك إضافة الفروع والمنتجات لإرسالها للمراجعة.":"لن يظهر المتجر للزبائن قبل موافقة JIB Manager."}</p></div>}
-    {canManageStoreCatalog(activeStore?.status)?<div className="merchant-columns bento-grid">
+    {isCentralOperator&&<section className="merchant-central-orders"><div className="section-title"><div><h3>صندوق طلبات جميع متاجر JIB</h3><p>تصل هنا طلبات الكتالوغ من جميع العلامات؛ يظهر اسم المتجر والمنتج في كل سطر. راجع التوفر والسعر قبل اعتماد التوصيل.</p></div><span className="central-order-count">{centralOrders.length} طلب</span></div><CatalogOrdersAdmin orders={centralOrders} updateStatus={updateCentralOrderStatus} updatePrice={updateCentralOrderPrice} busy={busy}/></section>}{canManageStoreCatalog(activeStore?.status)?<div className="merchant-columns bento-grid">
       <form className="form-card" onSubmit={addProduct}><h3>إضافة منتج</h3>
         <label>اسم المنتج<input required value={product.name} onChange={e=>setProduct({...product,name:e.target.value})}/></label>
         <label>السعر بالدرهم<input required type="number" min="0.01" step="0.01" value={product.price} onChange={e=>setProduct({...product,price:e.target.value})}/></label>
