@@ -12,12 +12,14 @@
     {
       "key": "best_of",
       "label": "Best Of",
-      "price_delta_mad": 0
+      "price_delta_mad": 0,
+      "customer_selectable": true
     },
     {
       "key": "maxi_best_of",
       "label": "Maxi Best Of",
-      "price_delta_mad": 5
+      "price_delta_mad": 5,
+      "customer_selectable": true
     }
   ],
   "products": [
@@ -419,7 +421,18 @@
     "optional_groups_may_be_skipped": true,
     "server_revalidates_price_and_options": true,
     "immutable_order_line_customization_snapshot": true,
-    "unverified_options_inactive": true
+    "unverified_options_inactive": true,
+    "customer_can_select_maxi_best_of": true,
+    "default_size_is_best_of": true
   },
-  "product_specific_extras_policy": "Do not assign the same extras to every meal. Map extras individually per product based on the actual recipe and supported options; some products have no extras and others have only a small subset."
+  "product_specific_extras_policy": "Do not assign the same extras to every meal. Map extras individually per product based on the actual recipe and supported options; some products have no extras and others have only a small subset.",
+  "customer_selection": {
+    "size_choice": "Best Of or Maxi Best Of",
+    "customer_selectable": true,
+    "default_key": "best_of",
+    "optional": true,
+    "display_rule": "Show this choice on eligible meal products only; customer explicitly selects Best Of or Maxi Best Of before adding to cart.",
+    "pricing_rule": "Best Of adds 0 MAD; Maxi Best Of adds exactly 5 MAD once. Never stack this delta on a separately priced Maxi amount.",
+    "cart_snapshot_required": true
+  }
 }
