@@ -9,7 +9,7 @@ Last checked against the linked JIB Supabase project: 2026-12-10 UTC.
 - All **79/79** remote versions now have a same-version SQL file on the recovery branch.
 - One filename-only mismatch remains: `20261206135847` has `_reapply` in the tracked filename but not in the remote migration name.
 - **9 local-only files** remain unchanged and un-replayed; their review is in `docs/B1_REMOTE_MIGRATION_RECOVERY.md`.
-- All **30 remote-only SQL files** were restored from `supabase_migrations.schema_migrations.statements`. Byte-for-byte checks passed for versions `20261203103927`, `20261209105515`, and `20261209110054`.
+- All **30 remote-only SQL files** were restored from `supabase_migrations.schema_migrations.statements`. Byte-for-byte content verification passed for all **30/30** recovered migration files against the corresponding database-stored `statements` arrays.
 - No migrations were applied, no migration history repaired, and no live database data or schema was changed. The recovery PR is draft and requires a clean bootstrap test and full-file verification before merge.
 
 ## Historical snapshot from 2026-12-08 — superseded by the current status above
