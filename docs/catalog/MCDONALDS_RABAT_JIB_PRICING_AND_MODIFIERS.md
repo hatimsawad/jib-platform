@@ -80,3 +80,11 @@ Do not attach the same option groups to every catalog item.
 - Add tests for a meal with no extras, one with multiple extras, a meal with no customization groups, a standalone dessert with no options, a same-branch mixed-product basket, cross-branch rejection, and cross-brand rejection.
 - Keep the +5 MAD Maxi upgrade uniform across McDonald's branches in JIB. Product-specific ingredient extras and other choices must still be mapped only to products that actually support them; never copy a generic extras list onto every product.
 - No Supabase live writes, migrations, merges, or production deployment are performed by this PR.
+
+## Customer-facing Maxi selection
+
+- On each eligible meal product, the customer can explicitly choose **Best Of** (default, +0 MAD) or **Maxi Best Of** (+5 MAD) before adding the item to the cart.
+- The choice is optional and must not be preselected as Maxi. If the customer does not change the default, the item remains Best Of.
+- Show this selector only for products confirmed as available in meal format; do not show it for standalone sandwiches, drinks, desserts, or unrelated products.
+- The selected size and its single price delta must be saved in the cart/order-line snapshot and revalidated by the server at checkout.
+- This documents the required customer behavior; the live customer UI and server-side catalog mapping still need implementation and testing before rollout.
