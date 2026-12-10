@@ -28,21 +28,24 @@ No duplicate normalized product names were found within the imported store/produ
 
 ## Image host audit
 
-The 823 imported product image URLs currently originate from these leading hosts:
+The live host distribution was re-queried on 2026-12-10. Top hosts (individual hostnames, not aggregated brand families):
 
 | Host | Image URLs | Handling |
 |---|---:|---|
-| Glovo image CDN | 392 | Do not display or reuse without explicit image licence/merchant authorization |
-| Yassir image CDN | 56 | Do not display or reuse without explicit image licence/merchant authorization |
-| Bricoma | 47 | Official-source candidate; still requires documented reuse authorization |
-| Marjane Mall | 16 | Official-source candidate; still requires documented reuse authorization |
-| Electroplanet | 16 | Official-source candidate; still requires documented reuse authorization |
-| Nespresso | 11 | Official-source candidate; still requires documented reuse authorization |
-| Marwa | 8 | Official-source candidate; still requires documented reuse authorization |
-| NYS | 6 | Source and permission must be checked |
-| King Jouet | 5 | Source and permission must be checked |
-| PAUL France | 5 | Official-source candidate; confirm Morocco assortment and image permission |
+| glovo.dhmedia.io | 392 | Competitor delivery CDN; do not reuse |
+| dishstore.ma | 67 | Source/rights and exact product match must be verified |
+| delivery.yassir.com | 56 | Competitor delivery CDN; do not reuse |
+| www.bricoma.ma | 47 | Merchant permission required; official domain alone is not a licence |
+| cdnprd.marjanemall.ma | 16 | Merchant permission required |
+| media.electroplanet.ma | 16 | Merchant permission required |
+| storage.googleapis.com | 12 | Storage host does not identify rights holder; investigate source |
+| www.nespresso.com | 11 | Merchant permission required |
+| www.marwa.com | 8 | Merchant permission required |
+| api.allonaya.ma | 7 | Source/rights and exact product match must be verified |
+| nyscollection.ma | 6 | Source/rights and exact product match must be verified |
+| Other hosts | 185 | Individual source and rights review required |
 
+The Yassir family also has 3 URLs on food.yassir.io (59 combined Yassir-hosted URLs).
 A domain being owned by a brand or retailer is not, by itself, proof that JIB may republish its images. Keep imported images masked until the manager records evidence through the image-rights review workflow.
 
 ## Primary catalog sources identified
