@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { publicSupabase, supabase, supabaseConfigured } from "./lib/supabase.js";
+import { publicSupabase, supabase, supabaseConfigured, supabaseConfigurationStatus } from "./lib/supabase.js";
 import { canManageStoreCatalog, getWorkspaceRecoveryPath, isValidContactPhone, resolveWorkspace } from "./lib/workspaces.js";
 import { branchIsOpenNow, getOpenStoreIds, WEEK_DAYS } from "./lib/branch-availability.js";
 import { getOrderProgress, ORDER_PROGRESS_STEPS } from "./lib/order-tracking.js";
@@ -1440,7 +1440,7 @@ function App() {
       </>}
 
       <section className="content">
-        {!supabaseConfigured?<SetupState/>:loading?<LoadingState label="جارٍ الاتصال وتحميل المتاجر والبيانات المعتمدة…"/>:
+        {!supabaseConfigured?<SetupState status={supabaseConfigurationStatus}/>:loading?<LoadingState label="جارٍ الاتصال وتحميل المتاجر والبيانات المعتمدة…"/>:
           role==="manager"&&!isAdmin?<EmptyState title="مساحة JIB Manager خاصة" body={session?"هذا الحساب لا يملك صلاحية إدارة JIB.":"سجّل الدخول بحساب المدير المعتمد للوصول إلى لوحة الإدارة."} action={!session?<button className="primary" onClick={()=>setAuthOpen(true)}>تسجيل الدخول</button>:null}/>:
           role==="manager"&&isAdmin?<ManagerScreen stores={managerStores} products={managerProducts} branches={pendingBranches} couriers={managerCouriers} courierRoutes={managerCourierRoutes} loadCourierRoute={loadCourierRoute} reorderOrder={reorderCourierOrder} inviteCourier={inviteCourier} courierInviteEmail={courierInviteEmail} setCourierInviteEmail={setCourierInviteEmail} settlements={managerSettlements} orders={managerOrders} auditEvents={managerAuditEvents} catalogStores={catalogImportStores} catalogProducts={catalogImportProducts} catalogOrders={managerCatalogOrders} catalogOrderStatus={updateCatalogOrderStatus} catalogOrderPrice={updateCatalogOrderItemPrice} reviewCatalogStore={reviewCatalogStore} reviewCatalogProduct={reviewCatalogProduct} saveCatalogPrice={saveCatalogPrice} clearCatalogPrice={clearCatalogPrice} verifyCatalogImageRights={verifyCatalogImageRights} addCatalogProduct={addCatalogProduct} addCatalogStore={addCatalogStore} createSettlement={createCourierSettlement} markSettlementPaid={markCourierSettlementPaid} reconcileCOD={reconcileCOD} review={reviewEntity} busy={busy} saveDeliverySettings={saveDeliverySettings} deliveryFeeEnabled={deliveryFeeEnabled} saveBranchHours={saveBranchHours}/>:
           role==="merchant"&&!merchantStores.length?<MerchantEntry session={session} auth={()=>setAuthOpen(true)} storeForm={newStore} setStoreForm={setNewStore} submitStore={requestStore} busy={busy}/>:
@@ -1480,7 +1480,12 @@ function App() {
 }
 
 function ProfilePhoneCard({value,setValue,save,busy}){return <form className="form-card narrow-form" onSubmit={save}><div className="section-title"><div><h3>أكمل بيانات حسابك</h3><p>نحتاج رقم هاتف صحيحاً لتأكيد الطلب والتواصل بشأن التوصيل.</p></div></div><label>رقم الهاتف<input type="tel" inputMode="tel" autoComplete="tel" required minLength="8" value={value} onChange={e=>setValue(e.target.value)} placeholder="+212 6…"/></label><button className="primary" disabled={busy}>{busy?"جارٍ الحفظ…":"حفظ رقم الهاتف"}</button></form>;}
-function SetupState(){return <EmptyState title="تعذر الاتصال بقاعدة البيانات" body="لم يتمكن هذا الإصدار من تهيئة اتصال JIB. راجع إعدادات بيئة النشر واتصال Supabase. لا نعرض بيانات تجريبية أو متاجر وهمية."/>;}
+function SetupState({status}) {
+  const body = status === "invalid-publishable-key"
+    ? "مفتاح Supabase الممرّر إلى الواجهة ليس مفتاح Publishable صالحاً للمتصفح. استخدم sb_publishable_ من إعدادات Supabase، ولا تستخدم Secret أو service_role. لم نرسل أي طلب بهذا المفتاح."
+    : "لم يتمكن هذا الإصدار من تهيئة اتصال JIB. راجع إعدادات بيئة النشر واتصال Supabase. لا نعرض بيانات تجريبية أو متاجر وهمية.";
+  return <EmptyState title="تعذر الاتصال بقاعدة البيانات" body={body}/>;
+}
 function EmptyState({title,body,action}){return <div className="empty-state"><span className="empty-icon">⌖</span><h3>{title}</h3><p>{body}</p>{action}</div>;}
 function LoadingState({label="جارٍ تحميل البيانات"}){
   return <section className="loading-state" role="status" aria-live="polite">
