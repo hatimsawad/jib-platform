@@ -10,7 +10,7 @@ Checked against linked JIB Supabase project `eqktaqqkyubsiikelagl` and GitHub br
 - Same-version filename mismatch retained for review: **1** — remote `20261206135847_publish_all_authorized_catalog_and_branch_directory`; tracked filename has the `_reapply` suffix.
 - Local-only migration files retained and not replayed: **9**.
 - Recovered SQL was copied from `supabase_migrations.schema_migrations.statements`; no migration was applied to the live database and no migration history was repaired.
-- Byte-for-byte checks passed for recovered versions `20261203103927`, `20261209105515`, and `20261209110054`.
+- Byte-for-byte content verification passed for **all 30 recovered migration files** against the corresponding database-stored `statements` arrays.
 
 ## Review of the nine local-only files
 
