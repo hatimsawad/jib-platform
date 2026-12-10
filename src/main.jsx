@@ -421,7 +421,7 @@ function App() {
     let active = true;
     Promise.all([
       publicSupabase.from("customer_store_branches").select("id,name,city,is_open,status,hours_mode,timezone,opening_hours,availability_override").eq("store_id",selectedStore.id).eq("status","approved").order("name"),
-      supabase.from("products").select("id,name,description,category,price_mad,image_url,is_available").eq("store_id",selectedStore.id).eq("status","approved").eq("is_available",true).order("name")
+      publicSupabase.from("customer_store_products").select("id,name,description,category,price_mad,image_url,image_source_type,image_visual_match_status,is_available").eq("store_id",selectedStore.id).eq("is_available",true).order("name")
     ]).then(([b,p])=>{
       if (!active) return;
       if (b.error) toast(errorText(b.error)); else setBranches((b.data || []).map(branch=>({...branch,is_open:branchIsOpenNow(branch)})));
@@ -973,7 +973,7 @@ function App() {
   async function loadManager(){
     const [s,p,b,c,settings,settlements,allOrders,importStores,importProducts,auditEvents,catalogOrdersResult,regionsResult]=await Promise.all([
       supabase.from("stores").select("id,name,category,city,phone,description,status,created_at").order("created_at",{ascending:false}).limit(200),
-      supabase.from("products").select("id,name,store_id,status,price_mad,description,image_url,image_rights_status,image_rights_evidence,image_rights_verified_at,image_rights_verified_by,image_source_type,image_visual_match_status,image_visual_match_notes,image_visual_characteristics,image_visual_approved_at,image_visual_approved_by,store:stores(name)").order("created_at",{ascending:false}).limit(200),
+      supabase.from("products").select("id,name,store_id,status,price_mad,description,category,image_url,image_rights_status,image_rights_evidence,image_rights_verified_at,image_rights_verified_by,image_source_type,image_visual_match_status,image_visual_match_notes,image_visual_characteristics,image_visual_approved_at,image_visual_approved_by,store:stores(name)").order("created_at",{ascending:false}).limit(200),
       supabase.from("store_branches").select("id,name,store_id,status,is_open,address,city,hours_mode,timezone,opening_hours,availability_override,store:stores(name)").order("created_at",{ascending:false}).limit(200),
       supabase.from("courier_profiles").select("user_id,legal_name,identity_document_path,kyc_status,kyc_review_note,city,vehicle_type,is_approved,is_online,current_latitude,current_longitude,last_seen_at").order("created_at",{ascending:false}).limit(200),
       publicSupabase.from("delivery_settings").select("delivery_fee_enabled").eq("singleton",true).maybeSingle(),
