@@ -454,6 +454,13 @@ footer{border-top:1px solid var(--line);background:#fff;padding:15px max(18px,ca
   position:absolute;right:8px;bottom:8px;width:27px;height:27px;object-fit:contain;
   opacity:.82;pointer-events:none;
 }
+.jib-image-illustrative-label{
+  position:absolute;left:7px;bottom:7px;z-index:2;
+  padding:4px 7px;border-radius:999px;
+  background:rgba(255,255,255,.92);color:#53645a;
+  font-size:9px;font-weight:800;line-height:1.2;
+  box-shadow:0 2px 8px rgba(20,40,30,.10);
+}
 .catalog-product-card{display:flex;flex-direction:column;min-height:100%}
 .catalog-product-card .glovo-product-copy{flex:1}
 .catalog-product-price{display:flex;flex-direction:column;gap:3px;margin:3px 0 6px}
