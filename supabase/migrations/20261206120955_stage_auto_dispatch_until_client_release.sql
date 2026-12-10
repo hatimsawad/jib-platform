@@ -1,0 +1,1 @@
+alter table public.orders disable trigger orders_auto_dispatch_after_accept;
