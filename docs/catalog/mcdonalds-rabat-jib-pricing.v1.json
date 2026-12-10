@@ -1,0 +1,520 @@
+{
+  "schema_version": 1,
+  "currency": "MAD",
+  "status": "owner_approved_working_policy_pending_catalog_mapping",
+  "pricing_basis": {
+    "best_of": "Rabat Glovo listing values reviewed in conversation",
+    "maxi_best_of": "best_of_plus_5_mad",
+    "delivery_fee_included": false,
+    "note": "Uploaded produits_photo_prix.pdf is retained as a separate historical source; its Maxi Best Of values differ from the Rabat listing."
+  },
+  "size_options": [
+    {
+      "key": "best_of",
+      "label": "Best Of",
+      "price_delta_mad": 0
+    },
+    {
+      "key": "maxi_best_of",
+      "label": "Maxi Best Of",
+      "price_delta_mad": 5
+    }
+  ],
+  "products": [
+    {
+      "key": "big_tasty",
+      "name": "Big Tasty",
+      "category": "meal",
+      "base_price_mad": 83,
+      "sizes": [
+        {
+          "key": "best_of",
+          "price_mad": 83
+        },
+        {
+          "key": "maxi_best_of",
+          "price_mad": 88
+        }
+      ],
+      "option_groups": [
+        "drink_choice",
+        "fries_choice"
+      ],
+      "ingredient_extras": [
+        "extra_onion",
+        "extra_lettuce",
+        "extra_tomato",
+        "extra_sauce",
+        "extra_cheese"
+      ],
+      "activation": "pending_branch_menu_verification"
+    },
+    {
+      "key": "big_tasty_chicken",
+      "name": "Big Tasty Chicken",
+      "category": "meal",
+      "base_price_mad": 81,
+      "sizes": [
+        {
+          "key": "best_of",
+          "price_mad": 81
+        },
+        {
+          "key": "maxi_best_of",
+          "price_mad": 86
+        }
+      ],
+      "option_groups": [
+        "drink_choice",
+        "fries_choice"
+      ],
+      "ingredient_extras": [
+        "extra_onion",
+        "extra_lettuce",
+        "extra_tomato",
+        "extra_sauce",
+        "extra_cheese"
+      ],
+      "activation": "pending_branch_menu_verification"
+    },
+    {
+      "key": "chicken_mythic",
+      "name": "Chicken Mythic",
+      "category": "meal",
+      "base_price_mad": 81,
+      "sizes": [
+        {
+          "key": "best_of",
+          "price_mad": 81
+        },
+        {
+          "key": "maxi_best_of",
+          "price_mad": 86
+        }
+      ],
+      "option_groups": [
+        "drink_choice",
+        "fries_choice"
+      ],
+      "ingredient_extras": [
+        "extra_onion",
+        "extra_lettuce",
+        "extra_tomato",
+        "extra_sauce",
+        "extra_cheese"
+      ],
+      "activation": "pending_branch_menu_verification"
+    },
+    {
+      "key": "mccrispy_tabasco",
+      "name": "McCrispy Tabasco",
+      "category": "meal",
+      "base_price_mad": 73,
+      "sizes": [
+        {
+          "key": "best_of",
+          "price_mad": 73
+        },
+        {
+          "key": "maxi_best_of",
+          "price_mad": 78
+        }
+      ],
+      "option_groups": [
+        "drink_choice",
+        "fries_choice"
+      ],
+      "ingredient_extras": [
+        "extra_onion",
+        "extra_lettuce",
+        "extra_tomato",
+        "extra_sauce",
+        "extra_cheese"
+      ],
+      "activation": "pending_branch_menu_verification"
+    },
+    {
+      "key": "mccrispy",
+      "name": "McCrispy",
+      "category": "meal",
+      "base_price_mad": 71,
+      "sizes": [
+        {
+          "key": "best_of",
+          "price_mad": 71
+        },
+        {
+          "key": "maxi_best_of",
+          "price_mad": 76
+        }
+      ],
+      "option_groups": [
+        "drink_choice",
+        "fries_choice"
+      ],
+      "ingredient_extras": [
+        "extra_onion",
+        "extra_lettuce",
+        "extra_tomato",
+        "extra_sauce",
+        "extra_cheese"
+      ],
+      "activation": "pending_branch_menu_verification"
+    },
+    {
+      "key": "grand_mcwrap_boeuf_tasty",
+      "name": "Grand McWrap Bœuf Tasty",
+      "category": "meal",
+      "base_price_mad": 69,
+      "sizes": [
+        {
+          "key": "best_of",
+          "price_mad": 69
+        },
+        {
+          "key": "maxi_best_of",
+          "price_mad": 74
+        }
+      ],
+      "option_groups": [
+        "drink_choice",
+        "fries_choice"
+      ],
+      "ingredient_extras": [
+        "extra_onion",
+        "extra_lettuce",
+        "extra_tomato",
+        "extra_sauce",
+        "extra_cheese"
+      ],
+      "activation": "pending_branch_menu_verification"
+    },
+    {
+      "key": "big_mac",
+      "name": "Big Mac",
+      "category": "meal",
+      "base_price_mad": 68,
+      "sizes": [
+        {
+          "key": "best_of",
+          "price_mad": 68
+        },
+        {
+          "key": "maxi_best_of",
+          "price_mad": 73
+        }
+      ],
+      "option_groups": [
+        "drink_choice",
+        "fries_choice"
+      ],
+      "ingredient_extras": [
+        "extra_onion",
+        "extra_lettuce",
+        "extra_tomato",
+        "extra_sauce",
+        "extra_cheese"
+      ],
+      "activation": "pending_branch_menu_verification"
+    },
+    {
+      "key": "triple_cheese",
+      "name": "Triple Cheese",
+      "category": "meal",
+      "base_price_mad": 68,
+      "sizes": [
+        {
+          "key": "best_of",
+          "price_mad": 68
+        },
+        {
+          "key": "maxi_best_of",
+          "price_mad": 73
+        }
+      ],
+      "option_groups": [
+        "drink_choice",
+        "fries_choice"
+      ],
+      "ingredient_extras": [
+        "extra_onion",
+        "extra_lettuce",
+        "extra_tomato",
+        "extra_sauce",
+        "extra_cheese"
+      ],
+      "activation": "pending_branch_menu_verification"
+    },
+    {
+      "key": "grand_mcwrap_poulet_miel_moutarde",
+      "name": "Grand McWrap Poulet Miel Moutarde",
+      "category": "meal",
+      "base_price_mad": 67,
+      "sizes": [
+        {
+          "key": "best_of",
+          "price_mad": 67
+        },
+        {
+          "key": "maxi_best_of",
+          "price_mad": 72
+        }
+      ],
+      "option_groups": [
+        "drink_choice",
+        "fries_choice"
+      ],
+      "ingredient_extras": [
+        "extra_onion",
+        "extra_lettuce",
+        "extra_tomato",
+        "extra_sauce",
+        "extra_cheese"
+      ],
+      "activation": "pending_branch_menu_verification"
+    },
+    {
+      "key": "grand_mcwrap_poulet_algerienne",
+      "name": "Grand McWrap Poulet Algérienne",
+      "category": "meal",
+      "base_price_mad": 67,
+      "sizes": [
+        {
+          "key": "best_of",
+          "price_mad": 67
+        },
+        {
+          "key": "maxi_best_of",
+          "price_mad": 72
+        }
+      ],
+      "option_groups": [
+        "drink_choice",
+        "fries_choice"
+      ],
+      "ingredient_extras": [
+        "extra_onion",
+        "extra_lettuce",
+        "extra_tomato",
+        "extra_sauce",
+        "extra_cheese"
+      ],
+      "activation": "pending_branch_menu_verification"
+    },
+    {
+      "key": "double_filet_o_fish",
+      "name": "Double Filet-O-Fish",
+      "category": "meal",
+      "base_price_mad": 67,
+      "sizes": [
+        {
+          "key": "best_of",
+          "price_mad": 67
+        },
+        {
+          "key": "maxi_best_of",
+          "price_mad": 72
+        }
+      ],
+      "option_groups": [
+        "drink_choice",
+        "fries_choice"
+      ],
+      "ingredient_extras": [
+        "extra_onion",
+        "extra_lettuce",
+        "extra_tomato",
+        "extra_sauce",
+        "extra_cheese"
+      ],
+      "activation": "pending_branch_menu_verification"
+    },
+    {
+      "key": "mcchicken",
+      "name": "McChicken",
+      "category": "meal",
+      "base_price_mad": 66,
+      "sizes": [
+        {
+          "key": "best_of",
+          "price_mad": 66
+        },
+        {
+          "key": "maxi_best_of",
+          "price_mad": 71
+        }
+      ],
+      "option_groups": [
+        "drink_choice",
+        "fries_choice"
+      ],
+      "ingredient_extras": [
+        "extra_onion",
+        "extra_lettuce",
+        "extra_tomato",
+        "extra_sauce",
+        "extra_cheese"
+      ],
+      "activation": "pending_branch_menu_verification"
+    },
+    {
+      "key": "royal_cheese",
+      "name": "Royal Cheese",
+      "category": "meal",
+      "base_price_mad": 65,
+      "sizes": [
+        {
+          "key": "best_of",
+          "price_mad": 65
+        },
+        {
+          "key": "maxi_best_of",
+          "price_mad": 70
+        }
+      ],
+      "option_groups": [
+        "drink_choice",
+        "fries_choice"
+      ],
+      "ingredient_extras": [
+        "extra_onion",
+        "extra_lettuce",
+        "extra_tomato",
+        "extra_sauce",
+        "extra_cheese"
+      ],
+      "activation": "pending_branch_menu_verification"
+    },
+    {
+      "key": "double_cheeseburger",
+      "name": "Double Cheeseburger",
+      "category": "meal",
+      "base_price_mad": 63,
+      "sizes": [
+        {
+          "key": "best_of",
+          "price_mad": 63
+        },
+        {
+          "key": "maxi_best_of",
+          "price_mad": 68
+        }
+      ],
+      "option_groups": [
+        "drink_choice",
+        "fries_choice"
+      ],
+      "ingredient_extras": [
+        "extra_onion",
+        "extra_lettuce",
+        "extra_tomato",
+        "extra_sauce",
+        "extra_cheese"
+      ],
+      "activation": "pending_branch_menu_verification"
+    },
+    {
+      "key": "chicken_mcnuggets_6pcs",
+      "name": "Chicken McNuggets 6 pcs",
+      "category": "meal",
+      "base_price_mad": 62,
+      "sizes": [
+        {
+          "key": "best_of",
+          "price_mad": 62
+        },
+        {
+          "key": "maxi_best_of",
+          "price_mad": 67
+        }
+      ],
+      "option_groups": [
+        "drink_choice",
+        "fries_choice"
+      ],
+      "ingredient_extras": [
+        "extra_onion",
+        "extra_lettuce",
+        "extra_tomato",
+        "extra_sauce",
+        "extra_cheese"
+      ],
+      "activation": "pending_branch_menu_verification"
+    },
+    {
+      "key": "filet_o_fish",
+      "name": "Filet-O-Fish",
+      "category": "meal",
+      "base_price_mad": 62,
+      "sizes": [
+        {
+          "key": "best_of",
+          "price_mad": 62
+        },
+        {
+          "key": "maxi_best_of",
+          "price_mad": 67
+        }
+      ],
+      "option_groups": [
+        "drink_choice",
+        "fries_choice"
+      ],
+      "ingredient_extras": [
+        "extra_onion",
+        "extra_lettuce",
+        "extra_tomato",
+        "extra_sauce",
+        "extra_cheese"
+      ],
+      "activation": "pending_branch_menu_verification"
+    }
+  ],
+  "modifier_prices_mad": {
+    "maxi_upgrade": 5,
+    "hawaii_drink": 1,
+    "mcfizz_drink": 4,
+    "milkshake_drink": 6,
+    "extra_onion": 2,
+    "extra_lettuce": 2,
+    "extra_tomato": 2,
+    "extra_sauce": 2,
+    "extra_cheese": 3
+  },
+  "applicability": {
+    "meal": [
+      "size",
+      "drink_choice",
+      "fries_choice",
+      "product_specific_ingredient_extras"
+    ],
+    "standalone_sandwich": [
+      "product_specific_ingredient_extras"
+    ],
+    "nuggets_or_chicken_box": [
+      "confirmed_sauce_or_quantity_choices_only"
+    ],
+    "standalone_fries": [
+      "verified_size_only"
+    ],
+    "dessert_or_ice_cream": [
+      "verified_product_specific_toppings_or_sizes_only"
+    ],
+    "beverage_or_mccafe": [
+      "verified_product_specific_choices_only"
+    ],
+    "bundle": [
+      "components_and_choices_explicitly_included_in_bundle"
+    ]
+  },
+  "global_rules": {
+    "canonical_brand_price_shared_across_branches": true,
+    "one_selected_branch_per_order": true,
+    "same_brand_multi_product_cart_allowed": true,
+    "irrelevant_option_groups_hidden": true,
+    "optional_groups_may_be_skipped": true,
+    "server_revalidates_price_and_options": true,
+    "immutable_order_line_customization_snapshot": true,
+    "unverified_options_inactive": true
+  }
+}
