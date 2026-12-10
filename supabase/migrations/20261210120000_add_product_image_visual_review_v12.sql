@@ -49,7 +49,8 @@ CREATE TABLE IF NOT EXISTS private.product_image_visual_reviews (
   licence_evidence_url text NOT NULL CHECK (licence_evidence_url ~ '^https://[^[:space:]]+$'),
   reviewed_by uuid NOT NULL REFERENCES auth.users(id),
   reviewed_at timestamptz NOT NULL DEFAULT now(),
-  UNIQUE (product_table, product_id)
+  source_metadata jsonb NOT NULL DEFAULT '{}'::jsonb
+    CHECK (jsonb_typeof(source_metadata) = 'object')
 );
 
 REVOKE ALL ON TABLE private.product_image_visual_reviews FROM PUBLIC, anon, authenticated;
@@ -192,14 +193,7 @@ BEGIN
   ) VALUES (
     'catalog_import_products', p_product_id, p_source_type, btrim(p_visual_match_notes),
     p_visual_characteristics, v_product.image_rights_evidence, (SELECT auth.uid())
-  )
-  ON CONFLICT (product_table, product_id) DO UPDATE SET
-    source_type = EXCLUDED.source_type,
-    visual_match_notes = EXCLUDED.visual_match_notes,
-    visual_characteristics = EXCLUDED.visual_characteristics,
-    licence_evidence_url = EXCLUDED.licence_evidence_url,
-    reviewed_by = EXCLUDED.reviewed_by,
-    reviewed_at = now();
+  );
 
   RETURN true;
 END;
@@ -259,14 +253,7 @@ BEGIN
   ) VALUES (
     'products', p_product_id, p_source_type, btrim(p_visual_match_notes),
     p_visual_characteristics, v_product.image_rights_evidence, (SELECT auth.uid())
-  )
-  ON CONFLICT (product_table, product_id) DO UPDATE SET
-    source_type = EXCLUDED.source_type,
-    visual_match_notes = EXCLUDED.visual_match_notes,
-    visual_characteristics = EXCLUDED.visual_characteristics,
-    licence_evidence_url = EXCLUDED.licence_evidence_url,
-    reviewed_by = EXCLUDED.reviewed_by,
-    reviewed_at = now();
+  );
 
   RETURN true;
 END;
