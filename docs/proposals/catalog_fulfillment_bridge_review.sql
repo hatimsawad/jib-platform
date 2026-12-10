@@ -14,6 +14,8 @@
 
 begin;
 
+alter table public.orders add column if not exists customer_note text;
+
 create table if not exists private.catalog_store_fulfillment_map (
   import_store_id uuid primary key
     references public.catalog_import_stores(id) on delete restrict,
@@ -237,7 +239,7 @@ begin
     power(sin(radians((v_catalog.customer_latitude - v_branch.latitude) / 2)),2) +
     cos(radians(v_branch.latitude)) * cos(radians(v_catalog.customer_latitude)) *
     power(sin(radians((v_catalog.customer_longitude - v_branch.longitude) / 2)),2)
-  )))::numeric, 2)
+  ))))::numeric, 2)
   into v_distance;
 
   v_delivery_fee := private.customer_delivery_fee_for_distance(v_distance);
@@ -255,12 +257,12 @@ begin
   insert into public.orders (
     customer_id, customer_phone, store_id, branch_id, status,
     payment_method, payment_status, delivery_address,
-    customer_latitude, customer_longitude, estimated_distance_km,
+    customer_latitude, customer_longitude, estimated_distance_km, customer_note,
     subtotal_mad, delivery_fee_mad, total_mad, courier_fee_mad
   ) values (
     v_catalog.customer_id, v_catalog.customer_phone, v_store_id, v_branch_id, 'placed',
     'cash_on_delivery', 'pending', v_catalog.delivery_address,
-    v_catalog.customer_latitude, v_catalog.customer_longitude, v_distance,
+    v_catalog.customer_latitude, v_catalog.customer_longitude, v_distance, v_catalog.customer_note,
     v_subtotal, v_delivery_fee, v_subtotal + v_delivery_fee, v_courier_fee
   ) returning id into v_order_id;
 
