@@ -1,11 +1,11 @@
 # McDonald's Rabat — JIB price and modifier policy
 
-Status: owner-approved working catalog policy, prepared for review. This file does not claim that McDonald's has confirmed the prices or that any live database was changed.
+Status: owner-confirmed JIB pricing policy, recorded for implementation review. The JIB owner confirms the +5 MAD Maxi Best Of upgrade applies across McDonald's stores; the official website confirms the Maxi Best Of product and its meal choices, while its terms note restaurant-set pricing. No live database was changed.
 
 ## Pricing basis
 
 - Best Of prices use the Rabat Glovo listing values previously reviewed and accepted by the JIB owner.
-- Maxi Best Of uses a fixed +5 MAD upgrade over the corresponding Best Of price, as accepted from the reviewed comparison menu.
+- Maxi Best Of uses a fixed +5 MAD upgrade over the corresponding Best Of price in JIB, confirmed by the owner as common to all McDonald's stores.
 - This intentionally supersedes treating the uploaded 8-page PDF's Maxi Best Of amounts as the current JIB selling prices. That PDF remains a separate historical/source reference; its amounts differ from the Rabat listing.
 - JIB must store one canonical brand price per product/size and reuse it for every branch of the same brand. Branches must not create divergent prices.
 - All amounts are MAD. Delivery fees are not included.
@@ -33,7 +33,7 @@ Status: owner-approved working catalog policy, prepared for review. This file do
 
 ## Approved modifier price schedule
 
-These are the JIB price deltas accepted from the reviewed comparison menu; they are not represented as a verified official McDonald's Rabat tariff.
+These are the JIB price deltas accepted by the owner for the unified JIB catalog. The official McDonald's menu confirms Maxi Best Of and the drink-choice structure (including McFizz/Milkshake for a supplement), but does not publish a single public nationwide price table.
 
 | Modifier | Price delta |
 |---|---:|
@@ -78,5 +78,5 @@ Do not attach the same option groups to every catalog item.
 - This is a draft implementation policy. It must be mapped to the actual canonical McDonald's catalog records before any data migration.
 - Confirm that the 16 meal products map unambiguously to existing imported products and that branch/source duplicates resolve to one canonical brand product.
 - Add tests for a meal with no extras, one with multiple extras, a meal with no customization groups, a standalone dessert with no options, a same-branch mixed-product basket, cross-branch rejection, and cross-brand rejection.
-- Do not activate options for a branch until its operational menu and option availability have been verified.
+- Keep the +5 MAD Maxi upgrade uniform across McDonald's branches in JIB. Product-specific ingredient extras and other choices must still be mapped only to products that actually support them; never copy a generic extras list onto every product.
 - No Supabase live writes, migrations, merges, or production deployment are performed by this PR.
