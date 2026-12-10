@@ -223,7 +223,7 @@ DECLARE
   v_product public.products%ROWTYPE;
 BEGIN
   IF NOT coalesce(private.is_admin(), false) THEN RAISE EXCEPTION 'ADMIN_REQUIRED'; END IF;
-  IF p_source_type NOT IN ('merchant_supplied','ai_generated','stock','original_photography') THEN
+  IF p_source_type IS NULL OR p_source_type NOT IN ('merchant_supplied','ai_generated','stock','original_photography') THEN
     RAISE EXCEPTION 'INVALID_IMAGE_SOURCE_TYPE';
   END IF;
   IF p_visual_match_notes IS NULL OR char_length(btrim(p_visual_match_notes)) NOT BETWEEN 20 AND 2000 THEN
