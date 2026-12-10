@@ -1716,7 +1716,9 @@ function ImageWithFallback({product}){
       ?<img src={safeImageUrl} alt={product.product_name} loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={()=>setFailed(true)}/>
       :<div className="product-image-fallback">
         <span>{getCatalogCategoryGlyph(product.category)}</span>
-        <small>{safeImageUrl?"تعذر تحميل الصورة":getProductImageFallback(product)}</small>
+        <b className="product-image-fallback-name">{product.product_name}</b>
+        <small>{safeImageUrl&&failed?"تعذر تحميل الصورة":getProductImageFallback(product)}</small>
+        <img className="product-image-fallback-brand" src="/jib-mark.svg" alt="JIB" loading="lazy" decoding="async"/>
       </div>}
     {safeImageUrl&&!failed&&<img className="jib-product-watermark" src="/jib-mark.svg" alt="" aria-hidden="true" loading="lazy" decoding="async"/>}
     {safeImageUrl&&!failed&&shouldLabelIllustrativeImage(product)&&<small className="jib-image-illustrative-label">صورة توضيحية</small>}
