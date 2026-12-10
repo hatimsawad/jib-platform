@@ -34,7 +34,13 @@ jobs:
         run: npm test
 
       - name: Build JIB preview
-        run: npm run build
+        env:
+          VITE_SUPABASE_URL: https://eqktaqqkyubsiikelagl.supabase.co
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          set -euo pipefail
+          test -n "$VITE_SUPABASE_PUBLISHABLE_KEY" || { echo "::error::Missing GitHub secret VITE_SUPABASE_PUBLISHABLE_KEY; refusing to deploy a disconnected JIB preview."; exit 1; }
+          npm run build
 
       - name: Validate Cloudflare configuration
         shell: bash
