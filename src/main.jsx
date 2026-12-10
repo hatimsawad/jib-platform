@@ -980,7 +980,7 @@ function App() {
       supabase.from("courier_settlements").select("id,courier_id,period_start,period_end,delivery_earnings_mad,status,created_at,paid_at").order("created_at",{ascending:false}).limit(100),
       supabase.from("orders").select("id,status,total_mad,created_at,merchant_accepted_at,courier_assigned_at,customer_phone,delivery_address,payment_status,courier_id,courier_route_sequence,store:stores(name),branch:store_branches!orders_branch_store_match(name,address),order_items(product_name_snapshot,quantity,line_total_mad,customization_snapshot,customization_total_mad)").order("created_at",{ascending:false}).limit(200),
       supabase.from("catalog_import_stores").select("id,store_name,category,city,area,region_id,external_key,coverage_status,partnership_status,approval_status,source_url,evidence").order("store_name").limit(500),
-      supabase.from("catalog_import_products").select("id,import_store_id,product_name,category,observed_price_mad,jib_price_mad,price_source_status,image_url,image_rights_status,image_rights_evidence,image_rights_verified_at,approval_status,source_url").order("product_name").limit(1000),
+      supabase.from("catalog_import_products").select("id,import_store_id,product_name,category,observed_price_mad,jib_price_mad,price_source_status,image_url,image_rights_status,image_rights_evidence,image_rights_verified_at,approval_status,source_url,image_source_type,image_visual_match_status,image_visual_match_notes,image_visual_characteristics,image_visual_approved_at,image_visual_approved_by").order("product_name").limit(1000),
       supabase.rpc("admin_list_audit_events",{p_limit:100}),
       supabase.from("catalog_orders").select("id,status,customer_id,customer_phone,delivery_address,delivery_city,customer_latitude,customer_longitude,customer_note,manager_note,subtotal_mad,created_at,updated_at,catalog_order_items(id,store_name_snapshot,product_name_snapshot,unit_price_mad,quantity,line_total_mad)").order("created_at",{ascending:false}).limit(200),
       supabase.from("catalog_regions").select("id,city,name,is_active,service_enabled,notes,created_at,updated_at").order("city").order("name")
@@ -1207,6 +1207,33 @@ function App() {
       await loadManager();
       toast(imageUrl?"تم حفظ رابط الصورة. بقيت مخفية عن الزبائن حتى توثيق الإذن واعتماد المنتج.":"تم حذف رابط الصورة وإلغاء إثباتها السابق.");
     }catch(error){toast(errorText(error));}
+    finally{setBusy(false);}
+  }
+
+  async function approveCatalogImageVisualMatch(productId, sourceType, rawNotes, rawCharacteristics){
+    const product=catalogImportProducts.find(item=>item.id===productId);
+    const notes=String(rawNotes||"").trim();
+    const characteristics=String(rawCharacteristics||"").split(/[\n,،]/).map(value=>value.trim()).filter(Boolean);
+    if(!session||!isAdmin){toast("هذا الإجراء متاح لمدير JIB المعتمد فقط.");return false;}
+    if(!product||!["licensed","merchant_supplied"].includes(product.image_rights_status)||!product.image_rights_evidence){
+      toast("يجب توثيق حقوق الصورة أولاً قبل مراجعة المطابقة.");return false;
+    }
+    if(!["merchant_supplied","ai_generated","stock","original_photography"].includes(sourceType)||notes.length<20||characteristics.length<1){
+      toast("حدد مصدر الصورة واكتب ملاحظات المطابقة والخصائص التي تحققت منها.");return false;
+    }
+    setBusy(true);
+    try{
+      const {error}=await supabase.rpc("admin_approve_catalog_import_product_image",{
+        p_product_id:productId,
+        p_source_type:sourceType,
+        p_visual_match_notes:notes,
+        p_visual_characteristics:characteristics
+      });
+      if(error)throw error;
+      await loadManager();
+      toast("تم اعتماد المطابقة البصرية. ستظهر الصورة بعد اعتماد المنتج والمتجر أيضاً.");
+      return true;
+    }catch(error){toast(errorText(error));return false;}
     finally{setBusy(false);}
   }
 
@@ -2344,13 +2371,16 @@ function CatalogRegionManager({stores,products,regions,addStore,createRegion,upd
   </section>;
 }
 
-function CatalogImportManager({stores,products,regions=[],reviewStore,reviewProduct,savePrice,clearPrice,saveImage,verifyImageRights,addProduct,addStore,createRegion,updateRegion,deleteRegion,moveStore,updateStore,busy}){
+function CatalogImportManager({stores,products,regions=[],reviewStore,reviewProduct,savePrice,clearPrice,saveImage,verifyImageRights,approveVisualMatch,addProduct,addStore,createRegion,updateRegion,deleteRegion,moveStore,updateStore,busy}){
   const [tab,setTab]=useState("stores");
   const [query,setQuery]=useState("");
   const [showAll,setShowAll]=useState(false);
   const [priceDrafts,setPriceDrafts]=useState({});
   const [rightsEvidenceDrafts,setRightsEvidenceDrafts]=useState({});
   const [imageUrlDrafts,setImageUrlDrafts]=useState({});
+  const [visualSourceDrafts,setVisualSourceDrafts]=useState({});
+  const [visualNotesDrafts,setVisualNotesDrafts]=useState({});
+  const [visualCharacteristicsDrafts,setVisualCharacteristicsDrafts]=useState({});
   const [newProduct,setNewProduct]=useState({storeId:"",name:"",category:"",price:"",sourceUrl:"",imageUrl:""});
   const [newStore,setNewStore]=useState({type:"branch",brandName:"",branchName:"",category:"restaurant",city:"Rabat",area:"",sourceUrl:""});
   const storeNames=new Map(stores.map(store=>[store.id,store.store_name]));
@@ -2453,6 +2483,25 @@ function CatalogImportManager({stores,products,regions=[],reviewStore,reviewProd
                 <input type="url" placeholder="https://…/permission.pdf" value={rightsEvidenceDrafts[product.id]??""} onChange={event=>setRightsEvidenceDrafts(v=>({...v,[product.id]:event.target.value}))}/>
               </label>
               <button type="button" className="primary small-button" disabled={busy||!canVerifyImageRights({imageUrl:product.image_url,evidenceUrl:rightsEvidenceDrafts[product.id]??""})} onClick={()=>verifyImageRights(product.id,rightsEvidenceDrafts[product.id]??"")}>توثيق إذن استخدام الصورة</button>
+            </div>}
+            {product.image_url&&["licensed","merchant_supplied"].includes(product.image_rights_status)&&<div className="catalog-image-rights-review">
+              <label>مصدر الصورة
+                <select value={visualSourceDrafts[product.id]??product.image_source_type??""} onChange={event=>setVisualSourceDrafts(v=>({...v,[product.id]:event.target.value}))}>
+                  <option value="">اختر المصدر</option>
+                  <option value="merchant_supplied">صورة من التاجر</option>
+                  <option value="ai_generated">مولدة بالذكاء الاصطناعي</option>
+                  <option value="stock">مكتبة صور مرخصة</option>
+                  <option value="original_photography">تصوير أصلي لـ JIB</option>
+                </select>
+              </label>
+              <label>ملاحظات فحص المطابقة (20 حرفاً على الأقل)
+                <textarea rows="2" value={visualNotesDrafts[product.id]??product.image_visual_match_notes??""} onChange={event=>setVisualNotesDrafts(v=>({...v,[product.id]:event.target.value}))} placeholder="اذكر العناصر التي ظهرت بالصورة وتطابق المنتج…"/>
+              </label>
+              <label>الخصائص التي تحققت منها (افصل بينها بفواصل)
+                <textarea rows="2" value={visualCharacteristicsDrafts[product.id]??(Array.isArray(product.image_visual_characteristics)?product.image_visual_characteristics.join("، "):"")} onChange={event=>setVisualCharacteristicsDrafts(v=>({...v,[product.id]:event.target.value}))} placeholder="عدد الطبقات، المكونات، اللون، الشكل…"/>
+              </label>
+              <button type="button" className="primary small-button" disabled={busy||!(visualSourceDrafts[product.id]??product.image_source_type)||String(visualNotesDrafts[product.id]??product.image_visual_match_notes??"").trim().length<20||!String(visualCharacteristicsDrafts[product.id]??"").trim()} onClick={()=>approveVisualMatch(product.id,visualSourceDrafts[product.id]??product.image_source_type,String(visualNotesDrafts[product.id]??product.image_visual_match_notes??""),visualCharacteristicsDrafts[product.id]??"")}>اعتماد المطابقة البصرية</button>
+              <small>الحالة البصرية: {product.image_visual_match_status==="pass"?"مطابقة معتمدة":product.image_visual_match_status==="fail"?"مرفوضة":"قيد المراجعة"}</small>
             </div>}
             <small>حالة إدراج المنتج: {product.approval_status==="approved_for_import"?"معتمد للدليل":"قيد المراجعة"} · حالة السعر: {product.price_source_status==="merchant_confirmed"?"مؤكد من التاجر":"غير مؤكد من التاجر"}</small>
           </div>
