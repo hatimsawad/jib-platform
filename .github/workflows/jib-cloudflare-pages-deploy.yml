@@ -40,6 +40,10 @@ jobs:
         run: |
           set -euo pipefail
           test -n "$VITE_SUPABASE_PUBLISHABLE_KEY" || { echo "::error::Missing GitHub secret VITE_SUPABASE_PUBLISHABLE_KEY; refusing to deploy a disconnected JIB preview."; exit 1; }
+          case "$VITE_SUPABASE_PUBLISHABLE_KEY" in
+            sb_publishable_*) echo "Supabase browser key format verified." ;;
+            *) echo "::error::VITE_SUPABASE_PUBLISHABLE_KEY must be a Supabase sb_publishable_ key. Never use sb_secret_ or service_role keys in the browser."; exit 1 ;;
+          esac
           npm run build
 
       - name: Validate Cloudflare configuration
