@@ -328,12 +328,12 @@ SELECT
     THEN p.image_url
     ELSE NULL::text
   END AS image_url,
-  p.image_source_type,
-  p.image_visual_match_status,
   p.status,
   p.is_available,
   p.created_at,
-  p.updated_at
+  p.updated_at,
+  p.image_source_type,
+  p.image_visual_match_status
 FROM public.products p
 JOIN public.stores s ON s.id = p.store_id
 WHERE p.status = 'approved'
