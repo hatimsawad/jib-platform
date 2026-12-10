@@ -1,12 +1,12 @@
 {
   "schema_version": 1,
   "currency": "MAD",
-  "status": "owner_approved_working_policy_pending_catalog_mapping",
+  "status": "owner_confirmed_unified_jib_policy_pending_catalog_mapping",
   "pricing_basis": {
     "best_of": "Rabat Glovo listing values reviewed in conversation",
-    "maxi_best_of": "best_of_plus_5_mad",
+    "maxi_best_of": "owner_confirmed_fixed_plus_5_mad_uniform_across_all_mcdonalds_stores_in_jib",
     "delivery_fee_included": false,
-    "note": "Uploaded produits_photo_prix.pdf is retained as a separate historical source; its Maxi Best Of values differ from the Rabat listing."
+    "note": "Owner confirms the +5 MAD Maxi Best Of upgrade is common across McDonald's stores. Official McDonald's Morocco pages confirm Maxi Best Of products and meal choice structure; terms state restaurants set prices independently. The uploaded PDF remains a historical source."
   },
   "size_options": [
     {
@@ -40,14 +40,8 @@
         "drink_choice",
         "fries_choice"
       ],
-      "ingredient_extras": [
-        "extra_onion",
-        "extra_lettuce",
-        "extra_tomato",
-        "extra_sauce",
-        "extra_cheese"
-      ],
-      "activation": "pending_branch_menu_verification"
+      "activation": "pending_branch_menu_verification",
+      "extras_mapping": "product_specific_only_pending_catalog_review"
     },
     {
       "key": "big_tasty_chicken",
@@ -68,14 +62,8 @@
         "drink_choice",
         "fries_choice"
       ],
-      "ingredient_extras": [
-        "extra_onion",
-        "extra_lettuce",
-        "extra_tomato",
-        "extra_sauce",
-        "extra_cheese"
-      ],
-      "activation": "pending_branch_menu_verification"
+      "activation": "pending_branch_menu_verification",
+      "extras_mapping": "product_specific_only_pending_catalog_review"
     },
     {
       "key": "chicken_mythic",
@@ -96,14 +84,8 @@
         "drink_choice",
         "fries_choice"
       ],
-      "ingredient_extras": [
-        "extra_onion",
-        "extra_lettuce",
-        "extra_tomato",
-        "extra_sauce",
-        "extra_cheese"
-      ],
-      "activation": "pending_branch_menu_verification"
+      "activation": "pending_branch_menu_verification",
+      "extras_mapping": "product_specific_only_pending_catalog_review"
     },
     {
       "key": "mccrispy_tabasco",
@@ -124,14 +106,8 @@
         "drink_choice",
         "fries_choice"
       ],
-      "ingredient_extras": [
-        "extra_onion",
-        "extra_lettuce",
-        "extra_tomato",
-        "extra_sauce",
-        "extra_cheese"
-      ],
-      "activation": "pending_branch_menu_verification"
+      "activation": "pending_branch_menu_verification",
+      "extras_mapping": "product_specific_only_pending_catalog_review"
     },
     {
       "key": "mccrispy",
@@ -152,14 +128,8 @@
         "drink_choice",
         "fries_choice"
       ],
-      "ingredient_extras": [
-        "extra_onion",
-        "extra_lettuce",
-        "extra_tomato",
-        "extra_sauce",
-        "extra_cheese"
-      ],
-      "activation": "pending_branch_menu_verification"
+      "activation": "pending_branch_menu_verification",
+      "extras_mapping": "product_specific_only_pending_catalog_review"
     },
     {
       "key": "grand_mcwrap_boeuf_tasty",
@@ -180,14 +150,8 @@
         "drink_choice",
         "fries_choice"
       ],
-      "ingredient_extras": [
-        "extra_onion",
-        "extra_lettuce",
-        "extra_tomato",
-        "extra_sauce",
-        "extra_cheese"
-      ],
-      "activation": "pending_branch_menu_verification"
+      "activation": "pending_branch_menu_verification",
+      "extras_mapping": "product_specific_only_pending_catalog_review"
     },
     {
       "key": "big_mac",
@@ -208,14 +172,8 @@
         "drink_choice",
         "fries_choice"
       ],
-      "ingredient_extras": [
-        "extra_onion",
-        "extra_lettuce",
-        "extra_tomato",
-        "extra_sauce",
-        "extra_cheese"
-      ],
-      "activation": "pending_branch_menu_verification"
+      "activation": "pending_branch_menu_verification",
+      "extras_mapping": "product_specific_only_pending_catalog_review"
     },
     {
       "key": "triple_cheese",
@@ -236,14 +194,8 @@
         "drink_choice",
         "fries_choice"
       ],
-      "ingredient_extras": [
-        "extra_onion",
-        "extra_lettuce",
-        "extra_tomato",
-        "extra_sauce",
-        "extra_cheese"
-      ],
-      "activation": "pending_branch_menu_verification"
+      "activation": "pending_branch_menu_verification",
+      "extras_mapping": "product_specific_only_pending_catalog_review"
     },
     {
       "key": "grand_mcwrap_poulet_miel_moutarde",
@@ -264,14 +216,8 @@
         "drink_choice",
         "fries_choice"
       ],
-      "ingredient_extras": [
-        "extra_onion",
-        "extra_lettuce",
-        "extra_tomato",
-        "extra_sauce",
-        "extra_cheese"
-      ],
-      "activation": "pending_branch_menu_verification"
+      "activation": "pending_branch_menu_verification",
+      "extras_mapping": "product_specific_only_pending_catalog_review"
     },
     {
       "key": "grand_mcwrap_poulet_algerienne",
@@ -292,14 +238,8 @@
         "drink_choice",
         "fries_choice"
       ],
-      "ingredient_extras": [
-        "extra_onion",
-        "extra_lettuce",
-        "extra_tomato",
-        "extra_sauce",
-        "extra_cheese"
-      ],
-      "activation": "pending_branch_menu_verification"
+      "activation": "pending_branch_menu_verification",
+      "extras_mapping": "product_specific_only_pending_catalog_review"
     },
     {
       "key": "double_filet_o_fish",
@@ -320,14 +260,8 @@
         "drink_choice",
         "fries_choice"
       ],
-      "ingredient_extras": [
-        "extra_onion",
-        "extra_lettuce",
-        "extra_tomato",
-        "extra_sauce",
-        "extra_cheese"
-      ],
-      "activation": "pending_branch_menu_verification"
+      "activation": "pending_branch_menu_verification",
+      "extras_mapping": "product_specific_only_pending_catalog_review"
     },
     {
       "key": "mcchicken",
@@ -348,14 +282,8 @@
         "drink_choice",
         "fries_choice"
       ],
-      "ingredient_extras": [
-        "extra_onion",
-        "extra_lettuce",
-        "extra_tomato",
-        "extra_sauce",
-        "extra_cheese"
-      ],
-      "activation": "pending_branch_menu_verification"
+      "activation": "pending_branch_menu_verification",
+      "extras_mapping": "product_specific_only_pending_catalog_review"
     },
     {
       "key": "royal_cheese",
@@ -376,14 +304,8 @@
         "drink_choice",
         "fries_choice"
       ],
-      "ingredient_extras": [
-        "extra_onion",
-        "extra_lettuce",
-        "extra_tomato",
-        "extra_sauce",
-        "extra_cheese"
-      ],
-      "activation": "pending_branch_menu_verification"
+      "activation": "pending_branch_menu_verification",
+      "extras_mapping": "product_specific_only_pending_catalog_review"
     },
     {
       "key": "double_cheeseburger",
@@ -404,14 +326,8 @@
         "drink_choice",
         "fries_choice"
       ],
-      "ingredient_extras": [
-        "extra_onion",
-        "extra_lettuce",
-        "extra_tomato",
-        "extra_sauce",
-        "extra_cheese"
-      ],
-      "activation": "pending_branch_menu_verification"
+      "activation": "pending_branch_menu_verification",
+      "extras_mapping": "product_specific_only_pending_catalog_review"
     },
     {
       "key": "chicken_mcnuggets_6pcs",
@@ -432,14 +348,8 @@
         "drink_choice",
         "fries_choice"
       ],
-      "ingredient_extras": [
-        "extra_onion",
-        "extra_lettuce",
-        "extra_tomato",
-        "extra_sauce",
-        "extra_cheese"
-      ],
-      "activation": "pending_branch_menu_verification"
+      "activation": "pending_branch_menu_verification",
+      "extras_mapping": "product_specific_only_pending_catalog_review"
     },
     {
       "key": "filet_o_fish",
@@ -460,14 +370,8 @@
         "drink_choice",
         "fries_choice"
       ],
-      "ingredient_extras": [
-        "extra_onion",
-        "extra_lettuce",
-        "extra_tomato",
-        "extra_sauce",
-        "extra_cheese"
-      ],
-      "activation": "pending_branch_menu_verification"
+      "activation": "pending_branch_menu_verification",
+      "extras_mapping": "product_specific_only_pending_catalog_review"
     }
   ],
   "modifier_prices_mad": {
@@ -516,5 +420,6 @@
     "server_revalidates_price_and_options": true,
     "immutable_order_line_customization_snapshot": true,
     "unverified_options_inactive": true
-  }
+  },
+  "product_specific_extras_policy": "Do not assign the same extras to every meal. Map extras individually per product based on the actual recipe and supported options; some products have no extras and others have only a small subset."
 }
