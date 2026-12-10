@@ -1634,7 +1634,7 @@ function CustomerHome({
         if(!owner)return null;
         const price=getCatalogPricePresentation(product);
         return <button type="button" className="customer-featured-card" key={product.id} onClick={()=>openCatalogStore(owner)}>
-          <ProductVisual product={product}/>
+          <ImageWithFallback product={product}/>
           <span className="customer-featured-copy"><b>{product.product_name}</b><small>{owner.store_name}</small><strong>{price.amount===null?"السعر قيد التحديد":money(price.amount)}</strong></span>
         </button>;
       })}</div>}
@@ -1706,7 +1706,7 @@ function BrandLogo({name,category}){
     {source?<img src={source} alt={name+" logo"} loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={()=>setSourceIndex(index=>index+1)}/>:<span className="catalog-brand-monogram">{getBrandMonogram(name)||getCatalogCategoryGlyph(category)}</span>}
   </span>;
 }
-function ProductVisual({product}){
+function ImageWithFallback({product}){
   const [failed,setFailed]=useState(false);
   useEffect(()=>setFailed(false),[product.image_url,product.image_visual_match_status,product.image_source_type]);
   const approvedImage=isApprovedProductImage(product);
@@ -1754,7 +1754,7 @@ function ImportedCatalogStoreScreen({store,products,loading,back,cartCount,addTo
       <div className="glovo-product-grid catalog-product-grid">{visibleProducts.map(product=>{
         const price=getCatalogPricePresentation(product);
         return <article className="glovo-product-card catalog-product-card" key={product.id}>
-          <ProductVisual product={product}/>
+          <ImageWithFallback product={product}/>
           <div className="glovo-product-copy"><b>{product.product_name}</b><small>{product.category||"بدون تصنيف"}</small>
             <div className="catalog-product-price"><strong>{price.amount===null?"السعر قيد التحديد":money(price.amount)}</strong><span className={price.merchantConfirmed?"catalog-price-confirmed":"catalog-price-reference"}>{price.label}</span></div>
             {price.amount!==null&&price.amount>0&&<button type="button" className="primary small-button" disabled={!orderable} onClick={()=>addToCart(product)}>{orderable?"أضف إلى السلة":"الطلب متوقف مؤقتاً"}</button>}
