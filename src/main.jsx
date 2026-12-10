@@ -973,7 +973,7 @@ function App() {
   async function loadManager(){
     const [s,p,b,c,settings,settlements,allOrders,importStores,importProducts,auditEvents,catalogOrdersResult,regionsResult]=await Promise.all([
       supabase.from("stores").select("id,name,category,city,phone,description,status,created_at").order("created_at",{ascending:false}).limit(200),
-      supabase.from("products").select("id,name,store_id,status,price_mad,description,store:stores(name)").order("created_at",{ascending:false}).limit(200),
+      supabase.from("products").select("id,name,store_id,status,price_mad,description,image_url,image_rights_status,image_rights_evidence,image_rights_verified_at,image_rights_verified_by,image_source_type,image_visual_match_status,image_visual_match_notes,image_visual_characteristics,image_visual_approved_at,image_visual_approved_by,store:stores(name)").order("created_at",{ascending:false}).limit(200),
       supabase.from("store_branches").select("id,name,store_id,status,is_open,address,city,hours_mode,timezone,opening_hours,availability_override,store:stores(name)").order("created_at",{ascending:false}).limit(200),
       supabase.from("courier_profiles").select("user_id,legal_name,identity_document_path,kyc_status,kyc_review_note,city,vehicle_type,is_approved,is_online,current_latitude,current_longitude,last_seen_at").order("created_at",{ascending:false}).limit(200),
       publicSupabase.from("delivery_settings").select("delivery_fee_enabled").eq("singleton",true).maybeSingle(),
@@ -1207,6 +1207,33 @@ function App() {
       await loadManager();
       toast(imageUrl?"تم حفظ رابط الصورة. بقيت مخفية عن الزبائن حتى توثيق الإذن واعتماد المنتج.":"تم حذف رابط الصورة وإلغاء إثباتها السابق.");
     }catch(error){toast(errorText(error));}
+    finally{setBusy(false);}
+  }
+
+  async function approveOperationalImageVisualMatch(productId, sourceType, rawNotes, rawCharacteristics){
+    const product=managerProducts.find(item=>item.id===productId);
+    const notes=String(rawNotes||"").trim();
+    const characteristics=String(rawCharacteristics||"").split(/[\n,،]/).map(value=>value.trim()).filter(Boolean);
+    if(!session||!isAdmin){toast("هذا الإجراء متاح لمدير JIB المعتمد فقط.");return false;}
+    if(!product||!["licensed","merchant_supplied"].includes(product.image_rights_status)||!product.image_rights_evidence){
+      toast("يجب توثيق حقوق الصورة أولاً قبل مراجعة المطابقة.");return false;
+    }
+    if(!["merchant_supplied","ai_generated","stock","original_photography"].includes(sourceType)||notes.length<20||characteristics.length<1){
+      toast("حدد مصدر الصورة واكتب ملاحظات المطابقة والخصائص التي تحققت منها.");return false;
+    }
+    setBusy(true);
+    try{
+      const {error}=await supabase.rpc("admin_approve_operational_product_image",{
+        p_product_id:productId,
+        p_source_type:sourceType,
+        p_visual_match_notes:notes,
+        p_visual_characteristics:characteristics
+      });
+      if(error)throw error;
+      await loadManager();
+      toast("تم اعتماد المطابقة البصرية للمنتج التشغيلي.");
+      return true;
+    }catch(error){toast(errorText(error));return false;}
     finally{setBusy(false);}
   }
 
@@ -2240,7 +2267,7 @@ function ManagerScreen({stores,products,branches,couriers,courierRoutes,loadCour
     <BranchHoursPanel branches={branches.filter(branch=>branch.status==="approved")} save={saveBranchHours} busy={busy}/>
     <ReviewList title="فروع تنتظر المراجعة" rows={branches} getName={x=>x.name} getExtra={x=>(x.store?.name||"متجر")+" · "+x.city+" · "+x.address+" · "+STATUS_LABEL[x.status]} review={(id,status)=>review("admin_review_branch",id,status)} busy={busy}/>
     <ReviewList title="منتجات تنتظر المراجعة" rows={products} getName={x=>x.name} getExtra={x=>(x.store?.name||"متجر")+" · "+money(x.price_mad)+(x.description?" · "+x.description:"")} review={(id,status)=>review("admin_review_product",id,status)} busy={busy}/>
-    <CatalogImportManager stores={catalogStores} products={catalogProducts} regions={managerCatalogRegions} reviewStore={reviewCatalogStore} reviewProduct={reviewCatalogProduct} savePrice={saveCatalogPrice} clearPrice={clearCatalogPrice} saveImage={saveCatalogImage} verifyImageRights={verifyCatalogImageRights} approveVisualMatch={approveCatalogImageVisualMatch} addProduct={addCatalogProduct} addStore={addCatalogStore} createRegion={createCatalogRegion} updateRegion={updateCatalogRegion} deleteRegion={deleteCatalogRegion} moveStore={moveCatalogStore} updateStore={updateCatalogStore} busy={busy}/>
+    <CatalogImportManager stores={catalogStores} products={catalogProducts} operationalProducts={managerProducts} regions={managerCatalogRegions} reviewStore={reviewCatalogStore} reviewProduct={reviewCatalogProduct} savePrice={saveCatalogPrice} clearPrice={clearCatalogPrice} saveImage={saveCatalogImage} verifyImageRights={verifyCatalogImageRights} approveVisualMatch={approveCatalogImageVisualMatch} approveOperationalVisualMatch={approveOperationalImageVisualMatch} addProduct={addCatalogProduct} addStore={addCatalogStore} createRegion={createCatalogRegion} updateRegion={updateCatalogRegion} deleteRegion={deleteCatalogRegion} moveStore={moveCatalogStore} updateStore={updateCatalogStore} busy={busy}/>
     <ProductOptionsManager products={products.filter(product=>product.status==="approved")}/>
     <form className="courier-invite-form" onSubmit={inviteCourier}><div><b>فتح حساب لمندوب جديد</b><small>أدخل بريده الإلكتروني لإرسال دعوة آمنة لإنشاء الحساب وتعيين كلمة المرور.</small></div><input type="email" required placeholder="courier@example.com" value={courierInviteEmail} onChange={e=>setCourierInviteEmail(e.target.value)}/><button className="primary" disabled={busy}>إرسال دعوة الحساب</button></form>
     <section className="audit-log-panel">
@@ -2373,7 +2400,7 @@ function CatalogRegionManager({stores,products,regions,addStore,createRegion,upd
   </section>;
 }
 
-function CatalogImportManager({stores,products,regions=[],reviewStore,reviewProduct,savePrice,clearPrice,saveImage,verifyImageRights,approveVisualMatch,addProduct,addStore,createRegion,updateRegion,deleteRegion,moveStore,updateStore,busy}){
+function CatalogImportManager({stores,products,operationalProducts=[],regions=[],reviewStore,reviewProduct,savePrice,clearPrice,saveImage,verifyImageRights,approveVisualMatch,approveOperationalVisualMatch,addProduct,addStore,createRegion,updateRegion,deleteRegion,moveStore,updateStore,busy}){
   const [tab,setTab]=useState("stores");
   const [query,setQuery]=useState("");
   const [showAll,setShowAll]=useState(false);
@@ -2510,6 +2537,36 @@ function CatalogImportManager({stores,products,regions=[],reviewStore,reviewProd
         </article>)}
       </div>
       {imageProducts.length>40&&<button type="button" className="secondary catalog-more" onClick={()=>setShowAll(!showAll)}>{showAll?"عرض أقل":"عرض كل المنتجات المتبقية ("+(imageProducts.length-40)+")"}</button>}
+      <div className="catalog-image-review-intro"><b>المنتجات التشغيلية المعتمدة</b><p>مراجعة مستقلة لصور منتجات المتاجر التشغيلية؛ لا تكفي موافقة الحقوق وحدها لإظهار الصورة دون مطابقة بصرية.</p></div>
+      <div className="catalog-image-review-list">
+        {operationalProducts.filter(product=>Boolean(product.image_url)).map(product=>{
+          const key="op:"+product.id;
+          return <article className="catalog-image-review-row" key={key}>
+            <div className="catalog-image-preview"><img src={product.image_url} alt={"معاينة "+product.name} loading="lazy" referrerPolicy="no-referrer"/></div>
+            <div className="catalog-image-review-main">
+              <b>{product.name}</b>
+              <small>{product.store?.name||"متجر تشغيلي"} · {product.category||"بدون تصنيف"}</small>
+              <span className={"status "+(["licensed","merchant_supplied"].includes(product.image_rights_status)?"status-approved":"status-pending")}>{["licensed","merchant_supplied"].includes(product.image_rights_status)?"حقوق موثقة":"حقوق غير موثقة"}</span>
+              {product.image_rights_evidence&&<a href={product.image_rights_evidence} target="_blank" rel="noopener noreferrer">فتح إثبات حق الاستخدام</a>}
+              {["licensed","merchant_supplied"].includes(product.image_rights_status)&&product.image_rights_evidence&&<div className="catalog-image-rights-review">
+                <label>مصدر الصورة
+                  <select value={visualSourceDrafts[key]??product.image_source_type??""} onChange={event=>setVisualSourceDrafts(v=>({...v,[key]:event.target.value}))}>
+                    <option value="">اختر المصدر</option><option value="merchant_supplied">صورة من التاجر</option><option value="ai_generated">مولدة بالذكاء الاصطناعي</option><option value="stock">مكتبة صور مرخصة</option><option value="original_photography">تصوير أصلي لـ JIB</option>
+                  </select>
+                </label>
+                <label>ملاحظات المطابقة
+                  <textarea rows="2" value={visualNotesDrafts[key]??product.image_visual_match_notes??""} onChange={event=>setVisualNotesDrafts(v=>({...v,[key]:event.target.value}))} placeholder="اشرح العناصر المطابقة للمنتج…"/>
+                </label>
+                <label>الخصائص التي تم التحقق منها
+                  <textarea rows="2" value={visualCharacteristicsDrafts[key]??(Array.isArray(product.image_visual_characteristics)?product.image_visual_characteristics.join("، "):"")} onChange={event=>setVisualCharacteristicsDrafts(v=>({...v,[key]:event.target.value}))} placeholder="الشكل، المكونات، اللون، المقاس…"/>
+                </label>
+                <button type="button" className="primary small-button" disabled={busy||!(visualSourceDrafts[key]??product.image_source_type)||String(visualNotesDrafts[key]??product.image_visual_match_notes??"").trim().length<20||!String(visualCharacteristicsDrafts[key]??"").trim()} onClick={()=>approveOperationalVisualMatch(product.id,visualSourceDrafts[key]??product.image_source_type,String(visualNotesDrafts[key]??product.image_visual_match_notes??""),visualCharacteristicsDrafts[key]??"")}>اعتماد المطابقة البصرية</button>
+              </div>}
+              <small>حالة المطابقة: {product.image_visual_match_status==="pass"?"معتمدة":product.image_visual_match_status==="fail"?"مرفوضة":"قيد المراجعة"}</small>
+            </div>
+          </article>;
+        })}
+      </div>
     </>:<>
       <div className="catalog-import-list">
         {!visibleProducts.length?<p className="muted-note">لا توجد منتجات تطابق البحث.</p>:visibleProducts.map(product=><article className="catalog-import-row" key={product.id}>
