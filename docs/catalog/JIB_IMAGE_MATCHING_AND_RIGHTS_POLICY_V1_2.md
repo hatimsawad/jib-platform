@@ -85,8 +85,12 @@ Never put private contracts, signatures, personal data, credentials, or storage 
 9.c ProductPlaceholder renders cleanly for every product without an approved image.
 10. Automated tests prove pending, rejected, missing-rights, failed-load, and invalid-URL images never render as product imagery.
 
-## Current JIB implementation facts
-- The linked live catalog has 823 imported product rows with image URLs retained for manager review; the existing register reports zero verified reuse evidence for those imported images.
-- The existing image-rights implementation validates HTTPS evidence and uses manager verification fields. It does not yet prove visual product match or a complete per-image licence record.
-- Operational product records use a separate image-rights mechanism; keep it intact and audit it separately.
-- No live image URLs, product rows, or approvals are changed by this policy document.
+## Current JIB implementation facts (2026-12-10)
+- The linked live catalog has 823 imported product rows with image URLs retained for manager review; zero imported images have verified reuse evidence.
+- The live operational catalog has 180 product rows; 179 have image URLs and recorded rights evidence, and one has no image.
+- Feature branch `catalog/universal-product-customization` now contains the v1.2 implementation draft: visual-review fields, private review audit, manager-only approval RPCs for imported and operational products, customer-view gating, and the customer-side `ImageWithFallback` component.
+- The imported-catalog manager UI now records source type, visual-review notes, and the characteristics checked before approval. Operational-product approval has an RPC but its manager UI is still outstanding.
+- The migration is NOT applied to Supabase. Existing operational images have not yet been visually reviewed under v1.2; when the migration is eventually applied, they will remain hidden from customer views until reviewed and approved.
+- No replacement images have yet been generated, acquired, uploaded, or approved. Automated logo/person detection, image dimension/fetch checks, and complete source-specific licence metadata capture remain outstanding.
+- The JavaScript and pgTAP tests are committed but have not been run against a complete repository build and a disposable clean-bootstrap database.
+- No live image URLs, product rows, or approvals were changed.
