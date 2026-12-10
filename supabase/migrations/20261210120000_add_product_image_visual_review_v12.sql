@@ -61,7 +61,12 @@ SECURITY DEFINER
 SET search_path = ''
 AS $function$
 BEGIN
-  IF TG_OP = 'INSERT' OR NEW.image_url IS DISTINCT FROM OLD.image_url THEN
+  IF TG_OP = 'INSERT'
+     OR NEW.image_url IS DISTINCT FROM OLD.image_url
+     OR NEW.image_rights_status IS DISTINCT FROM OLD.image_rights_status
+     OR NEW.image_rights_evidence IS DISTINCT FROM OLD.image_rights_evidence
+     OR NEW.image_rights_verified_at IS DISTINCT FROM OLD.image_rights_verified_at
+     OR NEW.image_rights_verified_by IS DISTINCT FROM OLD.image_rights_verified_by THEN
     NEW.image_visual_match_status := 'pending';
     NEW.image_visual_match_notes := NULL;
     NEW.image_visual_characteristics := '[]'::jsonb;
@@ -77,12 +82,12 @@ REVOKE ALL ON FUNCTION private.reset_product_image_visual_review() FROM PUBLIC, 
 
 DROP TRIGGER IF EXISTS reset_catalog_import_product_image_visual_review ON public.catalog_import_products;
 CREATE TRIGGER reset_catalog_import_product_image_visual_review
-BEFORE INSERT OR UPDATE OF image_url ON public.catalog_import_products
+BEFORE INSERT OR UPDATE OF image_url, image_rights_status, image_rights_evidence, image_rights_verified_at, image_rights_verified_by ON public.catalog_import_products
 FOR EACH ROW EXECUTE FUNCTION private.reset_product_image_visual_review();
 
 DROP TRIGGER IF EXISTS reset_product_image_visual_review ON public.products;
 CREATE TRIGGER reset_product_image_visual_review
-BEFORE INSERT OR UPDATE OF image_url ON public.products
+BEFORE INSERT OR UPDATE OF image_url, image_rights_status, image_rights_evidence, image_rights_verified_at, image_rights_verified_by ON public.products
 FOR EACH ROW EXECUTE FUNCTION private.reset_product_image_visual_review();
 
 CREATE OR REPLACE FUNCTION private.guard_product_image_visual_review()
@@ -92,15 +97,25 @@ SECURITY DEFINER
 SET search_path = ''
 AS $function$
 BEGIN
-  IF NOT coalesce(private.is_admin(), false) AND (
-    NEW.image_source_type IS DISTINCT FROM OLD.image_source_type OR
-    NEW.image_visual_match_status IS DISTINCT FROM OLD.image_visual_match_status OR
-    NEW.image_visual_match_notes IS DISTINCT FROM OLD.image_visual_match_notes OR
-    NEW.image_visual_characteristics IS DISTINCT FROM OLD.image_visual_characteristics OR
-    NEW.image_visual_approved_at IS DISTINCT FROM OLD.image_visual_approved_at OR
-    NEW.image_visual_approved_by IS DISTINCT FROM OLD.image_visual_approved_by
-  ) THEN
-    RAISE EXCEPTION 'ADMIN_REQUIRED: only a JIB manager can approve visual product matching';
+  IF NOT coalesce(private.is_admin(), false) THEN
+    IF TG_OP = 'INSERT' THEN
+      IF NEW.image_source_type IS NOT NULL
+        OR NEW.image_visual_match_status <> 'pending'
+        OR NEW.image_visual_match_notes IS NOT NULL
+        OR NEW.image_visual_characteristics <> '[]'::jsonb
+        OR NEW.image_visual_approved_at IS NOT NULL
+        OR NEW.image_visual_approved_by IS NOT NULL THEN
+        RAISE EXCEPTION 'ADMIN_REQUIRED: only a JIB manager can approve visual product matching';
+      END IF;
+    ELSIF
+      NEW.image_source_type IS DISTINCT FROM OLD.image_source_type OR
+      NEW.image_visual_match_status IS DISTINCT FROM OLD.image_visual_match_status OR
+      NEW.image_visual_match_notes IS DISTINCT FROM OLD.image_visual_match_notes OR
+      NEW.image_visual_characteristics IS DISTINCT FROM OLD.image_visual_characteristics OR
+      NEW.image_visual_approved_at IS DISTINCT FROM OLD.image_visual_approved_at OR
+      NEW.image_visual_approved_by IS DISTINCT FROM OLD.image_visual_approved_by THEN
+      RAISE EXCEPTION 'ADMIN_REQUIRED: only a JIB manager can approve visual product matching';
+    END IF;
   END IF;
   RETURN NEW;
 END;
@@ -110,12 +125,12 @@ REVOKE ALL ON FUNCTION private.guard_product_image_visual_review() FROM PUBLIC, 
 
 DROP TRIGGER IF EXISTS guard_catalog_import_product_image_visual_review ON public.catalog_import_products;
 CREATE TRIGGER guard_catalog_import_product_image_visual_review
-BEFORE UPDATE ON public.catalog_import_products
+BEFORE INSERT OR UPDATE ON public.catalog_import_products
 FOR EACH ROW EXECUTE FUNCTION private.guard_product_image_visual_review();
 
 DROP TRIGGER IF EXISTS guard_product_image_visual_review ON public.products;
 CREATE TRIGGER guard_product_image_visual_review
-BEFORE UPDATE ON public.products
+BEFORE INSERT OR UPDATE ON public.products
 FOR EACH ROW EXECUTE FUNCTION private.guard_product_image_visual_review();
 
 CREATE OR REPLACE FUNCTION public.admin_approve_catalog_import_product_image(
