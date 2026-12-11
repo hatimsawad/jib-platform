@@ -448,3 +448,29 @@
 6. Android Courier APK لم يكن artifact ناجحاً في آخر نقطة تحقق.
 7. لا يمكن إثبات رحلة GPS الخلفي وCOD والتسوية بدون بيئة اختبار وحسابات ميدانية منفصلة.
 
+
+
+## 16. تصحيح حالة Android بعد اكتمال التشغيل
+
+تم استكمال تشغيل Android UI Smoke رقم `48795892189` في 11 ديسمبر 2026 الساعة 13:53:51 UTC، والنتيجة النهائية **success**. جميع jobs الثلاثة نجحت:
+
+| التطبيق | Artifact | الحجم | الانتهاء |
+|---|---|---:|---|
+| Customer | `JIB-Customer-Android-APK` | 5,214,021 bytes | 25 ديسمبر 2026 |
+| Merchant | `JIB-Merchant-Android-APK` | 5,213,872 bytes | 25 ديسمبر 2026 |
+| Courier | `JIB-Courier-Android-APK` | 5,213,854 bytes | 25 ديسمبر 2026 |
+
+رابط الحزم الثلاثة: https://github.com/hatimsawad/jib-platform/actions/runs/48795892189
+
+هذه النتيجة تصحح ملاحظة القسم 15 التي كتبت حين كان job المندوب جارياً. الحزم كلها مفصولة عن Supabase؛ لذلك لا تزال UI Smoke فقط وليست Pilot Operational APKs.
+
+**دليل التثبيت والاختبار بالعربية:**  
+`docs/JIB_ANDROID_UI_SMOKE_INSTALL_GUIDE_AR_2026-12-11.md`
+
+## 17. حالة الملفات المرجعية النهائية
+
+- التقرير: `docs/JIB_PILOT_IMPLEMENTATION_STATUS_2026-12-11.md`
+- مقترح المخطط SQL (للمراجعة فقط): `docs/proposals/JIB_PILOT_UNIFIED_SCHEMA_2026-12-11.sql`
+- دليل Android: `docs/JIB_ANDROID_UI_SMOKE_INSTALL_GUIDE_AR_2026-12-11.md`
+- المقترح السابق لتحويل catalog_orders موسوم SUPERSEDED ومحتفظ به كسجل تاريخي؛ يمنع تشغيله.
+- جميع الملفات محفوظة على `release/jib-pilot` وليست على `main`.
