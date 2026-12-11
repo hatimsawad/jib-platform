@@ -10,21 +10,21 @@ INSERT INTO auth.users
    raw_app_meta_data,raw_user_meta_data,created_at,updated_at,is_sso_user,is_anonymous)
 VALUES
   (NULL, :'admin_id'::uuid, 'authenticated', 'authenticated', :'admin_email',
-   extensions.crypt(:'admin_password', extensions.gen_salt('bf')), now(),
+   extensions.crypt(:'admin_password', extensions.gen_salt('bf',10)), now(),
    '{"provider":"email","providers":["email"]}'::jsonb,
-   jsonb_build_object('full_name','JIB E2E TEST Admin','test_only',true), now(), now(), false, false),
+   jsonb_build_object('sub', :'admin_id', 'email', :'admin_email', 'phone', '+212600000004', 'full_name','JIB E2E TEST Admin','email_verified',true,'phone_verified',false,'test_only',true), now(), now(), false, false),
   (NULL, :'customer_id'::uuid, 'authenticated', 'authenticated', :'customer_email',
-   extensions.crypt(:'customer_password', extensions.gen_salt('bf')), now(),
+   extensions.crypt(:'customer_password', extensions.gen_salt('bf',10)), now(),
    '{"provider":"email","providers":["email"]}'::jsonb,
-   jsonb_build_object('full_name','JIB E2E TEST Customer','test_only',true), now(), now(), false, false),
+   jsonb_build_object('sub', :'customer_id', 'email', :'customer_email', 'phone', :'customer_phone', 'full_name','JIB E2E TEST Customer','email_verified',true,'phone_verified',false,'test_only',true), now(), now(), false, false),
   (NULL, :'merchant_id'::uuid, 'authenticated', 'authenticated', :'merchant_email',
-   extensions.crypt(:'merchant_password', extensions.gen_salt('bf')), now(),
+   extensions.crypt(:'merchant_password', extensions.gen_salt('bf',10)), now(),
    '{"provider":"email","providers":["email"]}'::jsonb,
-   jsonb_build_object('full_name','JIB E2E TEST Merchant','test_only',true), now(), now(), false, false),
+   jsonb_build_object('sub', :'merchant_id', 'email', :'merchant_email', 'phone', '+212600000002', 'full_name','JIB E2E TEST Merchant','email_verified',true,'phone_verified',false,'test_only',true), now(), now(), false, false),
   (NULL, :'courier_id'::uuid, 'authenticated', 'authenticated', :'courier_email',
-   extensions.crypt(:'courier_password', extensions.gen_salt('bf')), now(),
+   extensions.crypt(:'courier_password', extensions.gen_salt('bf',10)), now(),
    '{"provider":"email","providers":["email"]}'::jsonb,
-   jsonb_build_object('full_name','JIB E2E TEST Courier','test_only',true), now(), now(), false, false)
+   jsonb_build_object('sub', :'courier_id', 'email', :'courier_email', 'phone', '+212600000003', 'full_name','JIB E2E TEST Courier','email_verified',true,'phone_verified',false,'test_only',true), now(), now(), false, false)
 ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO auth.identities
