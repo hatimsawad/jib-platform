@@ -375,7 +375,7 @@
 
 ### رأس فرع الإصدار
 - الفرع: `release/jib-pilot`
-- آخر commit تحققنا منه: `ece11df34e84b31b47fb19d674773421d54fe8d5`
+- آخر commit على فرع الإصدار عند آخر تحديث للتقرير: `c90f26993c6f82b44da93bcc4c607fb1754022c7`. آخر تغييرات التطبيق/الـworkflow قبل تحديثات التوثيق: `24dfdea64f704795a04cd1ea25104f5583299407`؛ التعديلات اللاحقة في هذا التقرير ودليل التثبيت توثيق فقط.
 - الفرع غير محمي حالياً (`protected=false`). لم تتوفر أداة GitHub لإدارة Branch Protection/Rulesets في هذا الاتصال؛ لم أزعم تفعيلها. يجب تفعيل Require pull request + status checks + منع force-push والحذف من إعدادات المستودع بواسطة صلاحية Admin.
 
 ### الاختبارات الدقيقة
@@ -474,3 +474,14 @@
 - دليل Android: `docs/JIB_ANDROID_UI_SMOKE_INSTALL_GUIDE_AR_2026-12-11.md`
 - المقترح السابق لتحويل catalog_orders موسوم SUPERSEDED ومحتفظ به كسجل تاريخي؛ يمنع تشغيله.
 - جميع الملفات محفوظة على `release/jib-pilot` وليست على `main`.
+
+
+## 18. ملخص آخر تحقق على رأس الفرع
+
+- رأس الفرع: `c90f26993c6f82b44da93bcc4c607fb1754022c7`.
+- Build Verification على الرأس نفسه: run `48796847645` **success**.
+- Vercel Preview للرأس نفسه: **READY** — https://jib-platform-i0jehhmct-hatilswad-7642.vercel.app
+- Cloudflare Preview run `48796847568` كان قيد التنفيذ عند آخر تحقق. آخر Preview مكتمل بنجاح على كود التطبيق نفسه (24dfdea) هو https://release-jib-pilot-jib-platform.hatilswad.workers.dev
+- Vercel Production لم يتغير: آخر Production ما زال commit `a8a408edf0e0672bc9046889e82f2daf3aa69bf` من `main`.
+- `main` لم يتغير، وقاعدة Supabase الحقيقية لم تتغير.
+
