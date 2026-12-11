@@ -64,10 +64,18 @@ jobs:
           set -euo pipefail
           mkdir -p jib-local-evidence
           if ! supabase start --runtime native --debug > jib-local-evidence/supabase-start.log 2>&1; then
-            tail -n 160 jib-local-evidence/supabase-start.log
+            sed -E \
+              -e 's/sb_(publishable|secret)_[A-Za-z0-9_-]+/[REDACTED LOCAL KEY]/g' \
+              -e 's#(postgresql://[^:/[:space:]]+:)[^@[:space:]]+@#\1[REDACTED]@#g' \
+              -e 's/eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/[REDACTED JWT]/g' \
+              -e 's/(Publishable[[:space:]]*│[[:space:]]*)[^[:space:]│]+/\1[REDACTED]/Ig' \
+              -e 's/(Secret Key[[:space:]]*│[[:space:]]*)[^[:space:]│]+/\1[REDACTED]/Ig' \
+              -e 's/(Access Key[[:space:]]*│[[:space:]]*)[^[:space:]│]+/\1[REDACTED]/Ig' \
+              jib-local-evidence/supabase-start.log > jib-local-evidence/supabase-start.redacted.log
+            tail -n 160 jib-local-evidence/supabase-start.redacted.log
             exit 1
           fi
-          cat jib-local-evidence/supabase-start.log
+          grep -E 'Resolved service versions|Applying migration|Stack is ready|Runtime: native|database  .*running' jib-local-evidence/supabase-start.log || true
 
       - name: Capture local status without exposing ephemeral admin keys
         if: always()
@@ -86,6 +94,12 @@ jobs:
           supabase status > jib-local-evidence/supabase-status.raw.txt 2>&1
           rc=$?
           sed -E \
+            -e 's/sb_(publishable|secret)_[A-Za-z0-9_-]+/[REDACTED LOCAL KEY]/g' \
+            -e 's#(postgresql://[^:/[:space:]]+:)[^@[:space:]]+@#\1[REDACTED]@#g' \
+            -e 's/eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/[REDACTED JWT]/g' \
+            -e 's/(Publishable[[:space:]]*│[[:space:]]*)[^[:space:]│]+/\1[REDACTED]/Ig' \
+            -e 's/(Secret Key[[:space:]]*│[[:space:]]*)[^[:space:]│]+/\1[REDACTED]/Ig' \
+            -e 's/(Access Key[[:space:]]*│[[:space:]]*)[^[:space:]│]+/\1[REDACTED]/Ig' \
             -e '/(anon key|service_role key|secret key|JWT secret|DB password)/I s/(:|=).*/\1 [REDACTED LOCAL EPHEMERAL CREDENTIAL]/' \
             jib-local-evidence/supabase-status.raw.txt \
             > jib-local-evidence/supabase-status.redacted.txt
@@ -130,6 +144,24 @@ jobs:
         run: |
           set -euo pipefail
           supabase test db 2>&1 | tee jib-local-evidence/pgtap.log
+
+      - name: Sanitize Native evidence before upload
+        if: always()
+        shell: bash
+        run: |
+          set +e
+          for file in jib-local-evidence/supabase-start.log jib-local-evidence/db-reset.log jib-local-evidence/migration-list.log jib-local-evidence/pgtap.log; do
+            if [ -f "$file" ]; then
+              sed -E -i \
+                -e 's/sb_(publishable|secret)_[A-Za-z0-9_-]+/[REDACTED LOCAL KEY]/g' \
+                -e 's#(postgresql://[^:/[:space:]]+:)[^@[:space:]]+@#\1[REDACTED]@#g' \
+                -e 's/eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/[REDACTED JWT]/g' \
+                -e 's/(Publishable[[:space:]]*│[[:space:]]*)[^[:space:]│]+/\1[REDACTED]/Ig' \
+                -e 's/(Secret Key[[:space:]]*│[[:space:]]*)[^[:space:]│]+/\1[REDACTED]/Ig' \
+                -e 's/(Access Key[[:space:]]*│[[:space:]]*)[^[:space:]│]+/\1[REDACTED]/Ig' \
+                "$file"
+            fi
+          done
 
       - name: Upload local bootstrap evidence
         if: always()
