@@ -1511,6 +1511,10 @@ REVOKE ALL ON FUNCTION public.create_catalog_order(text,text,text,text,jsonb)
 -- but no client role may mutate the legacy tables after the orders unification.
 REVOKE INSERT,UPDATE,DELETE ON TABLE public.catalog_orders,public.catalog_order_items
   FROM PUBLIC,anon,authenticated;
+-- Authenticated order participants can read their own order and item snapshots.
+-- RLS policies restrict rows to customer, assigned courier, store member or admin.
+GRANT SELECT ON TABLE public.orders,public.order_items TO authenticated;
+
 -- Retire both client-facing write RPC overloads; retain definitions for history.
 REVOKE ALL ON FUNCTION public.create_catalog_order(text,text,text,text,double precision,double precision,jsonb)
   FROM PUBLIC,anon,authenticated;
