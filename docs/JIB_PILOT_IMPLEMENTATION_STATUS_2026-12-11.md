@@ -367,3 +367,84 @@
 - Vercel project: https://vercel.com/hatilswad-7642/jib-platform-web
 - Cloudflare Preview workflow: https://github.com/hatimsawad/jib-platform/actions/workflows/jib-cloudflare-pages-deploy.yml
 - Android workflow: https://github.com/hatimsawad/jib-platform/actions/workflows/jib-android-apks.yml
+
+
+---
+
+## 15. ملحق التحقق النهائي (بعد تشغيلات 13:52–13:54 UTC)
+
+### رأس فرع الإصدار
+- الفرع: `release/jib-pilot`
+- آخر commit تحققنا منه: `ece11df34e84b31b47fb19d674773421d54fe8d5`
+- الفرع غير محمي حالياً (`protected=false`). لم تتوفر أداة GitHub لإدارة Branch Protection/Rulesets في هذا الاتصال؛ لم أزعم تفعيلها. يجب تفعيل Require pull request + status checks + منع force-push والحذف من إعدادات المستودع بواسطة صلاحية Admin.
+
+### الاختبارات الدقيقة
+- GitHub Actions run `48796260064` على commit `ece11df`: **success**.
+- سجل الاختبار يعرض 105 اختبار Node.js مرقماً حتى `ok 105`؛ ثم Vite 8.4.1 build نجح.
+- Playwright: **7 passed** خلال 3.2 ثانية.
+- تشغيل Build أتم خطوات: Install، dependency audit، npm check، Vite build، تثبيت Chromium، mobile workspace browser smoke tests، وحفظ ملف dependency audit/lock.
+- هذا اختبار Frontend/Browser وليس اختبار PostgreSQL أو معاملات حقيقية.
+
+### Cloudflare الدقيق
+- Run `48795892220` على commit `24dfdea`: **success**.
+- الخطوات كلها نجحت: unit tests، disconnected build، Wrangler config، `wrangler whoami`، ثم `wrangler preview`.
+- سجل CI يثبت العبارة: `Verified: preview has no Supabase client or live database credentials.`
+- Preview: https://release-jib-pilot-jib-platform.hatilswad.workers.dev
+- Unique Preview: https://92f73ab9-jib-platform.hatilswad.workers.dev
+- آخر commit بعد ذلك (ece11df) غيّر المستندات فقط؛ تشغيل Preview الخاص به ما زال في قائمة الانتظار. كود الواجهة نفسه مطابق لنسخة Preview الناجحة.
+- لم ينفذ `wrangler deploy` ولم ينشر Production.
+
+### Vercel الدقيق
+- آخر Preview مبنية من رأس الفرع `ece11df` وحالتها READY.
+- رابطها: https://jib-platform-8whcbb3p9-hatilswad-7642.vercel.app
+- اسم المشروع: `jib-platform-web`، framework Vite، source Git.
+- alias الظاهر: `jib-platform-web-git-release-jib-pilot-hatilswad-7642.vercel.app`
+- متغيرا Supabase في Vercel لهما target=[production] فقط بعد التحديث. قيم Production لم تتغير. لا تستخدم Previews قديمة بُنيت قبل هذا التغيير لاختبار بيانات حقيقية.
+- لا يوجد نشر Production جديد. Production ما زال على `main`.
+
+### Android UI Smoke APKs
+- Run `48795892189` على commit `24dfdea` كان يعمل عند آخر فحص.
+- Customer: success، artifact `JIB-Customer-Android-APK`، id `16527523853`, size 5,214,021 bytes.
+- Merchant: success، artifact `JIB-Merchant-Android-APK`، id `16528485494`, size 5,213,872 bytes.
+- Courier: لا يزال job قيد التنفيذ عند نقطة القطع، لذلك لا يوجد تأكيد artifact بعد.
+- تنزيل الحزم الحالية عبر GitHub Actions run: https://github.com/hatimsawad/jib-platform/actions/runs/48795892189
+- هذه UI Smoke APKs مع Backend مفصول تماماً. لا تتضمن تسجيل الدخول أو أوامر حية؛ فائدتها تثبيت الواجهة والتحقق من Android/Capacitor والصلاحيات فقط. لا تعتبر APK تشغيل ميداني.
+
+### فحص نصوص الدوال الحساسة (قراءة فقط من PostgreSQL)
+
+| الدالة/المجموعة | ما تحققته من النص الفعلي | الحكم |
+|---|---|---|
+| `admin_assign_order` | تتحقق من `private.is_admin()`، وتقفل الطلب، وتتحقق من مندوب معتمد ومتصل وGPS حديث وحد 3 طلبات؛ EXECUTE للمستخدم العادي غير ممنوح | داخلي ومحمي |
+| `admin_auto_assign_orders` | تتحقق من admin، وEXECUTE العادي غير ممنوح | داخلي ومحمي |
+| `admin_create_courier_settlement` | تتحقق من admin، فترة لا تتجاوز 15 يوماً شاملة ولا مستقبلية، مندوب معتمد، لا تداخل مع تسوية أخرى | محمي وظيفياً |
+| `admin_mark_courier_settlement_paid` | admin فقط، تقفل التسوية pending، تسجل حركة settlement سالبة وتحوّلها paid | محمي وظيفياً |
+| `admin_reconcile_cod` | admin فقط، يشترط delivered + COD collected + courier، يضيف cod_remitted ثم يغير payment_status إلى reconciled | محمي وظيفياً |
+| `admin_review_branch/store/product/courier` | admin فقط، يتحقق من حالات المراجعة؛ قبول المندوب يشترط ملف KYC مملوكاً له في bucket الخاص | محمي وظيفياً |
+| `admin_update_branch_hours` | admin فقط، يتحقق من timezone Africa/Casablanca وبنية JSON وأيام الأسبوع وحالات override | محمي وظيفياً |
+| `admin_list_audit_events` | admin فقط، حد استرجاع بين 1 و100 | محمي وظيفياً |
+| `admin_update_catalog_order_status` و`admin_update_catalog_order_item_price` | admin فقط، لكنهما ما زالتا قابلتين للتنفيذ لحساب admin؛ الواجهة الجديدة لا تستخدمهما وتعرض السجل للقراءة فقط | يجب إيقاف الكتابة في ترحيل لاحق بعد التحقق |
+| `courier_heartbeat` | `auth.uid()` يجب أن يكون courier معتمداً ومتصلًا؛ يتحقق من الإحداثيات والدقة ويحدث موقعه الذاتي فقط | مقيّد بالهوية |
+| `courier_ingest_location` | يربط الحدث بـ`auth.uid()`، approved+online، يرفض الوقت المستقبلي، dedupe بمفتاح (courier,event)، ويحدّث الموقع الحي فقط للآخر 60 ثانية مع حفظ تاريخ 90 يوم | مقيّد بالهوية |
+| `courier_resubmit_kyc` | يفرض مسار الملف يبدأ بمعرف المستخدم ويطابق owner_id في bucket الخاص؛ لا يسمح بإعادة KYC لمندوب approved | مقيّد بالهوية |
+| `courier_set_online` | يعمل على ملف المندوب نفسه المعتمد؛ لا يسمح بالخروج مع طلبات assigned/picked_up | مقيّد بالهوية |
+| `courier_update_order_status` | يشترط الطلب مسنداً إلى auth.uid()؛ انتقالات assigned→picked_up→delivered فقط؛ يكتب أجرة التوصيل وCOD في قيدين منفصلين | مقيّد بالهوية |
+| `courier_wallet_summary` | يجمع ledger الخاص بـauth.uid() فقط | مقيّد بالهوية |
+| `customer_cancel_order` | يحدّث فقط طلب العميل نفسه بحالة placed | مقيّد بالملكية |
+| `get_customer_order_live_locations` | يعيد مواقع طلبات العميل نفسه، حالات assigned/picked_up، آخر دقيقتين فقط | مقيّد بالملكية |
+| `merchant_accept_order` | يشترط `private.is_store_member(order.store_id)` وحالة placed | مقيّد بعضوية المتجر |
+| `create_order_idempotent` | يحجز (auth.uid(), request_id) في المفتاح المركب؛ يعيد order_id السابق عند إعادة الطلب؛ ينشئ الطلب عبر الدالة الداخلية | أساس منع التكرار موجود |
+| `get_delivery_quote` | anon/auth، يتحقق من الإحداثيات والفرع approved/open، يعيد branch_id والمسافة والرسوم فقط ولا يعيد إحداثيات الفرع | مقبول كمبدئي قبل تسجيل الدخول مع ضرورة rate limit ومراجعة الإساءة |
+| `create_catalog_order` (5 args) | authenticated؛ لا يشترط GPS؛ ينشئ في catalog_orders من قوائم import | خطر قديم؛ يحتاج revoke بعد اختبارات |
+| `create_catalog_order` (7 args) | authenticated؛ يشترط GPS لكنه يقبل price_source_status public_listing؛ ينشئ في catalog_orders ولا يطلق auto assign | خطر حالي مهم؛ يحتاج revoke وإبقاء الجدول تاريخياً |
+
+كل النصوص تمت قراءتها باستعلامات SELECT؛ لم أجرّب انتحال أدوار أو كتابة صفوف أو تغيير الصلاحيات. لذلك هذا code review static وليس اختبار RLS فعلياً بين حسابات متعددة.
+
+### ثغرات لا تزال تمنع Go
+1. `customer_store_branches` SECURITY DEFINER لا يزال في القاعدة؛ لا يمكن إصلاحه من الفرع وحده.
+2. RPC `create_catalog_order` overloads ذات 5 و7 معاملات ما زالت مخولة للمستخدم authenticated في القاعدة.
+3. View/function `customer_catalog_products` الحية لا تطبق بعد حجب الصور غير المعتمدة.
+4. لا توجد قاعدة اختبار منفصلة، ولا سجلات courier_profiles أو orders حية.
+5. Branch Protection لم يتم تفعيلها.
+6. Android Courier APK لم يكن artifact ناجحاً في آخر نقطة تحقق.
+7. لا يمكن إثبات رحلة GPS الخلفي وCOD والتسوية بدون بيئة اختبار وحسابات ميدانية منفصلة.
+
