@@ -65,7 +65,7 @@ jobs:
           packages: "platforms;android-36 build-tools;36.0.0"
           log-accepted-android-sdk-licenses: false
       - name: Install dependencies
-        run: npm ci
+        run: npm install --no-audit --no-fund
       - name: Verify backend stays disconnected and run unit tests
         run: |
           node --input-type=module -e 'import {getSupabaseBrowserConfigStatus} from "./src/lib/supabase-config.js"; if (getSupabaseBrowserConfigStatus(process.env.VITE_SUPABASE_URL, process.env.VITE_SUPABASE_PUBLISHABLE_KEY) !== "missing") process.exit(1); console.log("Verified: Android smoke APK is disconnected from live Supabase.");'
