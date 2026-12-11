@@ -99,6 +99,11 @@ GRANT EXECUTE ON FUNCTION public.get_delivery_quote(uuid, double precision, doub
 DO $migration$
 DECLARE
   v_definition text;
+  v_old_compact text := $old_compact$
+ select customer_delivery_fee_mad into v_delivery_fee from public.delivery_settings where singleton=true and delivery_fee_enabled=true;
+ if not found then raise exception 'DELIVERY_PRICING_NOT_CONFIGURED'; end if;
+ if p_expected_delivery_fee is null or p_expected_delivery_fee<>v_delivery_fee then raise exception 'DELIVERY_FEE_CHANGED'; end if;
+$old_compact$;
   v_old text := $old$
   select customer_delivery_fee_mad into v_delivery_fee
   from public.delivery_settings
@@ -119,6 +124,7 @@ $old$;
 
 $new$;
   v_anchor text := $anchor$  v_courier_fee := private.courier_fee_for_distance(v_distance);$anchor$;
+  v_anchor_compact text := $anchor_compact$ v_courier_fee := private.courier_fee_for_distance(v_distance);$anchor_compact$;
   v_replacement text := $replacement$
   v_delivery_fee := private.customer_delivery_fee_for_distance(v_distance);
   if p_expected_delivery_fee is null or p_expected_delivery_fee <> v_delivery_fee then
@@ -131,14 +137,20 @@ BEGIN
     'public.create_order(uuid,text,double precision,double precision,numeric,jsonb)'::regprocedure
   );
 
-  IF POSITION(v_old IN v_definition) > 0 THEN
-    v_definition := REPLACE(v_definition, v_old, v_new);
-  ELSIF POSITION(v_new IN v_definition) = 0 THEN
-    RAISE EXCEPTION 'EXPECTED_DELIVERY_SETTINGS_BLOCK_NOT_FOUND';
+  IF POSITION(v_new IN v_definition) = 0 THEN
+    IF POSITION(v_old_compact IN v_definition) > 0 THEN
+      v_definition := REPLACE(v_definition, v_old_compact, v_new);
+    ELSIF POSITION(v_old IN v_definition) > 0 THEN
+      v_definition := REPLACE(v_definition, v_old, v_new);
+    ELSE
+      RAISE EXCEPTION 'EXPECTED_DELIVERY_SETTINGS_BLOCK_NOT_FOUND';
+    END IF;
   END IF;
 
   IF POSITION(v_anchor IN v_definition) > 0 THEN
     v_definition := REPLACE(v_definition, v_anchor, v_replacement);
+  ELSIF POSITION(v_anchor_compact IN v_definition) > 0 THEN
+    v_definition := REPLACE(v_definition, v_anchor_compact, v_replacement);
   ELSIF POSITION(
     'v_delivery_fee := private.customer_delivery_fee_for_distance(v_distance);'
     IN v_definition
