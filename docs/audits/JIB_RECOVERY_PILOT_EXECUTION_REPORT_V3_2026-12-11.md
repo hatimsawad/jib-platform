@@ -104,7 +104,10 @@ Commit: `556c9515496c8285df62a705da8ae883cdeb8930`.
 - `release/jib-pilot` currently reports `protected: false`.
 - Repository rulesets endpoint returns an empty list.
 - The connected GitHub tool exposes read-only branch/ruleset access; it does not expose an authorized write operation to configure protection. No push-failure test was attempted because protection is not enabled.
-- Dead-code and duplicate-file inventory/removal is not complete. No files were deleted.
+- A Git tree scan covered **192 files** and found **2 identical-content migration pairs**:
+  - `20261206135503_convert_customer_branch_view_to_invoker.sql` and `20261206135510_convert_customer_branch_view_to_invoker.sql`: both versions are already in Production migration history; **keep both** to preserve the applied migration chain.
+  - `20261209110054_expose_approved_branch_coordinates.sql` and `20261209200000_expose_approved_branch_coordinates.sql`: first is in Production history; second is local-only and byte-identical. It is also superseded by later branch-view hardening. **Archive candidate**, but keep in `supabase/migrations` until the migration chain is reconciled and a clean reset is rerun.
+- No migration file was deleted. A full unused-export/dead-code analysis is not complete.
 
 ## 5. M3 — v0.2 migration and local security tests
 
