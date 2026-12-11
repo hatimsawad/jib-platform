@@ -24,5 +24,17 @@ WHERE b.status = 'approved'
 
 GRANT SELECT ON public.customer_store_branches TO anon, authenticated;
 
+-- Authenticated customers use the same safe directory view after login.
+-- RLS exposes only approved stores and approved/open branches.
+DROP POLICY IF EXISTS customer_directory_read_approved_stores_authenticated ON public.stores;
+CREATE POLICY customer_directory_read_approved_stores_authenticated
+  ON public.stores FOR SELECT TO authenticated
+  USING (status = 'approved');
+
+DROP POLICY IF EXISTS customer_directory_read_approved_open_branches_authenticated ON public.store_branches;
+CREATE POLICY customer_directory_read_approved_open_branches_authenticated
+  ON public.store_branches FOR SELECT TO authenticated
+  USING (status = 'approved' AND is_open IS TRUE);
+
 COMMENT ON VIEW public.customer_store_branches IS
   'Public customer directory for approved open branches. SECURITY INVOKER applies store/branch RLS; private address and precise coordinates are intentionally omitted.';
