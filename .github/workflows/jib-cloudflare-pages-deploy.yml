@@ -4,13 +4,14 @@ on:
   push:
     branches:
       - fix/jib-customer-images-and-directory
+      - release/jib-pilot
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: jib-cloudflare-preview-deploy
+  group: jib-cloudflare-preview-deploy-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
