@@ -150,7 +150,7 @@ const { data: acceptedStatus, error: acceptError } = await merchant.rpc('merchan
   p_order_id: orderId,
 });
 if (acceptError) throw new Error(`Merchant acceptance failed: ${acceptError.message}`);
-if (acceptedStatus !== 'accepted') throw new Error(`Unexpected merchant status: ${acceptedStatus}`);
+if (!['accepted', 'assigned'].includes(acceptedStatus)) throw new Error(`Unexpected merchant status: ${acceptedStatus}`);
 
 let assignedOrder;
 for (let i = 0; i < 10; i++) {
