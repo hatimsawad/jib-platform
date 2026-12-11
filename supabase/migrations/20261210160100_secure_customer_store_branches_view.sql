@@ -22,8 +22,7 @@ WHERE b.status = 'approved'
   AND b.is_open IS TRUE
   AND s.status = 'approved';
 
-GRANT SELECT ON public.customer_store_branches TO anon;
-REVOKE ALL ON public.customer_store_branches FROM authenticated;
+GRANT SELECT ON public.customer_store_branches TO anon, authenticated;
 
 COMMENT ON VIEW public.customer_store_branches IS
   'Public customer directory for approved open branches. SECURITY INVOKER applies store/branch RLS; private address and precise coordinates are intentionally omitted.';
