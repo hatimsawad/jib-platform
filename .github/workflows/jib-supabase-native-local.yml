@@ -60,12 +60,12 @@ jobs:
           SUPABASE_EXPERIMENTAL_STACK_ENABLED: "1"
         run: |
           set -euo pipefail
-          mkdir -p .jib-local-evidence
-          if ! supabase start --runtime native --debug > .jib-local-evidence/supabase-start.log 2>&1; then
-            tail -n 160 .jib-local-evidence/supabase-start.log
+          mkdir -p jib-local-evidence
+          if ! supabase start --runtime native --debug > jib-local-evidence/supabase-start.log 2>&1; then
+            tail -n 160 jib-local-evidence/supabase-start.log
             exit 1
           fi
-          cat .jib-local-evidence/supabase-start.log
+          cat jib-local-evidence/supabase-start.log
 
       - name: Capture local status without exposing ephemeral admin keys
         if: always()
@@ -74,20 +74,20 @@ jobs:
           SUPABASE_EXPERIMENTAL_STACK_ENABLED: "1"
         run: |
           set +e
-          mkdir -p .jib-local-evidence
+          mkdir -p jib-local-evidence
           if ! command -v supabase >/dev/null 2>&1; then
-            echo "Supabase CLI was not installed; Native stack was not started." > .jib-local-evidence/supabase-status.redacted.txt
+            echo "Supabase Native stack was not started; inspect the captured startup log." > jib-local-evidence/supabase-status.redacted.txt
             exit 0
           fi
-          supabase status > .jib-local-evidence/supabase-status.raw.txt 2>&1
+          supabase status > jib-local-evidence/supabase-status.raw.txt 2>&1
           rc=$?
           sed -E \
             -e '/(anon key|service_role key|secret key|JWT secret|DB password)/I s/(:|=).*/\1 [REDACTED LOCAL EPHEMERAL CREDENTIAL]/' \
-            .jib-local-evidence/supabase-status.raw.txt \
-            > .jib-local-evidence/supabase-status.redacted.txt
+            jib-local-evidence/supabase-status.raw.txt \
+            > jib-local-evidence/supabase-status.redacted.txt
           echo "supabase status exit=$rc"
-          cat .jib-local-evidence/supabase-status.redacted.txt
-          rm -f .jib-local-evidence/supabase-status.raw.txt
+          cat jib-local-evidence/supabase-status.redacted.txt
+          rm -f jib-local-evidence/supabase-status.raw.txt
           exit 0
 
       - name: Verify local PostgreSQL with psql
@@ -104,7 +104,7 @@ jobs:
           SUPABASE_EXPERIMENTAL_STACK_ENABLED: "1"
         run: |
           set -euo pipefail
-          supabase db reset 2>&1 | tee .jib-local-evidence/db-reset.log
+          supabase db reset 2>&1 | tee jib-local-evidence/db-reset.log
 
       - name: List applied local migrations
         if: success()
@@ -113,7 +113,7 @@ jobs:
           SUPABASE_EXPERIMENTAL_STACK_ENABLED: "1"
         run: |
           set -euo pipefail
-          supabase migration list 2>&1 | tee .jib-local-evidence/migration-list.log
+          supabase migration list 2>&1 | tee jib-local-evidence/migration-list.log
 
       - name: Run existing pgTAP database tests
         if: success()
@@ -122,13 +122,13 @@ jobs:
           SUPABASE_EXPERIMENTAL_STACK_ENABLED: "1"
         run: |
           set -euo pipefail
-          supabase test db 2>&1 | tee .jib-local-evidence/pgtap.log
+          supabase test db 2>&1 | tee jib-local-evidence/pgtap.log
 
       - name: Upload local bootstrap evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: jib-supabase-native-local-evidence
-          path: .jib-local-evidence/
+          path: jib-local-evidence/
           if-no-files-found: warn
           retention-days: 7
