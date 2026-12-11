@@ -1507,7 +1507,10 @@ GRANT EXECUTE ON FUNCTION public.admin_review_product_image_asset(uuid,boolean,t
 -- catalog_orders is now legacy/read-only. Keep all existing rows and tables intact.
 REVOKE ALL ON FUNCTION public.create_catalog_order(text,text,text,text,jsonb)
   FROM PUBLIC,anon,authenticated;
--- catalog_orders is legacy/read-only in the unified orders model.
+-- catalog_orders and its items remain queryable under existing read policies,
+-- but no client role may mutate the legacy tables after the orders unification.
+REVOKE INSERT,UPDATE,DELETE ON TABLE public.catalog_orders,public.catalog_order_items
+  FROM PUBLIC,anon,authenticated;
 -- Retire both client-facing write RPC overloads; retain definitions for history.
 REVOKE ALL ON FUNCTION public.create_catalog_order(text,text,text,text,double precision,double precision,jsonb)
   FROM PUBLIC,anon,authenticated;
