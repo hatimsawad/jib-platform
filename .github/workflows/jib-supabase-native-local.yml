@@ -1,0 +1,137 @@
+name: JIB Supabase Native Local Bootstrap
+
+on:
+  push:
+    branches:
+      - release/jib-pilot
+    paths:
+      - .github/workflows/jib-supabase-native-local.yml
+      - supabase/migrations/**
+      - supabase/tests/**
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: jib-supabase-native-local-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  native-local-bootstrap:
+    name: Start isolated Supabase Native stack and replay migrations
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Checkout JIB
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22
+          package-manager-cache: false
+
+      - name: Install pinned Supabase CLI outside the repository
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm install --prefix "${RUNNER_TEMP}/jib-supabase-cli" --no-audit --no-fund supabase@3.6.0
+          echo "${RUNNER_TEMP}/jib-supabase-cli/node_modules/.bin" >> "$GITHUB_PATH"
+          supabase --version
+
+      - name: Create local-only config and enable experimental Native stack
+        shell: bash
+        env:
+          SUPABASE_EXPERIMENTAL_STACK: "1"
+        run: |
+          set -euo pipefail
+          supabase init --force
+          supabase config convert --to toml
+          if grep -q '^\[experimental\]' supabase/config.toml; then
+            if ! grep -q '^stack[[:space:]]*=' supabase/config.toml; then
+              sed -i '/^\[experimental\]/a stack = true' supabase/config.toml
+            else
+              sed -i '/^stack[[:space:]]*=/c\stack = true' supabase/config.toml
+            fi
+          else
+            printf '\n[experimental]\nstack = true\n' >> supabase/config.toml
+          fi
+          supabase config validate
+
+      - name: Start Supabase Native runtime (no Docker, no hosted project)
+        id: start
+        shell: bash
+        env:
+          SUPABASE_EXPERIMENTAL_STACK: "1"
+        run: |
+          set -euo pipefail
+          mkdir -p .jib-local-evidence
+          if ! supabase start --runtime native --debug > .jib-local-evidence/supabase-start.log 2>&1; then
+            tail -n 160 .jib-local-evidence/supabase-start.log
+            exit 1
+          fi
+          cat .jib-local-evidence/supabase-start.log
+
+      - name: Capture local status without exposing ephemeral admin keys
+        if: always()
+        shell: bash
+        env:
+          SUPABASE_EXPERIMENTAL_STACK: "1"
+        run: |
+          set +e
+          supabase status > .jib-local-evidence/supabase-status.raw.txt 2>&1
+          rc=$?
+          sed -E \
+            -e '/(anon key|service_role key|secret key|JWT secret|DB password)/I s/(:|=).*/\1 [REDACTED LOCAL EPHEMERAL CREDENTIAL]/' \
+            .jib-local-evidence/supabase-status.raw.txt \
+            > .jib-local-evidence/supabase-status.redacted.txt
+          echo "supabase status exit=$rc"
+          cat .jib-local-evidence/supabase-status.redacted.txt
+          rm -f .jib-local-evidence/supabase-status.raw.txt
+          exit 0
+
+      - name: Verify local PostgreSQL with psql
+        if: success()
+        shell: bash
+        run: |
+          set -euo pipefail
+          psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -c "select current_database(), current_user, version();"
+
+      - name: Reset local database from all branch migrations
+        if: success()
+        shell: bash
+        env:
+          SUPABASE_EXPERIMENTAL_STACK: "1"
+        run: |
+          set -euo pipefail
+          supabase db reset 2>&1 | tee .jib-local-evidence/db-reset.log
+
+      - name: List applied local migrations
+        if: success()
+        shell: bash
+        env:
+          SUPABASE_EXPERIMENTAL_STACK: "1"
+        run: |
+          set -euo pipefail
+          supabase migration list 2>&1 | tee .jib-local-evidence/migration-list.log
+
+      - name: Run existing pgTAP database tests
+        if: success()
+        shell: bash
+        env:
+          SUPABASE_EXPERIMENTAL_STACK: "1"
+        run: |
+          set -euo pipefail
+          supabase test db 2>&1 | tee .jib-local-evidence/pgtap.log
+
+      - name: Upload local bootstrap evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: jib-supabase-native-local-evidence
+          path: .jib-local-evidence/
+          if-no-files-found: warn
+          retention-days: 7
