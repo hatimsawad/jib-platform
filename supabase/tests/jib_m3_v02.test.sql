@@ -236,6 +236,15 @@ SELECT 'all legacy catalog order RPCs are read-only to clients',
 
 -- The initial baseline price schedule is audited. Audit rows are also created for later manager actions.
 INSERT INTO pg_temp.m3_results
+SELECT 'authenticated order participants can read orders under RLS; anon cannot',
+  has_table_privilege('authenticated','public.orders','SELECT')
+  AND has_table_privilege('authenticated','public.order_items','SELECT')
+  AND NOT has_table_privilege('anon','public.orders','SELECT')
+  AND NOT has_table_privilege('anon','public.order_items','SELECT')
+  AND EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='public' AND tablename='orders' AND policyname='orders_read_participants')
+  AND EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='public' AND tablename='order_items' AND policyname='order_items_read_participant');
+
+INSERT INTO pg_temp.m3_results
 SELECT 'legacy catalog order tables are read-only to client roles',
   NOT has_table_privilege('anon','public.catalog_orders','INSERT')
   AND NOT has_table_privilege('anon','public.catalog_orders','UPDATE')
