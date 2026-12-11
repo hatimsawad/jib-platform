@@ -160,19 +160,6 @@ jobs:
           echo "PASS: all baseline SQL assertion suites completed." | tee jib-local-evidence/security-tests/result.txt
           echo "SKIPPED (proposal-only schema not applied): supabase/tests/product_image_visual_review_v12.test.sql" >> jib-local-evidence/security-tests/result.txt
 
-      - name: Generate the M3 v0.2 migration scaffold with Supabase CLI
-        if: success()
-        shell: bash
-        env:
-          SUPABASE_EXPERIMENTAL_STACK_ENABLED: "1"
-        run: |
-          set -euo pipefail
-          supabase migration new jib_unified_catalog_pricing_orders_v02
-          SCAFFOLD="$(find supabase/migrations -maxdepth 1 -type f -name '*_jib_unified_catalog_pricing_orders_v02.sql' -print -quit)"
-          test -n "$SCAFFOLD"
-          cp "$SCAFFOLD" jib-local-evidence/
-          printf 'Generated migration scaffold: %s\\n' "$SCAFFOLD" | tee jib-local-evidence/m3-scaffold-path.txt
-
       - name: Sanitize Native evidence before upload
         if: always()
         shell: bash
