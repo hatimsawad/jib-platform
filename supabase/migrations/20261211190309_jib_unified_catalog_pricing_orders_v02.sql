@@ -262,16 +262,16 @@ DECLARE
 BEGIN
   IF TG_OP = 'INSERT' THEN
     v_after := to_jsonb(NEW);
-    v_version_id := COALESCE((v_after->>'id')::uuid, (v_after->>'version_id')::uuid);
+    v_version_id := CASE WHEN TG_TABLE_NAME='delivery_pricing_tiers' THEN (v_after->>'version_id')::uuid ELSE (v_after->>'id')::uuid END;
     v_tier_id := CASE WHEN TG_TABLE_NAME = 'delivery_pricing_tiers' THEN (v_after->>'id')::uuid ELSE NULL END;
   ELSIF TG_OP = 'UPDATE' THEN
     v_before := to_jsonb(OLD);
     v_after := to_jsonb(NEW);
-    v_version_id := COALESCE((v_after->>'id')::uuid, (v_after->>'version_id')::uuid);
+    v_version_id := CASE WHEN TG_TABLE_NAME='delivery_pricing_tiers' THEN (v_after->>'version_id')::uuid ELSE (v_after->>'id')::uuid END;
     v_tier_id := CASE WHEN TG_TABLE_NAME = 'delivery_pricing_tiers' THEN (v_after->>'id')::uuid ELSE NULL END;
   ELSE
     v_before := to_jsonb(OLD);
-    v_version_id := COALESCE((v_before->>'id')::uuid, (v_before->>'version_id')::uuid);
+    v_version_id := CASE WHEN TG_TABLE_NAME='delivery_pricing_tiers' THEN (v_before->>'version_id')::uuid ELSE (v_before->>'id')::uuid END;
     v_tier_id := CASE WHEN TG_TABLE_NAME = 'delivery_pricing_tiers' THEN (v_before->>'id')::uuid ELSE NULL END;
   END IF;
 
@@ -545,6 +545,9 @@ BEGIN
 
   FOR v_item IN SELECT value FROM jsonb_array_elements(p_items)
   LOOP
+    v_brand_product_markup_enabled := false;
+    v_brand_product_markup := 0;
+    v_offer := NULL;
     v_product_id := (v_item->>'product_id')::uuid;
     v_qty := (v_item->>'quantity')::integer;
     IF v_qty IS NULL OR v_qty < 1 OR v_qty > 50 THEN RAISE EXCEPTION 'INVALID_ITEM_QUANTITY'; END IF;
@@ -756,7 +759,7 @@ AS $function$
 DECLARE v_id uuid;
 BEGIN
   IF NOT (select private.is_admin()) THEN RAISE EXCEPTION 'ADMIN_REQUIRED'; END IF;
-  IF NOT EXISTS (SELECT 1 FROM public.brands WHERE id=p_brand_id AND status='approved') THEN
+  IF NOT EXISTS (SELECT 1 FROM public.brands WHERE id=p_brand_id AND status IN ('hidden','approved')) THEN
     RAISE EXCEPTION 'BRAND_NOT_AVAILABLE';
   END IF;
   IF p_status NOT IN ('hidden','approved','suspended','archived') THEN RAISE EXCEPTION 'INVALID_BRAND_PRODUCT_STATUS'; END IF;
@@ -809,7 +812,7 @@ BEGIN
 
   IF p_brand_product_id IS NOT NULL THEN
     SELECT brand_id INTO v_product_brand FROM public.brand_products
-    WHERE id=p_brand_product_id AND status='approved';
+    WHERE id=p_brand_product_id AND status IN ('hidden','approved');
     IF NOT FOUND OR v_product_brand IS DISTINCT FROM v_store_brand THEN
       RAISE EXCEPTION 'PRODUCT_BRAND_RELATIONSHIP_MISMATCH';
     END IF;
@@ -936,11 +939,13 @@ AS $function$
 DECLARE
   v_version_id uuid;
   v_previous_version uuid;
+  v_active_from timestamptz;
   v_count integer;
   v_bad integer;
 BEGIN
   IF NOT (select private.is_admin()) THEN RAISE EXCEPTION 'ADMIN_REQUIRED'; END IF;
   IF length(trim(coalesce(p_version_name,''))) < 3 OR p_effective_from IS NULL
+     OR p_effective_from > now()
      OR jsonb_typeof(p_tiers) IS DISTINCT FROM 'array'
      OR jsonb_array_length(p_tiers) <> 4 THEN
     RAISE EXCEPTION 'INVALID_DELIVERY_PRICING_VERSION';
@@ -986,16 +991,13 @@ BEGIN
   FROM t WHERE rn>1 AND min_distance_km<>previous_max;
   IF v_count <> 0 THEN RAISE EXCEPTION 'DELIVERY_PRICING_TIERS_HAVE_GAPS_OR_OVERLAP'; END IF;
 
-  SELECT id INTO v_previous_version
+  SELECT id,effective_from INTO v_previous_version,v_active_from
   FROM public.delivery_pricing_versions
-  WHERE status='active' AND effective_from < p_effective_from
+  WHERE status='active'
   FOR UPDATE;
 
-  IF EXISTS (
-    SELECT 1 FROM public.delivery_pricing_versions
-    WHERE status='active' AND effective_from >= p_effective_from
-  ) THEN
-    RAISE EXCEPTION 'NEW_PRICING_VERSION_MUST_START_AFTER_CURRENT';
+  IF v_previous_version IS NOT NULL AND p_effective_from < v_active_from THEN
+    RAISE EXCEPTION 'NEW_PRICING_VERSION_MUST_NOT_PRECEDE_CURRENT';
   END IF;
 
   UPDATE public.delivery_pricing_versions
@@ -1237,7 +1239,7 @@ FOR INSERT TO authenticated
 WITH CHECK (
   rights_status='pending'
   AND submitted_by=(select auth.uid())
-  AND (select private.is_store_member(store_id))
+  AND ((select private.is_store_member(store_id)) OR (select private.is_admin()))
 );
 
 -- Safe catalogue views expose only approved fields and no raw licence evidence or source URLs.
@@ -1296,6 +1298,11 @@ REVOKE INSERT,UPDATE,DELETE ON public.brands,public.brand_products,
   public.branch_product_offers,public.featured_offers,public.delivery_pricing_versions,
   public.delivery_pricing_tiers,public.product_image_assets
   FROM PUBLIC,anon,authenticated;
+
+GRANT INSERT (
+  store_id,brand_id,brand_product_id,product_id,storage_path,source_type,
+  rights_status,rights_evidence,submitted_by,is_primary
+) ON public.product_image_assets TO authenticated;
 
 -- Storage object writes are scoped to a member's own approved store folder or to a JIB admin.
 CREATE POLICY product_images_member_or_admin_upload ON storage.objects
