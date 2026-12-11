@@ -236,6 +236,17 @@ SELECT 'all legacy catalog order RPCs are read-only to clients',
 
 -- The initial baseline price schedule is audited. Audit rows are also created for later manager actions.
 INSERT INTO pg_temp.m3_results
+SELECT 'legacy catalog order tables are read-only to client roles',
+  NOT has_table_privilege('anon','public.catalog_orders','INSERT')
+  AND NOT has_table_privilege('anon','public.catalog_orders','UPDATE')
+  AND NOT has_table_privilege('anon','public.catalog_orders','DELETE')
+  AND NOT has_table_privilege('authenticated','public.catalog_orders','INSERT')
+  AND NOT has_table_privilege('authenticated','public.catalog_orders','UPDATE')
+  AND NOT has_table_privilege('authenticated','public.catalog_orders','DELETE')
+  AND NOT has_table_privilege('anon','public.catalog_order_items','INSERT')
+  AND NOT has_table_privilege('authenticated','public.catalog_order_items','INSERT');
+
+INSERT INTO pg_temp.m3_results
 SELECT 'pricing version and tier audit rows created',
   (SELECT count(*) FROM private.delivery_pricing_audit WHERE version_id='60000000-0000-4000-8000-000000000001') >= 5;
 
