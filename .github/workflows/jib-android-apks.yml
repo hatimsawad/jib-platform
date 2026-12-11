@@ -3,7 +3,7 @@ name: JIB Android APKs
 on:
   workflow_dispatch:
   push:
-    branches: [feat/customer-order-experience, feat/jib-product-images-watermark]
+    branches: [feat/customer-order-experience, feat/jib-product-images-watermark, release/jib-pilot]
     paths:
       - "src/**"
       - "scripts/**"
@@ -37,9 +37,6 @@ jobs:
           - workspace: courier
             label: Courier
             app_id: ma.jib.courier
-          - workspace: manager
-            label: Manager
-            app_id: ma.jib.manager
     env:
       VITE_SUPABASE_URL: https://eqktaqqkyubsiikelagl.supabase.co
       VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_FghHI61YWSf3leSG0GvnRA_AU1tNUU-
