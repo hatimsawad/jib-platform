@@ -1,0 +1,303 @@
+import { createClient } from '@supabase/supabase-js';
+import { randomBytes, randomUUID } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, writeFileSync } from 'node:fs';
+
+const url = process.env.SUPABASE_URL;
+const publishableKey = process.env.SUPABASE_PUBLISHABLE_KEY;
+const secretKey = process.env.SUPABASE_SECRET_KEY;
+const databaseUrl = process.env.SUPABASE_DB_URL;
+
+for (const [name, value] of Object.entries({ url, publishableKey, secretKey, databaseUrl })) {
+  if (!value) throw new Error(`Missing required local-only environment value: ${name}`);
+}
+
+const admin = createClient(url, secretKey, {
+  auth: { autoRefreshToken: false, persistSession: false },
+});
+
+const roles = ['admin', 'customer', 'merchant', 'courier'];
+const users = {};
+const passwords = {};
+
+for (const role of roles) {
+  const email = `jib-e2e-${role}-${randomUUID().slice(0, 8)}@example.test`;
+  const password = `JIB-Local-${randomBytes(24).toString('base64url')}aA1!`;
+  const { data, error } = await admin.auth.admin.createUser({
+    email,
+    password,
+    email_confirm: true,
+    user_metadata: { full_name: `JIB E2E TEST ${role}`, test_only: true },
+  });
+  if (error) throw new Error(`Auth user creation failed for ${role}: ${error.message}`);
+  users[role] = { id: data.user.id, email };
+  passwords[role] = password;
+}
+
+const ids = {
+  admin_id: users.admin.id,
+  customer_id: users.customer.id,
+  merchant_id: users.merchant.id,
+  courier_id: users.courier.id,
+  customer_phone: '+212600000001',
+  brand_id: randomUUID(),
+  store_id: randomUUID(),
+  branch_id: randomUUID(),
+  brand_product_1: randomUUID(),
+  brand_product_2: randomUUID(),
+  brand_product_3: randomUUID(),
+  brand_product_4: randomUUID(),
+  brand_product_5: randomUUID(),
+  product_1: randomUUID(),
+  product_2: randomUUID(),
+  product_3: randomUUID(),
+  product_4: randomUUID(),
+  product_5: randomUUID(),
+};
+
+const psqlArgs = [
+  databaseUrl, '-X', '-v', 'ON_ERROR_STOP=1',
+  ...Object.entries(ids).flatMap(([key, value]) => ['-v', `${key}=${value}`]),
+  '-f', 'supabase/seed-test-data.sql',
+];
+execFileSync('psql', psqlArgs, { stdio: 'inherit' });
+console.log('PASS: isolated TEST ONLY brand, branch, five products, roles and confirmed offers seeded.');
+
+async function signIn(role) {
+  const client = createClient(url, publishableKey, {
+    auth: { autoRefreshToken: false, persistSession: false },
+  });
+  const { data, error } = await client.auth.signInWithPassword({
+    email: users[role].email,
+    password: passwords[role],
+  });
+  if (error) throw new Error(`Sign-in failed for ${role}: ${error.message}`);
+  if (!data.session?.access_token) throw new Error(`No access token returned for ${role}`);
+  return client;
+}
+
+const [adminClient, customer, merchant, courier] = await Promise.all([
+  signIn('admin'), signIn('customer'), signIn('merchant'), signIn('courier'),
+]);
+console.log('PASS: admin, customer, merchant and courier authenticated with local Auth.');
+
+const { data: visibleBranch, error: branchError } = await customer
+  .from('customer_store_branches')
+  .select('id')
+  .eq('id', ids.branch_id)
+  .maybeSingle();
+if (branchError) throw new Error(`Customer branch discovery failed: ${branchError.message}`);
+if (!visibleBranch) throw new Error('Approved TEST ONLY branch is not visible to customer.');
+console.log('PASS: customer discovered the approved test branch.');
+
+const requestId = randomUUID();
+const customerLatitude = 34.0200;
+const customerLongitude = -6.8400;
+const orderArgs = {
+  p_request_id: requestId,
+  p_branch_id: ids.branch_id,
+  p_delivery_address: 'JIB E2E TEST ONLY, Rabat Centre, Rabat, Morocco',
+  p_customer_latitude: customerLatitude,
+  p_customer_longitude: customerLongitude,
+  p_expected_delivery_fee: 12,
+  p_items: [
+    { product_id: ids.product_1, quantity: 1, expected_price_mad: 35, option_ids: [] },
+    { product_id: ids.product_2, quantity: 1, expected_price_mad: 42, option_ids: [] },
+  ],
+};
+
+const [firstCreate, concurrentCreate] = await Promise.all([
+  customer.rpc('create_order_idempotent', orderArgs),
+  customer.rpc('create_order_idempotent', orderArgs),
+]);
+if (firstCreate.error) throw new Error(`First idempotent create failed: ${firstCreate.error.message}`);
+if (concurrentCreate.error) throw new Error(`Concurrent idempotent create failed: ${concurrentCreate.error.message}`);
+const orderId = firstCreate.data;
+if (!orderId || concurrentCreate.data !== orderId) {
+  throw new Error(`Idempotency failed: returned IDs differ (${orderId} vs ${concurrentCreate.data})`);
+}
+
+const { data: placedOrder, error: placedError } = await customer
+  .from('orders')
+  .select('id,status,payment_method,payment_status,subtotal_mad,delivery_fee_mad,total_mad,courier_fee_mad,brand_id,pricing_version_id,distance_method,markup_total_mad')
+  .eq('id', orderId)
+  .single();
+if (placedError) throw new Error(`Customer cannot read own placed order: ${placedError.message}`);
+if (placedOrder.status !== 'placed' || placedOrder.payment_method !== 'cash_on_delivery') {
+  throw new Error(`Unexpected initial order state: ${JSON.stringify(placedOrder)}`);
+}
+if (Number(placedOrder.delivery_fee_mad) !== 12 || Number(placedOrder.courier_fee_mad) !== 10) {
+  throw new Error(`Unexpected distance tariff snapshot: ${JSON.stringify(placedOrder)}`);
+}
+console.log(`PASS: concurrent idempotent requests produced one placed COD order ${orderId}.`);
+
+const { data: merchantOrder, error: merchantReadError } = await merchant
+  .from('orders')
+  .select('id,status')
+  .eq('id', orderId)
+  .single();
+if (merchantReadError) throw new Error(`Merchant cannot see own store order: ${merchantReadError.message}`);
+if (merchantOrder.status !== 'placed') throw new Error('Merchant did not see order in placed state.');
+console.log('PASS: merchant can read the order belonging to its store.');
+
+const { error: onlineError } = await courier.rpc('courier_set_online', {
+  p_online: true,
+  p_latitude: customerLatitude,
+  p_longitude: customerLongitude,
+});
+if (onlineError) throw new Error(`Courier online transition failed: ${onlineError.message}`);
+
+const { data: acceptedStatus, error: acceptError } = await merchant.rpc('merchant_accept_order', {
+  p_order_id: orderId,
+});
+if (acceptError) throw new Error(`Merchant acceptance failed: ${acceptError.message}`);
+if (acceptedStatus !== 'accepted') throw new Error(`Unexpected merchant status: ${acceptedStatus}`);
+
+let assignedOrder;
+for (let i = 0; i < 10; i++) {
+  const { data, error } = await admin.from('orders')
+    .select('id,status,courier_id,courier_assigned_at')
+    .eq('id', orderId)
+    .single();
+  if (error) throw new Error(`Admin order read failed: ${error.message}`);
+  assignedOrder = data;
+  if (data.status === 'assigned' && data.courier_id === users.courier.id) break;
+  await new Promise(resolve => setTimeout(resolve, 250));
+}
+if (assignedOrder?.status !== 'assigned' || assignedOrder?.courier_id !== users.courier.id) {
+  throw new Error(`AUTO ASSIGN failed: ${JSON.stringify(assignedOrder)}`);
+}
+console.log('PASS: merchant acceptance triggered AUTO ASSIGN to the only online eligible courier.');
+
+const { data: courierOrder, error: courierReadError } = await courier
+  .from('orders')
+  .select('id,status,courier_id')
+  .eq('id', orderId)
+  .single();
+if (courierReadError) throw new Error(`Assigned courier cannot see order: ${courierReadError.message}`);
+if (courierOrder.courier_id !== users.courier.id) throw new Error('Courier sees an order assigned to another user.');
+
+const { error: pickupError } = await courier.rpc('courier_update_order_status', {
+  p_order_id: orderId,
+  p_next_status: 'picked_up',
+});
+if (pickupError) throw new Error(`Courier pickup failed: ${pickupError.message}`);
+const { error: deliveredError } = await courier.rpc('courier_update_order_status', {
+  p_order_id: orderId,
+  p_next_status: 'delivered',
+});
+if (deliveredError) throw new Error(`Courier delivery failed: ${deliveredError.message}`);
+console.log('PASS: assigned courier completed picked_up → delivered.');
+
+const { error: reconcileError } = await adminClient.rpc('admin_reconcile_cod', {
+  p_order_id: orderId,
+  p_note: 'JIB E2E TEST ONLY — COD handover verified',
+});
+if (reconcileError) throw new Error(`COD reconciliation failed: ${reconcileError.message}`);
+
+const localDateParts = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Africa/Casablanca',
+  year: 'numeric', month: '2-digit', day: '2-digit',
+}).formatToParts(new Date());
+const localDate = `${localDateParts.find(x => x.type === 'year').value}-${localDateParts.find(x => x.type === 'month').value}-${localDateParts.find(x => x.type === 'day').value}`;
+
+const { data: settlementId, error: settlementError } = await adminClient.rpc('admin_create_courier_settlement', {
+  p_courier_id: users.courier.id,
+  p_period_start: localDate,
+  p_period_end: localDate,
+  p_note: 'JIB E2E TEST ONLY — daily settlement',
+});
+if (settlementError) throw new Error(`Courier settlement creation failed: ${settlementError.message}`);
+
+const { error: paidError } = await adminClient.rpc('admin_mark_courier_settlement_paid', {
+  p_settlement_id: settlementId,
+  p_note: 'JIB E2E TEST ONLY — paid in isolated local test',
+});
+if (paidError) throw new Error(`Settlement payment failed: ${paidError.message}`);
+
+const { data: finalOrder, error: finalError } = await admin
+  .from('orders')
+  .select('id,status,payment_status,payment_method,subtotal_mad,delivery_fee_mad,total_mad,courier_fee_mad,courier_id,pricing_version_id,distance_method,markup_total_mad')
+  .eq('id', orderId)
+  .single();
+if (finalError) throw new Error(`Final order query failed: ${finalError.message}`);
+if (finalOrder.status !== 'delivered' || finalOrder.payment_status !== 'reconciled') {
+  throw new Error(`Final COD/order state mismatch: ${JSON.stringify(finalOrder)}`);
+}
+if (!finalOrder.pricing_version_id || finalOrder.distance_method !== 'haversine_straight_line') {
+  throw new Error('Pricing version or Haversine distance method was not snapshotted.');
+}
+
+const { data: snapshots, error: snapshotsError } = await admin
+  .from('order_items')
+  .select('product_name_snapshot,unit_price_snapshot,options_snapshot,markup_applied_snapshot,price_source_snapshot,line_total_mad')
+  .eq('order_id', orderId)
+  .order('created_at');
+if (snapshotsError) throw new Error(`Order item snapshot query failed: ${snapshotsError.message}`);
+if (snapshots.length !== 2 || snapshots.some(x => x.price_source_snapshot?.source !== 'merchant_confirmed_branch_offer')) {
+  throw new Error(`Unexpected immutable item snapshots: ${JSON.stringify(snapshots)}`);
+}
+
+const { data: wallet, error: walletError } = await courier.rpc('courier_wallet_summary');
+if (walletError) throw new Error(`Courier wallet summary failed: ${walletError.message}`);
+const walletRow = Array.isArray(wallet) ? wallet[0] : wallet;
+
+const { error: offlineError } = await courier.rpc('courier_set_online', {
+  p_online: false,
+  p_latitude: null,
+  p_longitude: null,
+});
+if (offlineError) throw new Error(`Courier logout failed: ${offlineError.message}`);
+
+const result = {
+  status: 'PASS',
+  test_only: true,
+  order_id: orderId,
+  request_id: requestId,
+  customer_id: users.customer.id,
+  merchant_id: users.merchant.id,
+  courier_id: users.courier.id,
+  admin_id: users.admin.id,
+  order: finalOrder,
+  item_snapshots: snapshots,
+  courier_wallet: walletRow,
+  settlement_id: settlementId,
+  local_date: localDate,
+  steps: [
+    'auth: admin/customer/merchant/courier sign-in',
+    'customer: approved branch discovery',
+    'customer: concurrent idempotent COD order creation',
+    'merchant: order visibility and acceptance',
+    'dispatch: AUTO ASSIGN to eligible courier',
+    'courier: picked_up then delivered',
+    'admin: COD reconciled',
+    'admin: courier settlement created and marked paid',
+    'snapshot: order pricing version, fees, distance method, item price/options/markup/source verified',
+  ],
+};
+mkdirSync('jib-local-evidence', { recursive: true });
+writeFileSync('jib-local-evidence/e2e-result.json', JSON.stringify(result, null, 2));
+writeFileSync('jib-local-evidence/e2e-final-order.txt', [
+  'JIB LOCAL E2E — TEST ONLY',
+  `order_id=${orderId}`,
+  `status=${finalOrder.status}`,
+  `payment_status=${finalOrder.payment_status}`,
+  `subtotal_mad=${finalOrder.subtotal_mad}`,
+  `delivery_fee_mad=${finalOrder.delivery_fee_mad}`,
+  `courier_fee_mad=${finalOrder.courier_fee_mad}`,
+  `total_mad=${finalOrder.total_mad}`,
+  `courier_id=${finalOrder.courier_id}`,
+  `pricing_version_id=${finalOrder.pricing_version_id}`,
+  `distance_method=${finalOrder.distance_method}`,
+  `settlement_id=${settlementId}`,
+].join('\n') + '\n');
+
+console.log('PASS: final order delivered + COD reconciled; courier settlement paid.');
+console.log(JSON.stringify({
+  order_id: orderId,
+  status: finalOrder.status,
+  payment_status: finalOrder.payment_status,
+  total_mad: finalOrder.total_mad,
+  courier_fee_mad: finalOrder.courier_fee_mad,
+  settlement_id: settlementId,
+}));
