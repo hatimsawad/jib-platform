@@ -4,6 +4,29 @@ BEGIN;
 -- TEST ONLY: this script runs after supabase db reset in an ephemeral Local DB.
 -- It must never be run against a hosted/Production project.
 
+-- Create ephemeral local-only Auth identities with bcrypt hashes; passwords are generated per run.
+INSERT INTO auth.users
+  (instance_id,id,aud,role,email,encrypted_password,email_confirmed_at,confirmed_at,
+   raw_app_meta_data,raw_user_meta_data,created_at,updated_at,is_sso_user,is_anonymous)
+VALUES
+  (NULL, :'admin_id'::uuid, 'authenticated', 'authenticated', :'admin_email',
+   extensions.crypt(:'admin_password', extensions.gen_salt('bf')), now(), now(),
+   '{"provider":"email","providers":["email"]}'::jsonb,
+   jsonb_build_object('full_name','JIB E2E TEST Admin','test_only',true), now(), now(), false, false),
+  (NULL, :'customer_id'::uuid, 'authenticated', 'authenticated', :'customer_email',
+   extensions.crypt(:'customer_password', extensions.gen_salt('bf')), now(), now(),
+   '{"provider":"email","providers":["email"]}'::jsonb,
+   jsonb_build_object('full_name','JIB E2E TEST Customer','test_only',true), now(), now(), false, false),
+  (NULL, :'merchant_id'::uuid, 'authenticated', 'authenticated', :'merchant_email',
+   extensions.crypt(:'merchant_password', extensions.gen_salt('bf')), now(), now(),
+   '{"provider":"email","providers":["email"]}'::jsonb,
+   jsonb_build_object('full_name','JIB E2E TEST Merchant','test_only',true), now(), now(), false, false),
+  (NULL, :'courier_id'::uuid, 'authenticated', 'authenticated', :'courier_email',
+   extensions.crypt(:'courier_password', extensions.gen_salt('bf')), now(), now(),
+   '{"provider":"email","providers":["email"]}'::jsonb,
+   jsonb_build_object('full_name','JIB E2E TEST Courier','test_only',true), now(), now(), false, false)
+ON CONFLICT (id) DO NOTHING;
+
 INSERT INTO public.profiles (id, full_name, phone)
 VALUES
   (:'admin_id'::uuid, 'JIB E2E TEST Admin', '+212600000004'),
