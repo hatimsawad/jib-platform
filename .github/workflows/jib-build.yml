@@ -1,4 +1,5 @@
 name: JIB build verification
+# Pilot release checks include mobile Playwright screenshots at 390x844.
 
 permissions:
   contents: read
