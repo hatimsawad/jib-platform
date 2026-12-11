@@ -1507,11 +1507,9 @@ GRANT EXECUTE ON FUNCTION public.admin_review_product_image_asset(uuid,boolean,t
 -- catalog_orders is now legacy/read-only. Keep all existing rows and tables intact.
 REVOKE ALL ON FUNCTION public.create_catalog_order(text,text,text,text,jsonb)
   FROM PUBLIC,anon,authenticated;
--- Preserve the GPS-required overload for authenticated clients; only the legacy
--- five-argument overload without customer coordinates is retired.
+-- catalog_orders is legacy/read-only in the unified orders model.
+-- Retire both client-facing write RPC overloads; retain definitions for history.
 REVOKE ALL ON FUNCTION public.create_catalog_order(text,text,text,text,double precision,double precision,jsonb)
-  FROM PUBLIC,anon;
-GRANT EXECUTE ON FUNCTION public.create_catalog_order(text,text,text,text,double precision,double precision,jsonb)
-  TO authenticated;
+  FROM PUBLIC,anon,authenticated;
 
 COMMIT;
