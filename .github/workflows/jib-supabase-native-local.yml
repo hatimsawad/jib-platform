@@ -208,11 +208,18 @@ jobs:
         run: |
           set -euo pipefail
           STATUS="$(supabase status 2>&1)"
-          API_URL="$(printf '%s\n' "$STATUS" | awk -F'│' '/Project URL/{gsub(/[[:space:]]/,"",$3); print $3; exit}')"
-          PUBLISHABLE_KEY="$(printf '%s\n' "$STATUS" | awk -F'│' '/Publishable/{gsub(/[[:space:]]/,"",$3); print $3; exit}')"
-          DATABASE_URL="$(printf '%s\n' "$STATUS" | sed -nE 's/.*(postgresql:\/\/[^[:space:]│]+).*/\1/p' | head -n 1)"
+          STATUS_ENV="$(supabase status -o env 2>/dev/null || true)"
+          printf '%s\n' "$STATUS_ENV" | sed -E 's/=.*$/=<REDACTED>/' | grep -E '^[A-Z_]+=' | tee jib-local-evidence/status-env-variable-names.txt || true
+          if [ -n "$STATUS_ENV" ]; then
+            set -a
+            eval "$STATUS_ENV"
+            set +a
+          fi
+          API_URL="${API_URL:-$(printf '%s\n' "$STATUS" | awk -F'│' '/Project URL/{gsub(/[[:space:]]/,"",$3); print $3; exit}')}"
+          PUBLISHABLE_KEY="${ANON_KEY:-${PUBLISHABLE_KEY:-$(printf '%s\n' "$STATUS" | awk -F'│' '/Publishable/{gsub(/[[:space:]]/,"",$3); print $3; exit}')}}"
+          DATABASE_URL="${DB_URL:-$(printf '%s\n' "$STATUS" | sed -nE 's/.*(postgresql:\/\/[^[:space:]│]+).*/\1/p' | head -n 1)}"
           test -n "$API_URL" || { echo "::error::Local API URL missing"; exit 1; }
-          test -n "$PUBLISHABLE_KEY" || { echo "::error::Local publishable key missing"; exit 1; }
+          test -n "$PUBLISHABLE_KEY" || { echo "::error::Local anon/publishable key missing"; exit 1; }
           test -n "$DATABASE_URL" || { echo "::error::Local DB URL missing"; exit 1; }
           export SUPABASE_URL="$API_URL"
           export SUPABASE_PUBLISHABLE_KEY="$PUBLISHABLE_KEY"
