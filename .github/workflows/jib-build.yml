@@ -6,9 +6,9 @@ permissions:
 on:
   workflow_dispatch:
   push:
-    branches: [jib-v2-clean, feat/jib-product-images-watermark, feat/customer-order-experience]
+    branches: [jib-v2-clean, feat/jib-product-images-watermark, feat/customer-order-experience, release/jib-pilot]
   pull_request:
-    branches: [jib-v2-clean, feat/jib-product-images-watermark]
+    branches: [jib-v2-clean, feat/jib-product-images-watermark, release/jib-pilot]
 
 jobs:
   build:
