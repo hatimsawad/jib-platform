@@ -23,15 +23,16 @@ test("public listing price is clearly marked as unconfirmed", () => {
     observed_price_mad: "49.00",
     price_source_status: "public_listing"
   });
-  assert.equal(result.amount, 49);
+  assert.equal(result.amount, null);
   assert.equal(result.merchantConfirmed, false);
-  assert.equal(result.label, "سعر مرجعي علني غير مؤكد");
+  assert.equal(result.label, "السعر غير معتمد للعرض");
 });
 
 test("merchant-confirmed price is presented as confirmed", () => {
   const result = getCatalogPricePresentation({
     jib_price_mad: 55,
-    price_source_status: "merchant_confirmed"
+    price_source_status: "merchant_confirmed",
+    owner_price_approved: true
   });
   assert.equal(result.amount, 55);
   assert.equal(result.merchantConfirmed, true);
@@ -48,7 +49,8 @@ test("owner-approved JIB reference prices are visible without claiming merchant 
   const result = getCatalogPricePresentation({
     jib_price_mad: "12.00",
     observed_price_mad: null,
-    price_source_status: "not_public"
+    price_source_status: "not_public",
+    owner_price_approved: true
   });
   assert.equal(result.amount, 12);
   assert.equal(result.merchantConfirmed, false);
