@@ -236,10 +236,14 @@ SELECT 'all legacy catalog order RPCs are read-only to clients',
 
 -- The initial baseline price schedule is audited. Audit rows are also created for later manager actions.
 INSERT INTO pg_temp.m3_results
-SELECT 'authenticated order participants can read orders under RLS; anon cannot',
-  has_table_privilege('authenticated','public.orders','SELECT')
+SELECT 'authenticated order participants can read safe order columns under RLS; GPS and anon reads denied',
+  has_column_privilege('authenticated','public.orders','id','SELECT')
+  AND has_column_privilege('authenticated','public.orders','status','SELECT')
+  AND has_column_privilege('authenticated','public.orders','delivery_address','SELECT')
+  AND NOT has_column_privilege('authenticated','public.orders','customer_latitude','SELECT')
+  AND NOT has_column_privilege('authenticated','public.orders','customer_longitude','SELECT')
+  AND NOT has_column_privilege('anon','public.orders','id','SELECT')
   AND has_table_privilege('authenticated','public.order_items','SELECT')
-  AND NOT has_table_privilege('anon','public.orders','SELECT')
   AND NOT has_table_privilege('anon','public.order_items','SELECT')
   AND EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='public' AND tablename='orders' AND policyname='orders_read_participants')
   AND EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='public' AND tablename='order_items' AND policyname='order_items_read_participant');
