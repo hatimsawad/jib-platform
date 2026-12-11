@@ -1,4 +1,4 @@
-name: JIB Android APKs
+name: JIB Android UI Smoke APKs
 
 on:
   workflow_dispatch:
@@ -38,9 +38,10 @@ jobs:
             label: Courier
             app_id: ma.jib.courier
     env:
-      VITE_SUPABASE_URL: https://eqktaqqkyubsiikelagl.supabase.co
-      VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_FghHI61YWSf3leSG0GvnRA_AU1tNUU-
-      VITE_JIB_AUTH_ORIGIN: https://jib-platform-6s77ob4p1-hatilswad-7642.vercel.app # Debug APK callback only; replace with the public production domain for release builds.
+      # UI smoke APKs only: no Supabase credentials until an isolated test project exists.
+      VITE_SUPABASE_URL: ""
+      VITE_SUPABASE_PUBLISHABLE_KEY: ""
+      VITE_JIB_AUTH_ORIGIN: ""
       VITE_JIB_WORKSPACE: ${{ matrix.workspace }}
       JIB_APP_WORKSPACE: ${{ matrix.workspace }}
     steps:
@@ -65,8 +66,10 @@ jobs:
           log-accepted-android-sdk-licenses: false
       - name: Install dependencies
         run: npm install --no-audit --no-fund
-      - name: Run unit tests
-        run: npm test
+      - name: Verify backend stays disconnected and run unit tests
+        run: |
+          node --input-type=module -e 'import {getSupabaseBrowserConfigStatus} from "./src/lib/supabase-config.js"; if (getSupabaseBrowserConfigStatus(process.env.VITE_SUPABASE_URL, process.env.VITE_SUPABASE_PUBLISHABLE_KEY) !== "missing") process.exit(1); console.log("Verified: Android smoke APK is disconnected from live Supabase.");'
+          npm test
       - name: Build workspace-specific web bundle
         run: npm run build
       - name: Generate Android project
