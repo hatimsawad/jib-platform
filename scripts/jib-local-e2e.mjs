@@ -215,7 +215,7 @@ const { error: paidError } = await adminClient.rpc('admin_mark_courier_settlemen
 });
 if (paidError) throw new Error(`Settlement payment failed: ${paidError.message}`);
 
-const { data: finalOrder, error: finalError } = await admin
+const { data: finalOrder, error: finalError } = await adminClient
   .from('orders')
   .select('id,status,payment_status,payment_method,subtotal_mad,delivery_fee_mad,total_mad,courier_fee_mad,courier_id,pricing_version_id,distance_method,markup_total_mad')
   .eq('id', orderId)
@@ -228,7 +228,7 @@ if (!finalOrder.pricing_version_id || finalOrder.distance_method !== 'haversine_
   throw new Error('Pricing version or Haversine distance method was not snapshotted.');
 }
 
-const { data: snapshots, error: snapshotsError } = await admin
+const { data: snapshots, error: snapshotsError } = await adminClient
   .from('order_items')
   .select('product_name_snapshot,unit_price_snapshot,options_snapshot,markup_applied_snapshot,price_source_snapshot,line_total_mad')
   .eq('order_id', orderId)
@@ -237,6 +237,42 @@ if (snapshotsError) throw new Error(`Order item snapshot query failed: ${snapsho
 if (snapshots.length !== 2 || snapshots.some(x => x.price_source_snapshot?.source !== 'merchant_confirmed_branch_offer')) {
   throw new Error(`Unexpected immutable item snapshots: ${JSON.stringify(snapshots)}`);
 }
+
+const { data: customerFinalOrder, error: customerFinalError } = await customer
+  .from('orders')
+  .select('id,status,payment_status')
+  .eq('id', orderId)
+  .single();
+if (customerFinalError) throw new Error(`Customer final tracking read failed: ${customerFinalError.message}`);
+if (customerFinalOrder.status !== 'delivered' || customerFinalOrder.payment_status !== 'reconciled') {
+  throw new Error(`Customer tracking did not reach reconciled delivery: ${JSON.stringify(customerFinalOrder)}`);
+}
+
+const { count: customerOrderCount, error: orderCountError } = await admin
+  .from('orders')
+  .select('id', { count: 'exact', head: true })
+  .eq('customer_id', users.customer.id)
+  .eq('branch_id', ids.branch_id);
+if (orderCountError) throw new Error(`Idempotency order-count query failed: ${orderCountError.message}`);
+if (customerOrderCount !== 1) throw new Error(`Idempotency created ${customerOrderCount} orders; expected exactly one.`);
+
+const { data: codEntries, error: codEntriesError } = await admin
+  .from('courier_wallet_ledger')
+  .select('entry_type,amount_mad')
+  .eq('order_id', orderId);
+if (codEntriesError) throw new Error(`COD ledger query failed: ${codEntriesError.message}`);
+const ledgerTypes = codEntries.map(x => x.entry_type).sort();
+if (ledgerTypes.join(',') !== 'cod_collected,cod_remitted,delivery_fee_earned') {
+  throw new Error(`Unexpected COD ledger entries: ${JSON.stringify(codEntries)}`);
+}
+
+const { data: settlementRow, error: settlementReadError } = await adminClient
+  .from('courier_settlements')
+  .select('id,status,delivery_earnings_mad')
+  .eq('id', settlementId)
+  .single();
+if (settlementReadError) throw new Error(`Admin settlement read failed: ${settlementReadError.message}`);
+if (settlementRow.status !== 'paid') throw new Error(`Settlement did not reach paid state: ${JSON.stringify(settlementRow)}`);
 
 const { data: wallet, error: walletError } = await courier.rpc('courier_wallet_summary');
 if (walletError) throw new Error(`Courier wallet summary failed: ${walletError.message}`);
@@ -260,6 +296,10 @@ const result = {
   admin_id: users.admin.id,
   order: finalOrder,
   item_snapshots: snapshots,
+  customer_final_tracking: customerFinalOrder,
+  cod_ledger_entries: codEntries,
+  settlement: settlementRow,
+  idempotency_order_count: customerOrderCount,
   courier_wallet: walletRow,
   settlement_id: settlementId,
   local_date: localDate,
