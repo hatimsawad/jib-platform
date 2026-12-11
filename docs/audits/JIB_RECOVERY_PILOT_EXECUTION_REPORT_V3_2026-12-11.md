@@ -3,7 +3,7 @@
 **Branch:** `release/jib-pilot`  
 **Repository:** `hatimsawad/jib-platform`  
 **Latest tested migration commit:** `cdf8c736ba3cd27af6ee231789eac763520e0770`  
-**Latest branch head at report time:** `cdf8c736ba3cd27af6ee231789eac763520e0770`
+**Report commit:** `505e12e124d9a7214a23ff66710c999ccf1311e8` (documentation-only; tested application/migration commit remains `cdf8c736ba3cd27af6ee231789eac763520e0770`).
 
 ## 1. Decision
 **Pilot status: NO-GO.** M1 local environment and migration replay are now proven in an ephemeral Supabase Native runtime. A1/A2/A3 security regressions, the 25-case RLS matrix, and 19 M3 assertions pass. M2 is partially closed. No Production schema/data/migration/deployment was changed.
