@@ -26,8 +26,8 @@ BEGIN
   END IF;
 
   IF NOT has_table_privilege('anon','public.customer_store_branches','SELECT')
-     OR has_table_privilege('authenticated','public.customer_store_branches','SELECT') THEN
-    RAISE EXCEPTION 'A2: customer branch view grants are not least-privilege';
+     OR NOT has_table_privilege('authenticated','public.customer_store_branches','SELECT') THEN
+    RAISE EXCEPTION 'A2: customer branch view must be readable by anon and authenticated customers';
   END IF;
 
   IF has_column_privilege('anon','public.store_branches','address','SELECT')
