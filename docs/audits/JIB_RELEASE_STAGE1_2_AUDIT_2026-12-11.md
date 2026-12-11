@@ -80,3 +80,18 @@ Required user action: create a second free Supabase project for JIB testing and 
 
 ## Current release gate
 NO-GO for field pilot. Stage 1 is partially implemented and CI evidence is mixed; Stage 2 is blocked on a separate Supabase test project. No production database changes were made.
+
+## Additional findings from artifact and Vercel checks
+- Dependency audit artifact from run `48812114883` was downloaded and inspected.
+- npm audit reported 4 MODERATE findings, 0 high, 0 critical:
+  - `@capacitor/assets` (direct dev dependency; affected through `node-html-parser`)
+  - `node-html-parser` (transitive)
+  - `css-select` (transitive)
+  - `css-what` (transitive; advisories GHSA-4x64-245j-54h4, GHSA-2xp8-p559-r942, GHSA-9j36-46c5-8qff)
+- npm audit marked `fixAvailable: false` for these findings in the captured dependency tree. Do not force overrides without compatibility tests.
+- Audit workflow is currently `continue-on-error: true`; therefore CI success does not mean the dependency tree is vulnerability-free.
+- `package-lock.json` is not committed; the CI run generated it and uploaded it as an artifact. This is why `npm ci` was reverted to `npm install --no-audit --no-fund`.
+- Vercel `jib-platform-web` environment-variable listing (without requesting decryption) shows JIB Supabase URL and publishable key are targeted to Production only. Comments explicitly reserve Preview/Development for an isolated test DB. No Preview/Development Supabase target was listed.
+- Latest Vercel deployment for commit `6fcca05782a9e49736d9afda1dd18bc07d18acf7` is READY and Preview-targeted (target is null, not Production): `https://jib-platform-y13t197nm-hatilswad-7642.vercel.app`.
+- Playwright run `48812114883` passed all mobile workspace browser smoke tests at the configured 390x844 viewport, but it ran before the new always-on screenshot setting. Screenshot artifact generation after the config change is not yet proven.
+- Android workflow run `48812106224` contains exactly three jobs (Customer, Merchant, Courier). Customer APK built, package identity verified, and artifact uploaded as `JIB-Customer-Android-APK-v1.0.0`. Merchant was still building and Courier was queued at last check; full three-APK success is not yet proven.
