@@ -27,6 +27,15 @@ VALUES
    jsonb_build_object('full_name','JIB E2E TEST Courier','test_only',true), now(), now(), false, false)
 ON CONFLICT (id) DO NOTHING;
 
+INSERT INTO auth.identities
+  (provider_id,user_id,identity_data,provider,email,created_at,updated_at)
+VALUES
+  (:'admin_id', :'admin_id'::uuid, jsonb_build_object('sub', :'admin_id', 'email', :'admin_email', 'email_verified', true), 'email', :'admin_email', now(), now()),
+  (:'customer_id', :'customer_id'::uuid, jsonb_build_object('sub', :'customer_id', 'email', :'customer_email', 'email_verified', true), 'email', :'customer_email', now(), now()),
+  (:'merchant_id', :'merchant_id'::uuid, jsonb_build_object('sub', :'merchant_id', 'email', :'merchant_email', 'email_verified', true), 'email', :'merchant_email', now(), now()),
+  (:'courier_id', :'courier_id'::uuid, jsonb_build_object('sub', :'courier_id', 'email', :'courier_email', 'email_verified', true), 'email', :'courier_email', now(), now())
+ON CONFLICT (provider_id,provider) DO NOTHING;
+
 INSERT INTO public.profiles (id, full_name, phone)
 VALUES
   (:'admin_id'::uuid, 'JIB E2E TEST Admin', '+212600000004'),
