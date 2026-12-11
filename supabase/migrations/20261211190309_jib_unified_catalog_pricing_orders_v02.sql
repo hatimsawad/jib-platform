@@ -475,6 +475,7 @@ ALTER TABLE public.orders
 
 ALTER TABLE public.order_items
   ADD COLUMN brand_product_id uuid REFERENCES public.brand_products(id) ON DELETE RESTRICT,
+  ADD COLUMN product_name_snapshot text NOT NULL DEFAULT '',
   ADD COLUMN unit_price_snapshot numeric(10,2) NOT NULL DEFAULT 0 CHECK (unit_price_snapshot >= 0),
   ADD COLUMN options_snapshot jsonb NOT NULL DEFAULT '[]'::jsonb,
   ADD COLUMN markup_applied_snapshot numeric(10,2) NOT NULL DEFAULT 0
