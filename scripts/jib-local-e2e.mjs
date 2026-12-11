@@ -5,16 +5,11 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 
 const url = process.env.SUPABASE_URL;
 const publishableKey = process.env.SUPABASE_PUBLISHABLE_KEY;
-const secretKey = process.env.SUPABASE_SECRET_KEY;
 const databaseUrl = process.env.SUPABASE_DB_URL;
 
-for (const [name, value] of Object.entries({ url, publishableKey, secretKey, databaseUrl })) {
+for (const [name, value] of Object.entries({ url, publishableKey, databaseUrl })) {
   if (!value) throw new Error(`Missing required local-only environment value: ${name}`);
 }
-
-const admin = createClient(url, secretKey, {
-  auth: { autoRefreshToken: false, persistSession: false },
-});
 
 const roles = ['admin', 'customer', 'merchant', 'courier'];
 const users = {};
@@ -23,14 +18,7 @@ const passwords = {};
 for (const role of roles) {
   const email = `jib-e2e-${role}-${randomUUID().slice(0, 8)}@example.test`;
   const password = `JIB-Local-${randomBytes(24).toString('base64url')}aA1!`;
-  const { data, error } = await admin.auth.admin.createUser({
-    email,
-    password,
-    email_confirm: true,
-    user_metadata: { full_name: `JIB E2E TEST ${role}`, test_only: true },
-  });
-  if (error) throw new Error(`Auth user creation failed for ${role}: ${error.message}`);
-  users[role] = { id: data.user.id, email };
+  users[role] = { id: randomUUID(), email };
   passwords[role] = password;
 }
 
@@ -55,9 +43,20 @@ const ids = {
   product_5: randomUUID(),
 };
 
+const psqlValues = {
+  ...ids,
+  admin_email: users.admin.email,
+  customer_email: users.customer.email,
+  merchant_email: users.merchant.email,
+  courier_email: users.courier.email,
+  admin_password: passwords.admin,
+  customer_password: passwords.customer,
+  merchant_password: passwords.merchant,
+  courier_password: passwords.courier,
+};
 const psqlArgs = [
   databaseUrl, '-X', '-v', 'ON_ERROR_STOP=1',
-  ...Object.entries(ids).flatMap(([key, value]) => ['-v', `${key}=${value}`]),
+  ...Object.entries(psqlValues).flatMap(([key, value]) => ['-v', `${key}=${value}`]),
   '-f', 'supabase/seed-test-data.sql',
 ];
 execFileSync('psql', psqlArgs, { stdio: 'inherit' });
@@ -155,7 +154,7 @@ if (acceptedStatus !== 'accepted') throw new Error(`Unexpected merchant status: 
 
 let assignedOrder;
 for (let i = 0; i < 10; i++) {
-  const { data, error } = await admin.from('orders')
+  const { data, error } = await adminClient.from('orders')
     .select('id,status,courier_id,courier_assigned_at')
     .eq('id', orderId)
     .single();
