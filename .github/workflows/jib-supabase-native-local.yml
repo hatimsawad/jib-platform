@@ -234,7 +234,7 @@ jobs:
             set +a
           fi
           API_URL="${API_URL:-$(printf '%s\n' "$STATUS" | awk -F'│' '/Project URL/{gsub(/[[:space:]]/,"",$3); print $3; exit}')}"
-          PUBLISHABLE_KEY="${ANON_KEY:-${PUBLISHABLE_KEY:-$(printf '%s\n' "$STATUS" | awk -F'│' '/Publishable/{gsub(/[[:space:]]/,"",$3); print $3; exit}')}}"
+          PUBLISHABLE_KEY="${ANON_KEY:-${PUBLISHABLE_KEY:-$(printf '%s\n' "$STATUS" | awk -F'│' '/Publishable|anon key|Anon Key/{gsub(/[[:space:]]/,"",$3); print $3; exit}')}}"
           DATABASE_URL="${DB_URL:-$(printf '%s\n' "$STATUS" | sed -nE 's/.*(postgresql:\/\/[^[:space:]│]+).*/\1/p' | head -n 1)}"
           test -n "$API_URL" || { echo "::error::Local API URL missing"; exit 1; }
           test -n "$PUBLISHABLE_KEY" || { echo "::error::Local anon/publishable key missing"; exit 1; }
