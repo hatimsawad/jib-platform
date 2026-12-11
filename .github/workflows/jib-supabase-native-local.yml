@@ -43,30 +43,21 @@ jobs:
           export PATH="$CLI_BIN:$PATH"
           supabase --version
 
-      - name: Create local-only config and enable experimental Native stack
+      - name: Create local-only config and validate it
         shell: bash
         env:
-          SUPABASE_EXPERIMENTAL_STACK: "1"
+          SUPABASE_EXPERIMENTAL_STACK_ENABLED: "1"
         run: |
           set -euo pipefail
           supabase init --force
           supabase config convert --to toml
-          if grep -q '^\[experimental\]' supabase/config.toml; then
-            if ! grep -q '^stack[[:space:]]*=' supabase/config.toml; then
-              sed -i '/^\[experimental\]/a stack = true' supabase/config.toml
-            else
-              sed -i '/^stack[[:space:]]*=/c\stack = true' supabase/config.toml
-            fi
-          else
-            printf '\n[experimental]\nstack = true\n' >> supabase/config.toml
-          fi
           supabase config validate
 
       - name: Start Supabase Native runtime (no Docker, no hosted project)
         id: start
         shell: bash
         env:
-          SUPABASE_EXPERIMENTAL_STACK: "1"
+          SUPABASE_EXPERIMENTAL_STACK_ENABLED: "1"
         run: |
           set -euo pipefail
           mkdir -p .jib-local-evidence
@@ -80,7 +71,7 @@ jobs:
         if: always()
         shell: bash
         env:
-          SUPABASE_EXPERIMENTAL_STACK: "1"
+          SUPABASE_EXPERIMENTAL_STACK_ENABLED: "1"
         run: |
           set +e
           mkdir -p .jib-local-evidence
@@ -110,7 +101,7 @@ jobs:
         if: success()
         shell: bash
         env:
-          SUPABASE_EXPERIMENTAL_STACK: "1"
+          SUPABASE_EXPERIMENTAL_STACK_ENABLED: "1"
         run: |
           set -euo pipefail
           supabase db reset 2>&1 | tee .jib-local-evidence/db-reset.log
@@ -119,7 +110,7 @@ jobs:
         if: success()
         shell: bash
         env:
-          SUPABASE_EXPERIMENTAL_STACK: "1"
+          SUPABASE_EXPERIMENTAL_STACK_ENABLED: "1"
         run: |
           set -euo pipefail
           supabase migration list 2>&1 | tee .jib-local-evidence/migration-list.log
@@ -128,7 +119,7 @@ jobs:
         if: success()
         shell: bash
         env:
-          SUPABASE_EXPERIMENTAL_STACK: "1"
+          SUPABASE_EXPERIMENTAL_STACK_ENABLED: "1"
         run: |
           set -euo pipefail
           supabase test db 2>&1 | tee .jib-local-evidence/pgtap.log
