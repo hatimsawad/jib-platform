@@ -64,7 +64,7 @@ test("products with no price remain unavailable for priced display", () => {
     price_source_status: "not_public"
   });
   assert.equal(result.amount, null);
-  assert.equal(result.label, "السعر غير متوفر");
+  assert.equal(result.label, "السعر غير معتمد للعرض");
 });
 
 test("branch brand mapping keeps Marjane Market separate from Marjane Hyper", () => {
@@ -174,7 +174,7 @@ test("catalog product search matches names and categories without accent sensiti
   ];
   assert.deepEqual(filterCatalogProducts(rows, { search: "creme brulee" }), [rows[0]]);
   assert.deepEqual(filterCatalogProducts(rows, { category: "Chicken" }), [rows[1]]);
-  assert.deepEqual(filterCatalogProducts(rows, { pricedOnly: true }), [rows[0], rows[2]]);
+  assert.deepEqual(filterCatalogProducts(rows, { pricedOnly: true }), []);
   assert.deepEqual(filterCatalogProducts(rows, { search: "burger", pricedOnly: true }), []);
 });
 
