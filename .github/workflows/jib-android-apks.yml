@@ -1,4 +1,5 @@
 name: JIB Android UI Smoke APKs
+# Pilot release: exactly Customer, Merchant, Courier; Manager remains web-only.
 
 on:
   workflow_dispatch:
