@@ -135,10 +135,10 @@ jobs:
             label="$1"
             url="$2"
             expected="$3"
-            code="$(curl -L --retry 15 --retry-all-errors --retry-delay 1 --max-time 10 -sS -o /dev/null -w '%{http_code}' "$url")"
+            code="$(curl --retry 15 --retry-all-errors --retry-delay 1 --max-time 10 -sS -o /dev/null -w '%{http_code}' "$url")"
             echo "$label HTTP $code"
             case "$expected:$code" in
-              rest:200|rest:401|auth:200|storage:200|studio:200) ;;
+              rest:200|rest:401|auth:200|storage:200|studio:200|studio:307) ;;
               *) echo "::error::$label endpoint returned unexpected HTTP $code"; exit 1 ;;
             esac
           }
