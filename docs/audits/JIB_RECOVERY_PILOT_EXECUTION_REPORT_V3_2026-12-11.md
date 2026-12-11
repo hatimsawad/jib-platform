@@ -133,7 +133,7 @@ Workflow: https://github.com/hatimsawad/jib-platform/actions/runs/48888321915
 
 Important limits:
 - 25 RLS assertions and 19 M3 assertions are proven; no claim of 93+ total tests.
-- The concurrency test for `create_order_idempotent` has not yet been run.
+- CI on the tested code commit reports **105/105 Node tests passed** and **7/7 Playwright workspace smoke tests passed**. The Playwright checks are workspace/UI smoke tests, not a full order E2E. The concurrency test for `create_order_idempotent` has not yet been run.
 - The full order snapshot behavior has not yet been exercised by an end-to-end order.
 - The local database was reset from migrations, but no test customer/merchant/courier/admin seed accounts were created in this run.
 - The M3 migration is a one-time migration file; guarded constraint blocks do not make every CREATE TABLE/INDEX/TRIGGER statement in the whole migration replay-idempotent. Both legacy catalog-order RPC overloads and client INSERT/UPDATE/DELETE privileges on `catalog_orders` and `catalog_order_items` are revoked; the tables remain intact/readable under existing read policies.
