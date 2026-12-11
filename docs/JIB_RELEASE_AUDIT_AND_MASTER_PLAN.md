@@ -236,3 +236,35 @@
 3. نتائج الاختبارات بالأرقام وروابط CI.
 4. حالة Supabase وVercel بدليل حديث.
 5. القرار التالي المطلوب من صاحب المشروع فقط إن كان لا يمكن التنفيذ بدونه.
+
+
+## تحديث التحقق — 2026-12-08
+
+هذا التحديث يضيف الحالة الحالية إلى خط الأساس التاريخي أعلاه؛ لا يغيّر بوابات الإطلاق ولا يعلن الجاهزية التجارية.
+
+- فرع العمل الحالي: `feat/customer-order-experience` ضمن PR #5 المفتوح باتجاه `jib-v2-clean`؛ لا يوجد دمج أو نشر Production.
+- آخر نتيجة CI تمت قراءتها على commit `ea038ae7507ffb8aefa0304ff8544bf1e0cee03e`: 71/71 unit tests، 7/7 Playwright، Vite build ناجح، و0 npm audit vulnerabilities.
+- Preview للفرع كان READY على Vercel؛ Production لا يزال يشير إلى commit أقدم على `main`.
+- قاعدة JIB الحالية: 340 سجلاً في دليل المتاجر، 823 منتجاً مستورداً (صورها مخفية حتى توثيق الإذن المكتوب)، وفرع McDonald's El Menzeh تشغيلي مع 179 منتجاً متاحاً. مفتاح رسوم التوصيل مفعّل. لا توجد طلبات تشغيلية أو حسابات مندوبين معتمدة.
+- إصلاح GPS: كل من الواجهة وRPCs يقيّد التتبع بالوردية النشطة؛ تم تشغيل اختبار SQL الأمني الكامل بنجاح داخل معاملة تنتهي بـ ROLLBACK.
+- توثيق الصورة: يوجد RPC إداري منفصل لتسجيل رابط الإذن المكتوب، ولا يعتبر رابط الصورة أو صفحة المنتج ترخيصاً.
+- ما زالت اختبارات الهاتف الفعلية، الدورة التجارية الحقيقية، قياس 10,000 مستخدم متزامن، التغطية الفرنسية، الإشعارات، الدفع الإلكتروني، دفتر تسوية التاجر، وسياسة KYC/النسخ الاحتياطي بوابات مفتوحة.
+
+مرجع التفاصيل والنتائج: `docs/QA_CYCLE_LOG.md`, `docs/DATABASE_MIGRATION_DRIFT.md`, و`docs/JIB_CATALOG_AND_DISPATCH_SAFETY.md`.
+
+
+## سجل التدقيق الإداري — 2026-12-08
+
+- migration `20261208113055_jib_manager_audit_log` أضاف جدولاً خاصاً في schema `private` مع RLS، و10 triggers لتسجيل تغييرات المدير على عناصر التشغيل والتسويات والدفاتر.
+- القراءة عبر RPC `admin_list_audit_events` فقط، بعد فحص `private.is_admin()`. لا توجد صلاحيات مباشرة للعميل على الجدول ولا تنفيذ لـanon.
+- سجل الحدث يستخدم حقولاً مسموحاً بها، ولا يسجل أرقام الهواتف أو عناوين التسليم أو GPS أو مسارات وثائق KYC.
+- تم إثبات عملية الكتابة والقراءة في اختبار معاملة ينتهي بـ `ROLLBACK`; لا توجد أحداث دائمة حتى الآن لأننا لم ننفذ تغييرات تشغيلية حقيقية للاختبار.
+
+
+## Supabase Advisor status — 2026-12-08
+
+- Supabase Health check category returned no findings.
+- The Auth leaked-password protection warning remains open. Supabase currently documents this HaveIBeenPwned protection as Pro-and-above; no paid upgrade was made. Enable only when the existing project plan permits it.
+- The public delivery quote RPC is intentionally anonymous and returns only a quote for an approved/open branch after the fee flag check; its separate security assertions passed.
+- Generic SECURITY DEFINER warnings are expected for guarded RPCs; the SQL security suite checks fixed search paths, identity/admin guards, and negative access cases. Do not blanket-disable them.
+- Private tables without RLS policies remain inaccessible directly to client roles by design (no direct grants). Legacy multiple-policy/index/FK warnings reside in the preserved `legacy_jib_v1` schema; unused indexes require real traffic before deciding to drop them.

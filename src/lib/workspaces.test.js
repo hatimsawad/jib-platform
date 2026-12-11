@@ -29,7 +29,6 @@ test("password recovery returns to the originating workspace", () => {
   assert.equal(getWorkspaceRecoveryPath("courier"), "/courier");
 });
 
-
 test("merchant catalogue editing requires an approved store", () => {
   assert.equal(canManageStoreCatalog("approved"), true);
   assert.equal(canManageStoreCatalog("pending"), false);
@@ -43,4 +42,17 @@ test("customer contact phone accepts common Moroccan and international formats",
   assert.equal(isValidContactPhone("123"), false);
   assert.equal(isValidContactPhone("phone-number"), false);
   assert.equal(isValidContactPhone(""), false);
+});
+
+test("native app build selects its configured workspace regardless of web route", () => {
+  assert.equal(resolveWorkspace("/", "customer"), "customer");
+  assert.equal(resolveWorkspace("/", "merchant"), "merchant");
+  assert.equal(resolveWorkspace("/", "courier"), "courier");
+  assert.equal(resolveWorkspace("/", "manager"), "manager");
+  assert.equal(resolveWorkspace("/manager", "courier"), "courier");
+});
+
+test("unsupported native workspace falls back to the requested web route", () => {
+  assert.equal(resolveWorkspace("/manager", "manager"), "manager");
+  assert.equal(resolveWorkspace("/merchant", "unknown"), "merchant");
 });

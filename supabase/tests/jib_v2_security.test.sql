@@ -33,6 +33,26 @@ begin
     raise exception 'RLS disabled on: %', array_to_string(v_rls_missing,',');
   end if;
 
+  if to_regclass('private.jib_admin_audit_events') is null
+     or not exists (select 1 from pg_class where oid='private.jib_admin_audit_events'::regclass and relrowsecurity) then
+    raise exception 'Private JIB Manager audit table is missing or RLS is disabled';
+  end if;
+  if has_table_privilege('anon','private.jib_admin_audit_events','SELECT')
+     or has_table_privilege('authenticated','private.jib_admin_audit_events','SELECT')
+     or has_table_privilege('anon','private.jib_admin_audit_events','INSERT')
+     or has_table_privilege('authenticated','private.jib_admin_audit_events','INSERT') then
+    raise exception 'Clients must not read or write the private audit table directly';
+  end if;
+
+  v_function := to_regprocedure('public.admin_list_audit_events(integer)');
+  if v_function is null
+     or not has_function_privilege('authenticated',v_function,'EXECUTE')
+     or has_function_privilege('anon',v_function,'EXECUTE')
+     or (select prosecdef from pg_proc where oid=v_function) is distinct from true
+     or position('private.is_admin()' in pg_get_functiondef(v_function)) = 0 then
+    raise exception 'Audit reader must be a manager-guarded SECURITY DEFINER RPC';
+  end if;
+
   if has_function_privilege('anon','public.set_updated_at()','EXECUTE')
      or has_function_privilege('authenticated','public.set_updated_at()','EXECUTE') then
     raise exception 'Clients must not directly execute the timestamp trigger function';
@@ -76,6 +96,70 @@ begin
   ) then
     raise exception 'New store requests must automatically create an owner membership';
   end if;
+  if to_regclass('public.customer_store_branches') is null
+     or not has_table_privilege('anon','public.customer_store_branches','SELECT') then
+    raise exception 'Safe public customer branch view is missing or unreadable';
+  end if;
+  if has_table_privilege('anon','public.store_branches','SELECT')
+     or has_column_privilege('anon','public.store_branches','address','SELECT')
+     or has_column_privilege('anon','public.store_branches','latitude','SELECT')
+     or has_column_privilege('anon','public.store_branches','longitude','SELECT') then
+    raise exception 'Anonymous users must not read internal branch rows or address/coordinates';
+  end if;
+  if exists (
+    select 1 from information_schema.columns
+    where table_schema='public' and table_name='customer_store_branches'
+      and column_name in ('address','latitude','longitude')
+  ) then
+    raise exception 'Customer branch view must omit branch address and coordinates';
+  end if;
+  if not exists (
+    select 1 from pg_class c
+    join pg_namespace n on n.oid=c.relnamespace
+    where n.nspname='public' and c.relname='customer_store_branches'
+      and c.reloptions @> array['security_barrier=true','security_invoker=true']
+  ) then
+    raise exception 'Customer branch view must be SECURITY INVOKER and SECURITY BARRIER';
+  end if;
+  if has_table_privilege('authenticated','public.customer_store_branches','SELECT') then
+    raise exception 'Authenticated customers must use the isolated anon client for public branch data';
+  end if;
+  if not has_column_privilege('anon','public.store_branches','name','SELECT')
+     or not has_column_privilege('anon','public.store_branches','hours_mode','SELECT')
+     or has_column_privilege('anon','public.store_branches','address','SELECT')
+     or has_column_privilege('anon','public.store_branches','latitude','SELECT')
+     or has_column_privilege('anon','public.store_branches','longitude','SELECT') then
+    raise exception 'Anonymous branch grants must expose only safe public fields';
+  end if;
+  if not exists (
+    select 1 from pg_policies
+    where schemaname='public' and tablename='store_branches'
+      and policyname='branches_read_public_anon'
+      and roles @> array['anon']::name[]
+  ) then
+    raise exception 'Public anonymous branch policy is missing';
+  end if;
+
+  if not exists (
+    select 1 from pg_policies
+    where schemaname='public' and tablename='store_branches'
+      and policyname='branches_read_admin_member_assigned_courier'
+      and roles @> array['authenticated']::name[]
+  ) then
+    raise exception 'Direct branch reads must be restricted to admins, store members, and assigned couriers';
+  end if;
+  if has_column_privilege('authenticated','public.store_branches','hours_mode','UPDATE')
+     or has_column_privilege('authenticated','public.store_branches','opening_hours','UPDATE')
+     or has_column_privilege('authenticated','public.store_branches','availability_override','UPDATE') then
+    raise exception 'Branch schedule changes must use the admin-only hours RPC';
+  end if;
+  v_function := to_regprocedure('public.admin_update_branch_hours(uuid,boolean,text,jsonb,text)');
+  if v_function is null
+     or not has_function_privilege('authenticated',v_function,'EXECUTE')
+     or has_function_privilege('anon',v_function,'EXECUTE') then
+    raise exception 'Admin-only branch hours RPC is missing or has unsafe grants';
+  end if;
+
   if not exists (
     select 1 from pg_policies
     where schemaname='public' and tablename='products'
@@ -182,12 +266,19 @@ begin
     raise exception 'Customer GPS coordinates must not be exposed through order reads';
   end if;
 
-  v_function := to_regprocedure('public.create_order(uuid,text,double precision,double precision,numeric,jsonb)');
+  v_function := to_regprocedure('public.create_order_idempotent(uuid,uuid,text,double precision,double precision,numeric,jsonb)');
   if v_function is null or not has_function_privilege('authenticated',v_function,'EXECUTE') then
-    raise exception 'Authenticated create_order RPC is missing';
+    raise exception 'Authenticated idempotent create_order RPC is missing';
   end if;
   if has_function_privilege('anon',v_function,'EXECUTE') then
     raise exception 'Anonymous users must not create orders';
+  end if;
+  if has_function_privilege('authenticated','public.create_order(uuid,text,double precision,double precision,numeric,jsonb)','EXECUTE') then
+    raise exception 'Legacy non-idempotent order RPC must not remain callable';
+  end if;
+  if has_table_privilege('anon','private.order_request_keys','SELECT')
+     or has_table_privilege('authenticated','private.order_request_keys','SELECT') then
+    raise exception 'Order request keys must not be readable through client roles';
   end if;
 
   v_function := to_regprocedure('public.courier_resubmit_kyc(text,text,text,text)');
@@ -230,7 +321,41 @@ begin
     raise exception 'Anonymous users must not call settlement RPC';
   end if;
 
-  v_function := to_regprocedure('private.auto_dispatch_city(text)');
+  v_function := to_regprocedure('public.admin_verify_catalog_import_image_rights(uuid[],text)');
+  if v_function is null
+     or not has_function_privilege('authenticated',v_function,'EXECUTE')
+     or has_function_privilege('anon',v_function,'EXECUTE')
+     or (select prosecdef from pg_proc where oid=v_function) then
+    raise exception 'Imported catalog image-rights verification must be SECURITY INVOKER and authenticated-only';
+  end if;
+
+  v_function := to_regprocedure('private.capture_jib_admin_audit_event()');
+  if v_function is null
+     or has_function_privilege('authenticated',v_function,'EXECUTE')
+     or has_function_privilege('anon',v_function,'EXECUTE')
+     or position('private.is_admin()' in pg_get_functiondef(v_function)) = 0
+     or position('customer_phone' in pg_get_functiondef('private.jib_admin_audit_state(text,jsonb)'::regprocedure)) > 0
+     or position('delivery_address' in pg_get_functiondef('private.jib_admin_audit_state(text,jsonb)'::regprocedure)) > 0
+     or position('latitude' in pg_get_functiondef('private.jib_admin_audit_state(text,jsonb)'::regprocedure)) > 0
+     or position('identity_document_path' in pg_get_functiondef('private.jib_admin_audit_state(text,jsonb)'::regprocedure)) > 0 then
+    raise exception 'Manager audit capture must be private, guarded, and exclude customer/GPS/KYC PII';
+  end if;
+  if not exists(select 1 from pg_trigger where tgrelid='public.delivery_settings'::regclass and tgname='jib_admin_audit_delivery_settings' and not tgisinternal) then
+    raise exception 'Delivery settings manager audit trigger is missing';
+  end if;
+
+  v_function := to_regprocedure('public.get_delivery_quote(uuid,double precision,double precision)');
+  if v_function is null
+     or not has_function_privilege('anon',v_function,'EXECUTE')
+     or not has_function_privilege('authenticated',v_function,'EXECUTE')
+     or (select prosecdef from pg_proc where oid=v_function) is distinct from true
+     or position('delivery_fee_enabled' in pg_get_functiondef(v_function)) = 0
+     or position('is_branch_open_now' in pg_get_functiondef(v_function)) = 0
+     or pg_get_function_result(v_function) not ilike '%estimated_distance_km%' then
+    raise exception 'Public delivery quote must expose only guarded branch distance and fees';
+  end if;
+
+  v_function := to_regprocedure('private.auto_dispatch_accepted_orders()');
   if v_function is null or has_function_privilege('authenticated',v_function,'EXECUTE') then
     raise exception 'Internal auto-dispatch function must not be directly executable by clients';
   end if;
@@ -242,19 +367,32 @@ begin
   end if;
 
   v_function := to_regprocedure('public.courier_heartbeat(double precision,double precision,double precision)');
-  if v_function is null
-     or position('15 seconds' in pg_get_functiondef(v_function)) = 0
-     or position('is_approved = true' in pg_get_functiondef(v_function)) = 0
-     or position('is_online = true' in pg_get_functiondef(v_function)) = 0 then
+  if v_function is null then
+    raise exception 'Courier GPS heartbeat function is missing';
+  end if;
+  if position('15seconds' in lower(regexp_replace(pg_get_functiondef(v_function),'[[:space:]]+','','g'))) = 0
+     or position('is_approved=true' in lower(regexp_replace(pg_get_functiondef(v_function),'[[:space:]]+','','g'))) = 0
+     or position('is_online=true' in lower(regexp_replace(pg_get_functiondef(v_function),'[[:space:]]+','','g'))) = 0
+     or position('COURIER_NOT_ONLINE' in pg_get_functiondef(v_function)) = 0 then
     raise exception 'GPS heartbeat must be approved/online-only and server-throttled';
+  end if;
+
+  v_function := to_regprocedure('public.courier_ingest_location(text,double precision,double precision,double precision,timestamptz)');
+  if v_function is null
+     or not has_function_privilege('authenticated',v_function,'EXECUTE')
+     or has_function_privilege('anon',v_function,'EXECUTE')
+     or position('COURIER_NOT_ONLINE' in pg_get_functiondef(v_function)) = 0
+     or position('v_is_online' in pg_get_functiondef(v_function)) = 0 then
+    raise exception 'Native GPS history ingestion must require an approved courier on an active shift';
   end if;
 
   v_function := to_regprocedure('public.courier_set_online(boolean,double precision,double precision)');
   if v_function is null
      or position('COURIER_ALREADY_ONLINE' in pg_get_functiondef(v_function)) = 0
+     or position('COURIER_HAS_ACTIVE_ORDERS' in pg_get_functiondef(v_function)) = 0
      or position('for update' in lower(pg_get_functiondef(v_function))) = 0
      or has_function_privilege('anon',v_function,'EXECUTE') then
-    raise exception 'Courier online transition must be locked, idempotent, and authenticated-only';
+    raise exception 'Courier online transition must be locked, authenticated-only, and protect active deliveries';
   end if;
 end;
 $jib$;
@@ -272,10 +410,11 @@ begin
   where n.nspname='public'
     and p.prokind='f'
     and p.prosecdef
+    and p.oid <> 'public.get_delivery_quote(uuid,double precision,double precision)'::regprocedure
     and has_function_privilege('authenticated',p.oid,'EXECUTE')
     and (
       not coalesce(array_to_string(p.proconfig, ','), '') like '%search_path=%'
-      or has_function_privilege('anon',p.oid,'EXECUTE')
+      or (has_function_privilege('anon',p.oid,'EXECUTE') and p.proname <> 'get_delivery_quote')
       or (p.proname like 'admin_%' and pg_get_functiondef(p.oid) not ilike '%private.is_admin()%')
       or (p.proname not like 'admin_%' and pg_get_functiondef(p.oid) not ilike '%auth.uid()%')
     );
@@ -301,6 +440,18 @@ begin
     raise exception 'RLS exposed another user''s manager membership';
   end if;
 
+  if exists (select 1 from public.store_branches) then
+    raise exception 'Non-admin authenticated users must not read internal branch rows';
+  end if;
+
+  begin
+    perform public.admin_update_branch_hours(gen_random_uuid(),true,'automatic','{}'::jsonb,'schedule');
+    raise exception 'NON_ADMIN_BRANCH_HOURS_UNEXPECTEDLY_ALLOWED';
+  exception when others then
+    get stacked diagnostics v_error = message_text;
+    if v_error not like '%ADMIN_REQUIRED%' then raise; end if;
+  end;
+
   begin
     perform public.admin_review_store(gen_random_uuid(),'approved');
     raise exception 'ADMIN_REVIEW_UNEXPECTEDLY_ALLOWED';
@@ -322,7 +473,7 @@ begin
     raise exception 'NON_COURIER_HEARTBEAT_UNEXPECTEDLY_ALLOWED';
   exception when others then
     get stacked diagnostics v_error = message_text;
-    if v_error not like '%COURIER_NOT_ONLINE%' then raise; end if;
+    if v_error not like '%COURIER_NOT_APPROVED%' then raise; end if;
   end;
 
   begin
@@ -348,8 +499,155 @@ begin
     get stacked diagnostics v_error = message_text;
     if v_error not like '%ORDER_NOT_CANCELLABLE%' then raise; end if;
   end;
+  if has_function_privilege('anon','public.create_order_idempotent(uuid,uuid,text,double precision,double precision,numeric,jsonb)','EXECUTE') then
+    raise exception 'Anonymous users must not create idempotent orders';
+  end if;
+  if not has_function_privilege('authenticated','public.create_order_idempotent(uuid,uuid,text,double precision,double precision,numeric,jsonb)','EXECUTE') then
+    raise exception 'Authenticated idempotent order RPC is missing';
+  end if;
+  if has_function_privilege('authenticated','public.create_order(uuid,text,double precision,double precision,numeric,jsonb)','EXECUTE') then
+    raise exception 'Legacy non-idempotent order RPC must not remain callable';
+  end if;
+  if has_table_privilege('anon','private.order_request_keys','SELECT')
+     or has_table_privilege('authenticated','private.order_request_keys','SELECT') then
+    raise exception 'Order request keys must not be readable through client roles';
+  end if;
+
+  begin
+    perform * from public.admin_list_audit_events(10);
+    raise exception 'NON_ADMIN_AUDIT_READ_UNEXPECTEDLY_ALLOWED';
+  exception when others then
+    get stacked diagnostics v_error = message_text;
+    if v_error not like '%ADMIN_REQUIRED%' then raise; end if;
+  end;
+
+  begin
+    perform public.admin_verify_catalog_import_image_rights(array[]::uuid[],'https://example.org/permission.pdf');
+    raise exception 'NON_ADMIN_IMAGE_RIGHTS_VERIFICATION_UNEXPECTEDLY_ALLOWED';
+  exception when others then
+    get stacked diagnostics v_error = message_text;
+    if v_error not like '%ADMIN_REQUIRED%' then raise; end if;
+  end;
+
+  begin
+    perform public.create_order_idempotent(null,null,null,null,null,null,'[]'::jsonb);
+    raise exception 'ORDER_REQUEST_KEY_UNEXPECTEDLY_ACCEPTED';
+  exception when others then
+    get stacked diagnostics v_error = message_text;
+    if v_error <> 'ORDER_REQUEST_KEY_REQUIRED' then
+      raise;
+    end if;
+  end;
 end;
 $jibtest$;
 
 reset role;
+
+do $courier_fee_test$
+begin
+  if private.courier_fee_for_distance(5) <> 10
+     or private.courier_fee_for_distance(5.01) <> 20
+     or private.courier_fee_for_distance(13) <> 20
+     or private.courier_fee_for_distance(13.01) <> 25 then
+    raise exception 'Courier compensation bands must be 10/20/25 MAD at 5/13 km thresholds';
+  end if;
+end;
+$courier_fee_test$;
+
+
+do $native_location_security$
+declare
+  v_function regprocedure;
+begin
+  v_function := to_regprocedure('public.courier_ingest_location(text,double precision,double precision,double precision,timestamptz)');
+  if v_function is null
+     or not has_function_privilege('authenticated',v_function,'EXECUTE')
+     or has_function_privilege('anon',v_function,'EXECUTE')
+     or has_function_privilege('service_role',v_function,'EXECUTE') then
+    raise exception 'Native courier location RPC must be authenticated-only';
+  end if;
+
+  if position('least(p_recorded_at,now())' in
+       lower(regexp_replace(pg_get_functiondef(v_function),'[[:space:]]+','','g'))) = 0 then
+    raise exception 'Live courier location timestamps must be clamped to server time';
+  end if;
+
+  if not exists (
+    select 1 from pg_class c
+    join pg_namespace n on n.oid=c.relnamespace
+    where n.nspname='private' and c.relname='courier_location_event_keys'
+      and c.relrowsecurity=true
+  ) then
+    raise exception 'Private native location idempotency table must have RLS enabled';
+  end if;
+
+  if has_table_privilege('anon','private.courier_location_event_keys','SELECT')
+     or has_table_privilege('authenticated','private.courier_location_event_keys','SELECT')
+     or has_table_privilege('service_role','private.courier_location_event_keys','SELECT') then
+    raise exception 'Clients must not read native location event keys';
+  end if;
+
+  if exists (
+    select 1
+    from pg_default_acl d
+    cross join lateral aclexplode(d.defaclacl) a
+    where d.defaclrole='postgres'::regrole
+      and d.defaclnamespace='public'::regnamespace
+      and d.defaclobjtype in ('r','S','f')
+      and a.grantee in ('anon'::regrole,'authenticated'::regrole,'service_role'::regrole)
+  ) then
+    raise exception 'New public objects must not inherit broad Data API default grants';
+  end if;
+
+  if exists (
+    select 1
+    from pg_default_acl d
+    cross join lateral aclexplode(d.defaclacl) a
+    where d.defaclrole='postgres'::regrole
+      and d.defaclnamespace=0
+      and d.defaclobjtype='f'
+      and a.grantee=0
+      and a.privilege_type='EXECUTE'
+  ) then
+    raise exception 'New postgres-created functions must not inherit PUBLIC EXECUTE';
+  end if;
+end;
+$native_location_security$;
+
+-- Prove a real manager action creates an audit event while this whole test
+-- transaction remains rollback-only. The delivery setting is restored by ROLLBACK.
+select set_config('request.jwt.claim.sub',(select user_id::text from public.admin_users order by user_id limit 1),true);
+select set_config('request.jwt.claim.role','authenticated',true);
+set local role authenticated;
+
+do $jib_audit_admin_test$
+declare
+  v_updated integer;
+  v_events integer;
+begin
+  if not private.is_admin() then
+    raise exception 'AUDIT_TEST_MANAGER_IDENTITY_NOT_RECOGNISED';
+  end if;
+
+  update public.delivery_settings
+  set delivery_fee_enabled = NOT delivery_fee_enabled
+  where singleton = TRUE;
+  get diagnostics v_updated = row_count;
+  if v_updated <> 1 then
+    raise exception 'AUDIT_TEST_DELIVERY_SETTING_NOT_UPDATED';
+  end if;
+
+  select count(*)::integer INTO v_events
+  from public.admin_list_audit_events(100) e
+  where e.entity_type='delivery_settings'
+    and e.action='update'
+    and e.after_state ? 'delivery_fee_enabled';
+  if v_events < 1 then
+    raise exception 'ADMIN_MUTATION_WAS_NOT_AUDITED';
+  end if;
+end;
+$jib_audit_admin_test$;
+
+reset role;
+
 rollback;

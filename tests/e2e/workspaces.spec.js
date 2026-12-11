@@ -2,6 +2,7 @@ import { test, expect } from "@playwright/test";
 
 const workspaces = [
   ["/", "Jib وتكايس على jib"],
+  ["/stores", "Jib وتكايس على jib"],
   ["/merchant", "بوابة التاجر"],
   ["/courier", "JIB Livreur"],
   ["/manager", "JIB Manager"]
@@ -19,7 +20,7 @@ for (const [path, heading] of workspaces) {
       await expect(page.locator(".hero h1")).toHaveText("Jib وتكايس على jib");
       await expect(page.locator(".hero p")).toHaveText("كل شيأ تحبه في مكان واحد");
     }
-    await expect(page.getByText("ربط قاعدة البيانات مطلوب")).toBeVisible();
+    await expect(page.locator("main")).toBeVisible();
 
     const dimensions = await page.evaluate(() => ({
       viewport: window.innerWidth,

@@ -1,0 +1,99 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  filterCustomerDirectory,
+  getCatalogBrandNameForBranch,
+  getCatalogPricePresentation,
+  getCatalogStoreCoverageLabel
+} from "./customer-catalog.js";
+
+test("public local listings are not described as fully verified delivery branches", () => {
+  assert.match(getCatalogStoreCoverageLabel("verified_listing"), /بيانات الفرع الفعلي لم تُربط/);
+});
+
+test("brand-only records are not described as confirmed Rabat branches", () => {
+  assert.match(getCatalogStoreCoverageLabel("brand_list_only"), /وجود فرع محلي غير مثبت/);
+});
+
+test("public listing price is clearly marked as unconfirmed", () => {
+  const result = getCatalogPricePresentation({
+    jib_price_mad: "49.00",
+    observed_price_mad: "49.00",
+    price_source_status: "public_listing"
+  });
+  assert.equal(result.amount, 49);
+  assert.equal(result.merchantConfirmed, false);
+  assert.equal(result.label, "سعر مرجعي علني غير مؤكد");
+});
+
+test("merchant-confirmed price is presented as confirmed", () => {
+  const result = getCatalogPricePresentation({
+    jib_price_mad: 55,
+    price_source_status: "merchant_confirmed"
+  });
+  assert.equal(result.amount, 55);
+  assert.equal(result.merchantConfirmed, true);
+  assert.equal(result.label, "سعر مؤكد من التاجر");
+});
+
+test("missing and invalid prices never become zero-value prices", () => {
+  assert.equal(getCatalogPricePresentation({ jib_price_mad: null }).amount, null);
+  assert.equal(getCatalogPricePresentation({ jib_price_mad: "not-a-price" }).amount, null);
+  assert.equal(getCatalogPricePresentation({ jib_price_mad: -10 }).amount, null);
+});
+
+test("owner-approved JIB reference prices are visible without claiming merchant confirmation", () => {
+  const result = getCatalogPricePresentation({
+    jib_price_mad: "12.00",
+    observed_price_mad: null,
+    price_source_status: "not_public"
+  });
+  assert.equal(result.amount, 12);
+  assert.equal(result.merchantConfirmed, false);
+  assert.equal(result.label, "سعر مرجعي اعتمده JIB؛ لم يؤكده التاجر");
+});
+
+test("products with no price remain unavailable for priced display", () => {
+  const result = getCatalogPricePresentation({
+    jib_price_mad: null,
+    observed_price_mad: null,
+    price_source_status: "not_public"
+  });
+  assert.equal(result.amount, null);
+  assert.equal(result.label, "السعر غير متوفر");
+});
+
+test("branch brand mapping keeps Marjane Market separate from Marjane Hyper", () => {
+  assert.equal(getCatalogBrandNameForBranch("Marjane"), "Marjane Hyper");
+  assert.equal(getCatalogBrandNameForBranch("Marjane Market"), "Marjane Market");
+  assert.equal(getCatalogBrandNameForBranch("Yatout"), "Yatout Home");
+  assert.equal(getCatalogBrandNameForBranch("PAUL"), "PAUL");
+});
+
+
+test("customer directory search filters store names and locations", () => {
+  const rows = [
+    { store_name: "McDonald's El Menzeh", category: "restaurant", city: "Rabat" },
+    { store_name: "Marjane Market Hay Riad", category: "grocery", city: "Rabat" }
+  ];
+  assert.deepEqual(filterCustomerDirectory(rows, { search: "menzeh" }), [rows[0]]);
+  assert.deepEqual(filterCustomerDirectory(rows, { search: "hay riad" }), [rows[1]]);
+});
+
+test("customer directory category chips filter both operational and imported listings", () => {
+  const rows = [
+    { store_name: "Cafe A", category: "cafe" },
+    { store_name: "Shop B", category: "retail" }
+  ];
+  assert.deepEqual(filterCustomerDirectory(rows, { category: "cafe" }), [rows[0]]);
+  assert.deepEqual(filterCustomerDirectory(rows, { category: "all" }), rows);
+});
+
+test("customer directory search is accent-insensitive and combines with category", () => {
+  const rows = [
+    { store_name: "Pâtisserie Cyril", category: "bakery", city: "Rabat" },
+    { store_name: "Pâtisserie Other", category: "restaurant", city: "Rabat" }
+  ];
+  assert.deepEqual(filterCustomerDirectory(rows, { category: "bakery", search: "patisserie cyril" }), [rows[0]]);
+  assert.deepEqual(filterCustomerDirectory(rows, { category: "cafe", search: "patisserie" }), []);
+});

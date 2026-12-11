@@ -144,3 +144,34 @@ Acceptance: real-device evidence and database checks are recorded. No KYC/GPS da
 | Merchant catalogue operations | Add-product/branch forms gated until store approval; product pause/resume control added; approval state refreshes automatically; manager review queues now include merchant verification context |
 | End-to-end order and COD | Pending; no approved couriers or live catalog data to exercise the flow |
 | Preview deployment | Pending; do not use the older Preview as evidence for these commits |
+
+
+## تنفيذ ومطابقة الحالة — 2026-12-08
+
+- فرع متابعة العمل: `feat/customer-order-experience`؛ PR #5 يستهدف `jib-v2-clean`، بينما نشر Production ما زال على `main` ولم يتغير.
+- اختبارات الويب على commit `ea038ae7507ffb8aefa0304ff8544bf1e0cee03e`: 71/71 unit tests، 7/7 Playwright، Vite build ناجح، و0 npm audit vulnerabilities.
+- أُصلح تتبع GPS ليعمل فقط أثناء وردية مندوب معتمد؛ migration `20261208112141_enforce_shift_scoped_courier_location` طُبق على قاعدة JIB واختبار SQL الأمني الكامل اجتاز.
+- أُضيفت مراجعة حقوق الصور المستوردة إلى JIB Manager، مع migration `20261208112002_admin_verify_catalog_import_image_rights`. لا تُعرض صور المنتجات المستوردة ما لم يسجل المدير دليلاً مكتوباً منفصلاً.
+- حالة قاعدة البيانات: 340 متجر دليل، 823 منتج دليل، 0 صورة مستوردة مكشوفة، 1 فرع McDonald's El Menzeh approved/open، 179 منتجاً تشغيلياً، رسوم التوصيل مفعّلة، 0 طلبات، 0 مندوبين معتمدين.
+- تمت مطابقة اسمي ملفي الترحيل المحليين مع أرقام Supabase الفعلية. ما زالت هناك 28 ترحيلاً remote-only وثلاثة ملفات local-only واسم واحد مختلف؛ يمنع `db push` أو migration repair أو reset حتى اكتمال استرجاع ومراجعة سجلها.
+
+### ما لم يُغلق بعد
+
+- اختبار GPS على هاتف Android فعلي واختبار install/refresh لكل مساحة.
+- اكتمال بناء/التحقق من حزم APK الأربع في آخر تشغيل Android، ثم تثبيتها واختبارها على أجهزة فعلية.
+- إنشاء حسابات حقيقية منفصلة للزبون والتاجر والمندوب والمدير وتجربة طلب COD حقيقي بعد استكمال الموافقات اللازمة. لا تُصنع حسابات أو طلبات وهمية.
+- دفتر مستحقات التاجر وعمولة JIB، سياسة KYC والحذف، النسخ الاحتياطي والاستعادة، الفرنسية، الإشعارات، الدفع الإلكتروني، قياس الحمل، واختبارات الوصول الإيجابية/السلبية بحسابات حقيقية.
+
+لا يُعد إغلاق اختبارات الوحدة أو جاهزية Preview بديلاً عن هذه البوابات، ولا يُنشر Production قبل استيفائها.
+
+
+- أضيف سجل إداري خاص بترحيل `20261208113055_jib_manager_audit_log`. القراءة محصورة في مدير JIB، وجرى اختبار الرفض لغير المدير مع اختبار كتابة إدارية داخل معاملة تُلغى بالكامل. واجهة JIB Manager تعرض الأحداث المنقحة من البيانات الحساسة.
+
+
+## Supabase Advisor review — 2026-12-08
+
+- Health: no current advisor findings.
+- Open Auth warning: leaked-password protection disabled. Supabase documents this feature for Pro and above. No plan upgrade or Auth mutation was made; treat it as a launch gate unless the existing subscription allows enabling it.
+- The single anonymous SECURITY DEFINER warning is the designed public `get_delivery_quote` RPC; its output is minimal and branch/opening/fee gated.
+- The 22 authenticated SECURITY DEFINER warnings concern intended role RPCs; they were not blanket-revoked because doing so would break order flow. Security suite checks their search_path and authentication/administrator guards.
+- Private no-policy RLS findings are default-deny and have no client table grants. Legacy V1 policy/FK warnings remain isolated in `legacy_jib_v1`; 25 unused indexes need production traffic before optimization.
