@@ -1,0 +1,70 @@
+name: JIB Cloudflare Preview Deploy
+
+on:
+  push:
+    branches:
+      - fix/jib-customer-images-and-directory
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: jib-cloudflare-preview-deploy
+  cancel-in-progress: true
+
+jobs:
+  build-and-deploy-preview:
+    name: Verify and deploy JIB preview
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout JIB development branch
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Run unit tests
+        run: npm test
+
+      - name: Build JIB preview
+        env:
+          VITE_SUPABASE_URL: https://eqktaqqkyubsiikelagl.supabase.co
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          set -euo pipefail
+          test -n "$VITE_SUPABASE_PUBLISHABLE_KEY" || { echo "::error::Missing GitHub secret VITE_SUPABASE_PUBLISHABLE_KEY; refusing to deploy a disconnected JIB preview."; exit 1; }
+          case "$VITE_SUPABASE_PUBLISHABLE_KEY" in
+            sb_publishable_*) echo "Supabase browser key format verified." ;;
+            *) echo "::error::VITE_SUPABASE_PUBLISHABLE_KEY must be a Supabase sb_publishable_ key. Never use sb_secret_ or service_role keys in the browser."; exit 1 ;;
+          esac
+          npm run build
+
+      - name: Validate Cloudflare configuration
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          test -n "$CLOUDFLARE_API_TOKEN" || { echo "::error::Missing GitHub secret CLOUDFLARE_API_TOKEN"; exit 1; }
+          test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "::error::Missing GitHub secret CLOUDFLARE_ACCOUNT_ID"; exit 1; }
+          echo "Cloudflare deployment inputs are present."
+
+      - name: Verify Cloudflare token
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx --yes wrangler@4 whoami
+
+      - name: Deploy isolated Cloudflare Workers preview
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx --yes wrangler@4 preview --worker-name jib-platform --name fix-jib-customer-images-and-directory

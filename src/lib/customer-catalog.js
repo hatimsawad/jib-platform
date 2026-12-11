@@ -1,12 +1,39 @@
 const BRANCH_BRAND_ALIASES = {
   "Marjane": "Marjane Hyper",
   "Marjane Market": "Marjane Market",
-  "Yatout": "Yatout Home"
+  "Yatout": "Yatout Home",
+  "McDonald's": "McDonald's",
+  "McDonalds": "McDonald's",
+  "KFC": "KFC",
+  "PAUL": "PAUL",
+  "Paul": "PAUL",
+  "Burger King": "Burger King",
+  "Tacos Avenue": "Tacos Avenue"
 };
+
+const CHAIN_PREFIXES = [
+  "McDonald's", "McDonalds", "KFC", "PAUL", "Paul",
+  "Burger King", "Tacos Avenue"
+];
+
+function stripKnownBranchSuffix(value) {
+  const raw = String(value || "").trim();
+  const normalized = raw.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase("en");
+  for (const prefix of CHAIN_PREFIXES) {
+    const normalizedPrefix = prefix.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase("en");
+    if (normalized.startsWith(normalizedPrefix + " - ") ||
+        normalized.startsWith(normalizedPrefix + " – ") ||
+        normalized.startsWith(normalizedPrefix + " — ")) {
+      return BRANCH_BRAND_ALIASES[prefix] || prefix;
+    }
+  }
+  return raw;
+}
 
 export function getCatalogBrandNameForBranch(branchName) {
   const name = String(branchName || "").trim();
-  return BRANCH_BRAND_ALIASES[name] || name;
+  const canonical = stripKnownBranchSuffix(name);
+  return BRANCH_BRAND_ALIASES[name] || BRANCH_BRAND_ALIASES[canonical] || canonical;
 }
 
 export function getCatalogBrandKey(value) {
@@ -28,8 +55,8 @@ export function getCatalogBrandKey(value) {
 export function getCatalogDisplayName(record = {}) {
   const raw = String(record.store_name || "").trim();
   const base = record.listing_type === "branch_listing"
-    ? raw.split(" - ")[0].trim()
-    : raw;
+    ? getCatalogBrandNameForBranch(raw)
+    : stripKnownBranchSuffix(raw);
   return base.replace(/\s+\((?:Glovo(?:\s+Rabat)?|Yassir(?:\s+Rabat)?)\)$/i, "").trim() || raw;
 }
 
@@ -61,6 +88,7 @@ export function buildCustomerBrandDirectory(stores = [], products = []) {
         city: store.city || "Rabat",
         coverage_status: store.coverage_status || "brand_list_only",
         partnership_status: store.partnership_status || "unverified",
+        is_orderable: store.is_orderable !== false,
         listing_type: "brand_listing",
         source_store_ids: [],
         branch_names: [],
@@ -73,6 +101,7 @@ export function buildCustomerBrandDirectory(stores = [], products = []) {
     }
 
     if (store.listing_type === "brand_listing") {
+      group.is_orderable = group.is_orderable || store.is_orderable === true;
       group.source_store_ids.push(store.id);
       if (!group._has_brand_record || displayName.length < group.store_name.length || !group.store_name) {
         group.store_name = displayName;

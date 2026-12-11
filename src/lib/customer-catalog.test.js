@@ -175,3 +175,60 @@ test("catalog product search matches names and categories without accent sensiti
   assert.deepEqual(filterCatalogProducts(rows, { pricedOnly: true }), [rows[0], rows[2]]);
   assert.deepEqual(filterCatalogProducts(rows, { search: "burger", pricedOnly: true }), []);
 });
+
+test("customer brand directory keeps region orderability without hiding the brand", () => {
+  const directory = buildCustomerBrandDirectory([
+    { id: "brand-live", store_name: "KFC", listing_type: "brand_listing", category: "restaurant", is_orderable: true },
+    { id: "brand-paused", store_name: "KFC", listing_type: "brand_listing", category: "restaurant", is_orderable: false }
+  ], []);
+  assert.equal(directory.length, 1);
+  assert.equal(directory[0].is_orderable, true);
+});
+
+test("customer brand directory marks a paused-only brand as visible but not orderable", () => {
+  const directory = buildCustomerBrandDirectory([
+    { id: "brand-paused", store_name: "Marjane", listing_type: "brand_listing", category: "grocery", is_orderable: false }
+  ], []);
+  assert.equal(directory.length, 1);
+  assert.equal(directory[0].is_orderable, false);
+});
+
+
+test("legacy customer directory schema keeps approved listings browseable and orderable", () => {
+  const directory = buildCustomerBrandDirectory([
+    { id: "brand-paul", store_name: "PAUL", listing_type: "brand_listing", category: "bakery" }
+  ], [
+    { import_store_id: "brand-paul", product_name: "Benoiton nordique", category: "Sandwich", image_url: "https://images.example.test/paul.jpg", jib_price_mad: 35, price_source_status: "public_listing" }
+  ]);
+  assert.equal(directory.length, 1);
+  assert.equal(directory[0].is_orderable, true);
+  assert.equal(directory[0].product_count, 1);
+  assert.deepEqual(directory[0].source_store_ids, ["brand-paul"]);
+});
+
+test("known chain branch rows and branch-named source rows group under one canonical brand", async () => {
+  const { getCatalogBrandKey, getCatalogDisplayName } = await import("./customer-catalog.js");
+  assert.equal(getCatalogBrandKey(getCatalogDisplayName({ store_name: "McDonald's - Gare Rabat Agdal", listing_type: "brand_listing" })), getCatalogBrandKey("McDonald's"));
+  assert.equal(getCatalogBrandKey(getCatalogBrandNameForBranch("KFC - Carrousel")), getCatalogBrandKey("KFC"));
+  assert.equal(getCatalogBrandKey(getCatalogBrandNameForBranch("Burger King - Arribat Center")), getCatalogBrandKey("Burger King"));
+  assert.equal(getCatalogBrandKey(getCatalogBrandNameForBranch("PAUL - Agdal")), getCatalogBrandKey("PAUL"));
+
+  const directory = buildCustomerBrandDirectory([
+    { id: "mcd-main", store_name: "McDonald's (Glovo Rabat)", listing_type: "brand_listing", category: "restaurant" },
+    { id: "mcd-agdal", store_name: "McDonald's - Gare Rabat Agdal", listing_type: "brand_listing", category: "restaurant" },
+    { id: "kfc-main", store_name: "KFC (Glovo Rabat)", listing_type: "brand_listing", category: "restaurant" },
+    { id: "kfc-carrousel", store_name: "KFC - Carrousel", listing_type: "brand_listing", category: "restaurant" }
+  ], [
+    { import_store_id: "mcd-main", product_name: "Big Mac", category: "Burger", jib_price_mad: 45 },
+    { import_store_id: "mcd-agdal", product_name: "McChicken", category: "Burger", jib_price_mad: 39 },
+    { import_store_id: "kfc-main", product_name: "Zinger", category: "Burger", jib_price_mad: 42 },
+    { import_store_id: "kfc-carrousel", product_name: "Twister", category: "Wrap", jib_price_mad: 38 }
+  ]);
+  assert.equal(directory.length, 2);
+  const mcdonalds = directory.find(row => row.store_name === "McDonald's");
+  const kfc = directory.find(row => row.store_name === "KFC");
+  assert.equal(mcdonalds.product_count, 2);
+  assert.equal(kfc.product_count, 2);
+  assert.deepEqual(mcdonalds.source_store_ids.sort(), ["mcd-agdal", "mcd-main"]);
+  assert.deepEqual(kfc.source_store_ids.sort(), ["kfc-carrousel", "kfc-main"]);
+});
