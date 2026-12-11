@@ -130,7 +130,7 @@ Tested on Local only. During test-driven review, the migration was corrected to:
 | RLS role-isolation matrix | **25/25 PASS** |
 | M3 v0.2 assertions | **20/20 PASS** |
 
-Workflow: https://github.com/hatimsawad/jib-platform/actions/runs/48887687040
+Workflow: https://github.com/hatimsawad/jib-platform/actions/runs/48888321915
 
 Important limits:
 - 25 RLS assertions and 19 M3 assertions are proven; no claim of 93+ total tests.
@@ -168,4 +168,4 @@ Only read-only SELECT queries were run against `eqktaqqkyubsiikelagl` to obtain 
 ## 9. Current gate
 **NO-GO for live pilot.**
 
-M1 Local bootstrap/replay and P0 security regression tests are now proven. Remaining blockers include branch protection, dependency findings, test account seeding, idempotency concurrency, E2E order cycle, catalog rights/pricing verification, complete Customer/Manager UX, Android artifacts, and the `catalog_orders` write-path decision.
+M1 Local bootstrap/replay and P0 security regression tests are now proven. Remaining blockers include branch protection, dependency findings, test account seeding, idempotency concurrency, E2E order cycle, catalog rights/pricing verification, complete Customer/Manager UX, Android artifacts .
