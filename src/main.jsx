@@ -689,29 +689,9 @@ function App() {
     const {data,error}=await supabase.from("catalog_orders").select("id,status,customer_phone,delivery_address,delivery_city,customer_note,manager_note,subtotal_mad,created_at,updated_at,catalog_order_items(store_name_snapshot,product_name_snapshot,unit_price_mad,quantity,line_total_mad)").eq("customer_id",session.user.id).order("created_at",{ascending:false}).limit(50);
     if(error){toast(errorText(error));return;}setCatalogOrders(data||[]);
   }
-  async function submitCatalogOrder(event,form){
+  async function submitCatalogOrder(event){
     event.preventDefault();
-    return catalogOrderSubmissionRef.current(async()=>{
-      if(!session){setAuthOpen(true);toast("سجّل الدخول أولاً لإرسال الطلب.");return;}
-      if(!catalogCart.length){toast("السلة فارغة.");return;}
-      if(!customerLocation){toast("تحديد موقعك إلزامي لإرسال الطلب. اسمح بالوصول إلى الموقع ثم أعد المحاولة.");return;}
-      const phoneValue=String(form.phone||"").trim(),addressValue=String(form.address||"").trim();
-      if(!isValidContactPhone(phoneValue)){toast("أدخل رقم هاتف صحيحاً.");return;}
-      if(addressValue.length<8){toast("أدخل عنوان التوصيل بالتفصيل.");return;}
-      if(catalogCart.some(item=>!Number.isFinite(Number(item.price_mad))||Number(item.price_mad)<=0)){toast("هناك منتج بلا سعر؛ حدّد سعره من لوحة JIB Manager أولاً.");return;}
-      setBusy(true);
-      try{
-        const {error}=await supabase.rpc("create_catalog_order",{p_customer_phone:phoneValue,p_delivery_address:addressValue,p_delivery_city:String(form.city||"Rabat"),p_customer_note:String(form.note||"").trim().slice(0,500),p_customer_latitude:Number(customerLocation.latitude),p_customer_longitude:Number(customerLocation.longitude),p_items:catalogCart.map(item=>({product_id:item.id,quantity:item.quantity}))});
-        if(error)throw error;
-        setCatalogCart([]);await loadCustomerCatalogOrders();setScreen("catalog-orders");toast("وصل طلبك إلى حساب التاجر الموحد لدى JIB. ستظهر تحديثاته هنا.");
-      }catch(error){
-        if(isCatalogOrderSchemaMismatch(error)){
-          toast("لم يُرسل الطلب: قاعدة بيانات JIB لم تُحدّث بعد لدعم طلبات GPS والتحقق من مناطق التوصيل. لم يتم إنشاء أي طلب. يجب تطبيق ترحيلات قاعدة البيانات المعتمدة أولاً.");
-        }else{
-          toast(errorText(error));
-        }
-      }finally{setBusy(false);}
-    });
+    toast("مسار طلب الكتالوج القديم متوقف مؤقتاً؛ لا تُقبل طلبات من أسعار مرجعية أو فروع غير مربوطة. استخدم المتاجر التشغيلية المعتمدة فقط.");
   }
 
   async function openCatalogStore(store){
@@ -976,7 +956,7 @@ function App() {
   }
 
   async function loadManager(){
-    const [s,p,b,c,settings,settlements,allOrders,importStores,importProducts,auditEvents,catalogOrdersResult,regionsResult]=await Promise.all([
+    const [s,p,b,c,settings,settlements,allOrders,importStores,importProducts,auditEvents,catalogOrdersResult]=await Promise.all([
       supabase.from("stores").select("id,name,category,city,phone,description,status,created_at").order("created_at",{ascending:false}).limit(200),
       supabase.from("products").select("id,name,store_id,status,price_mad,description,category,image_url,image_rights_status,image_rights_evidence,image_rights_verified_at,image_rights_verified_by,store:stores(name)").order("created_at",{ascending:false}).limit(200),
       supabase.from("store_branches").select("id,name,store_id,status,is_open,address,city,hours_mode,timezone,opening_hours,availability_override,store:stores(name)").order("created_at",{ascending:false}).limit(200),
@@ -2427,7 +2407,7 @@ function CatalogImportManager({stores,products,operationalProducts=[],regions=[]
       <div><b>{imageRightsPending}</b><span>صور تنتظر إثبات الإذن</span></div>
       <div><b>{missingImages}</b><span>منتجات بلا صورة</span></div>
     </div>
-    <div className="catalog-import-warning"><b>إدارة التشغيل الأولية</b><p>الأسعار المستوردة من القوائم العامة أسعار مرجعية. يمكن للزبون إرسال طلب بالسعر المرجعي، ثم يراجع JIB التوفر والسعر النهائي يدوياً قبل تأكيده. المنتجات بلا سعر تبقى ظاهرة ولا يمكن شراؤها حتى تحدد سعرها.</p></div>
+    <div className="catalog-import-warning catalog-region-closed"><b>الكتالوج المستورد غير متاح للطلب التجريبي</b><p>الأسعار من القوائم العامة مرجعية فقط، وليست أسعار بيع معتمدة. لن تُفتح الطلبات المستوردة حتى يُربط كل منتج بمنتج وفرع تشغيليين، وتعتمد أنت السعر، ويعمل جسر الطلب إلى جدول orders والتوزيع التلقائي. تبقى السجلات الحالية محفوظة للمراجعة.</p></div>
     {regions.length===0&&<div className="catalog-import-warning catalog-region-closed"><b>إعداد مناطق التوصيل غير متاح في قاعدة البيانات الحالية</b><p>قائمة المناطق لا تُحمّل حالياً. يجب تطبيق ترحيلات JIB الخاصة بالمناطق والتحقق من التوفر قبل تفعيل إدارة المناطق أو استقبال طلبات GPS. لن يتم حذف العلامات أو المنتجات بسبب ذلك.</p></div>}
     {regions.length>0&&<CatalogRegionManager stores={stores} products={products} regions={regions} addStore={addStore} createRegion={createCatalogRegion} updateRegion={updateCatalogRegion} deleteRegion={deleteCatalogRegion} moveStore={moveCatalogStore} updateStore={updateCatalogStore} busy={busy}/>}
     <div className="catalog-import-controls">
@@ -2586,32 +2566,23 @@ function CatalogImportManager({stores,products,operationalProducts=[],regions=[]
   </section>;
 }
 
-function CatalogOrdersAdmin({orders,updateStatus,updatePrice,busy}){
-  const [statusDrafts,setStatusDrafts]=useState({});
-  const [noteDrafts,setNoteDrafts]=useState({});
-  const [priceDrafts,setPriceDrafts]=useState({});
+function CatalogOrdersAdmin({orders=[]}){
   return <section className="catalog-orders-admin">
-    <div className="section-title"><div><h3>طلبات الكتالوغ الواردة</h3><p>{orders.length} طلباً — كل الطلبات الجديدة تصل إلى JIB لمراجعة التوفر والسعر والتوصيل.</p></div></div>
-    {!orders.length?<EmptyState title="لا توجد طلبات كتالوغ بعد" body="ستظهر طلبات الزبائن هنا فور إرسالها من واجهة المتجر."/>:
-      <div className="order-list">{orders.map(order=><article className="order-card" key={order.id}>
-        <div className="row-between"><b>طلب كتالوغ #{order.id.slice(0,8).toUpperCase()}</b><span className={"status status-"+order.status}>{CATALOG_ORDER_STATUS[order.status]||order.status}</span></div>
-        <div className="order-details"><span>{order.customer_phone} · {order.delivery_city}</span><strong>{money(order.subtotal_mad)}</strong></div>
-        <p>{order.delivery_address}</p>{Number.isFinite(Number(order.customer_latitude))&&Number.isFinite(Number(order.customer_longitude))&&order.customer_latitude!==null&&order.customer_longitude!==null?<p><a href={`https://www.google.com/maps?q=${order.customer_latitude},${order.customer_longitude}`} target="_blank" rel="noreferrer">فتح موقع الزبون على الخريطة</a></p>:<small className="muted-note">إحداثيات موقع الزبون غير متاحة لهذا الطلب.</small>}{order.customer_note&&<p>ملاحظة الزبون: {order.customer_note}</p>}
-        <div className="simple-list">{(order.catalog_order_items||[]).map(item=><div className="list-row" key={item.id}>
+    <div className="section-title"><div><h3>سجل طلبات الكتالوغ القديم</h3><p>{orders.length} طلباً محفوظاً — للقراءة فقط.</p></div></div>
+    {!orders.length
+      ?<EmptyState title="لا توجد طلبات كتالوغ قديمة" body="سيُستخدم مسار orders الموحد للطلبات الجديدة بعد اكتمال الربط والاختبار."/>
+      :<div className="order-list">{orders.map(order=><article className="order-card" key={order.id}>
+        <div className="row-between"><b>سجل طلب #{String(order.id).slice(0,8).toUpperCase()}</b><span className={"status status-"+order.status}>{CATALOG_ORDER_STATUS[order.status]||order.status}</span></div>
+        <div className="order-details"><span>{order.customer_phone||"—"} · {order.delivery_city||"—"}</span><strong>{money(order.subtotal_mad)}</strong></div>
+        <p>{order.delivery_address}</p>
+        {order.manager_note&&<p className="muted-note">آخر ملاحظة محفوظة: {order.manager_note}</p>}
+        <div className="simple-list">{(order.catalog_order_items||[]).map((item,index)=><div className="list-row" key={item.id||index}>
           <div><b>{item.product_name_snapshot}</b><small>{item.store_name_snapshot} · {item.quantity} × {money(item.unit_price_mad)}</small></div>
-          <div className="catalog-price-editor"><label>السعر النهائي للوحدة<input type="number" min="0.01" step="0.01" value={priceDrafts[item.id]??item.unit_price_mad} onChange={event=>setPriceDrafts(v=>({...v,[item.id]:event.target.value}))}/></label><button type="button" className="secondary small-button" disabled={busy||["delivered","cancelled"].includes(order.status)||Number(priceDrafts[item.id]??item.unit_price_mad)<=0||Number(priceDrafts[item.id]??item.unit_price_mad)===Number(item.unit_price_mad)} onClick={()=>updatePrice(item.id,priceDrafts[item.id]??item.unit_price_mad)}>تحديث السعر</button></div>
           <strong>{money(item.line_total_mad)}</strong>
         </div>)}</div>
-        {order.manager_note&&<p className="muted-note">آخر تحديث إداري: {order.manager_note}</p>}
-        <div className="catalog-import-controls">
-          <select value={statusDrafts[order.id]??order.status} onChange={event=>setStatusDrafts(v=>({...v,[order.id]:event.target.value}))}>
-            <option value="placed">طلب جديد</option><option value="confirmed">تم التأكيد</option><option value="preparing">قيد التجهيز</option><option value="ready_for_pickup">جاهز للاستلام</option><option value="out_for_delivery">خرج للتوصيل</option><option value="delivered">تم التسليم</option><option value="cancelled">إلغاء الطلب</option>
-          </select>
-          <input placeholder="ملاحظة تظهر للزبون (اختياري)" value={noteDrafts[order.id]??order.manager_note??""} onChange={event=>setNoteDrafts(v=>({...v,[order.id]:event.target.value}))}/>
-          <button type="button" className="primary small-button" disabled={busy||((statusDrafts[order.id]??order.status)===order.status&&(noteDrafts[order.id]??order.manager_note??"")===(order.manager_note??""))||["delivered","cancelled"].includes(order.status)} onClick={()=>updateStatus(order.id,statusDrafts[order.id]??order.status,noteDrafts[order.id]??"")}>حفظ تحديث الطلب</button>
-        </div>
-        <small>{new Date(order.created_at).toLocaleString("ar-MA")} · آخر تحديث {new Date(order.updated_at).toLocaleString("ar-MA")}</small>
+        <small>{order.created_at?new Date(order.created_at).toLocaleString("ar-MA"):"—"}</small>
       </article>)}</div>}
+    <p className="muted-note">هذا المسار لا يغيّر الأسعار أو الحالات ولا ينشئ تعييناً للمندوب. لا يُقبل إنشاء طلبات كتالوغ جديدة حتى تفعيل الجسر الآمن إلى orders.</p>
   </section>;
 }
 
