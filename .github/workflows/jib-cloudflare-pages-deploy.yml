@@ -3,7 +3,6 @@ name: JIB Cloudflare Preview Deploy
 on:
   push:
     branches:
-      - fix/jib-customer-images-and-directory
       - release/jib-pilot
   workflow_dispatch:
 
@@ -21,15 +20,15 @@ jobs:
     timeout-minutes: 20
     steps:
       - name: Checkout JIB development branch
-        uses: actions/checkout@v4
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
 
       - name: Set up Node.js 22
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: 22
 
       - name: Install dependencies
-        run: npm install --no-audit --no-fund
+        run: npm ci
 
       - name: Run unit tests
         run: npm test
