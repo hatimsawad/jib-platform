@@ -284,7 +284,7 @@ function App() {
         .select("id,name,category,description,city,logo_url,status")
         .eq("status","approved").order("name").limit(100),
       publicSupabase.from("customer_store_branches")
-        .select("id,store_id,name,address,city,latitude,longitude,status,is_open,hours_mode,timezone,opening_hours,availability_override")
+        .select("id,store_id,name,city,status,is_open,hours_mode,timezone,opening_hours,availability_override")
         .eq("status","approved").eq("is_open",true).limit(500)
     ]);
     if (storesResult.error || branchesResult.error) {
@@ -296,7 +296,7 @@ function App() {
     }
     const approvedStores = storesResult.data || [];
     const openBranches = branchesResult.data || [];
-    setCustomerBranches(openBranches.filter(branch=>branch.latitude!=null&&branch.longitude!=null&&Number.isFinite(Number(branch.latitude))&&Number.isFinite(Number(branch.longitude))));
+    setCustomerBranches(openBranches);
     const openStoreIds = getOpenStoreIds(openBranches);
     setApprovedStoreCount(approvedStores.length);
     setStores(approvedStores.filter(store => openStoreIds.has(store.id)));
