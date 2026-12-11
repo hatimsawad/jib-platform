@@ -34,17 +34,14 @@ jobs:
       - name: Run unit tests
         run: npm test
 
-      - name: Build JIB preview
+      - name: Build disconnected JIB UI preview (no live database)
         env:
-          VITE_SUPABASE_URL: https://eqktaqqkyubsiikelagl.supabase.co
-          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
+          VITE_SUPABASE_URL: ""
+          VITE_SUPABASE_PUBLISHABLE_KEY: ""
+          VITE_JIB_AUTH_ORIGIN: ""
         run: |
           set -euo pipefail
-          test -n "$VITE_SUPABASE_PUBLISHABLE_KEY" || { echo "::error::Missing GitHub secret VITE_SUPABASE_PUBLISHABLE_KEY; refusing to deploy a disconnected JIB preview."; exit 1; }
-          case "$VITE_SUPABASE_PUBLISHABLE_KEY" in
-            sb_publishable_*) echo "Supabase browser key format verified." ;;
-            *) echo "::error::VITE_SUPABASE_PUBLISHABLE_KEY must be a Supabase sb_publishable_ key. Never use sb_secret_ or service_role keys in the browser."; exit 1 ;;
-          esac
+          node --input-type=module -e 'import {getSupabaseBrowserConfigStatus} from "./src/lib/supabase-config.js"; if (getSupabaseBrowserConfigStatus(process.env.VITE_SUPABASE_URL, process.env.VITE_SUPABASE_PUBLISHABLE_KEY) !== "missing") process.exit(1); console.log("Verified: preview has no Supabase client or live database credentials.");'
           npm run build
 
       - name: Validate Cloudflare configuration
