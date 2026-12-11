@@ -99,7 +99,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -c "select current_database(), current_user, version();"
+          DATABASE_URL="$(supabase status 2>&1 | sed -nE 's/.*(postgresql:\/\/[^[:space:]│]+).*/\1/p' | head -n 1)"
+          test -n "$DATABASE_URL" || { echo "::error::Could not discover the local Native PostgreSQL URL from supabase status"; exit 1; }
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -Atqc "select current_database(), current_user, current_setting('server_version_num');"
+          echo "Verified PostgreSQL connection to the ephemeral Supabase Native database."
 
       - name: Reset local database from all branch migrations
         if: success()
