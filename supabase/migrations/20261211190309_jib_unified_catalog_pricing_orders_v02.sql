@@ -390,6 +390,52 @@ REVOKE ALL ON FUNCTION private.customer_delivery_fee_for_distance(numeric)
 REVOKE ALL ON FUNCTION private.courier_fee_for_distance(numeric)
   FROM PUBLIC, anon, authenticated, service_role;
 
+CREATE OR REPLACE FUNCTION private.resolve_product_markup(
+  p_product_id uuid,
+  p_brand_id uuid
+)
+RETURNS numeric
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+DECLARE
+  v_product public.products%rowtype;
+  v_brand_product public.brand_products%rowtype;
+  v_brand public.brands%rowtype;
+BEGIN
+  SELECT * INTO v_product FROM public.products WHERE id=p_product_id;
+  IF NOT FOUND THEN RAISE EXCEPTION 'MARKUP_PRODUCT_NOT_FOUND'; END IF;
+
+  IF v_product.markup_enabled THEN
+    RETURN v_product.markup_dh;
+  END IF;
+
+  IF v_product.brand_product_id IS NOT NULL THEN
+    SELECT * INTO v_brand_product
+    FROM public.brand_products
+    WHERE id=v_product.brand_product_id AND brand_id=p_brand_id;
+    IF NOT FOUND THEN RAISE EXCEPTION 'MARKUP_BRAND_PRODUCT_MISMATCH'; END IF;
+    IF v_brand_product.markup_enabled THEN
+      RETURN v_brand_product.markup_dh;
+    END IF;
+  END IF;
+
+  IF p_brand_id IS NOT NULL THEN
+    SELECT * INTO v_brand FROM public.brands WHERE id=p_brand_id;
+    IF FOUND AND v_brand.markup_enabled THEN
+      RETURN v_brand.markup_dh;
+    END IF;
+  END IF;
+
+  RETURN 0;
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION private.resolve_product_markup(uuid,uuid)
+  FROM PUBLIC, anon, authenticated, service_role;
+
 -- ---------------------------------------------------------------------------
 -- 4. Order-level and item-level immutable snapshots
 -- ---------------------------------------------------------------------------
@@ -672,15 +718,7 @@ BEGIN
 
     -- Explicit precedence: product-specific enabled markup overrides brand-product
     -- markup, which overrides brand-level markup. Values are never added together.
-    IF v_product.markup_enabled THEN
-      v_markup := v_product.markup_dh;
-    ELSIF v_brand_product_markup_enabled THEN
-      v_markup := v_brand_product_markup;
-    ELSIF v_brand_markup_enabled THEN
-      v_markup := v_brand_markup;
-    ELSE
-      v_markup := 0;
-    END IF;
+    v_markup := private.resolve_product_markup(v_product.id,v_brand_id);
 
     v_final_unit_price := v_base_price + v_customization_total + v_markup;
     v_markup_total := v_markup_total + (v_markup * v_qty);
