@@ -1409,7 +1409,15 @@ AS $function$
     WHEN 'delivery_pricing_tiers' THEN jsonb_strip_nulls(jsonb_build_object('version_id',p_row->'version_id','tier_code',p_row->'tier_code','tier_name',p_row->'tier_name','min_distance_km',p_row->'min_distance_km','max_distance_km',p_row->'max_distance_km','customer_fee_mad',p_row->'customer_fee_mad','courier_fee_mad',p_row->'courier_fee_mad'))
     WHEN 'product_image_assets' THEN jsonb_strip_nulls(jsonb_build_object('store_id',p_row->'store_id','brand_id',p_row->'brand_id','brand_product_id',p_row->'brand_product_id','product_id',p_row->'product_id','source_type',p_row->'source_type','rights_status',p_row->'rights_status','is_primary',p_row->'is_primary'))
     WHEN 'stores' THEN jsonb_strip_nulls(jsonb_build_object('name',p_row->'name','category',p_row->'category','city',p_row->'city','status',p_row->'status','brand_id',p_row->'brand_id'))
+    WHEN 'store_branches' THEN jsonb_strip_nulls(jsonb_build_object('name',p_row->'name','status',p_row->'status','is_open',p_row->'is_open','hours_mode',p_row->'hours_mode','timezone',p_row->'timezone','availability_override',p_row->'availability_override','opening_hours',p_row->'opening_hours'))
     WHEN 'products' THEN jsonb_strip_nulls(jsonb_build_object('name',p_row->'name','status',p_row->'status','is_available',p_row->'is_available','price_mad',p_row->'price_mad','image_rights_status',p_row->'image_rights_status','brand_product_id',p_row->'brand_product_id','markup_enabled',p_row->'markup_enabled','markup_dh',p_row->'markup_dh'))
+    WHEN 'catalog_import_stores' THEN jsonb_strip_nulls(jsonb_build_object('store_name',p_row->'store_name','approval_status',p_row->'approval_status','partnership_status',p_row->'partnership_status','coverage_status',p_row->'coverage_status'))
+    WHEN 'catalog_import_products' THEN jsonb_strip_nulls(jsonb_build_object('product_name',p_row->'product_name','approval_status',p_row->'approval_status','jib_price_mad',p_row->'jib_price_mad','price_source_status',p_row->'price_source_status','image_rights_status',p_row->'image_rights_status'))
+    WHEN 'courier_profiles' THEN jsonb_strip_nulls(jsonb_build_object('kyc_status',p_row->'kyc_status','is_approved',p_row->'is_approved','is_online',p_row->'is_online','city',p_row->'city','vehicle_type',p_row->'vehicle_type'))
+    WHEN 'delivery_settings' THEN jsonb_strip_nulls(jsonb_build_object('delivery_fee_enabled',p_row->'delivery_fee_enabled'))
+    WHEN 'orders' THEN jsonb_strip_nulls(jsonb_build_object('status',p_row->'status','payment_status',p_row->'payment_status','courier_id',p_row->'courier_id','total_mad',p_row->'total_mad'))
+    WHEN 'courier_settlements' THEN jsonb_strip_nulls(jsonb_build_object('courier_id',p_row->'courier_id','period_start',p_row->'period_start','period_end',p_row->'period_end','delivery_earnings_mad',p_row->'delivery_earnings_mad','status',p_row->'status','paid_at',p_row->'paid_at'))
+    WHEN 'courier_wallet_ledger' THEN jsonb_strip_nulls(jsonb_build_object('courier_id',p_row->'courier_id','order_id',p_row->'order_id','entry_type',p_row->'entry_type','amount_mad',p_row->'amount_mad'))
     ELSE '{}'::jsonb
   END;
 $function$;
