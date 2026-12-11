@@ -2,7 +2,7 @@
 
 Branch: `release/jib-pilot`  
 Local runtime: Supabase CLI `3.6.0`, Native runtime, ephemeral GitHub Actions runner.  
-Test workflow: https://github.com/hatimsawad/jib-platform/actions/runs/48887024926
+Test workflow: https://github.com/hatimsawad/jib-platform/actions/runs/48887423779
 
 ## Summary
 
@@ -12,7 +12,7 @@ Test workflow: https://github.com/hatimsawad/jib-platform/actions/runs/488870249
 - Branch versions absent from Production: **13**
 - Production versions absent from branch: **0**
 - Local reset: **success**; `Finished supabase db reset on branch release/jib-pilot.`
-- Local migration list: **0** versions recorded.
+- Local migration list: **92** versions recorded.
 - No SQL or migration was executed against Production.
 
 ## Full three-column local matrix
