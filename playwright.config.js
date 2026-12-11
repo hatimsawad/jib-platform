@@ -10,6 +10,7 @@ export default defineConfig({
     baseURL: "http://127.0.0.1:4173",
     viewport: { width: 390, height: 844 },
     serviceWorkers: "block",
+    screenshot: "on",
     trace: "retain-on-failure"
   },
   webServer: {
