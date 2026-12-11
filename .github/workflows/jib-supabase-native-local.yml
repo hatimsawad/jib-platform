@@ -57,7 +57,7 @@ jobs:
           mkdir -p jib-local-evidence
           cp supabase/config.toml jib-local-evidence/config.toml
 
-      - name: Start Supabase Native runtime (no Docker, no hosted project)
+      - name: Start Supabase Local (Docker first, Native fallback)
         id: start
         shell: bash
         env:
@@ -65,17 +65,35 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p jib-local-evidence
-          if ! supabase start --runtime native --debug > jib-local-evidence/supabase-start.log 2>&1; then
-            sed -E \
-              -e 's/sb_(publishable|secret)_[A-Za-z0-9_-]+/[REDACTED LOCAL KEY]/g' \
-              -e 's#(postgresql://[^:/[:space:]]+:)[^@[:space:]]+@#\1[REDACTED]@#g' \
-              -e 's/eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/[REDACTED JWT]/g' \
-              -e 's/(Publishable[[:space:]]*│[[:space:]]*)[^[:space:]│]+/\1[REDACTED]/Ig' \
-              -e 's/(Secret Key[[:space:]]*│[[:space:]]*)[^[:space:]│]+/\1[REDACTED]/Ig' \
-              -e 's/(Access Key[[:space:]]*│[[:space:]]*)[^[:space:]│]+/\1[REDACTED]/Ig' \
-              jib-local-evidence/supabase-start.log > jib-local-evidence/supabase-start.redacted.log
-            tail -n 160 jib-local-evidence/supabase-start.redacted.log
-            exit 1
+          if command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; then
+            docker --version | tee jib-local-evidence/docker-version.txt
+            docker ps | tee jib-local-evidence/docker-ps-before.txt
+            if supabase start --debug > jib-local-evidence/supabase-start.log 2>&1; then
+              echo "runtime=docker" >> "$GITHUB_OUTPUT"
+            else
+              echo "Docker-based supabase start failed; falling back to Native runtime."
+              sed -E \
+                -e 's/sb_(publishable|secret)_[A-Za-z0-9_-]+/[REDACTED LOCAL KEY]/g' \
+                -e 's#(postgresql://[^:/[:space:]]+:)[^@[:space:]]+@#\1[REDACTED]@#g' \
+                -e 's/eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/[REDACTED JWT]/g' \
+                jib-local-evidence/supabase-start.log > jib-local-evidence/supabase-start.redacted.log
+              tail -n 120 jib-local-evidence/supabase-start.redacted.log
+              if ! supabase start --runtime native --debug > jib-local-evidence/supabase-start-native-fallback.log 2>&1; then
+                sed -E 's/sb_(publishable|secret)_[A-Za-z0-9_-]+/[REDACTED LOCAL KEY]/g' jib-local-evidence/supabase-start-native-fallback.log | tail -n 160
+                echo "::error::Both Docker and Native Supabase Local startup failed."
+                exit 1
+              fi
+              cp jib-local-evidence/supabase-start-native-fallback.log jib-local-evidence/supabase-start.log
+              echo "runtime=native-fallback" >> "$GITHUB_OUTPUT"
+            fi
+          else
+            echo "Docker unavailable on this runner; using Supabase Native runtime."
+            if ! supabase start --runtime native --debug > jib-local-evidence/supabase-start.log 2>&1; then
+              sed -E 's/sb_(publishable|secret)_[A-Za-z0-9_-]+/[REDACTED LOCAL KEY]/g' jib-local-evidence/supabase-start.log | tail -n 160
+              echo "::error::Supabase Native runtime failed to start."
+              exit 1
+            fi
+            echo "runtime=native" >> "$GITHUB_OUTPUT"
           fi
           grep -E 'Resolved service versions|Applying migration|Stack is ready|Runtime: native|database  .*running' jib-local-evidence/supabase-start.log || true
 
