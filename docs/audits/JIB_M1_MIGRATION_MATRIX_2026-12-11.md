@@ -2,7 +2,7 @@
 
 Branch: `release/jib-pilot`  
 Local runtime: Supabase CLI `3.6.0`, Native runtime, ephemeral GitHub Actions runner.  
-Test workflow: https://github.com/hatimsawad/jib-platform/actions/runs/48887423779
+Test workflow: https://github.com/hatimsawad/jib-platform/actions/runs/48888321915
 
 ## Summary
 
