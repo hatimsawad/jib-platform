@@ -1512,8 +1512,17 @@ REVOKE ALL ON FUNCTION public.create_catalog_order(text,text,text,text,jsonb)
 REVOKE INSERT,UPDATE,DELETE ON TABLE public.catalog_orders,public.catalog_order_items
   FROM PUBLIC,anon,authenticated;
 -- Authenticated order participants can read their own order and item snapshots.
--- RLS policies restrict rows to customer, assigned courier, store member or admin.
-GRANT SELECT ON TABLE public.orders,public.order_items TO authenticated;
+-- RLS restricts rows; column grants deliberately exclude raw customer GPS coordinates.
+REVOKE SELECT ON TABLE public.orders FROM authenticated;
+REVOKE SELECT (customer_latitude,customer_longitude) ON public.orders FROM authenticated;
+GRANT SELECT
+  (id,customer_id,customer_phone,store_id,branch_id,courier_id,status,payment_method,
+   payment_status,delivery_address,estimated_distance_km,subtotal_mad,delivery_fee_mad,
+   total_mad,courier_fee_mad,merchant_accepted_at,courier_assigned_at,picked_up_at,
+   delivered_at,cancelled_at,created_at,updated_at,courier_route_sequence,
+   brand_id,pricing_version_id,distance_method,markup_total_mad)
+  ON public.orders TO authenticated;
+GRANT SELECT ON TABLE public.order_items TO authenticated;
 
 -- Retire both client-facing write RPC overloads; retain definitions for history.
 REVOKE ALL ON FUNCTION public.create_catalog_order(text,text,text,text,double precision,double precision,jsonb)
