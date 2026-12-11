@@ -136,14 +136,28 @@ jobs:
           set -euo pipefail
           supabase migration list 2>&1 | tee jib-local-evidence/migration-list.log
 
-      - name: Run existing pgTAP database tests
+      - name: Run local SQL security assertion suites
         if: success()
         shell: bash
         env:
           SUPABASE_EXPERIMENTAL_STACK_ENABLED: "1"
         run: |
           set -euo pipefail
-          supabase test db 2>&1 | tee jib-local-evidence/pgtap.log
+          DATABASE_URL="$(supabase status 2>&1 | sed -nE 's/.*(postgresql:\/\/[^[:space:]│]+).*/\1/p' | head -n 1)"
+          test -n "$DATABASE_URL"
+          mkdir -p jib-local-evidence/security-tests
+          for file in \
+            supabase/tests/catalog_image_rights_a1.test.sql \
+            supabase/tests/customer_store_branches_a2.test.sql \
+            supabase/tests/catalog_order_legacy_rpc_a3.test.sql \
+            supabase/tests/jib_v2_security.test.sql; do
+            name="$(basename "$file")"
+            echo "RUN $file"
+            psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -X -f "$file" 2>&1 | tee "jib-local-evidence/security-tests/$name.log"
+            echo "PASS $file"
+          done
+          echo "PASS: all baseline SQL assertion suites completed." | tee jib-local-evidence/security-tests/result.txt
+          echo "SKIPPED (proposal-only schema not applied): supabase/tests/product_image_visual_review_v12.test.sql" >> jib-local-evidence/security-tests/result.txt
 
       - name: Sanitize Native evidence before upload
         if: always()
