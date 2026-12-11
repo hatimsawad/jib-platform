@@ -121,8 +121,8 @@ begin
   ) then
     raise exception 'Customer branch view must be SECURITY INVOKER and SECURITY BARRIER';
   end if;
-  if has_table_privilege('authenticated','public.customer_store_branches','SELECT') then
-    raise exception 'Authenticated customers must use the isolated anon client for public branch data';
+  if not has_table_privilege('authenticated','public.customer_store_branches','SELECT') then
+    raise exception 'Authenticated customers must be able to read the safe public branch view';
   end if;
   if not has_column_privilege('anon','public.store_branches','name','SELECT')
      or not has_column_privilege('anon','public.store_branches','hours_mode','SELECT')
