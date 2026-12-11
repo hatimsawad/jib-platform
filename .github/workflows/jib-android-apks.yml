@@ -3,7 +3,7 @@ name: JIB Android UI Smoke APKs
 on:
   workflow_dispatch:
   push:
-    branches: [feat/customer-order-experience, feat/jib-product-images-watermark, release/jib-pilot]
+    branches: [release/jib-pilot]
     paths:
       - "src/**"
       - "scripts/**"
@@ -65,7 +65,7 @@ jobs:
           packages: "platforms;android-36 build-tools;36.0.0"
           log-accepted-android-sdk-licenses: false
       - name: Install dependencies
-        run: npm install --no-audit --no-fund
+        run: npm ci
       - name: Verify backend stays disconnected and run unit tests
         run: |
           node --input-type=module -e 'import {getSupabaseBrowserConfigStatus} from "./src/lib/supabase-config.js"; if (getSupabaseBrowserConfigStatus(process.env.VITE_SUPABASE_URL, process.env.VITE_SUPABASE_PUBLISHABLE_KEY) !== "missing") process.exit(1); console.log("Verified: Android smoke APK is disconnected from live Supabase.");'
@@ -96,7 +96,7 @@ jobs:
       - name: Upload APK artifact
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: JIB-${{ matrix.label }}-Android-APK
+          name: JIB-${{ matrix.label }}-Android-APK-v1.0.0
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
