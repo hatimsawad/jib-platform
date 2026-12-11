@@ -64,7 +64,15 @@ grant update (customer_delivery_fee_mad,delivery_fee_enabled) on public.delivery
 grant update (full_name,phone,avatar_url) on public.profiles to authenticated;
 
 -- The legacy event-trigger function is not a client-facing RPC.
-revoke all on function public.rls_auto_enable() from public,anon,authenticated;
+DO $jib_local_compat$
+BEGIN
+  -- Hosted Supabase may provision this optional Automatic RLS event-trigger function.
+  -- Clean local Supabase runtimes do not create it; keep the migration portable.
+  IF to_regprocedure('public.rls_auto_enable()') IS NOT NULL THEN
+    EXECUTE 'REVOKE ALL ON FUNCTION public.rls_auto_enable() FROM PUBLIC, anon, authenticated';
+  END IF;
+END;
+$jib_local_compat$;
 
 -- Cover foreign keys used in joins and deletion checks.
 create index if not exists orders_branch_id_idx on public.orders(branch_id);
