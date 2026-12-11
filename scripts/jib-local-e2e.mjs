@@ -247,7 +247,7 @@ if (customerFinalOrder.status !== 'delivered' || customerFinalOrder.payment_stat
   throw new Error(`Customer tracking did not reach reconciled delivery: ${JSON.stringify(customerFinalOrder)}`);
 }
 
-const { count: customerOrderCount, error: orderCountError } = await admin
+const { count: customerOrderCount, error: orderCountError } = await adminClient
   .from('orders')
   .select('id', { count: 'exact', head: true })
   .eq('customer_id', users.customer.id)
@@ -255,7 +255,7 @@ const { count: customerOrderCount, error: orderCountError } = await admin
 if (orderCountError) throw new Error(`Idempotency order-count query failed: ${orderCountError.message}`);
 if (customerOrderCount !== 1) throw new Error(`Idempotency created ${customerOrderCount} orders; expected exactly one.`);
 
-const { data: codEntries, error: codEntriesError } = await admin
+const { data: codEntries, error: codEntriesError } = await adminClient
   .from('courier_wallet_ledger')
   .select('entry_type,amount_mad')
   .eq('order_id', orderId);
