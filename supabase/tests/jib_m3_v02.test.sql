@@ -228,9 +228,10 @@ SELECT 'image rights workflow requires reviewed evidence',
   AND NOT has_function_privilege('anon','public.admin_review_product_image_asset(uuid,boolean,text,text)','EXECUTE');
 
 INSERT INTO pg_temp.m3_results
-SELECT 'legacy catalog order RPCs are read-only to clients',
+SELECT 'legacy no-GPS RPC is revoked; GPS-required overload remains authenticated-only',
   NOT has_function_privilege('authenticated','public.create_catalog_order(text,text,text,text,jsonb)','EXECUTE')
-  AND NOT has_function_privilege('authenticated','public.create_catalog_order(text,text,text,text,double precision,double precision,jsonb)','EXECUTE');
+  AND has_function_privilege('authenticated','public.create_catalog_order(text,text,text,text,double precision,double precision,jsonb)','EXECUTE')
+  AND NOT has_function_privilege('anon','public.create_catalog_order(text,text,text,text,double precision,double precision,jsonb)','EXECUTE');
 
 -- The initial baseline price schedule is audited. Audit rows are also created for later manager actions.
 INSERT INTO pg_temp.m3_results
