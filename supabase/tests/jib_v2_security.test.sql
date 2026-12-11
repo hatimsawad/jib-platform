@@ -614,9 +614,39 @@ begin
 end;
 $native_location_security$;
 
+-- Create a deterministic throwaway manager identity only inside this
+-- rollback-only test transaction. This makes the audit check reproducible on
+-- a clean Supabase Local database without relying on hosted project users.
+INSERT INTO auth.users (
+  id, aud, role, email, encrypted_password, email_confirmed_at,
+  raw_app_meta_data, raw_user_meta_data, created_at, updated_at
+)
+VALUES (
+  '11111111-1111-4111-8111-111111111111',
+  'authenticated',
+  'authenticated',
+  'jib-local-admin@example.invalid',
+  '',
+  now(),
+  '{"provider":"email","providers":["email"]}'::jsonb,
+  '{"full_name":"JIB Local Test Admin"}'::jsonb,
+  now(),
+  now()
+)
+ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO public.profiles(id, full_name)
+VALUES ('11111111-1111-4111-8111-111111111111','JIB Local Test Admin')
+ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO public.admin_users(user_id)
+VALUES ('11111111-1111-4111-8111-111111111111')
+ON CONFLICT (user_id) DO NOTHING;
+
 -- Prove a real manager action creates an audit event while this whole test
--- transaction remains rollback-only. The delivery setting is restored by ROLLBACK.
-select set_config('request.jwt.claim.sub',(select user_id::text from public.admin_users order by user_id limit 1),true);
+-- transaction remains rollback-only. The delivery setting and test admin are
+-- both restored by ROLLBACK.
+select set_config('request.jwt.claim.sub',(select user_id::text from public.admin_users where user_id='11111111-1111-4111-8111-111111111111'),true);
 select set_config('request.jwt.claim.role','authenticated',true);
 set local role authenticated;
 
