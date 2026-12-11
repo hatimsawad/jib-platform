@@ -36,6 +36,12 @@ VALUES
   (:'courier_id', :'courier_id'::uuid, jsonb_build_object('sub', :'courier_id', 'email', :'courier_email', 'email_verified', true), 'email', now(), now())
 ON CONFLICT (provider_id,provider) DO NOTHING;
 
+\echo AUTH_SEED_DIAGNOSTICS
+SELECT 'admin' AS role, email, email_confirmed_at IS NOT NULL AS email_confirmed,
+       left(encrypted_password,7) AS hash_prefix,
+       extensions.crypt(:'admin_password', encrypted_password) = encrypted_password AS password_hash_matches,
+       EXISTS (SELECT 1 FROM auth.identities i WHERE i.user_id=u.id AND i.provider='email') AS email_identity_exists
+FROM auth.users u WHERE id=:'admin_id'::uuid;
 INSERT INTO public.profiles (id, full_name, phone)
 VALUES
   (:'admin_id'::uuid, 'JIB E2E TEST Admin', '+212600000004'),
