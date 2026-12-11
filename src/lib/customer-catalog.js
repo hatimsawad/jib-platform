@@ -173,28 +173,26 @@ export function getCatalogStoreCoverageLabel(coverageStatus) {
 
 export function getCatalogPricePresentation(product = {}) {
   const sourceStatus = product.price_source_status;
-  const ownerApprovedPrice = sourceStatus === "not_public" && product.jib_price_mad !== null && product.jib_price_mad !== undefined;
-  const rawPrice = sourceStatus === "merchant_confirmed" || ownerApprovedPrice
-    ? product.jib_price_mad
-    : sourceStatus === "public_listing"
-      ? (product.jib_price_mad ?? product.observed_price_mad)
-      : null;
-  const parsedPrice = rawPrice === null || rawPrice === undefined || rawPrice === ""
+  const ownerApproved = product.owner_price_approved === true ||
+    Boolean(product.owner_price_approved_at && product.owner_price_approved_by);
+  const approvedPrice = product.owner_approved_unit_price_mad ??
+    (ownerApproved ? product.jib_price_mad : null);
+  const parsedPrice = approvedPrice === null || approvedPrice === undefined || approvedPrice === ""
     ? null
-    : Number(rawPrice);
-  const amount = Number.isFinite(parsedPrice) && parsedPrice >= 0 ? parsedPrice : null;
+    : Number(approvedPrice);
+  const amount = ownerApproved && Number.isFinite(parsedPrice) && parsedPrice > 0
+    ? parsedPrice
+    : null;
   const merchantConfirmed = amount !== null && sourceStatus === "merchant_confirmed";
 
   return {
     amount,
     merchantConfirmed,
     label: merchantConfirmed
-      ? "سعر مؤكد من التاجر"
+      ? "سعر أكده التاجر واعتمده JIB"
       : amount === null
-        ? "السعر غير متوفر"
-        : ownerApprovedPrice
-          ? "سعر مرجعي اعتمده JIB؛ لم يؤكده التاجر"
-          : "سعر مرجعي علني غير مؤكد"
+        ? "السعر غير معتمد للعرض"
+        : "سعر مرجعي اعتمده JIB؛ لم يؤكده التاجر"
   };
 }
 
