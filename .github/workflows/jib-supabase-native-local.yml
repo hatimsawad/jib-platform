@@ -52,6 +52,8 @@ jobs:
           supabase init --force
           supabase config convert --to toml
           supabase config validate
+          mkdir -p jib-local-evidence
+          cp supabase/config.toml jib-local-evidence/config.toml
 
       - name: Start Supabase Native runtime (no Docker, no hosted project)
         id: start
@@ -75,6 +77,8 @@ jobs:
         run: |
           set +e
           mkdir -p jib-local-evidence
+          if [ -f supabase/config.toml ]; then cp supabase/config.toml jib-local-evidence/config.toml; fi
+          if [ -f supabase/supabase.lock ]; then cp supabase/supabase.lock jib-local-evidence/supabase.lock; fi
           if ! command -v supabase >/dev/null 2>&1; then
             echo "Supabase Native stack was not started; inspect the captured startup log." > jib-local-evidence/supabase-status.redacted.txt
             exit 0
