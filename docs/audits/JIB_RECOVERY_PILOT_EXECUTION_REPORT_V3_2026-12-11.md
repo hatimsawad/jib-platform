@@ -2,7 +2,7 @@
 **Date:** 2026-12-11  
 **Branch:** `release/jib-pilot`  
 **Repository:** `hatimsawad/jib-platform`  
-**Latest tested migration commit:** `cdf8c736ba3cd27af6ee231789eac763520e0770`  
+**Latest tested migration commit:** `891e8360206608ef59a07942510aba6da004195c`  
 **Report commit:** `505e12e124d9a7214a23ff66710c999ccf1311e8` (documentation-only; tested application/migration commit remains `cdf8c736ba3cd27af6ee231789eac763520e0770`).
 
 ## 1. Decision
@@ -41,7 +41,7 @@ The execution container available to this agent returned:
 This says nothing about Docker installed on the user's personal computer. Instead of stopping, the repository's GitHub Actions runner was used with Supabase CLI **3.6.0**, experimental **Native runtime**, and no Docker/hosted Supabase project.
 
 ### Local runtime evidence
-Workflow: https://github.com/hatimsawad/jib-platform/actions/runs/48887687040  
+Workflow: https://github.com/hatimsawad/jib-platform/actions/runs/48888321915  
 Result: **success**, commit `cdf8c736ba3cd27af6ee231789eac763520e0770`.
 
 - `supabase status` exit code: 0.
@@ -128,7 +128,7 @@ Tested on Local only. During test-driven review, the migration was corrected to:
 | A3 legacy no-GPS RPC permissions | PASS |
 | JIB v2 security regression suite | PASS |
 | RLS role-isolation matrix | **25/25 PASS** |
-| M3 v0.2 assertions | **19/19 PASS** |
+| M3 v0.2 assertions | **20/20 PASS** |
 
 Workflow: https://github.com/hatimsawad/jib-platform/actions/runs/48887687040
 
@@ -137,10 +137,10 @@ Important limits:
 - The concurrency test for `create_order_idempotent` has not yet been run.
 - The full order snapshot behavior has not yet been exercised by an end-to-end order.
 - The local database was reset from migrations, but no test customer/merchant/courier/admin seed accounts were created in this run.
-- The M3 migration is a one-time migration file; guarded constraint blocks do not make every CREATE TABLE/INDEX/TRIGGER statement in the whole migration replay-idempotent.
+- The M3 migration is a one-time migration file; guarded constraint blocks do not make every CREATE TABLE/INDEX/TRIGGER statement in the whole migration replay-idempotent. Both legacy catalog-order RPC overloads and client INSERT/UPDATE/DELETE privileges on `catalog_orders` and `catalog_order_items` are revoked; the tables remain intact/readable under existing read policies.
 
 ### Outstanding semantic conflict
-The M3 goal says `catalog_orders` should become read-only, while the A3 acceptance test and the current migration preserve the GPS-required 7-argument `create_catalog_order` RPC for authenticated users. That RPC still writes to `catalog_orders`. The no-GPS 5-argument overload is revoked. Do not claim `catalog_orders` is read-only until the intended treatment of the 7-argument RPC is resolved and tested.
+Resolved in the latest tested commit: both 5-argument and 7-argument client RPC overloads are revoked, and client DML privileges on `catalog_orders` and `catalog_order_items` are revoked. The tables are retained, not archived or deleted.
 
 ## 6. Security P0 — what is proven
 - Customer-facing catalogue image projection hides unverified images; A1 passes.
