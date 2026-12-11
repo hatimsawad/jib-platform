@@ -208,17 +208,22 @@ jobs:
         run: |
           set -euo pipefail
           STATUS="$(supabase status 2>&1)"
-          API_URL="$(printf '%s\n' "$STATUS" | awk -F'│' '/Project URL/{gsub(/[[:space:]]/,"",$3); print $3; exit}')"
-          PUBLISHABLE_KEY="$(printf '%s\n' "$STATUS" | awk -F'│' '/Publishable/{gsub(/[[:space:]]/,"",$3); print $3; exit}')"
-          SECRET_KEY="$(printf '%s\n' "$STATUS" | awk -F'│' '/Secret Key/{gsub(/[[:space:]]/,"",$3); print $3; exit}')"
-          DATABASE_URL="$(printf '%s\n' "$STATUS" | sed -nE 's/.*(postgresql:\/\/[^[:space:]│]+).*/\1/p' | head -n 1)"
+          STATUS_ENV="$(supabase status -o env 2>&1)"
+          printf '%s\n' "$STATUS_ENV" | sed -E 's/=.*$/=<REDACTED>/' | grep -E '^[A-Z_]+=' || true
+          set -a
+          eval "$STATUS_ENV"
+          set +a
+          API_URL="${API_URL:-$(printf '%s\n' "$STATUS" | awk -F'│' '/Project URL/{gsub(/[[:space:]]/,"",$3); print $3; exit}')}"
+          PUBLISHABLE_KEY="${ANON_KEY:-${PUBLISHABLE_KEY:-$(printf '%s\n' "$STATUS" | awk -F'│' '/Publishable/{gsub(/[[:space:]]/,"",$3); print $3; exit}')}}"
+          SERVICE_ROLE_KEY="${SERVICE_ROLE_KEY:-${SERVICE_ROLE_JWT:-}}"
+          DATABASE_URL="${DB_URL:-$(printf '%s\n' "$STATUS" | sed -nE 's/.*(postgresql:\/\/[^[:space:]│]+).*/\1/p' | head -n 1)}"
           test -n "$API_URL" || { echo "::error::Local API URL missing"; exit 1; }
-          test -n "$PUBLISHABLE_KEY" || { echo "::error::Local publishable key missing"; exit 1; }
-          test -n "$SECRET_KEY" || { echo "::error::Local secret key missing"; exit 1; }
+          test -n "$PUBLISHABLE_KEY" || { echo "::error::Local anon/publishable key missing"; exit 1; }
+          test -n "$SERVICE_ROLE_KEY" || { echo "::error::Legacy service_role JWT missing from supabase status -o env"; exit 1; }
           test -n "$DATABASE_URL" || { echo "::error::Local DB URL missing"; exit 1; }
           export SUPABASE_URL="$API_URL"
           export SUPABASE_PUBLISHABLE_KEY="$PUBLISHABLE_KEY"
-          export SUPABASE_SECRET_KEY="$SECRET_KEY"
+          export SUPABASE_SECRET_KEY="$SERVICE_ROLE_KEY"
           export SUPABASE_DB_URL="$DATABASE_URL"
           node scripts/jib-local-e2e.mjs
 
