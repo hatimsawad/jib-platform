@@ -1,6 +1,6 @@
 # JIB product catalog and image-source register
 
-Last reviewed: 2026-12-07. This document separates product-data sources from image-reuse permission.
+Last reviewed: 2026-12-10. This document separates product-data sources from image-reuse permission.
 
 ## Verified catalog state in the linked Supabase project
 
@@ -12,28 +12,40 @@ Last reviewed: 2026-12-07. This document separates product-data sources from ima
 | Imported products with JIB price | 822 | No global +2 MAD markup is currently applied |
 | Imported products with stored image URL | 823 | Raw source URLs retained for manager review |
 | Imported images with verified reuse evidence | 0 | Public customer catalog masks all of these images pending rights review |
-| Operational McDonald's products | 179 | Approved and orderable at the approved branch |
-| Operational McDonald's products with images and recorded rights evidence | 179 | Images available in the operational customer product view |
+| Operational products | 180 | Product rows in the operational catalog; only approved/available rows are orderable |
+| Operational products with images and recorded rights evidence | 179 | One operational product currently has no image; 179 have an image and verified rights evidence |
 
 No duplicate normalized product names were found within the imported store/product groups. Three imported products have no observed source price; one has no JIB price.
 
+## Image policy v1.2 and full audit inventory
+
+- Policy: [JIB Image Matching & Rights Policy v1.2](JIB_IMAGE_MATCHING_AND_RIGHTS_POLICY_V1_2.md).
+- Full read-only product audit: [JIB Image Audit 2026-12-10](JIB_IMAGE_AUDIT_2026-12-10.csv) (823 imported + 180 operational product rows).
+- Imported catalog: 823/823 have stored image URLs; 0/823 have recorded rights evidence or verified approval.
+- Operational catalog: 180 product rows; 179/180 have an image and recorded verified rights evidence; 1/180 has no image.
+- The CSV's recommended route is triage guidance only. It does not constitute visual review, a licence, or image approval.
+- No image URLs or rights records were changed while producing this inventory.
+
 ## Image host audit
 
-The 823 imported product image URLs currently originate from these leading hosts:
+The live host distribution was re-queried on 2026-12-10. Top hosts (individual hostnames, not aggregated brand families):
 
 | Host | Image URLs | Handling |
 |---|---:|---|
-| Glovo image CDN | 392 | Do not display or reuse without explicit image licence/merchant authorization |
-| Yassir image CDN | 56 | Do not display or reuse without explicit image licence/merchant authorization |
-| Bricoma | 47 | Official-source candidate; still requires documented reuse authorization |
-| Marjane Mall | 16 | Official-source candidate; still requires documented reuse authorization |
-| Electroplanet | 16 | Official-source candidate; still requires documented reuse authorization |
-| Nespresso | 11 | Official-source candidate; still requires documented reuse authorization |
-| Marwa | 8 | Official-source candidate; still requires documented reuse authorization |
-| NYS | 6 | Source and permission must be checked |
-| King Jouet | 5 | Source and permission must be checked |
-| PAUL France | 5 | Official-source candidate; confirm Morocco assortment and image permission |
+| glovo.dhmedia.io | 392 | Competitor delivery CDN; do not reuse |
+| dishstore.ma | 67 | Source/rights and exact product match must be verified |
+| delivery.yassir.com | 56 | Competitor delivery CDN; do not reuse |
+| www.bricoma.ma | 47 | Merchant permission required; official domain alone is not a licence |
+| cdnprd.marjanemall.ma | 16 | Merchant permission required |
+| media.electroplanet.ma | 16 | Merchant permission required |
+| storage.googleapis.com | 12 | Storage host does not identify rights holder; investigate source |
+| www.nespresso.com | 11 | Merchant permission required |
+| www.marwa.com | 8 | Merchant permission required |
+| api.allonaya.ma | 7 | Source/rights and exact product match must be verified |
+| nyscollection.ma | 6 | Source/rights and exact product match must be verified |
+| Other hosts | 185 | Individual source and rights review required |
 
+The Yassir family also has 3 URLs on food.yassir.io (59 combined Yassir-hosted URLs).
 A domain being owned by a brand or retailer is not, by itself, proof that JIB may republish its images. Keep imported images masked until the manager records evidence through the image-rights review workflow.
 
 ## Primary catalog sources identified
