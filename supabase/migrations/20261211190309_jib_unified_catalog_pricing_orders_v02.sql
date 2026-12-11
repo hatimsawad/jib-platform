@@ -748,10 +748,11 @@ BEGIN
 END;
 $function$;
 
+-- Clients must enter through create_order_idempotent so the unique request
+-- key is reserved before the order mutation. The SECURITY DEFINER wrapper
+-- invokes this internal implementation as its owner.
 REVOKE ALL ON FUNCTION public.create_order(uuid,text,double precision,double precision,numeric,jsonb)
   FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.create_order(uuid,text,double precision,double precision,numeric,jsonb)
-  TO authenticated;
 
 -- ---------------------------------------------------------------------------
 -- 6. Manager-only RPCs for catalogue, offers and markup
