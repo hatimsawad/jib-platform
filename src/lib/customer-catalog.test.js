@@ -36,7 +36,7 @@ test("merchant-confirmed price is presented as confirmed", () => {
   });
   assert.equal(result.amount, 55);
   assert.equal(result.merchantConfirmed, true);
-  assert.equal(result.label, "سعر مؤكد من التاجر");
+  assert.equal(result.label, "سعر أكده التاجر واعتمده JIB");
 });
 
 test("missing and invalid prices never become zero-value prices", () => {
