@@ -1,3 +1,11 @@
+-- SUPERSEDED: Owner decision recorded 2026-12-11.
+-- Do not execute this former catalog_orders -> orders conversion design.
+-- New catalog-originated orders must be created directly in public.orders
+-- after manager-approved brand/branch/product/price mapping.
+-- public.catalog_orders is retained read-only for historical records.
+-- Current unified proposal: docs/proposals/JIB_PILOT_UNIFIED_SCHEMA_2026-12-11.sql
+-- This file remains in the repository as historical design context only.
+--
 -- JIB catalog -> operational order bridge
 -- REVIEW-ONLY PROPOSAL. This file is intentionally outside supabase/migrations.
 -- Do NOT apply directly. Reconcile migration history and run SQL/security tests first.
