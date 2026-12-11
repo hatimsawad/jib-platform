@@ -52,16 +52,41 @@ ALTER TABLE public.products
   ADD COLUMN slug text,
   ADD COLUMN code text,
   ADD COLUMN markup_enabled boolean NOT NULL DEFAULT false,
-  ADD COLUMN markup_dh numeric(10,2) NOT NULL DEFAULT 0,
-  ADD CONSTRAINT products_markup_dh_nonnegative CHECK (markup_dh >= 0);
+  ADD COLUMN markup_dh numeric(10,2) NOT NULL DEFAULT 0;
 
-ALTER TABLE public.stores
-  ADD CONSTRAINT stores_brand_id_fkey
-  FOREIGN KEY (brand_id) REFERENCES public.brands(id) ON DELETE RESTRICT;
+-- Guard standalone constraints so the constraint block itself is replay-safe.
+DO $constraints$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid='public.products'::regclass
+      AND conname='products_markup_dh_nonnegative'
+  ) THEN
+    ALTER TABLE public.products
+      ADD CONSTRAINT products_markup_dh_nonnegative CHECK (markup_dh >= 0);
+  END IF;
 
-ALTER TABLE public.products
-  ADD CONSTRAINT products_brand_product_id_fkey
-  FOREIGN KEY (brand_product_id) REFERENCES public.brand_products(id) ON DELETE RESTRICT;
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid='public.stores'::regclass
+      AND conname='stores_brand_id_fkey'
+  ) THEN
+    ALTER TABLE public.stores
+      ADD CONSTRAINT stores_brand_id_fkey
+      FOREIGN KEY (brand_id) REFERENCES public.brands(id) ON DELETE RESTRICT;
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid='public.products'::regclass
+      AND conname='products_brand_product_id_fkey'
+  ) THEN
+    ALTER TABLE public.products
+      ADD CONSTRAINT products_brand_product_id_fkey
+      FOREIGN KEY (brand_product_id) REFERENCES public.brand_products(id) ON DELETE RESTRICT;
+  END IF;
+END;
+$constraints$;
 
 -- Composite uniqueness is used by the offer integrity foreign keys.
 CREATE UNIQUE INDEX products_id_store_id_uq ON public.products(id, store_id);
