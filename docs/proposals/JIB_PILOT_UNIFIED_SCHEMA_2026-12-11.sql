@@ -1,0 +1,198 @@
+-- JIB PILOT UNIFIED CATALOGUE / ORDER MODEL
+-- Date: 2026-12-11
+-- STATUS: DESIGN PROPOSAL ONLY. NOT AN EXECUTABLE MIGRATION.
+-- Location: docs/proposals/ (intentionally outside supabase/migrations/)
+--
+-- DO NOT RUN THIS FILE AGAINST ANY DATABASE.
+-- It contains object/column/function specifications to be implemented as a
+-- versioned migration only after:
+--   1) a disposable Supabase project or local PostgreSQL/Supabase stack exists;
+--   2) migration history (79 remote rows + restored sources) is reconciled;
+--   3) full SQL security and rollback tests pass;
+--   4) the owner explicitly approves a separate live-DB migration plan.
+--
+-- OWNER DECISIONS:
+--   * New customer orders are created directly in public.orders.
+--   * public.catalog_orders becomes historical/read-only; no new writes.
+--   * COD and AUTO ASSIGN only; no courier accept/reject, no wait/cancel pay.
+--   * Customer delivery fee: 12/22/30/50 MAD using Haversine distance.
+--   * Courier earning: 10 MAD <=5km; 20 MAD >5km..13km; 25 MAD >13km.
+--   * markup_dh defaults to 0 and is applied server-side once, only after
+--     explicit manager approval. Product override vs brand inheritance must
+--     be represented explicitly; never add both.
+--   * Never publish an unverified branch, price, offer, image, or partnership.
+--
+-- A) CANONICAL BRAND
+-- Proposed object: public.brands
+--   id uuid primary key
+--   canonical_name text not null
+--   slug text not null unique
+--   code text not null unique
+--   category text not null
+--   logo_url text null
+--   logo_rights_status text not null default 'unverified'
+--   markup_dh numeric(10,2) not null default 0 check (markup_dh >= 0)
+--   status text not null default 'draft'
+--   created_at/updated_at timestamptz
+--   approved_at timestamptz null; approved_by uuid null references auth.users
+--
+-- Existing public.stores:
+--   add nullable brand_id -> public.brands(id), unique slug/code after
+--   collision report and owner review. One operational merchant/store belongs
+--   to one canonical brand; a brand may have many branches through stores.
+--
+-- B) BRAND SOURCE ALIASES / IMPORTED DIRECTORY
+-- Proposed private.catalog_brand_sources:
+--   import_store_id uuid primary key references catalog_import_stores on delete restrict
+--   brand_id uuid not null references public.brands on delete restrict
+--   source_label text, source_url text, mapping_status ('candidate','approved','rejected')
+--   approved_at timestamptz, approved_by uuid
+--   unique(source_system, external_key) where source_system/external_key are
+--   available and verified.
+--   Mapping is owner-reviewed; fuzzy name similarity only proposes candidates.
+--   "authorized" / "approved_for_import" do NOT imply merchant partnership.
+--
+-- C) CANONICAL PRODUCTS AND BRANCH-SPECIFIC AVAILABILITY/PRICE
+-- Existing public.products:
+--   add nullable brand_id references public.brands;
+--   add slug/code unique after collision resolution;
+--   add markup_dh numeric(10,2) not null default 0 check >= 0;
+--   add markup_mode text not null default 'inherit_brand'
+--      check in ('inherit_brand','override_product').
+--   Effective markup = product.markup_dh only when markup_mode='override_product';
+--   otherwise brand.markup_dh. The server applies exactly one amount once.
+--
+-- Proposed private.catalog_product_sources:
+--   import_product_id uuid primary key references catalog_import_products on delete restrict
+--   product_id uuid not null references public.products on delete restrict
+--   mapping_status ('candidate','approved','rejected')
+--   approved_at timestamptz, approved_by uuid
+--   no customer visibility from source approval alone.
+--
+-- Proposed public.branch_product_prices (or a private price table with a
+-- manager-only RPC and a customer-safe view):
+--   id uuid primary key
+--   branch_id uuid not null references store_branches on delete restrict
+--   product_id uuid not null references products on delete restrict
+--   unit_price_mad numeric(10,2) not null check > 0
+--   is_available boolean not null default false
+--   price_source ('merchant_confirmed','owner_set') not null
+--   approved_at timestamptz null; approved_by uuid null
+--   unique(branch_id, product_id)
+--   A price is customer-visible/orderable only when branch and store approved,
+--   branch open, product approved/available, price approved, and image policy
+--   independently satisfied. A public_listing observation is never a sell price.
+--
+-- D) OWNER-CONTROLLED FEATURED OFFERS
+-- Proposed public.featured_offers:
+--   id uuid primary key
+--   brand_id uuid null references brands
+--   product_id uuid null references products
+--   exactly one of brand_id/product_id must be non-null
+--   display_order integer not null
+--   starts_at timestamptz not null; ends_at timestamptz not null; ends_at > starts_at
+--   status ('draft','active','paused','expired') not null default 'draft'
+--   approved_at timestamptz null; approved_by uuid null
+--   optional branch_id for a branch-specific offer, with FK
+--   RLS: public can read only active + approved + current time window + eligible
+--   branch/product. Manager-only create/update/reorder/pause RPCs.
+--   The customer home section is absent when zero eligible rows exist.
+--
+-- E) ORDER SNAPSHOTS AND DIRECT ORDER FLOW
+-- Existing public.orders already has store_id, branch_id, COD fields, customer
+-- GPS, distance, subtotal, delivery fee, total, courier fee, and lifecycle fields.
+-- Proposed additions (nullable for backwards compatibility):
+--   brand_id uuid references brands
+--   location_capture_method ('gps','manual_address','neighborhood') null
+--   location_verification_status ('verified','pending','rejected') default 'verified'
+--   applied_markup_dh numeric(10,2) not null default 0
+--   applied_markup_scope ('none','brand','product') not null default 'none'
+--
+-- Existing public.order_items already stores product_name_snapshot, unit_price,
+-- quantity, line_total, customization_snapshot, customization_total.
+-- Proposed additional immutable audit snapshots:
+--   base_unit_price_mad numeric(10,2)
+--   markup_dh_snapshot numeric(10,2) not null default 0
+--   markup_scope_snapshot ('none','brand','product')
+--   branch_product_price_id uuid null
+--   catalog_import_product_id uuid null (source trace only)
+--
+-- New RPC contract (implementation to be written/tested separately):
+--   public.create_order_idempotent(request_id, branch_id, address, customer
+--   location, item IDs + qty + option IDs)
+--   * authenticated customer_id is auth.uid(), never supplied by client;
+--   * lock and validate each branch/product/option/price on server;
+--   * price, markup, delivery fee, courier fee and totals computed in server;
+--   * markup is chosen by explicit precedence above and applied once;
+--   * snapshot all amounts and product/customization labels;
+--   * COD only;
+--   * insert one public.orders + order_items atomically;
+--   * existing private.order_request_keys(user_id,request_id) and unique
+--     order_id are reused for idempotency; verify PK/unique index and conflict
+--     return semantics. Do not create another duplicate request-key table;
+--   * merchant acceptance runs the existing orders trigger -> AUTO ASSIGN.
+--
+-- F) LEGACY CATALOG ORDERS
+--   * public.catalog_orders and catalog_order_items remain intact for history.
+--   * new frontend does not insert; current pilot UI is read-only.
+--   * revoke authenticated EXECUTE on BOTH create_catalog_order signatures
+--     only after tests confirm no required client path still calls them:
+--       (text,text,text,text,jsonb)
+--       (text,text,text,text,double precision,double precision,jsonb)
+--   * review/revoke legacy admin_update_catalog_order_status and
+--     admin_update_catalog_order_item_price only after archive policy is agreed.
+--   * do not drop tables, rows, FKs or historical records in pilot.
+--
+-- G) NEAREST OPEN BRANCH WITHOUT PUBLIC COORDINATE LEAK
+-- New manager/customer-safe RPC contract:
+--   public.find_nearest_open_branches(customer_lat, customer_lon, category?, limit?)
+--   * compute Haversine in SQL; sort by distance then stable id.
+--   * return brand, branch id/name/city/open status, rounded distance and
+--     permitted ETA/status only. Never return branch latitude/longitude.
+--   * include only approved store/branch and active approved branch prices.
+--   * no coordinates => never invent distance; accept address/neighborhood and
+--     set location_verification_status='pending'. Manager must geocode/verify
+--     it before merchant acceptance/auto-dispatch; no courier dispatch with
+--     unknown pickup/dropoff distance.
+--   * current public.orders customer lat/lon are NOT NULL; a later migration
+--     must explicitly relax them with guards/constraints and test the pending
+--     location workflow before enabling manual-area checkout.
+--
+-- H) MANAGER COURIER MAP
+-- Manager-only RPC/view contract returning only current approved courier
+-- profiles and latest locations to private manager role:
+--   user_id, display name/vehicle, online/approved flag, last_seen_at,
+--   current order id/status (manager-visible), latitude/longitude.
+-- Status derived server-side:
+--   offline: not approved or not online;
+--   gps_stale: no last_seen or older than 60 seconds;
+--   in_task: assigned/picked_up active order;
+--   connected: online + fresh GPS + no active task.
+-- No customer role access; no historical route export in this map. Existing
+-- 90-day GPS event retention stays a separate manager-only history feature.
+--
+-- I) SECURITY / CONSTRAINTS
+--   * RLS on every exposed table; private mappings are not client-readable.
+--   * all admin writes through SECURITY DEFINER RPCs with empty/pinned search_path,
+--     schema-qualified object names, private.is_admin() and auth.uid() checks.
+--   * authenticated role is not equivalent to admin.
+--   * no anon execution for money/order/manager functions.
+--   * customer view uses security_invoker / security_barrier as appropriate and
+--     excludes exact branch and customer coordinates.
+--   * positive amount checks, unique slug/code, unique branch/product price,
+--     unique featured order per active placement, idempotent order requests.
+--
+-- J) TESTS REQUIRED BEFORE MIGRATION / LIVE APPROVAL
+--   1. Fresh disposable DB bootstrap from reconciled migration source.
+--   2. Re-run all existing Supabase pgTAP suites and new tests for brands,
+--      duplicate source merging, branch price variance, markup precedence,
+--      no double markup, offers start/end/order, catalog-to-orders direct flow,
+--      request idempotency, COD ledger, auto-dispatch, no GPS path.
+--   3. RLS matrix: customer A vs customer B; merchant A vs merchant B; courier
+--      assigned vs unassigned; authenticated non-admin vs manager; anon vs all
+--      protected RPCs/views.
+--   4. Verify no image URL is exposed unless rights + visual-match approvals pass.
+--   5. Backup, migration dry-run, rollback rehearsal, then owner approval for live DB.
+--
+-- This file contains the proposal contract only. It has not been executed and
+-- must not be copied into supabase/migrations until the above gates pass.
