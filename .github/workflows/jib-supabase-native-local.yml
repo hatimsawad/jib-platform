@@ -150,7 +150,8 @@ jobs:
             supabase/tests/catalog_image_rights_a1.test.sql \
             supabase/tests/customer_store_branches_a2.test.sql \
             supabase/tests/catalog_order_legacy_rpc_a3.test.sql \
-            supabase/tests/jib_v2_security.test.sql; do
+            supabase/tests/jib_v2_security.test.sql \
+            supabase/tests/jib_pilot_rls_matrix.test.sql; do
             name="$(basename "$file")"
             echo "RUN $file"
             psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -X -f "$file" 2>&1 | tee "jib-local-evidence/security-tests/$name.log"
