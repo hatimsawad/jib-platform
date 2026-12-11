@@ -63,3 +63,43 @@ export function restoreCart(rawValue) {
     .filter((line) => line.store_id === firstStoreId)
     .slice(0, MAX_CART_LINES);
 }
+
+export function restoreCatalogCart(rawValue) {
+  if (typeof rawValue !== "string" || rawValue.length > 250_000) return [];
+  let parsed;
+  try { parsed = JSON.parse(rawValue); } catch { return []; }
+  if (!Array.isArray(parsed)) return [];
+  const normalized = parsed.flatMap((line) => {
+    if (!line || typeof line !== "object" ||
+        !isSafeText(line.id, 100) ||
+        !isSafeText(line.catalog_store_id, 100) ||
+        !isSafeText(line.product_name, 160) ||
+        !isSafeText(line.store_label, 160)) return [];
+    const price = Number(line.price_mad);
+    const quantity = Number(line.quantity);
+    if (!Number.isFinite(price) || price <= 0 || price > 1_000_000 ||
+        !Number.isInteger(quantity) || quantity < 1 || quantity > 50) return [];
+    return [{
+      id: line.id,
+      catalog_store_id: line.catalog_store_id,
+      product_name: line.product_name,
+      category: isSafeText(line.category, 100) ? line.category : "",
+      store_label: line.store_label,
+      price_mad: price,
+      quantity
+    }];
+  });
+  const firstStoreId = normalized[0]?.catalog_store_id;
+  if (!firstStoreId) return [];
+  return normalized.filter(line => line.catalog_store_id === firstStoreId).slice(0, MAX_CART_LINES);
+}
+
+export function updateCatalogCartQuantity(cart, productId, delta) {
+  if (!Array.isArray(cart) || typeof productId !== "string" ||
+      !Number.isInteger(delta) || delta === 0) return Array.isArray(cart) ? cart : [];
+  return cart.flatMap((line) => {
+    if (line?.id !== productId) return [line];
+    const quantity = Math.max(0, Math.min(50, Number(line.quantity || 0) + delta));
+    return quantity > 0 ? [{ ...line, quantity }] : [];
+  });
+}

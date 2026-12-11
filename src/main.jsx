@@ -4,14 +4,14 @@ import { publicSupabase, supabase, supabaseConfigured } from "./lib/supabase.js"
 import { canManageStoreCatalog, getWorkspaceRecoveryPath, isValidContactPhone, resolveWorkspace } from "./lib/workspaces.js";
 import { branchIsOpenNow, getOpenStoreIds, WEEK_DAYS } from "./lib/branch-availability.js";
 import { getOrderProgress, ORDER_PROGRESS_STEPS } from "./lib/order-tracking.js";
-import { restoreCart } from "./lib/cart-storage.js";
+import { restoreCart, restoreCatalogCart, updateCatalogCartQuantity } from "./lib/cart-storage.js";
 import { getManagerAttentionOrders, getManagerDashboardMetrics } from "./lib/manager-dashboard.js";
 import { createSingleFlight } from "./lib/single-flight.js";
 import { getCurrentPosition, hasLocationSupport, isNativePlatform, requestCourierLocationPermissions, startCourierLocationTracking, stopCourierLocationTracking, updateCourierLocationHeaders } from "./lib/location.js";
 import { BackgroundGeolocation } from "@capgo/background-geolocation";
 import { syncFailedLocationLog } from "./lib/location-log.js";
 import { getOrCreateOrderRequestId, clearOrderRequestId } from "./lib/order-idempotency.js";
-import { filterCustomerDirectory, getCatalogBrandNameForBranch, getCatalogPricePresentation, getCatalogStoreCoverageLabel } from "./lib/customer-catalog.js";
+import { buildCustomerBrandDirectory, filterCatalogProducts, filterCustomerDirectory, getCatalogBrandKey, getCatalogBrandNameForBranch, getCatalogPricePresentation, getCatalogStoreCoverageLabel } from "./lib/customer-catalog.js";
 import { canVerifyImageRights, isHttpsEvidenceUrl } from "./lib/image-rights.js";
 import { describeAuditAction, describeAuditEntity, formatAuditState } from "./lib/admin-audit.js";
 import { CUSTOMER_DELIVERY_FEE_BANDS, COURIER_COMPENSATION_BANDS } from "./lib/delivery-pricing.js";
@@ -43,12 +43,15 @@ const errorText = (error) => {
     IMAGE_RIGHTS_VERIFICATION_COUNT_MISMATCH:"لم يتم توثيق جميع الصور المطلوبة؛ حدّث القائمة وحاول مجدداً.",
     STORE_NAME_REQUIRED:"أدخل اسم المتجر.",
     INVALID_STORE_CATEGORY:"اختر تصنيفاً صحيحاً.",
+    CATALOG_REGION_UNAVAILABLE:"توقفت هذه المنطقة عن استقبال الطلبات حالياً. اختر متجراً من منطقة متاحة.",
+    CATALOG_STORE_NOT_AVAILABLE:"هذا المتجر لم يعد متاحاً في دليل JIB.",
     BRANCH_NOT_AVAILABLE:"هذا الفرع غير متاح للطلب حالياً.",
     PRODUCT_NOT_AVAILABLE:"أحد المنتجات لم يعد متاحاً أو تغيّر اعتماده. حدّث السلة.",
     PRICE_CHANGED:"تغير سعر أحد المنتجات منذ فتح السلة. حدّث الصفحة وراجع الإجمالي الجديد.",
     DELIVERY_FEE_CHANGED:"تغيرت رسوم التوصيل. حدّث الصفحة لمراجعة المبلغ الجديد.",
     DELIVERY_PRICING_NOT_CONFIGURED:"لم يحدد المدير رسوم التوصيل بعد؛ لا يمكن تأكيد الطلب قبل ضبطها.",
     VALID_DELIVERY_LOCATION_REQUIRED:"نحتاج إلى موقع توصيل صالح لإرسال الطلب.",
+    CUSTOMER_LOCATION_REQUIRED:"يجب السماح لـ JIB بتحديد موقعك قبل إرسال الطلب.",
     CUSTOMER_PHONE_REQUIRED:"أدخل رقم هاتف صالحاً في حسابك قبل الطلب.",
     COD_NOT_READY_FOR_RECONCILIATION:"لا يمكن مطابقة COD قبل إتمام التسليم وتحصيل المبلغ من الزبون.",
     COURIER_NOT_APPROVED:"حساب المندوب ما زال ينتظر اعتماد الإدارة.",
@@ -99,10 +102,15 @@ function App() {
   const [stores,setStores] = useState([]);
   const [approvedStoreCount,setApprovedStoreCount] = useState(0);
   const [catalogStores,setCatalogStores] = useState([]);
+  const [catalogProductIndex,setCatalogProductIndex] = useState([]);
   const [selectedCatalogStore,setSelectedCatalogStore] = useState(null);
   const [catalogProducts,setCatalogProducts] = useState([]);
   const [catalogProductsLoading,setCatalogProductsLoading] = useState(false);
-  const [catalogCart,setCatalogCart] = useState([]);
+  const [catalogCart,setCatalogCart] = useState(() => {
+    if (typeof window === "undefined") return [];
+    try { return restoreCatalogCart(window.localStorage.getItem("jib-catalog-cart-v1")); }
+    catch { return []; }
+  });
   const [catalogOrders,setCatalogOrders] = useState([]);
   const [managerCatalogOrders,setManagerCatalogOrders] = useState([]);
   const [category,setCategory] = useState("all");
@@ -131,6 +139,7 @@ function App() {
   const [managerProducts,setManagerProducts] = useState([]);
   const [catalogImportStores,setCatalogImportStores] = useState([]);
   const [catalogImportProducts,setCatalogImportProducts] = useState([]);
+  const [managerCatalogRegions,setManagerCatalogRegions] = useState([]);
   const [managerSettlements,setManagerSettlements] = useState([]);
   const [managerOrders,setManagerOrders] = useState([]);
   const [managerAuditEvents,setManagerAuditEvents] = useState([]);
@@ -140,6 +149,9 @@ function App() {
   const [ledger,setLedger] = useState([]);
   const [walletSummary,setWalletSummary] = useState({delivery_balance_mad:0,cod_held_mad:0});
   const [locationWarning,setLocationWarning] = useState("");
+  const [customerLocation,setCustomerLocation] = useState(null);
+  const [customerLocationStatus,setCustomerLocationStatus] = useState("idle");
+  const [customerLocationError,setCustomerLocationError] = useState("");
   const [newStore,setNewStore] = useState({name:"",category:"restaurant",city:"Rabat",phone:"",description:""});
   const [newProduct,setNewProduct] = useState({name:"",price:"",category:"",description:"",image_url:""});
   const [newBranch,setNewBranch] = useState({name:"",address:"",city:"Rabat",latitude:"",longitude:""});
@@ -152,8 +164,10 @@ function App() {
   const watchRef = useRef(null);
   const noticeTimer = useRef(null);
   const orderSubmissionRef = useRef(null);
+  const catalogOrderSubmissionRef = useRef(null);
   const catalogLoadSequenceRef = useRef(0);
   if (orderSubmissionRef.current === null) orderSubmissionRef.current = createSingleFlight();
+  if (catalogOrderSubmissionRef.current === null) catalogOrderSubmissionRef.current = createSingleFlight();
 
   useEffect(() => {
     try {
@@ -164,11 +178,70 @@ function App() {
     }
   }, [cart]);
 
+  useEffect(() => {
+    try {
+      if (catalogCart.length) window.localStorage.setItem("jib-catalog-cart-v1", JSON.stringify(catalogCart));
+      else window.localStorage.removeItem("jib-catalog-cart-v1");
+    } catch {
+      // Storage failures must not block catalog browsing or ordering.
+    }
+  }, [catalogCart]);
+
   const toast = useCallback((message) => {
     setNotice(message);
     if (noticeTimer.current) clearTimeout(noticeTimer.current);
     noticeTimer.current = setTimeout(()=>setNotice(""),5000);
   },[]);
+
+  const captureCustomerLocation = useCallback(async () => {
+    if (!hasLocationSupport()) {
+      setCustomerLocation(null);
+      setCustomerLocationStatus("unavailable");
+      setCustomerLocationError("هذا الجهاز لا يدعم تحديد الموقع الجغرافي.");
+      return null;
+    }
+    setCustomerLocationStatus("locating");
+    setCustomerLocationError("");
+    try {
+      const position = await getCurrentPosition({
+        enableHighAccuracy: true,
+        maximumAge: 0,
+        timeout: 20000
+      });
+      const latitude = Number(position?.coords?.latitude);
+      const longitude = Number(position?.coords?.longitude);
+      const accuracy = Number(position?.coords?.accuracy);
+      if (!Number.isFinite(latitude) || latitude < -90 || latitude > 90 ||
+          !Number.isFinite(longitude) || longitude < -180 || longitude > 180) {
+        throw new Error("LOCATION_COORDINATES_INVALID");
+      }
+      const location = {
+        latitude,
+        longitude,
+        accuracy: Number.isFinite(accuracy) ? accuracy : null,
+        capturedAt: new Date().toISOString()
+      };
+      setCustomerLocation(location);
+      setCustomerLocationStatus("ready");
+      setCustomerLocationError("");
+      return location;
+    } catch (error) {
+      setCustomerLocation(null);
+      const denied = error?.code === 1 ||
+        String(error?.message || "").toLowerCase().includes("denied") ||
+        String(error?.message || "").includes("PERMISSION_DENIED");
+      setCustomerLocationStatus(denied ? "denied" : "error");
+      setCustomerLocationError(denied
+        ? "رفضت إذن الموقع. فعّله من إعدادات الهاتف حتى تتمكن من إرسال طلبية."
+        : "تعذر تحديد موقعك. فعّل GPS وتأكد من اتصالك ثم أعد المحاولة.");
+      return null;
+    }
+  }, []);
+
+  useEffect(() => {
+    if (role !== "customer") return;
+    void captureCustomerLocation();
+  }, [role, captureCustomerLocation]);
 
   const loadCustomerDeliverySettings = useCallback(async () => {
     if (!supabaseConfigured) return;
@@ -202,11 +275,27 @@ function App() {
 
   const loadCustomerCatalog = useCallback(async () => {
     if (!supabaseConfigured) return;
-    const {data,error}=await publicSupabase.from("customer_catalog_stores")
-      .select("id,store_name,category,city,area,coverage_status,listing_type,partnership_status")
-      .order("listing_type").order("store_name").limit(500);
-    if(error){toast(errorText(error));setCatalogStores([]);return;}
-    setCatalogStores(data||[]);
+    const [storesResult,productsResult]=await Promise.all([
+      publicSupabase.from("customer_catalog_stores")
+        .select("id,store_name,category,city,area,coverage_status,listing_type,partnership_status")
+        .order("listing_type").order("store_name").limit(500),
+      publicSupabase.from("customer_catalog_products")
+        .select("import_store_id,product_name,category,jib_price_mad,observed_price_mad")
+        .limit(2000)
+    ]);
+    if(storesResult.error){
+      toast(errorText(storesResult.error));
+      setCatalogStores([]);
+      setCatalogProductIndex([]);
+      return;
+    }
+    setCatalogStores(storesResult.data||[]);
+    if(productsResult.error){
+      toast("تعذر تحميل أعداد المنتجات في الدليل: "+errorText(productsResult.error));
+      setCatalogProductIndex([]);
+    }else{
+      setCatalogProductIndex(productsResult.data||[]);
+    }
   },[toast]);
 
   useEffect(() => {
@@ -555,7 +644,7 @@ function App() {
     });
     toast("أُضيف المنتج إلى سلة JIB.");
   }
-  function changeCatalogQuantity(productId,delta){setCatalogCart(current=>current.map(item=>item.id===productId?{...item,quantity:item.quantity+delta}:item).filter(item=>item.quantity>0));}
+  function changeCatalogQuantity(productId,delta){setCatalogCart(current=>updateCatalogCartQuantity(current,productId,delta));}
   const catalogCartTotal=catalogCart.reduce((sum,item)=>sum+Number(item.price_mad)*item.quantity,0);
   async function loadCustomerCatalogOrders(){
     if(!session?.user?.id)return;
@@ -564,51 +653,62 @@ function App() {
   }
   async function submitCatalogOrder(event,form){
     event.preventDefault();
-    if(!session){setAuthOpen(true);toast("سجّل الدخول أولاً لإرسال الطلب.");return;}
-    if(!catalogCart.length){toast("السلة فارغة.");return;}
-    const phoneValue=String(form.phone||"").trim(),addressValue=String(form.address||"").trim();
-    if(!isValidContactPhone(phoneValue)){toast("أدخل رقم هاتف صحيحاً.");return;}
-    if(addressValue.length<8){toast("أدخل عنوان التوصيل بالتفصيل.");return;}
-    if(catalogCart.some(item=>!Number.isFinite(Number(item.price_mad))||Number(item.price_mad)<=0)){toast("هناك منتج بلا سعر؛ حدّد سعره من لوحة JIB Manager أولاً.");return;}
-    setBusy(true);
-    try{
-      const {error}=await supabase.rpc("create_catalog_order",{p_customer_phone:phoneValue,p_delivery_address:addressValue,p_delivery_city:String(form.city||"Rabat"),p_customer_note:String(form.note||"").trim().slice(0,500),p_items:catalogCart.map(item=>({product_id:item.id,quantity:item.quantity}))});
-      if(error)throw error;
-      setCatalogCart([]);await loadCustomerCatalogOrders();setScreen("catalog-orders");toast("وصل طلبك إلى JIB Manager. ستظهر تحديثاته هنا.");
-    }catch(error){toast(errorText(error));}finally{setBusy(false);}
+    return catalogOrderSubmissionRef.current(async()=>{
+      if(!session){setAuthOpen(true);toast("سجّل الدخول أولاً لإرسال الطلب.");return;}
+      if(!catalogCart.length){toast("السلة فارغة.");return;}
+      if(!customerLocation){toast("تحديد موقعك إلزامي لإرسال الطلب. اسمح بالوصول إلى الموقع ثم أعد المحاولة.");return;}
+      const phoneValue=String(form.phone||"").trim(),addressValue=String(form.address||"").trim();
+      if(!isValidContactPhone(phoneValue)){toast("أدخل رقم هاتف صحيحاً.");return;}
+      if(addressValue.length<8){toast("أدخل عنوان التوصيل بالتفصيل.");return;}
+      if(catalogCart.some(item=>!Number.isFinite(Number(item.price_mad))||Number(item.price_mad)<=0)){toast("هناك منتج بلا سعر؛ حدّد سعره من لوحة JIB Manager أولاً.");return;}
+      setBusy(true);
+      try{
+        const {error}=await supabase.rpc("create_catalog_order",{p_customer_phone:phoneValue,p_delivery_address:addressValue,p_delivery_city:String(form.city||"Rabat"),p_customer_note:String(form.note||"").trim().slice(0,500),p_customer_latitude:Number(customerLocation.latitude),p_customer_longitude:Number(customerLocation.longitude),p_items:catalogCart.map(item=>({product_id:item.id,quantity:item.quantity}))});
+        if(error)throw error;
+        setCatalogCart([]);await loadCustomerCatalogOrders();setScreen("catalog-orders");toast("وصل طلبك إلى JIB Manager. ستظهر تحديثاته هنا.");
+      }catch(error){toast(errorText(error));}finally{setBusy(false);}
+    });
   }
 
   async function openCatalogStore(store){
     const requestId=++catalogLoadSequenceRef.current;
-    const isBranchListing=store.listing_type==="branch_listing";
-    const branchBrandName=isBranchListing?String(store.store_name||"").split(" - ")[0].trim():String(store.store_name||"").trim();
-    const normalizedBrandName=getCatalogBrandNameForBranch(branchBrandName);
-    let productStores=(isBranchListing||store.listing_type==="brand_listing")
-      ?catalogStores.filter(item=>item.listing_type==="brand_listing"&&String(item.store_name||"").trim().toLocaleLowerCase()===normalizedBrandName.toLocaleLowerCase())
-      :[];
+    const normalizedBrandName=getCatalogBrandKey(store.store_name);
+    const sourceIds=new Set(store.source_store_ids||[]);
+    let productStores=sourceIds.size
+      ?catalogStores.filter(item=>item.listing_type==="brand_listing"&&sourceIds.has(item.id))
+      :catalogStores.filter(item=>item.listing_type==="brand_listing"&&getCatalogBrandKey(item.store_name)===normalizedBrandName);
 
-    setSelectedCatalogStore({...store,product_source_name:productStores[0]?.store_name||null});
+    setSelectedCatalogStore({...store,listing_type:"brand_listing",product_source_name:productStores.map(item=>item.store_name).filter(Boolean).join("، ")||null});
     setCatalogProducts([]);
     setCatalogProductsLoading(true);
     setScreen("catalog-store");
 
     try{
-      // Resolve every exact brand record, not just the first duplicate. Some
-      // imports contain an empty brand row beside the row that owns products.
-      if((isBranchListing||store.listing_type==="brand_listing")&&!productStores.length&&normalizedBrandName){
-        const {data,error}=await publicSupabase.from("customer_catalog_stores")
-          .select("id,store_name,listing_type")
-          .eq("listing_type","brand_listing")
-          .ilike("store_name",normalizedBrandName);
-        if(error)throw error;
-        productStores=data||[];
+      if(sourceIds.size){
+        const {data:availableSources,error:availabilityError}=await publicSupabase
+          .from("customer_catalog_stores").select("id")
+          .in("id",[...sourceIds]);
+        if(availabilityError)throw availabilityError;
+        if(!availableSources?.length){
+          await loadCustomerCatalog();
+          setScreen("home");
+          toast("توقفت هذه المنطقة أو لم يعد المتجر متاحاً. حدّثنا الدليل لإظهار المتاجر المتاحة.");
+          return;
+        }
       }
+      // Products are stored against their source brand record, while branch
+      // records are directory metadata only. Resolve all source rows for the
+      // normalized brand so a branch card never opens an empty sibling row.
       if(requestId!==catalogLoadSequenceRef.current)return;
       const sourceStoreIds=productStores.length
         ?[...new Set(productStores.map(item=>item.id))]
-        :isBranchListing?[store.id]:[store.id];
+        :[];
       const sourceNames=[...new Set(productStores.map(item=>item.store_name).filter(Boolean))];
-      setSelectedCatalogStore({...store,product_source_name:sourceNames.join("، ")||null});
+      setSelectedCatalogStore({...store,listing_type:"brand_listing",product_source_name:sourceNames.join("، ")||null});
+      if(!sourceStoreIds.length){
+        setCatalogProducts([]);
+        return;
+      }
       const {data,error}=await publicSupabase.from("customer_catalog_products")
         .select("id,import_store_id,product_name,category,observed_price_mad,jib_price_mad,price_source_status,image_url")
         .in("import_store_id",sourceStoreIds).order("product_name").limit(1000);
@@ -616,10 +716,16 @@ function App() {
       if(requestId!==catalogLoadSequenceRef.current)return;
       const uniqueProducts=new Map();
       for(const product of data||[]){
-        const key=(String(product.product_name||"").trim().toLocaleLowerCase()+"|"+String(product.category||"").trim().toLocaleLowerCase());
+        const normalizeProductText=value=>String(value||"").normalize("NFD").replace(/\p{M}/gu,"").replace(/[’‘`]/g,"'").replace(/\s+/g," ").trim().toLocaleLowerCase("ar");
+        const key=normalizeProductText(product.product_name)+"|"+normalizeProductText(product.category);
         const existing=uniqueProducts.get(key);
         const score=row=>row?.price_source_status==="merchant_confirmed"?3:row?.jib_price_mad!=null?2:row?.observed_price_mad!=null?1:0;
-        if(!existing||score(product)>score(existing))uniqueProducts.set(key,product);
+        if(!existing)uniqueProducts.set(key,product);
+        else{
+          const preferred=score(product)>score(existing)?product:existing;
+          const imageUrl=preferred.image_url||existing.image_url||product.image_url||null;
+          uniqueProducts.set(key,{...preferred,image_url:imageUrl});
+        }
       }
       setCatalogProducts([...uniqueProducts.values()].sort((a,b)=>String(a.product_name||"").localeCompare(String(b.product_name||""),"ar")));
     }catch(error){
@@ -834,7 +940,7 @@ function App() {
   }
 
   async function loadManager(){
-    const [s,p,b,c,settings,settlements,allOrders,importStores,importProducts,auditEvents,catalogOrdersResult]=await Promise.all([
+    const [s,p,b,c,settings,settlements,allOrders,importStores,importProducts,auditEvents,catalogOrdersResult,regionsResult]=await Promise.all([
       supabase.from("stores").select("id,name,category,city,phone,description,status,created_at").order("created_at",{ascending:false}).limit(200),
       supabase.from("products").select("id,name,store_id,status,price_mad,description,store:stores(name)").order("created_at",{ascending:false}).limit(200),
       supabase.from("store_branches").select("id,name,store_id,status,is_open,address,city,hours_mode,timezone,opening_hours,availability_override,store:stores(name)").order("created_at",{ascending:false}).limit(200),
@@ -842,14 +948,15 @@ function App() {
       publicSupabase.from("delivery_settings").select("delivery_fee_enabled").eq("singleton",true).maybeSingle(),
       supabase.from("courier_settlements").select("id,courier_id,period_start,period_end,delivery_earnings_mad,status,created_at,paid_at").order("created_at",{ascending:false}).limit(100),
       supabase.from("orders").select("id,status,total_mad,created_at,merchant_accepted_at,courier_assigned_at,customer_phone,delivery_address,payment_status,courier_id,courier_route_sequence,store:stores(name),branch:store_branches!orders_branch_store_match(name,address),order_items(product_name_snapshot,quantity,line_total_mad,customization_snapshot,customization_total_mad)").order("created_at",{ascending:false}).limit(200),
-      supabase.from("catalog_import_stores").select("id,store_name,category,city,area,external_key,coverage_status,partnership_status,approval_status,source_url,evidence").order("store_name").limit(500),
+      supabase.from("catalog_import_stores").select("id,store_name,category,city,area,region_id,external_key,coverage_status,partnership_status,approval_status,source_url,evidence").order("store_name").limit(500),
       supabase.from("catalog_import_products").select("id,import_store_id,product_name,category,observed_price_mad,jib_price_mad,price_source_status,image_url,image_rights_status,image_rights_evidence,image_rights_verified_at,approval_status,source_url").order("product_name").limit(1000),
       supabase.rpc("admin_list_audit_events",{p_limit:100}),
-      supabase.from("catalog_orders").select("id,status,customer_id,customer_phone,delivery_address,delivery_city,customer_note,manager_note,subtotal_mad,created_at,updated_at,catalog_order_items(id,store_name_snapshot,product_name_snapshot,unit_price_mad,quantity,line_total_mad)").order("created_at",{ascending:false}).limit(200)
+      supabase.from("catalog_orders").select("id,status,customer_id,customer_phone,delivery_address,delivery_city,customer_latitude,customer_longitude,customer_note,manager_note,subtotal_mad,created_at,updated_at,catalog_order_items(id,store_name_snapshot,product_name_snapshot,unit_price_mad,quantity,line_total_mad)").order("created_at",{ascending:false}).limit(200),
+      supabase.from("catalog_regions").select("id,city,name,is_active,service_enabled,notes,created_at,updated_at").order("city").order("name")
     ]);
-    for(const e of [s.error,p.error,b.error,c.error,settings.error,settlements.error,allOrders.error,importStores.error,importProducts.error,auditEvents.error,catalogOrdersResult.error])if(e)toast(errorText(e));
+    for(const e of [s.error,p.error,b.error,c.error,settings.error,settlements.error,allOrders.error,importStores.error,importProducts.error,auditEvents.error,catalogOrdersResult.error,regionsResult.error])if(e)toast(errorText(e));
     setManagerStores(s.data||[]);setManagerProducts(p.data||[]);
-    setCatalogImportStores(importStores.data||[]);setCatalogImportProducts(importProducts.data||[]);setManagerCatalogOrders(catalogOrdersResult.data||[]);
+    setCatalogImportStores(importStores.data||[]);setCatalogImportProducts(importProducts.data||[]);setManagerCatalogOrders(catalogOrdersResult.data||[]);setManagerCatalogRegions(regionsResult.data||[]);
     const assignedCourierIds=[...new Set((allOrders.data||[])
       .filter(order=>["assigned","picked_up"].includes(order.status)&&order.courier_id)
       .map(order=>order.courier_id))];
@@ -946,7 +1053,7 @@ function App() {
     const city=String(form.city||"Rabat").trim();
     const area=String(form.area||"").trim();
     const sourceUrl=String(form.sourceUrl||"").trim();
-    if(brandName.length<2||(form.type==="branch"&&branchName.length<2)||area.length<3||!sourceUrl){toast("أدخل اسم العلامة والمنطقة ورابط مصدر عام صالح.");return false;}
+    if(brandName.length<2||(form.type==="branch"&&branchName.length<2)||area.length<2||!sourceUrl){toast("أدخل اسم العلامة والمنطقة ورابط مصدر عام صالح.");return false;}
     const normalizeSlug=value=>value.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
     const slug=normalizeSlug(form.type==="branch"?brandName+"-"+branchName:brandName)||crypto.randomUUID();
     const externalKey=form.type==="branch"?"branch:manual-"+slug:"manual-brand:"+slug;
@@ -963,7 +1070,7 @@ function App() {
       if(batchError)throw batchError;
       const {error}=await supabase.from("catalog_import_stores").insert({
         batch_id:batch.id,external_key:externalKey,store_name:storeName,category:form.category||"other",
-        city,area,source_url:sourceUrl,
+        city,area,region_id:form.regionId||null,source_url:sourceUrl,
         evidence:"Added through JIB Manager. Public directory approval is separate from partnership authorization and operational branch verification.",
         coverage_status:form.type==="branch"?"unverified":"brand_list_only",
         partnership_status:"unverified",approval_status:"pending"
@@ -973,6 +1080,54 @@ function App() {
     }catch(error){toast(errorText(error));return false;}
     finally{setBusy(false);}
   }
+  async function createCatalogRegion(form){
+    const city=String(form.city||"").trim(),name=String(form.name||"").trim();
+    if(city.length<2||name.length<2){toast("أدخل اسم المدينة والمنطقة بشكل صحيح.");return false;}
+    setBusy(true);
+    try{const {error}=await supabase.from("catalog_regions").insert({city,name,is_active:true,service_enabled:true,notes:String(form.notes||"").trim()||null});if(error)throw error;await loadManager();toast("تم إنشاء المنطقة المستقلة بنجاح.");return true;}
+    catch(error){toast(errorText(error));return false;}
+    finally{setBusy(false);}
+  }
+  async function updateCatalogRegion(regionId,changes){
+    const allowed={};
+    if(typeof changes.city==="string")allowed.city=changes.city.trim();
+    if(typeof changes.name==="string")allowed.name=changes.name.trim();
+    if(typeof changes.is_active==="boolean")allowed.is_active=changes.is_active;
+    if(typeof changes.service_enabled==="boolean")allowed.service_enabled=changes.service_enabled;
+    if(typeof changes.notes==="string")allowed.notes=changes.notes.trim()||null;
+    if(("city" in allowed&&allowed.city.length<2)||("name" in allowed&&allowed.name.length<2)){toast("اسم المدينة والمنطقة يجب ألا يقل عن حرفين.");return false;}
+    if(!Object.keys(allowed).length)return false;
+    allowed.updated_at=new Date().toISOString();setBusy(true);
+    try{const {error}=await supabase.from("catalog_regions").update(allowed).eq("id",regionId);if(error)throw error;await loadManager();toast("تم حفظ إعدادات المنطقة.");return true;}
+    catch(error){toast(errorText(error));return false;}
+    finally{setBusy(false);}
+  }
+  async function deleteCatalogRegion(regionId){
+    const assigned=catalogImportStores.filter(store=>store.region_id===regionId).length;
+    if(assigned){toast("لا يمكن حذف المنطقة قبل نقل جميع متاجرها إلى مناطق أخرى.");return;}
+    if(!window.confirm("هل تريد حذف هذه المنطقة الفارغة؟"))return;
+    setBusy(true);
+    try{const {error}=await supabase.from("catalog_regions").delete().eq("id",regionId);if(error)throw error;await loadManager();toast("تم حذف المنطقة الفارغة.");}
+    catch(error){toast(errorText(error));}
+    finally{setBusy(false);}
+  }
+  async function updateCatalogStore(storeId,changes){
+    const storeName=String(changes.store_name||"").trim(),category=String(changes.category||"other").trim();
+    if(storeName.length<2||storeName.length>160){toast("اسم المتجر يجب أن يتراوح بين حرفين و160 حرفاً.");return false;}
+    setBusy(true);
+    try{const {error}=await supabase.from("catalog_import_stores").update({store_name:storeName,category}).eq("id",storeId);if(error)throw error;await loadManager();toast("تم حفظ بيانات المتجر.");return true;}
+    catch(error){toast(errorText(error));return false;}
+    finally{setBusy(false);}
+  }
+  async function moveCatalogStore(storeId,regionId){
+    const region=managerCatalogRegions.find(item=>item.id===regionId);
+    if(!region){toast("اختر منطقة صالحة.");return;}
+    setBusy(true);
+    try{const {error}=await supabase.from("catalog_import_stores").update({region_id:region.id,city:region.city,area:region.name}).eq("id",storeId);if(error)throw error;await loadManager();toast("تم نقل المتجر إلى المنطقة المحددة.");}
+    catch(error){toast(errorText(error));}
+    finally{setBusy(false);}
+  }
+
   async function reviewCatalogStore(storeId,approved){
     setBusy(true);
     try{
@@ -1222,7 +1377,8 @@ function App() {
 
   const directoryFilters = { category, search };
   const visibleStores = filterCustomerDirectory(stores, directoryFilters);
-  const visibleCatalogStores = filterCustomerDirectory(catalogStores, directoryFilters);
+  const customerBrandDirectory = buildCustomerBrandDirectory(catalogStores,catalogProductIndex);
+  const visibleCatalogStores = filterCustomerDirectory(customerBrandDirectory, directoryFilters);
   return <div className="app-shell">
     <header className="topbar">
       <div className="brand" aria-label="JIB">
@@ -1240,7 +1396,11 @@ function App() {
           <span className="eyebrow">منصة التوصيل المغربية</span>
           <h1>Jib وتكايس على jib</h1>
           <p>كل شيأ تحبه في مكان واحد</p>
-          <div className="hero-pills"><span>الدفع نقداً عند الاستلام</span><span>متاجر موثقة ومعتمدة</span></div>
+          <div className="hero-pills"><span>الدفع نقداً عند الاستلام</span><span>دليل متاجر ومنتجات</span><span>تأكيد التوفر قبل الطلب</span></div>
+          <div className="hero-actions">
+            <button type="button" className="hero-primary" onClick={()=>document.getElementById("jib-customer-directory")?.scrollIntoView({behavior:"smooth",block:"start"})}>اكتشف المتاجر <span aria-hidden="true">←</span></button>
+            {session&&<button type="button" className="hero-secondary" onClick={()=>setScreen("catalog-orders")}>تتبع طلباتي</button>}
+          </div>
         </div>
         <div className="hero-symbol" aria-hidden="true"><div className="hero-ring"></div><div className="hero-bag">J</div><span className="hero-star">✦</span></div>
       </section>
@@ -1257,10 +1417,10 @@ function App() {
           role==="courier"&&!session?<EmptyState title="بوابة المندوب" body="سجّل الدخول أو أنشئ حساباً قبل تقديم طلب الانضمام كمندوب." action={<button className="primary" onClick={()=>setAuthOpen(true)}>تسجيل الدخول أو إنشاء حساب</button>}/>:
           role==="courier"&&!courier?<CourierApply form={courierForm} setForm={setCourierForm} kycFile={kycFile} setKycFile={setKycFile} submit={applyCourier} busy={busy}/>:
           screen==="catalog-store"&&selectedCatalogStore?<ImportedCatalogStoreScreen store={selectedCatalogStore} products={catalogProducts} loading={catalogProductsLoading} back={()=>setScreen("home")} cartCount={catalogCart.filter(item=>item.catalog_store_id===selectedCatalogStore.id).reduce((sum,item)=>sum+item.quantity,0)} addToCart={addCatalogToCart} openCart={()=>setScreen("catalog-checkout")} session={session}/>:
-          screen==="catalog-checkout"&&session?<CatalogCheckoutScreen cart={catalogCart} total={catalogCartTotal} phone={profile?.phone||profilePhone} busy={busy} back={()=>setScreen("catalog-store")} submit={submitCatalogOrder} remove={changeCatalogQuantity}/>:
+          screen==="catalog-checkout"&&session?<CatalogCheckoutScreen cart={catalogCart} total={catalogCartTotal} phone={profile?.phone||profilePhone} busy={busy} back={()=>setScreen(selectedCatalogStore?"catalog-store":"home")} submit={submitCatalogOrder} remove={changeCatalogQuantity} clearCart={()=>setCatalogCart([])} storeName={selectedCatalogStore?.store_name||catalogCart[0]?.store_label} location={customerLocation} locationStatus={customerLocationStatus} locationError={customerLocationError} captureLocation={captureCustomerLocation}/>:
           screen==="catalog-orders"&&session?<CatalogOrdersScreen orders={catalogOrders} back={()=>setScreen("home")}/>:
           (screen==="catalog-checkout"||screen==="catalog-orders")&&!session?<EmptyState title="سجّل الدخول أولاً" body="تحتاج إلى حساب لإرسال الطلب ومتابعة حالته." action={<button className="primary" onClick={()=>setAuthOpen(true)}>تسجيل الدخول</button>}/>:
-          screen==="store"&&selectedStore?<StoreScreen store={selectedStore} branches={branches} products={products} cart={cart} add={addToCart} remove={changeQuantity} clearCart={()=>setCart([])} address={deliveryAddress} setAddress={setDeliveryAddress} phone={profile?.phone||profilePhone} total={cartTotal} deliverySettings={customerDeliverySettings} submit={placeOrder} busy={busy} back={()=>setScreen("home")}/>:
+          screen==="store"&&selectedStore?<StoreScreen store={selectedStore} branches={branches} products={products} cart={cart} add={addToCart} remove={changeQuantity} clearCart={()=>setCart([])} address={deliveryAddress} setAddress={setDeliveryAddress} phone={profile?.phone||profilePhone} total={cartTotal} deliverySettings={customerDeliverySettings} submit={placeOrder} busy={busy} back={()=>setScreen("home")} customerLocation={customerLocation}/>:
           screen==="orders"&&session?<OrdersScreen orders={orders} liveLocations={liveLocations} cancel={async(id)=>{const {error}=await supabase.rpc("customer_cancel_order",{p_order_id:id});if(error)toast(errorText(error));else toast("تم إلغاء الطلب.");}}/>:
           screen==="orders"&&!session?<EmptyState title="سجّل الدخول أولاً" body="تحتاج إلى حساب لمتابعة طلباتك." action={<button className="primary" onClick={()=>setAuthOpen(true)}>تسجيل الدخول</button>}/>:
           <>{session&&!isValidContactPhone(profile?.phone)&&<ProfilePhoneCard value={profilePhone} setValue={setProfilePhone} save={saveProfilePhone} busy={busy}/>}<CustomerHome stores={visibleStores} openStoreCount={stores.length} approvedStoreCount={approvedStoreCount} catalogStores={visibleCatalogStores} openCatalogStore={openCatalogStore} category={category} setCategory={setCategory} search={search} setSearch={setSearch} openStore={openStore} session={session} auth={()=>setAuthOpen(true)} requestStore={()=>window.location.assign("/merchant")} orders={()=>session?setScreen("orders"):setAuthOpen(true)} catalogOrdersAction={()=>session?setScreen("catalog-orders"):setAuthOpen(true)} catalogCartCount={catalogCart.reduce((sum,item)=>sum+item.quantity,0)} catalogCartTotal={catalogCartTotal} openCatalogCart={()=>setScreen("catalog-checkout")} cartCount={cart.reduce((sum,item)=>sum+item.quantity,0)} cartTotal={cartTotal} savedCartStore={stores.find(store=>store.id===cart[0]?.store_id)||null} resumeCart={()=>{const store=stores.find(item=>item.id===cart[0]?.store_id);if(store)openStore(store);}} clearSavedCart={()=>setCart([])} cartOpen={()=>{if(selectedStore)setScreen("store");else toast("اختر المتجر الذي حفظت منه السلة أولاً.");}} storeForm={newStore} setStoreForm={setNewStore} submitStore={requestStore} busy={busy}/></>
@@ -1307,13 +1467,10 @@ function CustomerHome({
   session,auth,orders,catalogOrdersAction,catalogCartCount,catalogCartTotal,openCatalogCart,cartCount,cartTotal,savedCartStore,resumeCart,clearSavedCart,
   requestStore
 }){
-  // These lists are already filtered at the app boundary; imported records remain browse-only.
   const visibleStores = stores;
-  const branchListings = catalogStores.filter(store => store.listing_type === "branch_listing");
-  const brandListings = catalogStores.filter(store => store.listing_type === "brand_listing");
   return <>
     <div className="customer-tools">
-      <label className="searchbar"><span>⌕</span><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="ابحث عن متجر أو علامة تجارية…" aria-label="البحث عن متجر أو علامة تجارية"/></label>
+      <label className="searchbar"><span aria-hidden="true">⌕</span><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="ابحث عن متجر أو منتج أو علامة…" aria-label="البحث عن متجر أو منتج أو علامة"/>{search.trim()&&<button type="button" className="search-clear" onClick={()=>setSearch("")} aria-label="مسح البحث">×</button>}</label>
       <div className="quick-actions">
         {session&&<button className="secondary" onClick={orders}>طلباتي</button>}
         {session&&<button className="secondary" onClick={catalogOrdersAction}>طلبات الكتالوغ</button>}
@@ -1321,8 +1478,12 @@ function CustomerHome({
         {session&&<button className="secondary" onClick={requestStore}>أضف متجرك</button>}
       </div>
     </div>
-    <div className="category-row">{CATEGORIES.map(([id,label])=><button key={id} className={category===id?"chip selected":"chip"} onClick={()=>setCategory(id)}>{label}</button>)}</div>
-    <div className="promo-strip"><div><b>كل ما تحتاجه في مكان واحد</b><span>تصفح المنتجات وأرسل طلبك إلى JIB؛ نراجع التوفر والسعر والتوصيل قبل التأكيد.</span></div><span className="promo-symbol">✦</span></div>
+    <div className="category-row" aria-label="تصنيفات المتاجر">{CATEGORIES.map(([id,label])=><button key={id} className={category===id?"chip selected":"chip"} onClick={()=>setCategory(id)}>{label}</button>)}</div>
+
+    <div className="promo-strip directory-promo">
+      <div><b>كل ما تحتاجه في مكان واحد</b><span>تصفح دليل JIB، واختر المنتجات، وأرسل طلبك لمراجعته قبل التأكيد.</span></div>
+      <span className="promo-symbol">✦</span>
+    </div>
 
     {cartCount>0&&<div className="merchant-cta">
       <div><b>لديك سلة محفوظة · {cartCount} عنصر</b><p>{savedCartStore?("متجر "+savedCartStore.name+" · المجموع "+money(cartTotal)):"السلة محفوظة، لكن المتجر غير متاح حالياً للطلب."}</p></div>
@@ -1332,43 +1493,140 @@ function CustomerHome({
       </div>
     </div>}
 
-    <div className="section-title"><div><h2>متاجر متاحة للطلب الآن</h2><p>{search.trim() || category !== "all" ? visibleStores.length + " نتيجة مطابقة" : openStoreCount + " متجر متاح · " + approvedStoreCount + " متجر معتمد مسجل"}</p></div></div>
-    {visibleStores.length===0
-      ?<EmptyState title={search.trim() || category !== "all" ? "لا توجد متاجر مطابقة" : "لا توجد متاجر تستقبل الطلبات حالياً"} body={search.trim() || category !== "all" ? "غيّر كلمات البحث أو اختر تصنيفاً آخر." : "ستظهر هنا المتاجر التي لديها فرع معتمد ومفعّل وساعات عمل تسمح باستقبال الطلبات."}/>
-      :<div className="store-grid">{visibleStores.map(store=><button type="button" className="store-card" key={store.id} onClick={()=>openStore(store)}>
-        <div className="store-art"><span>{String(store.name||"J").trim().slice(0,1)}</span></div>
-        <div className="store-meta"><strong>{store.name}</strong><small>{CATEGORY_LABEL[store.category]||store.category||"متجر"} · {store.city||"الرباط"}</small><span>فرع معتمد · متاح للطلب ←</span></div>
-      </button>)}</div>}
+    <section className="live-store-section">
+      <div className="section-title"><div><h2>متاجر تستقبل الطلبات مباشرة</h2><p>{search.trim()||category!=="all"?visibleStores.length+" نتيجة مطابقة":openStoreCount+" متاح الآن · "+approvedStoreCount+" متجر تشغيلي معتمد"}</p></div><span className="directory-section-mark">JIB LIVE</span></div>
+      {visibleStores.length===0
+        ?<div className="live-store-empty"><span>◷</span><div><b>{search.trim()||category!=="all"?"لا توجد متاجر مطابقة":"لا توجد متاجر تستقبل الطلبات الآن"}</b><small>{search.trim()||category!=="all"?"غيّر البحث أو اختر تصنيفاً آخر.":"ستظهر هنا المتاجر التي لديها فرع تشغيلي معتمد ومفعّل وساعات عمل مناسبة."}</small></div></div>
+        :<div className="store-grid live-store-grid">{visibleStores.map(store=><button type="button" className="store-card live-store-card" key={store.id} onClick={()=>openStore(store)}>
+          <div className="live-store-art"><BrandLogo name={store.name} category={store.category}/><span className="live-status-dot"/></div>
+          <div className="store-meta"><strong>{store.name}</strong><small>{CATEGORY_LABEL[store.category]||store.category||"متجر"} · {store.city||"الرباط"}</small><span>متاح للطلب المباشر ←</span></div>
+        </button>)}</div>}
+    </section>
 
-    <div className="section-title catalog-section-title"><div><h2>جميع الفروع والمتاجر المدرجة</h2><p>{branchListings.length} فرعاً ومتجراً في الدليل؛ يمكنك اختيار المنتجات وإرسال طلبك إلى JIB لمراجعته.</p></div><span className="catalog-directory-tag">دليل الفروع</span></div>
-    {branchListings.length===0?<EmptyState title="لا توجد فروع مطابقة حالياً" body="سيظهر هنا فقط ما تم توثيقه في أكدال والمنزه وطريق زعير."/>:
-      <div className="store-grid catalog-store-grid">{branchListings.map(store=><button type="button" className="store-card catalog-store-card" key={store.id} onClick={()=>openCatalogStore(store)}>
-        <div className="store-art catalog-store-art"><span>{String(store.store_name||"J").trim().slice(0,1)}</span></div>
-        <div className="store-meta"><strong>{store.store_name}</strong><small>{CATEGORY_LABEL[store.category]||store.category||"متجر"} · {store.area||store.city||"المغرب"}</small><span>عرض المنتجات وإرسال طلب إلى JIB ←</span></div>
-      </button>)}</div>}
-    <div className="section-title catalog-section-title"><div><h2>جميع العلامات التجارية</h2><p>{brandListings.length} علامة تجارية معتمدة للظهور في دليل JIB؛ حالة كل فرع وشراكته موضحة بشكل منفصل.</p></div><span className="catalog-directory-tag">دليل العلامات</span></div>
-    {brandListings.length===0?<EmptyState title="لا توجد علامات ضمن الفروع المحددة" body="ستظهر هنا العلامات المرتبطة بالفروع التي تم اعتمادها في نطاق التوريد."/>:
-      <div className="store-grid catalog-store-grid">{brandListings.map(store=><button type="button" className="store-card catalog-store-card" key={store.id} onClick={()=>openCatalogStore(store)}>
-        <div className="store-art catalog-store-art"><span>{String(store.store_name||"J").trim().slice(0,1)}</span></div>
-        <div className="store-meta"><strong>{store.store_name}</strong><small>{CATEGORY_LABEL[store.category]||store.category||"متجر"} · {store.city||"المغرب"}</small><span>{store.partnership_status==="authorized"?(store.coverage_status==="brand_list_only"?"اسم علامة في الدليل — الفرع المحلي غير مثبت":"علامة مدرجة — عرض المنتجات ←"):"دليل عام — الشراكة غير مؤكدة — إرسال طلب إلى JIB ←"}</span></div>
-      </button>)}</div>}
+    <section className="catalog-directory-section" id="jib-customer-directory">
+      <div className="directory-heading">
+        <div><span className="eyebrow">دليل JIB</span><h2>اكتشف المتاجر والعلامات التجارية</h2><p>تظهر العلامات مرة واحدة، وتُربط الفروع بكتالوج العلامة حتى لا تفتح صفحة فارغة.</p></div>
+        <div className="directory-total"><strong>{catalogStores.length}</strong><span>علامة تجارية بعد دمج الفروع المكررة</span></div>
+      </div>
+      {catalogStores.length===0
+        ?<EmptyState title="تعذر تحميل دليل المتاجر" body="تحقق من اتصال قاعدة البيانات ثم أعد المحاولة."/>
+        :<div className="catalog-brand-grid">{catalogStores.map(store=>{
+          const hasProducts=Number(store.product_count||0)>0;
+          const branchLabel=Number(store.branch_count||0)>0?store.branch_count+" فرعاً مدرجاً":"معلومات الفروع قيد التحديث";
+          const relationshipLabel=store.partnership_status==="authorized"?"شريك معتمد لدى JIB":store.partnership_status==="contacted"?"قيد التنسيق مع JIB":"الشراكة قيد المراجعة";
+          return <button type="button" className="catalog-brand-card" key={store.id} onClick={()=>openCatalogStore(store)}>
+            <div className="catalog-brand-card-head">
+              <BrandLogo name={store.store_name} category={store.category}/>
+              <span className={hasProducts?"catalog-count-pill has-products":"catalog-count-pill"}>{hasProducts?store.product_count+" منتج":"دليل المتجر"}</span>
+            </div>
+            <div className="catalog-brand-card-body">
+              <strong>{store.store_name}</strong>
+              <small>{CATEGORY_LABEL[store.category]||store.category||"متجر"} · {store.city||"المغرب"}</small>
+              <div className="catalog-brand-details"><span>{branchLabel}</span><span>{store.priced_count>0?store.priced_count+" منتجاً له سعر مرجعي":"الأسعار قيد التحقق"}</span><span>{relationshipLabel}</span></div>
+              <span className="catalog-brand-action">استكشف المتجر ←</span>
+            </div>
+          </button>;
+        })}</div>}
+    </section>
+
     {!session&&<button className="primary centered" onClick={auth}>إنشاء حساب / تسجيل الدخول</button>}
     {!session&&<button className="secondary centered" onClick={requestStore}>هل تدير متجراً؟ انضم إلى JIB</button>}
   </>;
 }
+const BRAND_LOGO_DOMAINS = [
+  ["mcdonald","mcdonalds.ma"],
+  ["kfc","kfc.com"],
+  ["burger king","bk.com"],
+  ["tacos avenue","tacosavenue.com"],
+  ["marjane","marjane.ma"],
+  ["bricoma","bricoma.ma"],
+  ["electroplanet","electroplanet.ma"],
+  ["carrefour","carrefour.ma"],
+  ["paul","paul.fr"],
+  ["nespresso","nespresso.com"],
+  ["marwa","marwa.com"],
+  ["yves rocher","yves-rocher.com"],
+  ["pizza hut","pizzahut.com"],
+  ["domino","dominos.com"],
+  ["yoka sushi","yokasushi.com"],
+  ["nys collection","nyscollection.ma"],
+  ["king jouet","king-jouet.ma"]
+];
+
+function getCatalogLogoDomain(name){
+  const key=getCatalogBrandKey(name);
+  return BRAND_LOGO_DOMAINS.find(([brand])=>key.includes(brand))?.[1]||null;
+}
+function getCatalogCategoryGlyph(category){
+  const glyphs={
+    restaurant:"🍽️",cafe:"☕",grocery:"🛒",bakery:"🥐",pharmacy:"✚",
+    parapharmacy:"🧴",beauty:"✨",retail:"🛍️",fashion:"👕",electronics:"📱",
+    electronics_accessories:"🔌",electronics_games:"🎮",home:"🏠",home_improvement:"🛠️",
+    flowers:"🌷",optics:"👓",pet_supplies:"🐾",sports:"⚽",toys:"🧸"
+  };
+  return glyphs[category]||"✦";
+}
+function getBrandMonogram(name){
+  const words=String(name||"JIB").trim().split(/\s+/).filter(Boolean);
+  if(words.length>1)return (words[0][0]+words[1][0]).toUpperCase();
+  return String(words[0]||"J").slice(0,2).toUpperCase();
+}
+function BrandLogo({name,category}){
+  const domain=getCatalogLogoDomain(name);
+  const source=domain?"https://www.google.com/s2/favicons?domain="+domain+"&sz=128":null;
+  const [failed,setFailed]=useState(false);
+  useEffect(()=>setFailed(false),[source]);
+  return <span className="catalog-brand-logo" aria-label={name}>
+    {source&&!failed
+      ?<img src={source} alt="" loading="lazy" decoding="async" onError={()=>setFailed(true)}/>
+      :<span className="catalog-brand-monogram">{getBrandMonogram(name)||getCatalogCategoryGlyph(category)}</span>}
+  </span>;
+}
+function ProductVisual({product}){
+  const [failed,setFailed]=useState(false);
+  useEffect(()=>setFailed(false),[product.image_url]);
+  return <div className="glovo-product-photo catalog-product-photo">
+    {product.image_url&&!failed
+      ?<img src={product.image_url} alt={product.product_name} loading="lazy" decoding="async" onError={()=>setFailed(true)}/>
+      :<div className="product-image-fallback">
+        <span>{getCatalogCategoryGlyph(product.category)}</span>
+        <small>{product.image_url?"الصورة غير متاحة حالياً":"الصورة قيد الإضافة"}</small>
+      </div>}
+    {product.image_url&&!failed&&<img className="jib-product-watermark" src="/jib-mark.svg" alt="" aria-hidden="true" loading="lazy" decoding="async"/>}
+  </div>;
+}
+
 function ImportedCatalogStoreScreen({store,products,loading,back,cartCount,addToCart,openCart,session}){
-  const isBranchListing=store.listing_type==="branch_listing";
+  const [productSearch,setProductSearch]=useState("");
+  const [activeCategory,setActiveCategory]=useState("all");
+  const [pricedOnly,setPricedOnly]=useState(false);
+  const productCategories=[...new Set(products.map(product=>product.category).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"ar"));
+  const visibleProducts=filterCatalogProducts(products,{search:productSearch,category:activeCategory,pricedOnly});
   return <>
     <button className="back-button" onClick={back}>→ العودة إلى الدليل</button>
-    <div className="glovo-store-hero"><div className="glovo-store-logo" aria-hidden="true">{String(store.store_name||"J").trim().slice(0,1)}</div><div className="glovo-store-title"><h2>{store.store_name}</h2><p>{CATEGORY_LABEL[store.category]||store.category||"متجر"} · {store.area||store.city||"المغرب"}</p><span className="catalog-directory-tag">{isBranchListing?"فرع مدرج في الدليل":"علامة تجارية مدرجة"} · الطلب عبر JIB</span></div></div>
-    <div className="catalog-import-warning"><b>كيف يعمل الطلب؟</b><p>ترسل طلبك إلى JIB أولاً. يراجع الفريق توفر المنتجات والسعر مع المتجر، ثم يؤكد الطلب ويتابع تجهيزه وتوصيله. إدراج العلامة في الدليل لا يعني وجود شراكة تجارية مؤكدة معها.</p></div>
+    <div className="glovo-store-hero catalog-store-hero">
+      <BrandLogo name={store.store_name} category={store.category}/>
+      <div className="glovo-store-title"><h2>{store.store_name}</h2><p>{CATEGORY_LABEL[store.category]||store.category||"متجر"} · {store.city||"المغرب"}</p>
+        <div className="catalog-store-tags"><span className="catalog-directory-tag">علامة مدرجة في دليل JIB</span><span>{store.product_count||products.length||0} منتج في الدليل</span></div>
+        {store.branch_areas?.length>0&&<small className="catalog-store-areas">الفروع/المناطق المدرجة: {store.branch_areas.join(" · ")}</small>}
+      </div>
+    </div>
+    <div className="catalog-import-warning"><b>كيف يعمل الطلب؟</b><p>ترسل طلبك إلى JIB، ويتحقق الفريق من توفر المنتجات والسعر قبل تأكيد الطلب، ثم يشتري المندوب المنتجات ويوصلها إليك.</p></div>
     {cartCount>0&&<div className="merchant-cta"><div><b>سلة الكتالوغ · {cartCount} منتج</b><p>يمكنك مراجعة السلة وإرسال طلبك إلى JIB.</p></div><button className="primary" onClick={openCart}>مراجعة السلة</button></div>}
-    <div className="section-title"><div><h3>المنتجات المدرجة</h3><p>{products.length} منتجاً — الأسعار المرجعية ليست عرضاً مؤكداً من التاجر</p></div></div>
-    {loading?<EmptyState title="جارٍ تحميل المنتجات" body="نحمّل بيانات الدليل."/>:products.length===0?<EmptyState title="لا توجد منتجات مدرجة بعد" body="لم تُدرج منتجات لهذه العلامة بعد."/>:
-      <div className="glovo-product-grid catalog-product-grid">{products.map(product=>{
+    <div className="section-title"><div><h3>المنتجات المدرجة</h3><p>{loading?"جارٍ تحميل المنتجات…":visibleProducts.length+" من "+products.length+" منتجاً"}</p></div></div>
+    {!loading&&products.length>0&&<div className="catalog-product-tools">
+      <label className="searchbar"><span>⌕</span><input value={productSearch} onChange={event=>setProductSearch(event.target.value)} placeholder="ابحث داخل منتجات المتجر…" aria-label="البحث داخل منتجات المتجر"/></label>
+      {productCategories.length>1&&<div className="category-row" aria-label="تصنيفات المنتجات">
+        <button type="button" className={activeCategory==="all"?"chip selected":"chip"} onClick={()=>setActiveCategory("all")}>الكل</button>
+        {productCategories.map(category=><button type="button" key={category} className={activeCategory===category?"chip selected":"chip"} onClick={()=>setActiveCategory(category)}>{category}</button>)}
+      </div>}
+      <label className="catalog-priced-filter"><input type="checkbox" checked={pricedOnly} onChange={event=>setPricedOnly(event.target.checked)}/> عرض المنتجات ذات السعر فقط</label>
+    </div>}
+    {loading?<EmptyState title="جارٍ تحميل المنتجات" body="نحمّل بيانات الدليل."/>:products.length===0?<EmptyState title="صفحة المتجر جاهزة" body="لم تُدرج منتجات لهذه العلامة بعد. ستظهر المنتجات هنا عند استكمال بياناتها."/>:visibleProducts.length===0?<EmptyState title="لا توجد منتجات مطابقة" body="جرّب تغيير عبارة البحث أو التصنيف أو إلغاء فلتر المنتجات ذات السعر." action={<button className="secondary" onClick={()=>{setProductSearch("");setActiveCategory("all");setPricedOnly(false);}}>مسح الفلاتر</button>}/>: 
+      <div className="glovo-product-grid catalog-product-grid">{visibleProducts.map(product=>{
         const price=getCatalogPricePresentation(product);
         return <article className="glovo-product-card catalog-product-card" key={product.id}>
-          <div className="glovo-product-photo catalog-product-photo">{product.image_url&&<img src={product.image_url} alt={product.product_name} loading="lazy" decoding="async" onError={event=>{event.currentTarget.hidden=true;const box=event.currentTarget.parentElement;const fallback=box?.querySelector(".jib-product-fallback");if(fallback)fallback.hidden=false;const mark=box?.querySelector(".jib-product-watermark");if(mark)mark.hidden=true;}}/>}{product.image_url&&<img className="jib-product-watermark" src="/jib-mark.svg" alt="" aria-hidden="true" loading="lazy" decoding="async"/>}<span className="jib-product-fallback" hidden={Boolean(product.image_url)}>{String(product.product_name||"J").trim().slice(0,1)}</span></div>
+          <ProductVisual product={product}/>
           <div className="glovo-product-copy"><b>{product.product_name}</b><small>{product.category||"بدون تصنيف"}</small>
             <div className="catalog-product-price"><strong>{price.amount===null?"السعر قيد التحديد":money(price.amount)}</strong><span className={price.merchantConfirmed?"catalog-price-confirmed":"catalog-price-reference"}>{price.label}</span></div>
             {price.amount!==null&&price.amount>0&&<button type="button" className="primary small-button" onClick={()=>addToCart(product)}>أضف إلى السلة</button>}
@@ -1378,42 +1636,74 @@ function ImportedCatalogStoreScreen({store,products,loading,back,cartCount,addTo
         </article>;
       })}</div>}
     <p className="muted-note">الأسعار المعروضة مرجعية؛ يتواصل JIB معك لتأكيد التوفر والسعر النهائي قبل التجهيز.</p>
+    {cartCount>0&&<div className="catalog-cart-dock" role="region" aria-label="ملخص سلة التسوق"><div><b>سلتك جاهزة للمراجعة</b><span>{cartCount} منتج في السلة · الأسعار النهائية يؤكدها فريق JIB</span></div><button type="button" className="primary" onClick={openCart}>مراجعة السلة <span aria-hidden="true">←</span></button></div>}
   </>;
 }
-function CatalogCheckoutScreen({cart,total,phone,busy,back,submit,remove}){
+function CatalogCheckoutScreen({cart,total,phone,busy,back,submit,remove,clearCart,storeName,location,locationStatus,locationError,captureLocation}){
   const [form,setForm]=useState({phone:phone||"",address:"",city:"Rabat",note:""});
   const set=(key,value)=>setForm(current=>({...current,[key]:value}));
-  return <section className="catalog-checkout"><button className="back-button" onClick={back}>→ العودة إلى المنتجات</button>
-    <div className="section-title"><div><h2>تأكيد طلب JIB</h2><p>سنرسل الطلب إلى الإدارة لتأكيده والتنسيق معك حول التوصيل</p></div></div>
-    <form className="catalog-checkout-form" onSubmit={event=>submit(event,form)}>
-      <label>رقم الهاتف<input type="tel" required value={form.phone} onChange={e=>set("phone",e.target.value)} placeholder="+212 6…"/></label>
-      <label>المدينة<select value={form.city} onChange={e=>set("city",e.target.value)}><option>Rabat</option><option>Salé</option><option>Témara</option></select></label>
-      <label>عنوان التوصيل بالتفصيل<textarea required minLength={8} value={form.address} onChange={e=>set("address",e.target.value)} placeholder="الحي، الشارع، رقم المنزل، علامة مميزة…"/></label>
-      <label>ملاحظة إضافية<textarea value={form.note} onChange={e=>set("note",e.target.value)} placeholder="تفاصيل إضافية (اختياري)"/></label>
-      <div className="simple-list">{cart.map(item=><div className="list-row" key={item.id}><div><b>{item.product_name}</b><small>{item.store_label} · {money(item.price_mad)} للوحدة</small></div><div className="row-actions"><button type="button" className="secondary small-button" onClick={()=>remove(item.id,-1)}>−</button><b>{item.quantity}</b><button type="button" className="secondary small-button" onClick={()=>remove(item.id,1)}>+</button></div><strong>{money(item.price_mad*item.quantity)}</strong></div>)}</div>
-      <div className="checkout-total"><span>مجموع المنتجات</span><strong>{money(total)}</strong></div>
-      <p className="muted-note">لا يتم الدفع عبر التطبيق حالياً. سيؤكد فريق JIB توفر المنتجات والسعر النهائي ورسوم التوصيل معك قبل التجهيز.</p>
-      <button className="primary full" disabled={busy||!cart.length}>{busy?"جارٍ إرسال الطلب…":"إرسال الطلب إلى JIB"}</button>
-    </form></section>;
+  return <section className="catalog-checkout"><button className="back-button" type="button" onClick={back}>→ العودة إلى المنتجات</button>
+    <div className="section-title"><div><h2>مراجعة وإرسال الطلب</h2><p>{storeName?storeName+" · ":""}راجع الكميات وعنوانك قبل إرسال الطلب إلى فريق JIB</p></div>{cart.length>0&&<button type="button" className="secondary small-button" onClick={clearCart} disabled={busy}>إفراغ السلة</button>}</div>
+    {!cart.length?<EmptyState title="سلتك فارغة" body="أضف المنتجات التي تريدها من صفحة المتجر، وستظهر هنا لمراجعتها." action={<button type="button" className="primary" onClick={back}>العودة إلى المنتجات</button>}/>:<form className="catalog-checkout-form" onSubmit={event=>submit(event,form)}>
+      <div className={location ? "customer-location-panel is-ready" : "customer-location-panel is-required"} role="status" aria-live="polite">
+        <div><b>{location ? "تم تحديد موقعك" : "تحديد الموقع مطلوب لإتمام الطلب"}</b>
+          <p>{location ? "تم التقاط إحداثيات موقعك بنجاح. لن يتم إرسال الطلب إذا لم يكن الموقع متاحاً." : (locationError || (locationStatus==="locating" ? "جارٍ تحديد موقعك…" : "اسمح لـ JIB بالوصول إلى موقعك الجغرافي."))}</p>
+          {location?.accuracy!=null&&<small>دقة GPS التقريبية: {Math.round(location.accuracy)} متر</small>}
+        </div>
+        <button type="button" className="secondary" onClick={captureLocation} disabled={locationStatus==="locating"||busy}>
+          {locationStatus==="locating" ? "جارٍ التحديد…" : location ? "تحديث الموقع" : "تفعيل / إعادة المحاولة"}
+        </button>
+      </div>
+      <label>رقم الهاتف<input type="tel" inputMode="tel" autoComplete="tel" required maxLength={24} value={form.phone} onChange={e=>set("phone",e.target.value)} placeholder="+212 6…"/></label>
+      <label>المدينة<select value={form.city} onChange={e=>set("city",e.target.value)}><option value="Rabat">الرباط</option><option value="Salé">سلا</option><option value="Témara">تمارة</option></select></label>
+      <label>عنوان التوصيل بالتفصيل<textarea required minLength={8} maxLength={500} autoComplete="street-address" value={form.address} onChange={e=>set("address",e.target.value)} placeholder="الحي، الشارع، رقم المنزل، علامة مميزة…"/></label>
+      <label>ملاحظة إضافية<textarea maxLength={500} value={form.note} onChange={e=>set("note",e.target.value)} placeholder="تفاصيل إضافية (اختياري)"/></label>
+      <div className="section-title"><div><h3>محتويات السلة</h3><p>{cart.length} منتج مختلف · يمكنك تعديل الكميات قبل الإرسال</p></div></div>
+      <div className="simple-list">{cart.map(item=>{
+        const price=getCatalogPricePresentation(item);
+        return <div className="list-row" key={item.id}><div><b>{item.product_name}</b><small>{item.store_label} · {money(item.price_mad)} للوحدة</small><small className={price.merchantConfirmed?"catalog-price-confirmed":"catalog-price-reference"}>{price.label}</small></div><div className="row-actions"><button type="button" aria-label={"تقليل "+item.product_name} className="secondary small-button" disabled={busy} onClick={()=>remove(item.id,-1)}>−</button><b>{item.quantity}</b><button type="button" aria-label={"زيادة "+item.product_name} className="secondary small-button" disabled={busy||item.quantity>=50} onClick={()=>remove(item.id,1)}>+</button></div><strong>{money(item.price_mad*item.quantity)}</strong></div>;
+      })}</div>
+      <div className="checkout-total"><span>المجموع المرجعي للمنتجات</span><strong>{money(total)}</strong></div>
+      <p className="muted-note">هذا المجموع تقديري وفق الأسعار المرجعية الظاهرة. لا يتم الدفع عبر التطبيق حالياً؛ سيتحقق فريق JIB من توفر المنتجات والسعر النهائي ورسوم التوصيل ويتواصل معك قبل التجهيز.</p>
+      <button className="primary full" disabled={busy||!cart.length||!location}>{busy?"جارٍ إرسال الطلب…":"إرسال الطلب إلى JIB"}</button>
+    </form>}</section>;
 }
-const CATALOG_ORDER_STATUS={placed:"طلب جديد",confirmed:"تم تأكيد الطلب",preparing:"قيد التجهيز",ready_for_pickup:"جاهز للاستلام",out_for_delivery:"خرج للتوصيل",delivered:"تم التسليم",cancelled:"ملغى"};
+const CATALOG_ORDER_STEPS=[
+  ["placed","استلام الطلب"],
+  ["confirmed","تأكيد الطلب"],
+  ["preparing","شراء وتجهيز المنتجات"],
+  ["ready_for_pickup","جاهز للتوصيل"],
+  ["out_for_delivery","في الطريق إليك"],
+  ["delivered","تم التسليم"]
+];
+const CATALOG_ORDER_STATUS={placed:"طلب جديد",confirmed:"تم تأكيد الطلب",preparing:"قيد التجهيز",ready_for_pickup:"جاهز للتوصيل",out_for_delivery:"في الطريق إليك",delivered:"تم التسليم",cancelled:"ملغى"};
 function CatalogOrdersScreen({orders,back}){
-  return <section><button className="back-button" onClick={back}>→ العودة</button><div className="section-title"><div><h2>طلبات العلامات التجارية</h2><p>تابع حالة طلباتك مع إدارة JIB</p></div></div>
-    {!orders.length?<EmptyState title="لا توجد طلبات بعد" body="ستظهر هنا طلباتك التي أرسلتها عبر كتالوج العلامات."/>:<div className="order-list">{orders.map(order=><article className="order-card" key={order.id}>
-      <div className="row-between"><b>طلب #{order.id.slice(0,8).toUpperCase()}</b><span className={"status status-"+order.status}>{CATALOG_ORDER_STATUS[order.status]||order.status}</span></div>
-      <p>{order.delivery_city} · {order.delivery_address}</p>{order.manager_note&&<p className="muted-note">تحديث JIB: {order.manager_note}</p>}<div className="item-snapshot">{(order.catalog_order_items||[]).map(item=><span key={item.product_name_snapshot}>{item.store_name_snapshot} — {item.product_name_snapshot} × {item.quantity} · {money(item.line_total_mad)}</span>)}</div>
-      <div className="row-between"><small>{new Date(order.created_at).toLocaleString("ar-MA")}</small><strong>{money(order.subtotal_mad)}</strong></div>
-    </article>)}</div>}</section>;
+  return <section><button className="back-button" onClick={back}>→ العودة</button><div className="section-title"><div><h2>طلباتي من دليل JIB</h2><p>تابع حالة الطلب والتحديثات التي يضيفها فريق JIB</p></div></div>
+    {!orders.length?<EmptyState title="لا توجد طلبات بعد" body="ستظهر هنا الطلبات التي أرسلتها عبر دليل المتاجر."/>:<div className="order-list">{orders.map(order=>{
+      const currentStep=CATALOG_ORDER_STEPS.findIndex(([status])=>status===order.status);
+      const cancelled=order.status==="cancelled";
+      const createdAt=order.created_at?new Date(order.created_at):null;
+      const updatedAt=order.updated_at?new Date(order.updated_at):null;
+      return <article className="order-card catalog-order-card" key={order.id}>
+        <div className="row-between"><b>طلب #{order.id.slice(0,8).toUpperCase()}</b><span className={"status status-"+order.status}>{CATALOG_ORDER_STATUS[order.status]||"حالة الطلب: "+order.status}</span></div>
+        <p>{order.delivery_city} · {order.delivery_address}</p>
+        {cancelled?<p className="catalog-order-cancelled">تم إلغاء هذا الطلب.</p>:currentStep>=0?<ol className="catalog-order-progress" aria-label="مراحل الطلب">{CATALOG_ORDER_STEPS.map(([status,label],index)=><li key={status} className={index<currentStep?"is-complete":index===currentStep?"is-current":"is-pending"}><span className="catalog-progress-dot">{index<currentStep?"✓":index+1}</span><span>{label}</span></li>)}</ol>:null}
+        {order.manager_note&&<div className="catalog-manager-update"><b>تحديث من JIB</b><p>{order.manager_note}</p></div>}
+        <div className="item-snapshot">{(order.catalog_order_items||[]).map((item,index)=><span key={item.product_name_snapshot+"-"+index}>{item.store_name_snapshot} — {item.product_name_snapshot} × {item.quantity} · {money(item.line_total_mad)}</span>)}</div>
+        <div className="row-between"><small>أُرسل: {createdAt&&!Number.isNaN(createdAt.getTime())?createdAt.toLocaleString("ar-MA"):"—"}</small><strong>{money(order.subtotal_mad)}</strong></div>
+        {updatedAt&&!Number.isNaN(updatedAt.getTime())&&<small className="catalog-order-updated">آخر تحديث مسجل: {updatedAt.toLocaleString("ar-MA")}</small>}
+      </article>;
+    })}</div>}</section>;
 }
 
-function StoreScreen({store,branches,products,cart,add,remove,clearCart,address,setAddress,phone,total,deliverySettings,submit,busy,back}){
+function StoreScreen({store,branches,products,cart,add,remove,clearCart,address,setAddress,phone,total,deliverySettings,submit,busy,back,customerLocation}){
   const [branchId,setBranchId]=useState("");
   const [activeCategory,setActiveCategory]=useState("الكل");
   const [productSearch,setProductSearch]=useState("");
   const [checkoutOpen,setCheckoutOpen]=useState(false);
   const [customerPhone,setCustomerPhone]=useState(phone||"");
   const [deliveryNote,setDeliveryNote]=useState("");
-  const [dropoff,setDropoff]=useState(null);
+  const [dropoff,setDropoff]=useState(customerLocation ? {latitude:customerLocation.latitude,longitude:customerLocation.longitude,accuracy:customerLocation.accuracy} : null);
   const [locating,setLocating]=useState(false);
   const [locationError,setLocationError]=useState("");
   const [deliveryQuote,setDeliveryQuote]=useState(null);
@@ -1449,6 +1739,12 @@ function StoreScreen({store,branches,products,cart,add,remove,clearCart,address,
     loadOptions();
     return ()=>{active=false;};
   },[products]);
+  useEffect(()=>{
+    if(customerLocation?.latitude!=null&&customerLocation?.longitude!=null){
+      setDropoff({latitude:customerLocation.latitude,longitude:customerLocation.longitude,accuracy:customerLocation.accuracy});
+      setLocationError("");
+    }
+  },[customerLocation?.latitude,customerLocation?.longitude]);
   const openBranches=branches.filter(b=>b.is_open);
   const activeBranch=openBranches.find(b=>b.id===branchId)||openBranches[0];
   useEffect(()=>{
@@ -1479,16 +1775,18 @@ function StoreScreen({store,branches,products,cart,add,remove,clearCart,address,
     loadQuote();
     return ()=>{active=false;};
   },[deliverySettings?.delivery_fee_enabled,activeBranch?.id,dropoff?.latitude,dropoff?.longitude]);
-  const captureDropoff=()=>{
-    if(!navigator.geolocation){setLocationError("هذا الجهاز لا يدعم تحديد الموقع.");return;}
+  const captureDropoff=async()=>{
+    if(!hasLocationSupport()){setLocationError("هذا الجهاز لا يدعم تحديد الموقع.");return;}
     setLocating(true);setLocationError("");
-    navigator.geolocation.getCurrentPosition(position=>{
-      setDropoff({latitude:position.coords.latitude,longitude:position.coords.longitude,accuracy:position.coords.accuracy});
-      setLocating(false);
-    },error=>{
-      setLocating(false);
-      setLocationError(error.code===1?"اسمح بالوصول إلى الموقع من إعدادات الهاتف.":"تعذر تحديد موقعك؛ تحقق من GPS والاتصال.");
-    },{enableHighAccuracy:true,timeout:20000,maximumAge:30000});
+    try{
+      const position=await getCurrentPosition({enableHighAccuracy:true,timeout:20000,maximumAge:0});
+      const latitude=Number(position?.coords?.latitude),longitude=Number(position?.coords?.longitude);
+      if(!Number.isFinite(latitude)||latitude < -90||latitude > 90||!Number.isFinite(longitude)||longitude < -180||longitude > 180)throw new Error("LOCATION_COORDINATES_INVALID");
+      setDropoff({latitude,longitude,accuracy:position.coords.accuracy});
+    }catch(error){
+      const denied=error?.code===1||String(error?.message||"").toLowerCase().includes("denied")||String(error?.message||"").includes("PERMISSION_DENIED");
+      setLocationError(denied?"اسمح بالوصول إلى الموقع من إعدادات الهاتف.":"تعذر تحديد موقعك؛ تحقق من GPS والاتصال.");
+    }finally{setLocating(false);}
   };
   const availableCategories=[...new Set(products.map(product=>String(product.category||"").trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"ar"));
   const visibleProducts=products.filter(product=>{
@@ -1801,7 +2099,7 @@ function ManagerScreen({stores,products,branches,couriers,courierRoutes,loadCour
     <BranchHoursPanel branches={branches.filter(branch=>branch.status==="approved")} save={saveBranchHours} busy={busy}/>
     <ReviewList title="فروع تنتظر المراجعة" rows={branches} getName={x=>x.name} getExtra={x=>(x.store?.name||"متجر")+" · "+x.city+" · "+x.address+" · "+STATUS_LABEL[x.status]} review={(id,status)=>review("admin_review_branch",id,status)} busy={busy}/>
     <ReviewList title="منتجات تنتظر المراجعة" rows={products} getName={x=>x.name} getExtra={x=>(x.store?.name||"متجر")+" · "+money(x.price_mad)+(x.description?" · "+x.description:"")} review={(id,status)=>review("admin_review_product",id,status)} busy={busy}/>
-    <CatalogImportManager stores={catalogStores} products={catalogProducts} reviewStore={reviewCatalogStore} reviewProduct={reviewCatalogProduct} savePrice={saveCatalogPrice} clearPrice={clearCatalogPrice} saveImage={saveCatalogImage} verifyImageRights={verifyCatalogImageRights} addProduct={addCatalogProduct} addStore={addCatalogStore} busy={busy}/>
+    <CatalogImportManager stores={catalogStores} products={catalogProducts} regions={managerCatalogRegions} reviewStore={reviewCatalogStore} reviewProduct={reviewCatalogProduct} savePrice={saveCatalogPrice} clearPrice={clearCatalogPrice} saveImage={saveCatalogImage} verifyImageRights={verifyCatalogImageRights} addProduct={addCatalogProduct} addStore={addCatalogStore} createRegion={createCatalogRegion} updateRegion={updateCatalogRegion} deleteRegion={deleteCatalogRegion} moveStore={moveCatalogStore} updateStore={updateCatalogStore} busy={busy}/>
     <ProductOptionsManager products={products.filter(product=>product.status==="approved")}/>
     <form className="courier-invite-form" onSubmit={inviteCourier}><div><b>فتح حساب لمندوب جديد</b><small>أدخل بريده الإلكتروني لإرسال دعوة آمنة لإنشاء الحساب وتعيين كلمة المرور.</small></div><input type="email" required placeholder="courier@example.com" value={courierInviteEmail} onChange={e=>setCourierInviteEmail(e.target.value)}/><button className="primary" disabled={busy}>إرسال دعوة الحساب</button></form>
     <section className="audit-log-panel">
@@ -1834,7 +2132,107 @@ function ManagerScreen({stores,products,branches,couriers,courierRoutes,loadCour
 }
 
 
-function CatalogImportManager({stores,products,reviewStore,reviewProduct,savePrice,clearPrice,saveImage,verifyImageRights,addProduct,addStore,busy}){
+function CatalogRegionManager({stores,products,regions,addStore,createRegion,updateRegion,deleteRegion,moveStore,updateStore,busy}){
+  const [search,setSearch]=useState("");
+  const [expanded,setExpanded]=useState("");
+  const [drafts,setDrafts]=useState({});
+  const [createDraft,setCreateDraft]=useState({city:"Rabat",name:"",notes:""});
+  const [editing,setEditing]=useState("");
+  const [editingStore,setEditingStore]=useState("");
+  const [storeEdits,setStoreEdits]=useState({});
+  const [regionEdits,setRegionEdits]=useState({});
+  const needle=search.trim().toLocaleLowerCase();
+  const filtered=regions.filter(region=>!needle||[region.city,region.name,...stores.filter(store=>store.region_id===region.id).map(store=>store.store_name)].join(" ").toLocaleLowerCase().includes(needle));
+  const setDraft=(key,field,value)=>setDrafts(current=>({...current,[key]:{...(current[key]||{}),[field]:value}}));
+  const setRegionEdit=(id,field,value)=>setRegionEdits(current=>({...current,[id]:{...(current[id]||{}),[field]:value}}));
+  return <section className="catalog-region-manager">
+    <div className="section-title"><div><h3>إدارة المناطق والمتاجر</h3><p>أنشئ مناطق فارغة، وعدّلها، وانقل المتاجر بينها، وتحكم في حالة كل منطقة يدوياً.</p></div><span className="catalog-stage-tag">{regions.length} منطقة</span></div>
+    <form className="catalog-region-create" onSubmit={async event=>{event.preventDefault();const ok=await createRegion(createDraft);if(ok)setCreateDraft({city:"Rabat",name:"",notes:""});}}>
+      <b>إنشاء منطقة جديدة</b>
+      <input required minLength="2" placeholder="المدينة (مثلاً الرباط)" value={createDraft.city} onChange={event=>setCreateDraft(v=>({...v,city:event.target.value}))}/>
+      <input required minLength="2" placeholder="اسم الحي أو المنطقة" value={createDraft.name} onChange={event=>setCreateDraft(v=>({...v,name:event.target.value}))}/>
+      <input placeholder="ملاحظات داخلية (اختياري)" value={createDraft.notes} onChange={event=>setCreateDraft(v=>({...v,notes:event.target.value}))}/>
+      <button className="primary" disabled={busy}>إنشاء المنطقة</button>
+    </form>
+    <input className="catalog-region-search" aria-label="البحث عن منطقة أو متجر" placeholder="ابحث باسم المنطقة أو المدينة أو المتجر..." value={search} onChange={event=>setSearch(event.target.value)}/>
+    {!filtered.length?<p className="muted-note">لا توجد مناطق مطابقة. أنشئ منطقة جديدة من النموذج أعلاه.</p>:
+      <div className="catalog-region-grid">{filtered.map(region=>{
+        const regionStores=stores.filter(store=>store.region_id===region.id);
+        const approved=regionStores.filter(store=>store.approval_status==="approved_for_import").length;
+        const pending=regionStores.filter(store=>store.approval_status==="pending").length;
+        const rejected=regionStores.filter(store=>store.approval_status==="rejected").length;
+        const open=expanded===region.id;
+        const draft=drafts[region.id]||{};
+        const edit=regionEdits[region.id]||region;
+        return <article className="catalog-region-card" key={region.id}>
+          <button type="button" className="catalog-region-head" aria-expanded={open} onClick={()=>setExpanded(open?"":region.id)}>
+            <span><b>{region.name}</b><small>{region.city}</small></span>
+            <span className="catalog-region-counts"><strong>{regionStores.length}</strong><small>متجر</small></span>
+            <span className="catalog-region-chevron">{open?"−":"＋"}</span>
+          </button>
+          <div className="catalog-region-summary"><span>{approved} معتمد</span><span>{pending} قيد المراجعة</span><span>{rejected} مرفوض</span><span>{region.is_active?"المنطقة مفعلة":"المنطقة متوقفة"}</span><span>{region.service_enabled?"إعداد الطلبات مفعّل":"إعداد الطلبات متوقف"}</span></div>
+          {open&&<>
+            <div className="catalog-region-settings">
+              <div className="catalog-region-actions">
+                <button type="button" className="secondary small-button" disabled={busy} onClick={()=>{setEditing(editing===region.id?"":region.id);setRegionEdit(region.id,"city",region.city);setRegionEdit(region.id,"name",region.name);setRegionEdit(region.id,"notes",region.notes||"");}}>تعديل البيانات</button>
+                <button type="button" className="secondary small-button" disabled={busy} onClick={()=>updateRegion(region.id,{is_active:!region.is_active})}>{region.is_active?"إيقاف المنطقة":"تفعيل المنطقة"}</button>
+                <button type="button" className="secondary small-button" disabled={busy} onClick={()=>updateRegion(region.id,{service_enabled:!region.service_enabled})}>{region.service_enabled?"إيقاف استقبال الطلبات":"السماح باستقبال الطلبات"}</button>
+                <button type="button" className="danger small-button" disabled={busy||regionStores.length>0} title={regionStores.length?"انقل المتاجر أولاً":"حذف المنطقة الفارغة"} onClick={()=>deleteRegion(region.id)}>حذف</button>
+              </div>
+              {editing===region.id&&<form className="catalog-region-edit-form" onSubmit={async event=>{event.preventDefault();const ok=await updateRegion(region.id,edit);if(ok)setEditing("");}}>
+                <input required minLength="2" aria-label="المدينة" value={edit.city||""} onChange={event=>setRegionEdit(region.id,"city",event.target.value)}/>
+                <input required minLength="2" aria-label="اسم المنطقة" value={edit.name||""} onChange={event=>setRegionEdit(region.id,"name",event.target.value)}/>
+                <input aria-label="ملاحظات المنطقة" placeholder="ملاحظات داخلية" value={edit.notes||""} onChange={event=>setRegionEdit(region.id,"notes",event.target.value)}/>
+                <button className="primary" disabled={busy}>حفظ التعديلات</button>
+              </form>}
+            </div>
+            <div className="catalog-region-stores">{regionStores.length?regionStores.slice().sort((a,b)=>a.store_name.localeCompare(b.store_name,"ar")).map(store=>{
+              const count=products.filter(product=>product.import_store_id===store.id).length;
+              return <article className="catalog-region-store-item" key={store.id}>
+                <div className="catalog-region-store">
+                  <div><b>{store.store_name}</b><small>{store.category||"بدون تصنيف"} · {count} منتج</small></div>
+                  <div className="catalog-region-store-controls">
+                    <span className={"status "+(store.approval_status==="approved_for_import"?"status-approved":store.approval_status==="rejected"?"status-rejected":"status-pending")}>{store.approval_status==="approved_for_import"?"معتمد":store.approval_status==="rejected"?"مرفوض":"قيد المراجعة"}</span>
+                    <select aria-label={"نقل "+store.store_name+" إلى منطقة أخرى"} value={store.region_id||""} disabled={busy} onChange={event=>moveStore(store.id,event.target.value)}>
+                      <option value={region.id}>هذه المنطقة</option>
+                      {regions.filter(item=>item.id!==region.id).map(item=><option key={item.id} value={item.id}>{item.city} · {item.name}</option>)}
+                    </select>
+                    <button type="button" className="secondary small-button" disabled={busy} onClick={()=>{setEditingStore(editingStore===store.id?"":store.id);setStoreEdits(v=>({...v,[store.id]:{store_name:store.store_name,category:store.category||"other"}}));}}>تعديل</button>
+                  </div>
+                </div>
+                {editingStore===store.id&&<form className="catalog-region-store-edit" onSubmit={async event=>{event.preventDefault();const ok=await updateStore(store.id,storeEdits[store.id]||{});if(ok)setEditingStore("");}}>
+                  <input required minLength="2" maxLength="160" aria-label="اسم المتجر" value={storeEdits[store.id]?.store_name||""} onChange={event=>setStoreEdits(v=>({...v,[store.id]:{...(v[store.id]||{}),store_name:event.target.value}}))}/>
+                  <select aria-label="تصنيف المتجر" value={storeEdits[store.id]?.category||"other"} onChange={event=>setStoreEdits(v=>({...v,[store.id]:{...(v[store.id]||{}),category:event.target.value}}))}>
+                    <option value="restaurant">مطعم</option><option value="cafe">مقهى</option><option value="grocery">بقالة / سوبرماركت</option><option value="bakery">مخبزة</option><option value="pharmacy">صيدلية</option><option value="retail">متجر</option><option value="electronics">إلكترونيات</option><option value="other">أخرى</option>
+                  </select>
+                  <button className="primary small-button" disabled={busy}>حفظ</button>
+                </form>}
+              </article>;
+            }):<p className="muted-note">هذه المنطقة فارغة حالياً. يمكنك إضافة أول متجر إليها.</p>}</div>
+            <form className="catalog-region-add-form" onSubmit={async event=>{
+              event.preventDefault();
+              const ok=await addStore({type:"branch",brandName:draft.brandName||"",branchName:draft.branchName||"",category:draft.category||"restaurant",city:region.city,area:region.name,regionId:region.id,sourceUrl:draft.sourceUrl||""});
+              if(ok)setDrafts(current=>({...current,[region.id]:{category:"restaurant"}}));
+            }}>
+              <b>إضافة متجر إلى {region.name}</b>
+              <input required minLength="2" placeholder="اسم العلامة التجارية" value={draft.brandName||""} onChange={event=>setDraft(region.id,"brandName",event.target.value)}/>
+              <input required minLength="2" placeholder="اسم الفرع أو المتجر" value={draft.branchName||""} onChange={event=>setDraft(region.id,"branchName",event.target.value)}/>
+              <select value={draft.category||"restaurant"} onChange={event=>setDraft(region.id,"category",event.target.value)}>
+                <option value="restaurant">مطعم</option><option value="cafe">مقهى</option><option value="grocery">بقالة / سوبرماركت</option><option value="bakery">مخبزة / حلويات</option><option value="pharmacy">صيدلية</option><option value="retail">متجر</option><option value="electronics">إلكترونيات</option><option value="other">أخرى</option>
+              </select>
+              <input required type="url" placeholder="رابط الموقع الرسمي أو Google Maps" value={draft.sourceUrl||""} onChange={event=>setDraft(region.id,"sourceUrl",event.target.value)}/>
+              <button className="primary" disabled={busy}>إضافة المتجر إلى هذه المنطقة</button>
+              <small>سيُضاف إلى قائمة المراجعة أولاً، ولن يظهر للزبائن قبل اعتماده.</small>
+            </form>
+          </>}
+          {!open&&<button type="button" className="catalog-region-add-link" onClick={()=>setExpanded(region.id)}>عرض المتاجر وإضافة متجر لهذه المنطقة ←</button>}
+        </article>;
+      })}</div>}
+    <p className="muted-note">حالة المنطقة محفوظة في لوحة الإدارة. ربط إيقاف المنطقة بظهورها للزبائن وإيقاف الطلبات عنها يأتي في خطوة ربط التوفر الجغرافي.</p>
+  </section>;
+}
+
+function CatalogImportManager({stores,products,regions,reviewStore,reviewProduct,savePrice,clearPrice,saveImage,verifyImageRights,addProduct,addStore,createRegion,updateRegion,deleteRegion,moveStore,updateStore,busy}){
   const [tab,setTab]=useState("stores");
   const [query,setQuery]=useState("");
   const [showAll,setShowAll]=useState(false);
@@ -1874,6 +2272,7 @@ function CatalogImportManager({stores,products,reviewStore,reviewProduct,savePri
       <div><b>{missingImages}</b><span>منتجات بلا صورة</span></div>
     </div>
     <div className="catalog-import-warning"><b>إدارة التشغيل الأولية</b><p>الأسعار المستوردة من القوائم العامة أسعار مرجعية. يمكن للزبون إرسال طلب بالسعر المرجعي، ثم يراجع JIB التوفر والسعر النهائي يدوياً قبل تأكيده. المنتجات بلا سعر تبقى ظاهرة ولا يمكن شراؤها حتى تحدد سعرها.</p></div>
+    <CatalogRegionManager stores={stores} products={products} regions={managerCatalogRegions} addStore={addStore} createRegion={createCatalogRegion} updateRegion={updateCatalogRegion} deleteRegion={deleteCatalogRegion} moveStore={moveCatalogStore} updateStore={updateCatalogStore} busy={busy}/>
     <div className="catalog-import-controls">
       <div className="catalog-tabs">
         <button type="button" className={tab==="stores"?"active":""} onClick={()=>{setTab("stores");setShowAll(false);}}>المتاجر ({stores.length})</button>
@@ -1990,7 +2389,7 @@ function CatalogOrdersAdmin({orders,updateStatus,updatePrice,busy}){
       <div className="order-list">{orders.map(order=><article className="order-card" key={order.id}>
         <div className="row-between"><b>طلب كتالوغ #{order.id.slice(0,8).toUpperCase()}</b><span className={"status status-"+order.status}>{CATALOG_ORDER_STATUS[order.status]||order.status}</span></div>
         <div className="order-details"><span>{order.customer_phone} · {order.delivery_city}</span><strong>{money(order.subtotal_mad)}</strong></div>
-        <p>{order.delivery_address}</p>{order.customer_note&&<p>ملاحظة الزبون: {order.customer_note}</p>}
+        <p>{order.delivery_address}</p>{Number.isFinite(Number(order.customer_latitude))&&Number.isFinite(Number(order.customer_longitude))&&order.customer_latitude!==null&&order.customer_longitude!==null?<p><a href={`https://www.google.com/maps?q=${order.customer_latitude},${order.customer_longitude}`} target="_blank" rel="noreferrer">فتح موقع الزبون على الخريطة</a></p>:<small className="muted-note">إحداثيات موقع الزبون غير متاحة لهذا الطلب.</small>}{order.customer_note&&<p>ملاحظة الزبون: {order.customer_note}</p>}
         <div className="simple-list">{(order.catalog_order_items||[]).map(item=><div className="list-row" key={item.id}>
           <div><b>{item.product_name_snapshot}</b><small>{item.store_name_snapshot} · {item.quantity} × {money(item.unit_price_mad)}</small></div>
           <div className="catalog-price-editor"><label>السعر النهائي للوحدة<input type="number" min="0.01" step="0.01" value={priceDrafts[item.id]??item.unit_price_mad} onChange={event=>setPriceDrafts(v=>({...v,[item.id]:event.target.value}))}/></label><button type="button" className="secondary small-button" disabled={busy||["delivered","cancelled"].includes(order.status)||Number(priceDrafts[item.id]??item.unit_price_mad)<=0||Number(priceDrafts[item.id]??item.unit_price_mad)===Number(item.unit_price_mad)} onClick={()=>updatePrice(item.id,priceDrafts[item.id]??item.unit_price_mad)}>تحديث السعر</button></div>

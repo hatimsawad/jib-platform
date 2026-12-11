@@ -93,3 +93,44 @@ test("3000 deterministic cart records are restored without crossing store bounda
     assert.ok(restored.every((line) => Number.isFinite(line.customization_total_mad)), "finite option total in scenario " + scenario);
   }
 });
+
+test("restores a valid catalog cart with normalized price and quantity", async () => {
+  const { restoreCatalogCart } = await import("./cart-storage.js");
+  const restored = restoreCatalogCart(JSON.stringify([{
+    id: "catalog-product-1", catalog_store_id: "brand-1",
+    product_name: "Latte", store_label: "Cafe", price_mad: "18.5", quantity: 2
+  }]));
+  assert.equal(restored.length, 1);
+  assert.equal(restored[0].price_mad, 18.5);
+  assert.equal(restored[0].quantity, 2);
+});
+
+test("catalog cart rejects malformed, unsafe and unpriced lines", async () => {
+  const { restoreCatalogCart } = await import("./cart-storage.js");
+  assert.deepEqual(restoreCatalogCart("{bad"), []);
+  assert.deepEqual(restoreCatalogCart(JSON.stringify([
+    { id: "no-store", product_name: "A", store_label: "X", price_mad: 10, quantity: 1 },
+    { id: "no-price", catalog_store_id: "b", product_name: "B", store_label: "X", price_mad: 0, quantity: 1 }
+  ])), []);
+});
+
+test("catalog cart never mixes brands and limits restored quantities", async () => {
+  const { restoreCatalogCart } = await import("./cart-storage.js");
+  const restored = restoreCatalogCart(JSON.stringify([
+    { id: "a", catalog_store_id: "brand-1", product_name: "A", store_label: "Cafe", price_mad: 10, quantity: 50 },
+    { id: "b", catalog_store_id: "brand-2", product_name: "B", store_label: "Shop", price_mad: 20, quantity: 1 },
+    { id: "c", catalog_store_id: "brand-1", product_name: "C", store_label: "Cafe", price_mad: 30, quantity: 1 }
+  ]));
+  assert.deepEqual(restored.map(line => line.id), ["a", "c"]);
+  assert.ok(restored.every(line => line.catalog_store_id === "brand-1"));
+});
+
+test("catalog cart quantity changes are bounded and remove zero-quantity lines", async () => {
+  const { updateCatalogCartQuantity } = await import("./cart-storage.js");
+  const cart = [{ id: "p1", quantity: 49 }, { id: "p2", quantity: 1 }];
+  assert.equal(updateCatalogCartQuantity(cart, "p1", 1)[0].quantity, 50);
+  assert.equal(updateCatalogCartQuantity(cart, "p1", 5)[0].quantity, 50);
+  assert.deepEqual(updateCatalogCartQuantity(cart, "p2", -1), [{ id: "p1", quantity: 49 }]);
+  assert.deepEqual(updateCatalogCartQuantity(cart, "p1", 0), cart);
+  assert.deepEqual(updateCatalogCartQuantity(null, "p1", 1), []);
+});
