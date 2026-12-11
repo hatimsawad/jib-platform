@@ -19,9 +19,9 @@ BEGIN
   END IF;
 
   IF v_gps_required IS NULL
-     OR NOT has_function_privilege('authenticated', v_gps_required, 'EXECUTE')
+     OR has_function_privilege('authenticated', v_gps_required, 'EXECUTE')
      OR has_function_privilege('anon', v_gps_required, 'EXECUTE') THEN
-    RAISE EXCEPTION 'A3: GPS-required catalog order RPC grants are not preserved';
+    RAISE EXCEPTION 'A3: legacy GPS catalog order RPC must also be read-only to clients';
   END IF;
 END;
 $test$;
