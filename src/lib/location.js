@@ -60,7 +60,7 @@ export function getCurrentPosition(options = {}) {
   });
 }
 
-export function watchLocation(onPosition, onError, options = {}) {
+function watchLocation(onPosition, onError, options = {}) {
   if (Capacitor.isNativePlatform()) {
     let active = true;
     let watchId = null;
