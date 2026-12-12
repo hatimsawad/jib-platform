@@ -76,12 +76,12 @@ Acceptance: one genuinely authorised test merchant can complete the full approva
 - [x] Add a customer self-service phone completion form for existing accounts missing a valid contact number; phone validation is unit-tested. The order RPC continues to enforce the required phone server-side.
 - [ ] Verify customer phone, detailed address, GPS location, open approved branch, and explicit delivery fee are required end-to-end.
 - [ ] Verify server-side order creation recalculates prices and totals atomically.
-- [ ] Verify merchant acceptance triggers AUTO ASSIGN and couriers have no accept/reject control.
+- [ ] Verify courier_purchase auto-assigns at customer order creation; retain merchant_accept only on explicitly configured branches; couriers have no accept/reject control.
 - [ ] Verify one courier cannot receive conflicting active assignments.
 - [ ] Verify pickup → delivery transitions and customer order tracking.
-- [ ] Reconcile COD separately from courier earnings; verify the 10/20/25 MAD courier fee bands and 15-day settlement records.
+- [ ] Reconcile goods, delivery fee, courier wage, purchase advance, COD collected/deposited and reimbursement separately; verify customer fees 12/22/30/50 DH and courier wages 10/20/25/25 DH.
 
-Acceptance: a complete real test order reaches delivery and the courier COD, courier earnings, and merchant payable/payout ledgers reconcile exactly. Merchant payout policy must be explicitly approved before this gate can pass. No electronic payment is shown as available until separately integrated and tested.
+Acceptance: Native Local E2E creates one courier_purchase order, auto-assigns once, records invoice/approval and reconciles every courier purchase/COD/wage ledger for both settlement modes. No merchant finance ledger is built. No electronic payment is shown as available.
 
 ## Phase 5 — Courier GPS, KYC, and privacy
 
@@ -107,14 +107,14 @@ Acceptance: real-device evidence and database checks are recorded. No KYC/GPS da
 
 - [ ] Preview deployment succeeds on the existing Vercel project.
 - [ ] Four workspaces, authentication, role isolation, and direct-route refresh pass.
-- [ ] End-to-end merchant → customer order → courier delivery → COD/settlement tests pass.
+- [ ] End-to-end customer → courier_purchase → delivery → COD/advance/wage reconciliation tests pass; merchant_accept gets its own isolated regression.
 - [ ] Security and privacy checks pass.
 - [ ] Production deployment is approved only after Preview evidence is reviewed and Vercel quota is available.
 
 ## Unresolved commercial release decision
 
-- The current schema has a courier wallet/COD ledger and courier settlements, but no merchant payable ledger or merchant settlement workflow. COD collected by a courier is currently reconciled to JIB; the app does not yet calculate or record how much of the order subtotal is payable to the merchant, any platform commission, or the merchant payout date/method.
-- Do not enable real commercial orders until the merchant payout policy is explicitly decided and implemented. No commission rate, payout cycle, or merchant payment method has been assumed.
+- The current schema does not yet implement the proposed courier_purchase workflow, purchase invoice approvals, purchase advance reservation/settlement or separate accounting ledgers. These are M2 requirements and remain unimplemented until the M2 migration is reviewed and Native Local E2E passes.
+- No merchant commission, merchant payable, merchant wallet, merchant settlement or merchant payout workflow is part of the current approved scope.
 
 ## Current known advisory findings
 
@@ -160,7 +160,7 @@ Acceptance: real-device evidence and database checks are recorded. No KYC/GPS da
 - اختبار GPS على هاتف Android فعلي واختبار install/refresh لكل مساحة.
 - اكتمال بناء/التحقق من حزم APK الأربع في آخر تشغيل Android، ثم تثبيتها واختبارها على أجهزة فعلية.
 - إنشاء حسابات حقيقية منفصلة للزبون والتاجر والمندوب والمدير وتجربة طلب COD حقيقي بعد استكمال الموافقات اللازمة. لا تُصنع حسابات أو طلبات وهمية.
-- دفتر مستحقات التاجر وعمولة JIB، سياسة KYC والحذف، النسخ الاحتياطي والاستعادة، الفرنسية، الإشعارات، الدفع الإلكتروني، قياس الحمل، واختبارات الوصول الإيجابية/السلبية بحسابات حقيقية.
+- تنفيذ courier_purchase ودفاتر الشراء والسلفة والفاتورة والموافقة وCOD والأجرة، سياسة KYC والحذف، النسخ الاحتياطي والاستعادة، الفرنسية، الإشعارات، الدفع الإلكتروني، قياس الحمل، واختبارات الوصول الإيجابية/السلبية بحسابات حقيقية.
 
 لا يُعد إغلاق اختبارات الوحدة أو جاهزية Preview بديلاً عن هذه البوابات، ولا يُنشر Production قبل استيفائها.
 
@@ -175,3 +175,8 @@ Acceptance: real-device evidence and database checks are recorded. No KYC/GPS da
 - The single anonymous SECURITY DEFINER warning is the designed public `get_delivery_quote` RPC; its output is minimal and branch/opening/fee gated.
 - The 22 authenticated SECURITY DEFINER warnings concern intended role RPCs; they were not blanket-revoked because doing so would break order flow. Security suite checks their search_path and authentication/administrator guards.
 - Private no-policy RLS findings are default-deny and have no client table grants. Legacy V1 policy/FK warnings remain isolated in `legacy_jib_v1`; 25 unused indexes need production traffic before optimization.
+
+
+## Owner scope update — 2026-12-12
+
+The current release brief supersedes older merchant-settlement language in this repair plan. Do not add merchant commission or merchant payout/settlement tables, UI, RPCs, or documentation. See `docs/design/JIB_M2_COURIER_PURCHASE_DESIGN_V1.md` for the new courier purchase workflow.
