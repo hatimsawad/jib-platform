@@ -11,6 +11,14 @@ on:
       - supabase/tests/**
       - supabase/seed-test-data.sql
       - scripts/**
+  pull_request:
+    branches: [release/jib-pilot]
+    paths:
+      - .github/workflows/jib-supabase-native-local.yml
+      - supabase/migrations/**
+      - supabase/tests/**
+      - supabase/seed-test-data.sql
+      - scripts/**
   workflow_dispatch:
 
 permissions:
