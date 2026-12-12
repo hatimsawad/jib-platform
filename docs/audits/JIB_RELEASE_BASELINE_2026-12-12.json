@@ -1,0 +1,169 @@
+{
+  "snapshot_date": "2026-12-12",
+  "repository": "hatimsawad/jib-platform",
+  "default_branch": "main",
+  "release_branch": "release/jib-pilot",
+  "base_commit": "19a9c99fd973d1c8b74f33adefd0b59e4f7f936b",
+  "working_branch": "chore/m1-release-baseline-2026-12-12",
+  "production_project_ref": "eqktaqqkyubsiikelagl",
+  "production_region": "eu-west-1",
+  "production_status": "ACTIVE_HEALTHY",
+  "production_sql_executed": false,
+  "production_migration_versions_applied": 79,
+  "release_migration_files": 91,
+  "unapplied_release_migrations": [
+    {
+      "file": "20261204180000_branch_hours_management.sql",
+      "class": "M3 capability",
+      "decision": "hold_review",
+      "reason": "Branch hours and a brittle create_order source replacement must be reconciled with canonical M3 order RPC."
+    },
+    {
+      "file": "20261206143000_convert_customer_branch_view_to_invoker.sql",
+      "class": "superseded security",
+      "decision": "do_not_apply_separately",
+      "reason": "Earlier A2-like version; use reviewed 20261210160100 candidate after role/column-grant checks."
+    },
+    {
+      "file": "20261206152000_align_el_menzeh_p4014_branch_listings.sql",
+      "class": "data patch",
+      "decision": "hold_owner_confirmation",
+      "reason": "Targets imported listings using user-supplied map evidence; no coordinates asserted; compare target rows and owner confirmation required."
+    },
+    {
+      "file": "20261208235900_require_customer_gps_for_catalog_orders.sql",
+      "class": "legacy order conflict",
+      "decision": "do_not_apply_standalone",
+      "reason": "Maintains the old catalog_orders RPC path; M3/A3 retire that write model."
+    },
+    {
+      "file": "20261209090000_create_catalog_regions.sql",
+      "class": "M3/M4 schema",
+      "decision": "hold_sequence_review",
+      "reason": "Creates and backfills catalog_regions; validate dedupe, semantics and audit state after M3 design."
+    },
+    {
+      "file": "20261209120000_enforce_catalog_region_availability.sql",
+      "class": "conflicting behavior",
+      "decision": "do_not_apply",
+      "reason": "Region orderability is overridden by later migration 20261209170000; neither version is approved as-is."
+    },
+    {
+      "file": "20261209170000_keep_catalog_visible_when_region_closed.sql",
+      "class": "conflicting behavior",
+      "decision": "rewrite_before_use",
+      "reason": "Sets imported listing is_orderable=true; conflicts with approved/open branch readiness gate."
+    },
+    {
+      "file": "20261209190000_create_catalog_order_with_location.sql",
+      "class": "legacy order path",
+      "decision": "do_not_apply_standalone",
+      "reason": "Legacy catalog_orders order RPC superseded by canonical order path and A3."
+    },
+    {
+      "file": "20261210160000_hide_unverified_catalog_image_urls.sql",
+      "class": "A1 security",
+      "decision": "prepared_not_applied",
+      "reason": "Hides imported image URLs without verified rights evidence; test catalog_image_rights_a1.test.sql."
+    },
+    {
+      "file": "20261210160100_secure_customer_store_branches_view.sql",
+      "class": "A2 security",
+      "decision": "prepared_not_applied",
+      "reason": "security_invoker customer view, restricted public columns, no address or exact coordinates; test customer_store_branches_a2.test.sql."
+    },
+    {
+      "file": "20261210160200_revoke_legacy_catalog_order_rpc.sql",
+      "class": "A3 security",
+      "decision": "prepared_sequence_with_M3",
+      "reason": "Revokes legacy five-argument catalog-order RPC; coordinate with canonical checkout migration; test catalog_order_legacy_rpc_a3.test.sql."
+    },
+    {
+      "file": "20261211190309_jib_unified_catalog_pricing_orders_v02.sql",
+      "class": "M3",
+      "decision": "hold_M3_gate",
+      "reason": "Adds unified brands/offers/pricing/orders schema; local assertions exist but UI wiring/clean replay and production parity are pending."
+    }
+  ],
+  "historical_duplicate_files": [
+    {
+      "file": "20261206135503_convert_customer_branch_view_to_invoker.sql",
+      "blob_sha": "0f23ea8b765e8470b86894725c6eaa6bdb2e10e6",
+      "applied": true,
+      "action": "preserve"
+    },
+    {
+      "file": "20261206135510_convert_customer_branch_view_to_invoker.sql",
+      "blob_sha": "0f23ea8b765e8470b86894725c6eaa6bdb2e10e6",
+      "applied": true,
+      "action": "preserve"
+    }
+  ],
+  "package_lock_root_committed_at_baseline": false,
+  "npm_audit_baseline": {
+    "moderate": 4,
+    "high": 0,
+    "critical": 0,
+    "automatic_fix_available": false
+  },
+  "playwright_baseline": {
+    "mobile": "390x844",
+    "desktop": "not_configured",
+    "french": "not_implemented"
+  },
+  "branch_protection": {
+    "protected": false,
+    "tool_write_available": false,
+    "reason": "GitHub connector protection endpoint returned HTTP 403 FORBIDDEN"
+  },
+  "production_security_package": {
+    "A1": "prepared_not_applied",
+    "A2": "prepared_not_applied",
+    "A3": "prepared_not_applied"
+  },
+  "existing_ci_evidence": {
+    "commit": "19a9c99fd973d1c8b74f33adefd0b59e4f7f936b",
+    "runs": [
+      {
+        "name": "JIB build verification",
+        "run_id": 48958005087,
+        "conclusion": "success"
+      },
+      {
+        "name": "JIB Supabase Native Local Bootstrap",
+        "run_id": 48958005156,
+        "conclusion": "success"
+      },
+      {
+        "name": "JIB Cloudflare Preview Deploy",
+        "run_id": 48958005100,
+        "conclusion": "success"
+      },
+      {
+        "name": "JIB Android UI Smoke APKs",
+        "run_id": 48958005125,
+        "conclusion": "success"
+      },
+      {
+        "name": "JIB Secret History Scan",
+        "run_id": 48958005121,
+        "conclusion": "success"
+      },
+      {
+        "name": "JIB Preview Build Verification",
+        "run_id": 48958005189,
+        "conclusion": "success"
+      }
+    ],
+    "note": "Baseline results only; they predate this feature branch."
+  },
+  "latest_preview": {
+    "provider": "Vercel",
+    "deployment_id": "dpl_FxYAWgAHJEy2uogfs21Zaz1EFeYa",
+    "url": "https://jib-platform-nmb929z2g-hatilswad-7642.vercel.app",
+    "state": "READY",
+    "commit": "19a9c99fd973d1c8b74f33adefd0b59e4f7f936b",
+    "production_deployment": false
+  },
+  "sensitive_values_included": false
+}
