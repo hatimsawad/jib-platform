@@ -14,7 +14,8 @@
 3. The catalog purchase path has a separate `catalog_orders` table and a seven-argument location-required RPC. The older five-argument RPC is revoked. The UI's `submitCatalogOrder` currently displays a temporary-disabled message, so it must not be represented as a live checkout path.
 4. Operational checkout and catalog checkout have separate cart state. Both surfaces should display the same minimum clearly, but only the operational checkout currently submits through the active customer UI.
 5. The customer UI currently imports the Tajawal font but declares Cairo as its font family. This mismatch is corrected in the UI patch.
-6. Core brand colors are red `#df2535`, green `#13834d`, and white/off-white. Several customer ordering controls use a separate hard-coded green `#155d3b`; normalize those controls to the JIB green token. Add gold only as a subtle accent, not a dominant background.
+6. Homepage order is now direct-orderable stores first, then the broader brand/catalog directory, then the location map. This prioritizes stores that can actually accept operational orders over directory-only entries. Best offers remain hidden until owner-controlled featured offers exist; no fake promotions are shown.
+7. Core brand colors are red `#df2535`, green `#13834d`, and white/off-white. Several customer ordering controls use a separate hard-coded green `#155d3b`; normalize those controls to the JIB green token. Add gold only as a subtle accent, not a dominant background.
 
 ## Verification required
 - Unit tests: 68.99 rejected, 69.00 accepted, 69.01 accepted; invalid subtotals rejected.
