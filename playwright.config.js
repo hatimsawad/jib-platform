@@ -10,6 +10,7 @@ export default defineConfig({
     baseURL: "http://127.0.0.1:4173",
     serviceWorkers: "block",
     screenshot: "on",
+    video: "on",
     trace: "retain-on-failure"
   },
   projects: [
