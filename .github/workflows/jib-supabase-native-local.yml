@@ -180,7 +180,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p jib-local-evidence/migration-replay
-          ALL_MIGRATIONS="${RUNNER_TEMP}/jib-release-all91-migrations"
+          ALL_MIGRATIONS="${RUNNER_TEMP}/jib-release-all93-migrations"
           cp -a supabase/migrations "$ALL_MIGRATIONS"
           restore_migrations() {
             rm -rf supabase/migrations
@@ -297,17 +297,17 @@ jobs:
             psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -X -f "$file" 2>&1 | tee "jib-local-evidence/migration-replay/$(basename "$file").log"
           done
 
-          # Restore and replay all 91 branch migrations from a clean database.
+          # Restore and replay all 93 branch migrations from a clean database.
           restore_migrations
           trap - EXIT
-          supabase db reset 2>&1 | tee jib-local-evidence/migration-replay/reset-full-91.log
+          supabase db reset 2>&1 | tee jib-local-evidence/migration-replay/reset-full-93.log
           DATABASE_URL="$(supabase status 2>&1 | sed -nE 's/.*(postgresql:\/\/[^[:space:]│]+).*/\1/p' | head -n 1)"
           FULL_COUNT="$(psql "$DATABASE_URL" -Atqc 'select count(*) from supabase_migrations.schema_migrations')"
           echo "Clean replay of all release migrations: applied_count=$FULL_COUNT" | tee -a jib-local-evidence/migration-replay/79-plus-H0-A12-summary.txt
-          test "$FULL_COUNT" = "91"
-          snapshot_schema "$DATABASE_URL" jib-local-evidence/migration-replay/schema-full-91.catalog.txt
-          diff -u jib-local-evidence/migration-replay/schema-79-plus-H0-A12.catalog.txt jib-local-evidence/migration-replay/schema-full-91.catalog.txt > jib-local-evidence/migration-replay/schema-diff-unselected-branches.patch || true
-          echo "Schema diff is an inspection artifact: 9 other branch-only migrations are not in the 79+inferred prerequisite+A1/A2 replay." >> jib-local-evidence/migration-replay/79-plus-H0-A12-summary.txt
+          test "$FULL_COUNT" = "93"
+          snapshot_schema "$DATABASE_URL" jib-local-evidence/migration-replay/schema-full-93.catalog.txt
+          diff -u jib-local-evidence/migration-replay/schema-79-plus-H0-A12.catalog.txt jib-local-evidence/migration-replay/schema-full-93.catalog.txt > jib-local-evidence/migration-replay/schema-diff-unselected-branches.patch || true
+          echo "Schema diff is an inspection artifact: 11 other branch-only migrations are not in the 79+inferred prerequisite+A1/A2 replay." >> jib-local-evidence/migration-replay/79-plus-H0-A12-summary.txt
           cat jib-local-evidence/migration-replay/79-plus-H0-A12-summary.txt
 
       - name: List applied local migrations
