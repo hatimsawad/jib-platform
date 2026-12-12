@@ -8,7 +8,8 @@ const spaces = [
   ["/manager", "manager"]
 ];
 
-test("capture four real 390x844 workspace screenshots", async ({ browser }) => {
+test("capture four real 390x844 workspace screenshots", async ({ browser }, testInfo) => {
+  test.skip(testInfo.project.name !== "mobile-390x844", "Exact viewport screenshots are captured in the mobile project only.");
   mkdirSync("test-results/jib-workspaces", { recursive: true });
   for (const [path, name] of spaces) {
     const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
@@ -22,7 +23,7 @@ test("capture four real 390x844 workspace screenshots", async ({ browser }) => {
     expect(dimensions.width).toBe(390);
     expect(dimensions.scroll).toBeLessThanOrEqual(390);
     expect(errors).toEqual([]);
-    await page.screenshot({ path: "test-results/jib-workspaces/" + name + "-390x844.png", fullPage: true });
+    if (name === "customer" || name === "merchant" || name === "courier" || name === "manager") await page.screenshot({ path: "test-results/jib-workspaces/" + name + "-390x844.png", fullPage: false });
     await context.close();
   }
 });

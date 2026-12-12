@@ -42,7 +42,17 @@ jobs:
         run: |
           set -euo pipefail
           node --input-type=module -e 'import {getSupabaseBrowserConfigStatus} from "./src/lib/supabase-config.js"; if (getSupabaseBrowserConfigStatus(process.env.VITE_SUPABASE_URL, process.env.VITE_SUPABASE_PUBLISHABLE_KEY) !== "missing") process.exit(1); console.log("Verified: preview has no Supabase client or live database credentials.");'
-          npm run build
+          JIB_GALLERY_SCREENSHOTS=1 npm run build
+
+      - name: Capture real mobile workspace screenshots for the preview gallery
+        run: |
+          set -euo pipefail
+          npx playwright install --with-deps chromium
+          npm run test:e2e
+          mkdir -p dist/gallery
+          cp test-results/jib-workspaces/*-390x844.png dist/gallery/
+          test "$(find dist/gallery -name '*.png' | wc -l)" -eq 4
+          file dist/gallery/*.png
 
       - name: Validate Cloudflare configuration
         shell: bash
