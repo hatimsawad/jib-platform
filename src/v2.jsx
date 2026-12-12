@@ -284,11 +284,13 @@ function App() {
       return <div className="v2-empty"><b>حسابي</b><span>{session?.user?.email || "سجّل الدخول لمتابعة حسابك وطلباتك."}</span><button className="v2-btn v2-btn-red" onClick={() => setAuthOpen(true)}>دخول / إنشاء حساب</button></div>;
     }
     if (role === "merchant") {
+      if (!demoMode && (!session || !merchantStores.length)) return <div className="v2-empty"><b>مساحة التاجر</b><span>سجّل الدخول بحساب مرتبط بمتجر معتمد للوصول إلى لوحة التاجر.</span><button className="v2-btn v2-btn-red" onClick={() => setAuthOpen(true)}>تسجيل الدخول</button></div>;
       if (screen === "home") return merchantHome;
       if (screen === "offers") return <section className="v2-section"><h2>طلب عرض خاص</h2><p>يُرسل الطلب إلى JIB Manager للمراجعة والاعتماد. لن يظهر للزبائن قبل الموافقة.</p><button className="v2-btn v2-btn-outline" disabled>إرسال طلب للمدير — غير مفعّل حتى ربط سجل المراجعة</button></section>;
       return <section className="v2-section"><button className="v2-back" onClick={() => setScreen("home")}>← الرئيسية</button><h2>{screen}</h2><p>هذا القسم يعرض بيانات متجرك بعد ربط صلاحياته.</p></section>;
     }
     if (role === "courier") {
+      if (!demoMode && (!session || !courierProfile)) return <div className="v2-empty"><b>مساحة المندوب</b><span>سجّل الدخول بحساب مندوب مسجل ومعتمد للوصول إلى مهامك.</span><button className="v2-btn v2-btn-red" onClick={() => setAuthOpen(true)}>تسجيل الدخول</button></div>;
       if (screen === "home") return courierHome;
       return <section className="v2-section"><button className="v2-back" onClick={() => setScreen("home")}>← الرئيسية</button><h2>{screen === "wallet" ? "دفتر الأجرة والسلف وCOD" : screen}</h2><div className="v2-empty"><b>لا توجد بيانات مهمة متاحة للعرض الآن</b><span>لا تُعرض محفظة تقديرية أو مهمة غير مسندة.</span></div></section>;
     }
