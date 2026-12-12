@@ -1,1 +1,0 @@
-create or replace view public.customer_store_branches as select b.id,b.store_id,b.name,b.city,b.status,b.is_open,b.hours_mode,b.timezone,b.opening_hours,b.availability_override,b.address,b.latitude,b.longitude from public.store_branches b join public.stores s on s.id=b.store_id where b.status='approved' and b.is_open is true and s.status='approved';
