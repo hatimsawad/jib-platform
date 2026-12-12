@@ -1584,6 +1584,7 @@ function CustomerHome({
   requestStore
 }){
   const visibleStores = stores;
+  const visibleCatalogStores = catalogStores;
   return <>
     <section className="customer-account-entry" aria-label="حساب الزبون">
       <div><span className="eyebrow">ابدأ مع JIB</span><h2>{session ? "مرحباً بك في JIB" : "أنشئ حسابك وابدأ التسوق"}</h2><p>{session ? "يمكنك الآن متابعة طلباتك وإدارة بيانات التوصيل." : "أنشئ حساباً مجانياً لتتمكن من إتمام الطلبات ومتابعتها. يمكنك تصفح العلامات التجارية أسفل هذه الخطوة."}</p></div>
@@ -1646,7 +1647,9 @@ function CustomerHome({
           <div className="live-store-art"><BrandLogo name={store.name} category={store.category}/><span className="live-status-dot"/></div>
           <div className="store-meta"><strong>{store.name}</strong><small>{CATEGORY_LABEL[store.category]||store.category||"متجر"} · {store.city||"الرباط"}</small><span>متاح للطلب المباشر ←</span></div>
         </button>)}</div>}
-    </section>    <CustomerHomeMap location={customerLocation} locationStatus={customerLocationStatus} locationError={customerLocationError} onLocate={captureCustomerLocation}/>
+    </section>
+
+    <CustomerHomeMap location={customerLocation} locationStatus={customerLocationStatus} locationError={customerLocationError} onLocate={captureCustomerLocation}/>
 
     {!session&&<button className="secondary centered" onClick={requestStore}>هل تدير متجراً؟ انضم إلى JIB</button>}
   </>;
