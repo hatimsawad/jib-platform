@@ -115,6 +115,23 @@ const orderArgs = {
   ],
 };
 
+const belowMinimumAttempt = await customer.rpc('create_order_idempotent', {
+  ...orderArgs,
+  p_request_id: randomUUID(),
+  p_items: [
+    { product_id: ids.product_1, quantity: 1, expected_price_mad: 35, option_ids: [] },
+  ],
+});
+if (
+  !belowMinimumAttempt.error ||
+  !String(belowMinimumAttempt.error.message || '').includes('MINIMUM_ORDER_AMOUNT_NOT_MET')
+) {
+  throw new Error(
+    `Below-minimum order was not rejected by the database: ${JSON.stringify(belowMinimumAttempt)}`,
+  );
+}
+console.log('PASS: database rejected a 35.00 MAD product subtotal before creating an order.');
+
 const [firstCreate, concurrentCreate] = await Promise.all([
   customer.rpc('create_order_idempotent', orderArgs),
   customer.rpc('create_order_idempotent', orderArgs),
