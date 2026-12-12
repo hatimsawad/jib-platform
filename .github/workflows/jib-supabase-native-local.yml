@@ -213,7 +213,73 @@ jobs:
           APPLIED_COUNT="$(psql "$DATABASE_URL" -Atqc 'select count(*) from supabase_migrations.schema_migrations')"
           echo "79 recorded versions + inferred branch-hours prerequisite + selected A1/A2: applied_count=$APPLIED_COUNT" | tee jib-local-evidence/migration-replay/79-plus-H0-A12-summary.txt
           test "$APPLIED_COUNT" = "82"
-          pg_dump "$DATABASE_URL" --schema-only --no-owner --no-privileges > jib-local-evidence/migration-replay/schema-79-plus-H0-A12.sql
+          snapshot_schema() {
+            local database_url="$1"
+            local output_file="$2"
+            psql "$database_url" -v ON_ERROR_STOP=1 -X -A -t -F '|' <<'SQL' | LC_ALL=C sort > "$output_file"
+          SELECT 'REL|' || n.nspname || '|' || c.relname || '|' || c.relkind
+            FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+           WHERE n.nspname IN ('public','private') AND c.relkind IN ('r','p','v','m','f','S')
+          UNION ALL
+          SELECT 'COL|' || table_schema || '|' || table_name || '|' || ordinal_position::text || '|' ||
+                 column_name || '|' || data_type || '|' || is_nullable || '|' || coalesce(column_default,'')
+            FROM information_schema.columns
+           WHERE table_schema IN ('public','private')
+          UNION ALL
+          SELECT 'CON|' || n.nspname || '|' || c.relname || '|' || con.conname || '|' ||
+                 pg_get_constraintdef(con.oid,true)
+            FROM pg_constraint con
+            JOIN pg_class c ON c.oid=con.conrelid
+            JOIN pg_namespace n ON n.oid=c.relnamespace
+           WHERE n.nspname IN ('public','private')
+          UNION ALL
+          SELECT 'IDX|' || schemaname || '|' || tablename || '|' || indexname || '|' || indexdef
+            FROM pg_indexes WHERE schemaname IN ('public','private')
+          UNION ALL
+          SELECT 'POL|' || schemaname || '|' || tablename || '|' || policyname || '|' ||
+                 permissive || '|' || array_to_string(roles,',') || '|' || cmd || '|' ||
+                 coalesce(qual,'') || '|' || coalesce(with_check,'')
+            FROM pg_policies WHERE schemaname IN ('public','private')
+          UNION ALL
+          SELECT 'FUNC|' || n.nspname || '|' || p.proname || '|' ||
+                 pg_get_function_identity_arguments(p.oid) || '|' ||
+                 coalesce(pg_get_function_result(p.oid),'') || '|' || l.lanname || '|' ||
+                 p.prosecdef::text || '|' || coalesce(array_to_string(p.proconfig,','),'') || '|' ||
+                 md5(pg_get_functiondef(p.oid))
+            FROM pg_proc p
+            JOIN pg_namespace n ON n.oid=p.pronamespace
+            JOIN pg_language l ON l.oid=p.prolang
+           WHERE n.nspname IN ('public','private') AND p.prokind IN ('f','p')
+          UNION ALL
+          SELECT 'VIEW|' || schemaname || '|' || viewname || '|' || md5(definition)
+            FROM pg_views WHERE schemaname IN ('public','private')
+          UNION ALL
+          SELECT 'TRG|' || n.nspname || '|' || c.relname || '|' || t.tgname || '|' ||
+                 md5(pg_get_triggerdef(t.oid,true))
+            FROM pg_trigger t
+            JOIN pg_class c ON c.oid=t.tgrelid
+            JOIN pg_namespace n ON n.oid=c.relnamespace
+           WHERE n.nspname IN ('public','private') AND NOT t.tgisinternal
+          UNION ALL
+          SELECT 'TGRANT|' || table_schema || '|' || table_name || '|' || grantee || '|' ||
+                 privilege_type || '|' || is_grantable
+            FROM information_schema.table_privileges
+           WHERE table_schema IN ('public','private')
+          UNION ALL
+          SELECT 'CGRANT|' || table_schema || '|' || table_name || '|' || column_name || '|' ||
+                 grantee || '|' || privilege_type || '|' || is_grantable
+            FROM information_schema.column_privileges
+           WHERE table_schema IN ('public','private')
+          UNION ALL
+          SELECT 'RGRANT|' || routine_schema || '|' || routine_name || '|' || grantee || '|' ||
+                 privilege_type || '|' || is_grantable
+            FROM information_schema.routine_privileges
+           WHERE routine_schema IN ('public','private')
+          ORDER BY 1;
+          SQL
+          }
+
+          snapshot_schema "$DATABASE_URL" jib-local-evidence/migration-replay/schema-79-plus-H0-A12.catalog.txt
 
           for file in supabase/tests/catalog_image_rights_a1.test.sql supabase/tests/customer_store_branches_a2.test.sql; do
             echo "RUN selected upgrade assertion: $file"
@@ -228,8 +294,8 @@ jobs:
           FULL_COUNT="$(psql "$DATABASE_URL" -Atqc 'select count(*) from supabase_migrations.schema_migrations')"
           echo "Clean replay of all release migrations: applied_count=$FULL_COUNT" | tee -a jib-local-evidence/migration-replay/79-plus-H0-A12-summary.txt
           test "$FULL_COUNT" = "91"
-          pg_dump "$DATABASE_URL" --schema-only --no-owner --no-privileges > jib-local-evidence/migration-replay/schema-full-91.sql
-          diff -u jib-local-evidence/migration-replay/schema-79-plus-H0-A12.sql jib-local-evidence/migration-replay/schema-full-91.sql > jib-local-evidence/migration-replay/schema-diff-unselected-branches.patch || true
+          snapshot_schema "$DATABASE_URL" jib-local-evidence/migration-replay/schema-full-91.catalog.txt
+          diff -u jib-local-evidence/migration-replay/schema-79-plus-H0-A12.catalog.txt jib-local-evidence/migration-replay/schema-full-91.catalog.txt > jib-local-evidence/migration-replay/schema-diff-unselected-branches.patch || true
           echo "Schema diff is an inspection artifact: 9 other branch-only migrations are not in the 79+inferred prerequisite+A1/A2 replay." >> jib-local-evidence/migration-replay/79-plus-H0-A12-summary.txt
           cat jib-local-evidence/migration-replay/79-plus-H0-A12-summary.txt
 
