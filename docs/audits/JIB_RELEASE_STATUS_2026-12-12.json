@@ -36,11 +36,23 @@
     ]
   },
   "migration_reconciliation": {
-    "branch_files": 92,
+    "branch_files": 91,
     "last_documented_production_history": 79,
-    "branch_only_versions": 13,
-    "non_m3_candidates": 12,
-    "m3_v02": "20261211190309 — test-only"
+    "branch_only_versions": 12,
+    "missing_versions": [
+      "20261204180000",
+      "20261206143000",
+      "20261206152000",
+      "20261208235900",
+      "20261209090000",
+      "20261209120000",
+      "20261209170000",
+      "20261209190000",
+      "20261210160000",
+      "20261210160100",
+      "20261210160200",
+      "20261211190309"
+    ]
   },
   "dependency_audit": {
     "moderate": 4,
