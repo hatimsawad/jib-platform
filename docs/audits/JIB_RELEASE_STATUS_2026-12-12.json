@@ -15,13 +15,11 @@
     "vercel_preview": "ready_on_baseline_commit"
   },
   "open_gates": [
-    "production_79_version_baseline_upgrade_rehearsal",
-    "root_package_lock_commit",
-    "playwright_desktop_1440x900",
-    "french_locale_test",
-    "branch_protection",
-    "connected_phone_preview",
-    "m1_a1_a2_a3_rollback_package"
+    "native_local_current_head_run_48976128409",
+    "branch_protection_owner_action",
+    "current_head_phone_preview",
+    "french_locale_implementation_M5",
+    "production_79_baseline_H0_discrepancy_resolution"
   ],
   "safety": {
     "production_sql": "not_performed",
@@ -59,7 +57,24 @@
     "high": 0,
     "critical": 0,
     "fix_available": false,
-    "lockfile_committed": false
+    "lockfile_committed_on_pr15": true,
+    "lockfile_absent_on_base": true
   },
-  "next": "Complete M1 gaps; M2 design is review-only and no SQL migration exists."
+  "next": "Complete M1 gaps; M2 design is review-only and no SQL migration exists.",
+  "review_pr": {
+    "number": 15,
+    "url": "https://github.com/hatimsawad/jib-platform/pull/15",
+    "state": "open",
+    "draft": true,
+    "head": "d95c20399881f66a925c9c6a517961a9833df070",
+    "offline_smoke": "success_run_48976128402",
+    "preview_build": "success_run_48976128400",
+    "native_local": "in_progress_run_48976128409"
+  },
+  "previews": {
+    "vercel_current_head": "none",
+    "vercel_ancestor": "699e1b0 READY SSO protected",
+    "cloudflare_current_head": "building no URL",
+    "base_cloudflare": "release/jib-pilot preview at 19a9c99"
+  }
 }
