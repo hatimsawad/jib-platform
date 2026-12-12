@@ -1,6 +1,6 @@
 # JIB — Product Requirements & Acceptance Baseline
 
-Status: consolidated product baseline from the user's decisions through 2026-12-03. This is a requirements record, not a claim that every item is implemented or tested.
+Status: requirements baseline. This document is superseded where it conflicts with the owner's 2026-12-12 release brief. Requirements are not proof of implementation.
 
 ## 1. Product identity and boundaries
 
@@ -39,7 +39,7 @@ Acceptance:
 - Require a valid delivery location and a detailed address.
 - Show product subtotal, configured customer delivery fee, and total before order confirmation.
 - COD is the first payment method. Do not show electronic payment as available until implemented and tested.
-- A customer may cancel only before merchant acceptance, according to the current workflow.
+- A customer may cancel a courier_purchase order before the purchase has been committed; merchant_accept orders retain cancellation only before merchant acceptance. The server state machine is authoritative.
 - Show only authentic merchant/product information approved by JIB Manager. A brand name or branch must not imply partnership or approval unless it is actually authorised.
 - Customer app should ultimately support Arabic and French.
 
@@ -47,7 +47,7 @@ Acceptance:
 
 - Merchant can submit a store request, create branches, submit products, manage availability/opening state, and process orders for their own approved store only.
 - New stores, branches and products are pending until manager review; pending or rejected catalog items are never public.
-- Merchant may accept an eligible order. Merchant acceptance triggers the server-side automatic courier assignment.
+- Merchant can view and process only orders explicitly marked merchant_accept for their own approved store. They cannot view or accept courier_purchase orders.
 - Merchant cannot approve their own store, branch or products, set manager roles, alter order prices/totals, access other merchants' orders, or select/decline couriers.
 - Keep membership scoped to the merchant's store(s).
 
@@ -57,9 +57,9 @@ Acceptance:
 - KYC files: private storage only, JPG/PNG/PDF, maximum 5 MB. Only the courier and authorised JIB Manager may access a temporary signed URL.
 - Manager approves or rejects courier onboarding.
 - Approved courier explicitly starts and stops a shift. Location tracking is active only while on shift and permission is granted; it stops on logout/shift end.
-- AUTO ASSIGN is mandatory after merchant acceptance. Courier does not accept or reject jobs.
+- For courier_purchase, AUTO ASSIGN is attempted atomically when the customer creates the order. For merchant_accept, the existing AUTO ASSIGN after merchant acceptance remains limited to that explicitly configured mode. Courier never accepts or rejects jobs.
 - Prevent one courier from receiving conflicting active assignments.
-- Courier can see assigned jobs and perform the allowed state transitions: picked up, then delivered.
+- Courier can see assigned jobs and use only server-authorized state transitions. The courier_purchase flow is documented in `docs/design/JIB_M2_COURIER_PURCHASE_DESIGN_V1.md`; the client cannot update order state directly.
 - Courier receives an alert/status warning when location heartbeats are missing for more than 60 seconds. Backend stale/offline logic must be verified.
 - Keep courier GPS history for 90 days, then purge automatically. Do not claim background tracking is reliable in a browser/PWA; native Android background location requires a separate implementation and real-device testing.
 - Approved physical brand direction: red/green vest, white JIB mark and Moroccan green star, matching helmet and delivery box with reflective strip. This is a design requirement, not evidence that physical equipment has been produced.
@@ -71,10 +71,11 @@ Acceptance:
 - Courier delivery compensation:
   - up to and including 5 km: 10 MAD;
   - above 5 km and up to and including 13 km: 20 MAD;
-  - above 13 km: 25 MAD.
+  - above 13 km and up to 20 km: 25 MAD;
+  - above 20 km: 25 MAD.
 - JIB must not deduct COD from courier delivery earnings. Keep delivery earnings, COD collected, and COD remitted as separate ledger entries/balances.
 - COD remittance is confirmed by management only after actual cash handover.
-- Manager prepares settlement periods every 15 days and records payment only after actual payment; creating a settlement is not a bank transfer.
+- Courier wage/COD reconciliation uses separate immutable ledger entries. Manager records COD handover only after actual cash is received. No merchant commission, merchant payable, merchant wallet or merchant settlement workflow is in scope.
 - Do not add courier waiting compensation or responsibility-based cancellation compensation; the user explicitly rejected these in the current model.
 - Current distance calculation is a straight-line estimate, not road distance. Do not represent it as road routing or use it for final commercial guarantees until a road-routing source is integrated and tested.
 
@@ -82,7 +83,7 @@ Acceptance:
 
 - Review and approve/reject/suspend stores, branches, products, and courier KYC.
 - Configure customer delivery fee.
-- View and manage orders, courier assignment status, COD reconciliation, courier ledger and 15-day settlements.
+- View and manage orders, purchase invoices/approvals, courier assignment status, COD reconciliation and courier wage/advance ledgers. No merchant finance or merchant payout module.
 - See relevant operational status and audit trails without exposing private KYC/GPS/customer details to unauthorised roles.
 - Manager-only actions must be protected by database checks/RPCs and RLS, not UI conditions alone.
 - The confirmed manager account currently provisioned in Supabase is hatilswad@gmail.com. Never print or expose its password or secrets.
@@ -133,8 +134,8 @@ Do not call JIB commercially ready until all relevant gates pass and evidence is
 2. Each role is tested with separate real accounts; cross-role and cross-user access is denied.
 3. Password recovery email, allowlisted redirect, recovery callback and new-password update are tested end-to-end.
 3. Merchant request -> manager approval -> branch approval -> product approval -> customer discovery works.
-4. Customer checkout -> merchant acceptance -> automatic assignment -> courier pickup -> delivery works end-to-end.
-5. COD collection/remittance and courier earnings reconcile exactly; settlement period and payment audit are verified.
+4. Customer checkout -> selected fulfillment mode: courier_purchase is auto-assigned at creation; merchant_accept remains isolated -> delivery works end-to-end.
+5. Goods, delivery fee, courier wage, purchase advance, COD collected/deposited and reimbursement reconcile separately for both purchase settlement modes.
 6. GPS permission, shift start/stop, heartbeat timeout, reconnect and 90-day retention are tested on real Android devices.
 7. KYC upload, private access, signed URLs, approval/rejection and deletion/retention policy are tested.
 8. SQL security tests pass, including negative authorization tests; backup restore is proven.
@@ -153,3 +154,13 @@ Do not call JIB commercially ready until all relevant gates pass and evidence is
 - Do not claim PWA GPS continues reliably when Android suspends the browser.
 - Do not claim APK, electronic payment, push notifications, WhatsApp/SMS/calls, road routing, or 10,000-user capacity unless implemented and verified.
 - Do not upgrade or purchase any service without explicit approval.
+
+
+## 11. Owner decisions superseding this baseline — 2026-12-12
+
+- `courier_purchase` is the default fulfillment mode; `merchant_accept` remains only where explicitly configured on a brand/store or overridden on a branch.
+- Customer fee bands: 12 / 22 / 30 / 50 DH at <=5 / >5–13 / >13–20 / >20 km. Courier wages: 10 / 20 / 25 / 25 DH over the same bands. Straight-line Haversine distance only until a road-routing source is deliberately approved and verified.
+- Purchase accounting has independent goods value, customer delivery fee, courier wage, purchase advance, COD collected, COD deposited, and reimbursement ledgers. Test default settlement mode `offset_against_cod`, alternative `separate_reimbursement`; effective-dated settings: 10% price variance and 150 DH outstanding/reserved advance cap.
+- `markup_dh` is disabled and zero by default; precedence product > brand_product > brand, never summed.
+- No merchant commissions, merchant payables, merchant wallets, merchant settlements or merchant payout controls are to be created or displayed. Courier wage settlements are separate and remain permitted.
+- These rules are requirements only until M2/M3 code and Native Local E2E evidence exist.

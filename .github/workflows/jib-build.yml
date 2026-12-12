@@ -1,4 +1,5 @@
-name: JIB build verification
+# Offline smoke means no hosted Supabase/Production connection; npm/Playwright packages are fetched from registries.
+name: JIB Debug Smoke Offline (No Remote DB)
 # Pilot release checks include mobile Playwright screenshots at 390x844.
 
 permissions:
@@ -25,8 +26,8 @@ jobs:
         with:
           node-version: 22
           package-manager-cache: false
-      - name: Install dependencies
-        run: npm install --no-audit --no-fund
+      - name: Install dependencies from the checked-in root lockfile
+        run: npm ci --no-audit --no-fund
       - name: Inventory dead code and exact duplicate files (non-destructive)
         continue-on-error: true
         run: |
@@ -73,7 +74,7 @@ jobs:
         run: npm run check
       - name: Install Playwright Chromium
         run: npx playwright install --with-deps chromium
-      - name: Run mobile workspace browser smoke tests
+      - name: Run mobile and desktop workspace browser smoke tests
         run: npm run test:e2e
 
       - name: Upload dependency audit and generated lockfile
@@ -90,3 +91,4 @@ jobs:
             playwright-report/
           if-no-files-found: warn
           retention-days: 7
+
