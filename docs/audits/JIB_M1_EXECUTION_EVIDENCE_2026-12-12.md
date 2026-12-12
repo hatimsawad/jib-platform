@@ -117,3 +117,29 @@ An existing draft PR already carries the main M1 implementation work, so no dupl
 - Current-head preview: 🟡 Cloudflare preview deployed for d95c203, but is disconnected and owner phone-open confirmation is pending. Vercel has no current-head deployment.
 - Branch protection: ❌ still disabled; GitHub connector cannot change it (403). Owner action is required in GitHub mobile settings.
 - M1 exit gate: **NOT PASSED** — branch protection, H0/79 baseline drift decision, nine unselected migration diffs, and owner phone-open confirmation remain.
+
+
+## 2026-12-12 environment decision report
+
+- `JIB-Pilot-Test` was not created. No other Supabase/Vercel project was paused, deleted, modified, or queried with SQL. No paid plan or add-on was purchased.
+- Supabase Free permits two active projects across all organizations where the same person is Owner/Admin; a second organization under the same account does not create another quota slot. Paused projects do not count, but pausing one interrupts its service and requires the owner to choose the exact project.
+- Supabase Pro currently starts at USD 25/month; first project included, additional projects from USD 10/month, and the plan includes USD 10/month compute credit. No upgrade is recommended or performed.
+- Leaked Password Protection is Pro-and-above, not a free toggle; do not plan it as a no-cost M6 control.
+- Free Realtime concurrent connection limit is 200. No 10,000-user concurrency claim is supported by current evidence.
+- Preferred test environment remains Supabase Native Local on GitHub Actions. The repository is public; standard GitHub-hosted runners are free and unlimited for public repositories, with a 6-hour maximum per job.
+- A manual 1–2 hour phone preview is technically viable: start Native Local with synthetic-only data, expose a single same-origin reverse proxy through Cloudflare Quick Tunnel, require `--allowed-mail` email PIN, and stop the job after 120 minutes. Do not expose Postgres/Studio/service_role; use only local publishable key and synthetic users. Quick Tunnel is temporary, has no uptime guarantee, supports up to 200 in-flight requests, does not support SSE, and changes hostname each run; Cloudflare Tunnel supports WebSockets, but Realtime over Quick Tunnel must still be tested. This workflow has not yet been implemented or run.
+- Current Cloudflare Worker preview is a deployed, disconnected UI preview for PR head `d95c203`; it is not the local-stack tunnel. Vercel has no deployment for the current PR head because the deployment API rate limit was reached (>100/day). No paid upgrade was made.
+
+## Current whole-project phase status
+
+| Phase | Status | Evidence / remaining |
+|---|---|---|
+| M1 | 🟡 near-complete, gate open | PR #15 current head CI green; 79+H0→A1/A2 and full 91 replay passed; branch protection, H0/9-migration diff review, French, phone confirmation remain. |
+| M2 | 🟡 design only | State machine/schema/RPC proposal is ready for owner review; no M2 SQL or UI written. |
+| M3 | 🟡 partial | M3 v0.2 assertions 21/21; local catalog audit has 49 store rows, 55 products, 0 source images, all partnerships unverified and all prices public_listing; not orderable. |
+| M4 | 🟡 partial | Manager workspace and local catalog audit exist; no evidence all 12 manager modules, live map, GPS privacy views, or mobile acceptance screenshots are complete. |
+| M5 | 🟡 partial | Customer/merchant/courier/manager workspaces and legacy COD flow exist; courier_purchase not integrated; French readiness skipped; auth recovery and role-isolation E2E still open. |
+| M6 | 🟡 partial | A1/A2/A3 SQL tests pass locally, RLS matrix 25/25; the requested 31-function inventory/negative test matrix and zero-P0/P1 gate are not complete. Leaked Password Protection is Pro-only. |
+| M7 | 🟡 partial | Debug Android build pipeline exists; no evidence of fixed release signing, verified package hashes on phone, real-device background GPS, or Push. |
+| M8 | ❌ not ready | No approved pilot runbook/legal/CNDP package, external backup+restore proof, or 100/500/1000 load test with p50/p95/p99. |
+
