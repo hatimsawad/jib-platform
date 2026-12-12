@@ -1,6 +1,6 @@
 -- Public brand-directory visibility follows JIB Manager approval, not commercial partnership.
--- A listing may be shown as a directory entry without implying an authorized partnership
--- or an operational branch. Ordering remains gated by separately approved branch/product data.
+-- Use a new view name so the existing customer_catalog_stores contract and its dependants
+-- remain untouched. A directory listing does not imply a commercial partnership or orderability.
 
 BEGIN;
 
@@ -19,7 +19,7 @@ USING (
   OR approval_status = 'approved_for_import'
 );
 
-CREATE OR REPLACE VIEW public.customer_catalog_stores
+CREATE VIEW public.customer_catalog_directory
 WITH (security_invoker = true, security_barrier = true)
 AS
 SELECT
@@ -34,10 +34,10 @@ SELECT
 FROM public.catalog_import_stores AS s
 WHERE s.approval_status = 'approved_for_import';
 
-REVOKE ALL ON public.customer_catalog_stores FROM PUBLIC;
-GRANT SELECT ON public.customer_catalog_stores TO anon, authenticated;
+REVOKE ALL ON public.customer_catalog_directory FROM PUBLIC;
+GRANT SELECT ON public.customer_catalog_directory TO anon, authenticated;
 
-COMMENT ON VIEW public.customer_catalog_stores IS
+COMMENT ON VIEW public.customer_catalog_directory IS
   'JIB Manager-approved public directory. Listing approval is separate from partnership authorization and operational orderability.';
 
 COMMIT;
