@@ -203,15 +203,24 @@ jobs:
           # apply or repair Production history.
           cp "$ALL_MIGRATIONS/20261204180000_branch_hours_management.sql" supabase/migrations/
 
-          # Selected A1/A2 security changes are tested locally only.
-          cp "$ALL_MIGRATIONS/20261210160000_hide_unverified_catalog_image_urls.sql" supabase/migrations/
-          cp "$ALL_MIGRATIONS/20261210160100_secure_customer_store_branches_view.sql" supabase/migrations/
-          supabase db reset 2>&1 | tee jib-local-evidence/migration-replay/reset-79-plus-H0-A12.log
+          # Build the recorded 79-version baseline plus only the inferred
+          # local prerequisite first. This keeps the baseline and its upgrade
+          # as two independently observable steps.
+          supabase db reset 2>&1 | tee jib-local-evidence/migration-replay/reset-79-plus-H0-baseline.log
 
           DATABASE_URL="$(supabase status 2>&1 | sed -nE 's/.*(postgresql:\/\/[^[:space:]│]+).*/\1/p' | head -n 1)"
           test -n "$DATABASE_URL"
+          BASELINE_COUNT="$(psql "$DATABASE_URL" -Atqc 'select count(*) from supabase_migrations.schema_migrations')"
+          echo "79 recorded versions + inferred branch-hours prerequisite baseline: applied_count=$BASELINE_COUNT" | tee jib-local-evidence/migration-replay/79-plus-H0-A12-summary.txt
+          test "$BASELINE_COUNT" = "80"
+
+          # Now add only A1/A2 and apply them incrementally to the already-built
+          # local baseline; CLI v3.6.0 supports migration up --local.
+          cp "$ALL_MIGRATIONS/20261210160000_hide_unverified_catalog_image_urls.sql" supabase/migrations/
+          cp "$ALL_MIGRATIONS/20261210160100_secure_customer_store_branches_view.sql" supabase/migrations/
+          supabase migration up --local 2>&1 | tee jib-local-evidence/migration-replay/apply-selected-A1-A2-incrementally.log
           APPLIED_COUNT="$(psql "$DATABASE_URL" -Atqc 'select count(*) from supabase_migrations.schema_migrations')"
-          echo "79 recorded versions + inferred branch-hours prerequisite + selected A1/A2: applied_count=$APPLIED_COUNT" | tee jib-local-evidence/migration-replay/79-plus-H0-A12-summary.txt
+          echo "After incremental A1/A2 upgrade: applied_count=$APPLIED_COUNT" | tee -a jib-local-evidence/migration-replay/79-plus-H0-A12-summary.txt
           test "$APPLIED_COUNT" = "82"
           snapshot_schema() {
             local database_url="$1"
