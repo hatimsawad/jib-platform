@@ -40,7 +40,7 @@ jobs:
           from collections import defaultdict
           from pathlib import Path
 
-          tracked = subprocess.check_output(["git", "ls-files", "-z"]).decode().split("\\0")
+          tracked = subprocess.check_output(["git", "ls-files", "-z"]).decode().split("\0")
           groups = defaultdict(list)
           excluded = ("node_modules/", "dist/", ".git/")
           for name in filter(None, tracked):
@@ -57,11 +57,11 @@ jobs:
 
           duplicates = [paths for paths in groups.values() if len(paths) > 1]
           with open("duplicate-files.txt", "w", encoding="utf-8") as out:
-              out.write(f"EXACT_DUPLICATE_GROUPS={len(duplicates)}\\n")
+              out.write(f"EXACT_DUPLICATE_GROUPS={len(duplicates)}\n")
               for paths in duplicates:
-                  out.write("GROUP\\n")
+                  out.write("GROUP\n")
                   for path in paths:
-                      out.write(f"  {path}\\n")
+                      out.write(f"  {path}\n")
           print(Path("duplicate-files.txt").read_text())
           PY
       - name: Audit dependency tree
