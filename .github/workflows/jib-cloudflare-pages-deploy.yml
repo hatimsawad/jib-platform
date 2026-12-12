@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - release/jib-pilot
+      - "feat/**"
   workflow_dispatch:
 
 permissions:
