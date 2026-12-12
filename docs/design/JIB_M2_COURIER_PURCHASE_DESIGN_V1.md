@@ -33,7 +33,7 @@ no automatic courier compensation is created.
 
 | Current | Next allowed | Actor | Server guard |
 |---|---|---|---|
-| placed | assigned | server dispatcher only | idempotency key; eligible courier lock; branch open; budget within cap |
+| placed | assigned | server dispatcher only | idempotency key; eligible courier lock; branch open; customer product subtotal ≥69 MAD (delivery fee excluded); no courier advance ceiling |
 | assigned | heading_to_store | assigned courier | `auth.uid()` matches assigned courier; approved; online shift; state locked |
 | heading_to_store | purchasing | assigned courier | shift still active; heartbeat ≤60s; branch open/confirmed availability |
 | purchasing | purchased | assigned courier | each item disposition recorded; receipt uploaded; totals validated; no unresolved approval |
@@ -56,9 +56,9 @@ There is no courier accept/reject RPC and no direct client UPDATE of `orders.sta
 | `purchase_order_items` | order, source product, customer snapshot name/quantity/expected unit price, status `requested/available/missing/substitute`, actual quantity/price, substitute reference and reason. Immutable customer snapshot. |
 | `purchase_invoices` | order, private Storage path, invoice total, currency, uploaded_by, uploaded_at, checksum, review status. No public URLs. |
 | `purchase_approvals` | order/item, type `price_variance/substitution/quantity_change/cancellation_after_purchase/admin_override`, requester, approver, previous/new JSON values, decision, timestamps, terms/version snapshot. |
-| `purchase_settings_versions` | `price_variance_limit_pct=10`, `advance_cap_mad=150`, effective_from/to, created_by, created_at, audit event. Settings are versioned; no business threshold constants in client/server code. |
+| `purchase_settings_versions` | `price_variance_limit_pct=10`, effective_from/to, created_by, created_at, audit event. Settings are versioned; no courier advance cap setting exists. |
 | `purchase_settlement_settings` | effective-dated `purchase_settlement_mode`: `offset_against_cod` or `separate_reimbursement`; test default `offset_against_cod`; every change manager-only and audited. |
-| `purchase_advance_reservations` | courier, order, reserved maximum budget, reserve/release timestamps; locks courier exposure against concurrent assignments. |
+| `purchase_advance_reservations` | courier, order, reserved maximum budget, reserve/release timestamps; audit and idempotency record for the order's purchase funding only. Reservations do not impose or calculate a courier-wide balance ceiling. |
 | `purchase_ledger_entries` | append-only journal: account, direction, amount MAD, order/courier, event type, idempotency key, source event, created_at; no UPDATE/DELETE for application roles. |
 | `purchase_terms_acceptances` | order, customer_id, terms_version, accepted_at, price summary JSON snapshot, terms checksum, later approval ids. One immutable initial acceptance; append a separate acceptance/approval event for later changed totals. |
 
@@ -86,7 +86,7 @@ These are internal control labels, not merchant payable accounts.
 ## 4. Server RPC proposal (names/signatures for review; do not create until approved)
 | RPC | Caller | Function |
 |---|---|---|
-| `create_purchase_order(p_branch_id, p_items, p_delivery_location, p_terms_version, p_idempotency_key)` | customer | validate approved branch/open status, active product/price, one store/branch cart, terms, derive effective fulfillment, snapshot prices/fees, insert once, reserve purchase exposure and auto-assign in same transaction for courier_purchase; route merchant_accept orders to existing flow only. |
+| `create_purchase_order(p_branch_id, p_items, p_delivery_location, p_terms_version, p_idempotency_key)` | customer | validate approved branch/open status, active product/price, one store/branch cart, terms, derive effective fulfillment, snapshot prices/fees, enforce product subtotal ≥69 MAD excluding delivery fees, insert once, record the order's funding reservation and auto-assign in the same transaction for courier_purchase; route merchant_accept orders to existing flow only. |
 | `courier_purchase_start_trip(p_order_id)` | assigned courier | assigned-user + approved + online shift + status placed/assigned + fresh heartbeat; transition to heading_to_store. |
 | `courier_purchase_start(p_order_id)` | assigned courier | state heading_to_store, fresh GPS and branch availability; transition to purchasing. |
 | `courier_purchase_record_item(p_order_id,p_item_id,p_disposition,p_actual_qty,p_actual_price,p_substitute_id,p_reason)` | assigned courier | verify ownership/state/price bounds; append item event; never overwrite customer snapshot. |
@@ -98,7 +98,7 @@ These are internal control labels, not merchant payable accounts.
 | `courier_purchase_mark_delivered(p_order_id,p_proof)` | assigned courier | assignment ownership, state on_the_way, delivery completion requirements. |
 | `admin_reconcile_purchase_cash(p_order_id,p_cod_collected,p_cod_deposited,p_reimbursement,p_idempotency_key)` | manager | reconcile actual cash and journal; close only when ledger equation balances; transition cash_reconciled. |
 | `admin_list_purchase_operations(p_filters)` | manager | scoped operational queue; never returns raw KYC or unrestricted GPS history. |
-| `admin_set_purchase_settings(p_effective_from,p_limit_pct,p_advance_cap,p_settlement_mode)` | manager | validate settings, append effective-dated version, audit. |
+| `admin_set_purchase_settings(p_effective_from,p_limit_pct,p_settlement_mode)` | manager | validate settings, append effective-dated version, audit. |
 
 All public RPCs must explicitly revoke PUBLIC/anon as appropriate and grant authenticated only where needed. Each RPC sets a pinned/empty search_path, calls `auth.uid()`, checks role and row ownership, locks the order row with `FOR UPDATE`, verifies allowed state, and writes an audit/ledger event. Admin RPCs check `private.is_admin()`. No client can create ledger rows directly.
 
@@ -106,7 +106,7 @@ All public RPCs must explicitly revoke PUBLIC/anon as appropriate and grant auth
 At create time:
 1. Validate branch is actually approved, open now, serviceable, and has a non-empty orderable list with meaningful prices.
 2. Lock the idempotency key; duplicate submissions return the original order.
-3. Select a courier in the same city who is approved, online, on an active shift, has last GPS heartbeat within 60 seconds, fewer than 3 active jobs, and whose outstanding + reserved purchase exposure plus this order's estimated advance is ≤ the effective cap.
+3. Select a courier in the same city who is approved, online, on an active shift, has last GPS heartbeat within 60 seconds, fewer than 3 active jobs, and without any courier-wide outstanding/reserved advance threshold; unsettled advances remain visible in the ledger but do not disqualify an otherwise eligible courier.
 4. Use `FOR UPDATE SKIP LOCKED` (or an equivalent single transaction lock protocol) on the courier row and a unique active-assignment constraint to prevent concurrent double assignment.
 5. Insert order, assignment, purchase advance reservation, pricing/terms snapshots, and audit event in one transaction. If no eligible courier exists, return a clear no-courier response without fabricating assignment.
 6. GPS must never be considered current after 60 seconds. On reconnect, only server-validated heartbeat refreshes eligibility.
@@ -130,16 +130,17 @@ At create time:
 7. Duplicate order submission → one order and one assignment.
 8. Cancellation after purchase → manager-only goods-disposition + balanced reversal.
 9. Courier off shift or GPS >60s → transition RPC rejected.
-10. Outstanding/reserved advance over 150 DH → courier excluded from assignment.
-11. Two concurrent assignments to one courier → only one wins or exposure cap remains valid.
+10. A courier with any outstanding advance balance remains eligible when all operational assignment conditions pass; no balance threshold blocks assignment.
+11. Two concurrent assignments to one courier → assignment locks and idempotency prevent duplicate order assignment; funding reservations remain order-scoped and auditable.
 12. Customer/other courier/merchant/anon negative permission tests for every protected RPC.
 13. Invoice total mismatch, wrong Storage path, wrong file type/size → rejected.
 14. Ledger cannot be edited/deleted by any client role; duplicate idempotency event rejected.
 15. COD, wage, goods, advance and reimbursement reconciliation equation balances for both settlement modes.
 
 ## 8. Decisions still needing owner review
-- **No choice required for test default:** `offset_against_cod`, 10%, 150 DH, default courier_purchase, exact fee/wage bands below.
-- Confirm the meaning of the 150 DH cap: this proposal treats it as *reserved + disbursed outstanding exposure per courier*, including concurrent assignments. If cap instead means cash paid out only, this requires a different concurrency invariant.
+- **No courier advance ceiling:** do not add a 150 DH cap, a replacement numeric cap, or dispatch rejection based on unsettled advance balances. Keep order-level reservations and append-only ledgers solely for accounting, audit and duplicate-prevention.
+- Customer purchase minimum is 69.00 MAD on the product subtotal, excluding delivery fees; exactly 69.00 MAD is accepted and 68.99 MAD is rejected. No maximum basket amount is imposed.
+- **No choice required for test default:** `offset_against_cod`, 10%, default courier_purchase, exact fee/wage bands below.
 - Confirm whether customer approval can be answered through an in-app order screen in v1 (recommended) or whether another channel is required. No Push/SMS/WhatsApp is assumed.
 - Confirm policy when customer does not respond during `awaiting_customer_approval`; this design deliberately does not invent a timeout.
 - Confirm post-purchase cancellation and physical goods disposition workflow. No waiting/cancellation compensation is introduced.
