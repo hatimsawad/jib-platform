@@ -3,7 +3,7 @@ name: JIB Debug Smoke Offline (No Remote DB)
 # Pilot release checks include mobile Playwright screenshots at 390x844.
 
 permissions:
-  contents: write
+  contents: read
 
 on:
   workflow_dispatch:
@@ -20,16 +20,14 @@ jobs:
       - name: Checkout JIB
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          persist-credentials: true
+          persist-credentials: false
       - name: Set up Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with:
           node-version: 22
           package-manager-cache: false
-      - name: Generate deterministic root lockfile and install from it
-        run: |
-          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
-          npm ci --no-audit --no-fund
+      - name: Install dependencies from the checked-in root lockfile
+        run: npm ci --no-audit --no-fund
       - name: Inventory dead code and exact duplicate files (non-destructive)
         continue-on-error: true
         run: |
@@ -94,26 +92,3 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
 
-      - name: Commit generated root lockfile to the M1 feature branch
-        if: success() && github.event_name == 'pull_request' && github.head_ref == 'chore/m1-release-baseline-2026-12-12' && github.event.pull_request.head.repo.full_name == github.repository
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          HEAD_REF: ${{ github.head_ref }}
-        run: |
-          set -euo pipefail
-          LOCKFILE_COPY="${RUNNER_TEMP}/jib-package-lock.json"
-          cp package-lock.json "$LOCKFILE_COPY"
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          # The branch can advance while CI is running. Base the lockfile commit
-          # on the latest remote branch head rather than pushing the stale checkout.
-          git fetch origin "$HEAD_REF"
-          git reset --hard FETCH_HEAD
-          cp "$LOCKFILE_COPY" package-lock.json
-          git add package-lock.json
-          if git diff --cached --quiet; then
-            echo "Root lockfile already matches the latest branch head."
-            exit 0
-          fi
-          git commit -m "chore(deps): commit reproducible root npm lockfile"
-          git push origin "HEAD:${HEAD_REF}"
