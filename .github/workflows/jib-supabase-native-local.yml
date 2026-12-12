@@ -1,9 +1,17 @@
-name: JIB Supabase Native Local Bootstrap
+name: JIB Pilot Connected Build — Supabase Native Local only
 
 on:
   push:
     branches:
       - release/jib-pilot
+    paths:
+      - .github/workflows/jib-supabase-native-local.yml
+      - supabase/migrations/**
+      - supabase/tests/**
+      - supabase/seed-test-data.sql
+      - scripts/**
+  pull_request:
+    branches: [release/jib-pilot]
     paths:
       - .github/workflows/jib-supabase-native-local.yml
       - supabase/migrations/**
@@ -267,7 +275,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          npm install --no-audit --no-fund
+          if [ ! -f package-lock.json ]; then
+            npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          fi
+          npm ci --no-audit --no-fund
 
       - name: Run local customer-to-courier-to-COD E2E
         if: success()
