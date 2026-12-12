@@ -314,7 +314,7 @@ function App() {
     setCatalogIndexError("");
     try {
       const [storesResult,productsResult]=await Promise.all([
-        publicSupabase.from("customer_catalog_stores")
+        publicSupabase.from("customer_catalog_directory")
           .select("*")
           .order("listing_type").order("store_name").limit(500),
         publicSupabase.from("customer_catalog_products")
