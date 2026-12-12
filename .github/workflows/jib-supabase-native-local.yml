@@ -219,7 +219,6 @@ jobs:
             ORDER BY s.store_name, p.product_name
           ) TO STDOUT WITH (FORMAT csv, HEADER true)
           " > jib-local-evidence/m4_catalog_audit.csv
-         psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -X -f "$RUNNER_TEMP/jib-m4-catalog-audit.sql"
           {
             echo "M4 LOCAL CATALOG AUDIT SUMMARY"
             echo "store_rows=$(psql "$DATABASE_URL" -Atqc 'select count(*) from public.catalog_import_stores')"
