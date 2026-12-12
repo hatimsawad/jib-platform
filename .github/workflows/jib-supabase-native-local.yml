@@ -190,7 +190,7 @@ jobs:
           test -n "$DATABASE_URL"
           mkdir -p jib-local-evidence
           cat > "$RUNNER_TEMP/jib-m4-catalog-audit.sql" <<'SQL'
-          \\copy (
+          \copy (
             SELECT
               s.store_name,
               s.category AS store_category,
