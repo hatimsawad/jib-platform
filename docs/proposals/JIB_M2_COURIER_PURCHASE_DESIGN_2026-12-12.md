@@ -200,3 +200,13 @@ Required local tests before M2 migration review:
 ## 10. Implementation gate
 
 No M2 SQL migration will be written until the owner reviews this design. Implementation then starts on a new child branch, with a schema-only migration proposal, RLS/RPC tests, and rollback notes; no Production apply or release merge is implied.
+
+
+## 11. Pricing and settlement defaults from the owner brief
+
+- Customer delivery fee bands remain **12 / 22 / 30 / 50 DH**; courier pay bands remain **10 / 20 / 25 / 25 DH**. M2 must read the active server-side tariff version; do not hard-code these values in a new client or migration.
+- `purchase_settlement_mode` test default is `offset_against_cod`; the alternative is `separate_reimbursement`. Both modes must be testable, and neither is activated in Production by this design.
+- `max_price_difference_pct` test default is 10%; `max_purchase_advance_mad` test default is 150 DH. Both are dated, versioned policy values with audit history, never source-code constants.
+- `markup_dh` default is 0 and disabled. Precedence is product > brand_product > brand; values are selected, never added together.
+- No merchant commission, merchant settlement, merchant payable, or merchant-facing financial settlement feature is to be created or displayed.
+- The existing customer/courier tariff values above do not determine the purchase cost or the courier advance; those remain separately snapshotted amounts.
