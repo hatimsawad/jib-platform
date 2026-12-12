@@ -31,6 +31,7 @@ const ids = {
   brand_id: randomUUID(),
   store_id: randomUUID(),
   branch_id: randomUUID(),
+  branch_2_id: randomUUID(),
   brand_product_1: randomUUID(),
   brand_product_2: randomUUID(),
   brand_product_3: randomUUID(),
@@ -87,7 +88,16 @@ const { data: visibleBranch, error: branchError } = await customer
   .maybeSingle();
 if (branchError) throw new Error(`Customer branch discovery failed: ${branchError.message}`);
 if (!visibleBranch) throw new Error('Approved TEST ONLY branch is not visible to customer.');
-console.log('PASS: customer discovered the approved test branch.');
+
+const { data: visibleBranches, error: branchesError } = await customer
+  .from('customer_store_branches')
+  .select('id')
+  .eq('store_id', ids.store_id);
+if (branchesError) throw new Error(`Customer branch list failed: ${branchesError.message}`);
+if (visibleBranches.length !== 2) {
+  throw new Error(`Expected two approved TEST ONLY Rabat branches, received ${visibleBranches.length}`);
+}
+console.log('PASS: customer discovered both approved TEST ONLY Rabat branches.');
 
 const requestId = randomUUID();
 const customerLatitude = 34.0200;
