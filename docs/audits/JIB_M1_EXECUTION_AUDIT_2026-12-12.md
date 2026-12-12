@@ -15,7 +15,7 @@
 ## Migration difference — all 12 files absent from Production ledger
 | Migration | Classification | Decision | Reason / required next step |
 |---|---|---|---|
-| `20261204180000_branch_hours_management.sql` | M3 capability | HOLD — review/replay | Adds branch hours and an `is_branch_open_now` function; rewrites `create_order` by replacing expected source text. Verify it against the canonical pricing/order RPC before including in the selected migration set. |
+| `20261204180000_branch_hours_management.sql` | Missing prerequisite / likely out-of-ledger schema effect | HOLD — reconcile before Production | Later *recorded* migration `20261206134918` references `hours_mode`, but replaying only the 79 recorded versions failed because that column did not exist. This file adds the required columns/function and rewrites `create_order`. Strong evidence of an unrecorded prerequisite or manual schema change in Production. A local-only replay now includes it as an inferred prerequisite; this is not authority to apply it or repair Production history. |
 | `20261206143000_convert_customer_branch_view_to_invoker.sql` | Superseded security change | DO NOT APPLY separately | Earlier A2-like version. The later `20261210160100` is the reviewed A2 candidate and omits address/precise coordinates while using `security_invoker`. |
 | `20261206152000_align_el_menzeh_p4014_branch_listings.sql` | Data patch | HOLD — row audit + owner confirmation | Changes two import listing rows using a supplied map link; explicitly does not assert coordinates and sets partnership unverified. Must compare exact target rows and evidence before a data patch. |
 | `20261208235900_require_customer_gps_for_catalog_orders.sql` | Legacy catalog-order conflict | DO NOT APPLY standalone | Retains and extends the old `catalog_orders` write path. M3 v0.2 plus A3 retire that path; applying this alone reactivates a competing order model. |
@@ -62,3 +62,13 @@
 
 ## Red-line confirmation
 No SQL was executed against `eqktaqqkyubsiikelagl`. No Production environment, deployment, domain, Worker, or Supabase/Vercel project was changed. No other user project was read or modified.
+
+
+## Replay dependency discovery — 2026-12-12
+
+- Workflow run: [48974422943](https://github.com/hatimsawad/jib-platform/actions/runs/48974422943).
+- The local stack booted successfully, but the first 79-version replay failed at recorded migration `20261206134918_restrict_branch_detail_access_and_secure_hours_updates.sql` because `public.store_branches.hours_mode` was absent.
+- The local-only file `20261204180000_branch_hours_management.sql` adds `hours_mode`, `timezone`, `opening_hours`, and `availability_override`, plus `is_branch_open_now(uuid)`; the later recorded migration assumes those columns exist. The former is absent from the 79-version remote history.
+- This is now classified as a likely out-of-ledger prerequisite / schema-history drift. No Production SQL was run to see whether the live schema has these fields, and no migration history was repaired.
+- The Native Local workflow has been revised to replay 79 recorded versions + this inferred prerequisite + A1/A2 (expected 82 local ledger entries) before the clean 91-file branch replay. Results are pending on the latest PR head.
+- Final Production migration resolution remains ⛔ blocked until a separate written approval; do not run migration repair or batch apply.
