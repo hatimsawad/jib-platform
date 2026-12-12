@@ -119,7 +119,7 @@ const belowMinimumAttempt = await customer.rpc('create_order_idempotent', {
   ...orderArgs,
   p_request_id: randomUUID(),
   p_items: [
-    { product_id: ids.product_1, quantity: 1, expected_price_mad: 35, option_ids: [] },
+    { product_id: ids.product_1, quantity: 1, expected_price_mad: 27, option_ids: [] },
   ],
 });
 if (
