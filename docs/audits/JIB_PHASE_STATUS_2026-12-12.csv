@@ -1,0 +1,9 @@
+phase,status,evidence,remaining
+M1,partial_gate_open,"PR15 CI green; 79+H0 to A1/A2 and full 91 replay; A1/A2/A3 assertions pass; 25 RLS checks","branch protection; H0 and nine migration diffs; French; phone preview confirmation"
+M2,design_only,"State machine, logical schema, RPC catalogue, accounting and tests documented","owner design approval; then migration proposal and E2E"
+M3,partial,"M3 v0.2 SQL assertions 21/21; local catalog export available","49 store rows unverified; 55 public_listing prices; zero source images; 340-branch CSV and 179 rights records not fully reviewed"
+M4,partial,"Manager workspace and M4 local catalog audit exist","all 12 modules; live map; GPS access; mobile/desktop evidence"
+M5,partial,"Existing customer/merchant/courier/manager workspaces; legacy COD E2E","courier_purchase integration; French; auth recovery and role-isolation E2E"
+M6,partial,"A1/A2/A3 tests pass; RLS matrix 25/25","31-function inventory and positive/negative tests; zero P0/P1; leaked-password feature needs Pro"
+M7,partial,"Debug Android build pipeline","release signing; phone package/hash verification; real-device background GPS; Push"
+M8,not_ready,"No launch proof recorded","runbooks; legal/CNDP review pack; backup restore; 100/500/1000 load tests and p50/p95/p99"
