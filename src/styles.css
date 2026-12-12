@@ -1483,3 +1483,12 @@ nav button[aria-current="page"],.active-nav{color:var(--jib-red)}
  .content{border-radius:18px}
  .store-card,.product-card,.glovo-product-card{border-radius:15px}
 }
+
+
+/* Customer account-first entry and approved brand directory */
+.customer-account-entry{display:flex;align-items:center;justify-content:space-between;gap:18px;margin:0 0 20px;padding:20px 22px;border:1px solid #e8dfc9;border-inline-start:4px solid var(--jib-red);border-radius:18px;background:linear-gradient(110deg,#fff8f0,#f1f8f3);box-shadow:0 5px 18px #17231f08}
+.customer-account-entry h2{margin:4px 0 5px;font-size:20px;color:#17231f}
+.customer-account-entry p{margin:0;color:#65736a;font-size:12px;line-height:1.8}
+.customer-account-entry .primary{white-space:nowrap;flex:none}
+.customer-account-ready{padding:9px 13px;border:1px solid #cde6d5;border-radius:99px;background:#eaf5ee;color:#087c49;font-size:12px;font-weight:800;white-space:nowrap}
+@media(max-width:560px){.customer-account-entry{align-items:flex-start;flex-direction:column;gap:12px;padding:15px;border-radius:15px}.customer-account-entry h2{font-size:17px}.customer-account-entry p{font-size:11px}.customer-account-entry .primary{width:100%}}
