@@ -15,11 +15,10 @@
     "vercel_preview": "ready_on_baseline_commit"
   },
   "open_gates": [
-    "native_local_current_head_run_48976128409",
     "branch_protection_owner_action",
-    "current_head_phone_preview",
-    "french_locale_implementation_M5",
-    "production_79_baseline_H0_discrepancy_resolution"
+    "owner_phone_open_confirmation",
+    "review_H0_inferred_prerequisite_and_9_unselected_migration_schema_diff",
+    "french_locale_implementation_M5"
   ],
   "safety": {
     "production_sql": "not_performed",
@@ -69,12 +68,12 @@
     "head": "d95c20399881f66a925c9c6a517961a9833df070",
     "offline_smoke": "success_run_48976128402",
     "preview_build": "success_run_48976128400",
-    "native_local": "in_progress_run_48976128409"
+    "native_local": "success_run_48976128409"
   },
   "previews": {
     "vercel_current_head": "none",
     "vercel_ancestor": "699e1b0 READY SSO protected",
-    "cloudflare_current_head": "building no URL",
+    "cloudflare_current_head": "deployed https://507338df-jib-platform.hatilswad.workers.dev on d95c203, disconnected UI only; owner phone check pending",
     "base_cloudflare": "release/jib-pilot preview at 19a9c99"
   }
 }
