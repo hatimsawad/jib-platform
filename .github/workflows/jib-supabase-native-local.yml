@@ -179,6 +179,63 @@ jobs:
           set -euo pipefail
           supabase migration list 2>&1 | tee jib-local-evidence/migration-list.log
 
+      - name: Export redacted M4 catalog audit from Local only
+        if: success()
+        shell: bash
+        env:
+          SUPABASE_EXPERIMENTAL_STACK_ENABLED: "1"
+        run: |
+          set -euo pipefail
+          DATABASE_URL="$(supabase status 2>&1 | sed -nE 's/.*(postgresql:\/\/[^[:space:]│]+).*/\1/p' | head -n 1)"
+          test -n "$DATABASE_URL"
+          mkdir -p jib-local-evidence
+          cat > "$RUNNER_TEMP/jib-m4-catalog-audit.sql" <<'SQL'
+          \\copy (
+            SELECT
+              s.store_name,
+              s.category AS store_category,
+              s.city,
+              s.area,
+              CASE WHEN s.external_key LIKE 'branch:%' THEN 'branch_listing' ELSE 'brand_listing' END AS listing_type,
+              s.coverage_status,
+              s.partnership_status,
+              s.approval_status AS store_approval_status,
+              b.source_app,
+              b.completeness AS source_completeness,
+              p.product_name,
+              p.category AS product_category,
+              p.observed_price_mad,
+              p.observed_at,
+              p.price_source_status,
+              p.jib_price_mad,
+              (p.image_url IS NOT NULL) AS source_image_present,
+              p.image_rights_status,
+              p.approval_status AS product_approval_status
+            FROM public.catalog_import_stores s
+            JOIN public.catalog_import_batches b ON b.id = s.batch_id
+            LEFT JOIN public.catalog_import_products p ON p.import_store_id = s.id
+            ORDER BY s.store_name, p.product_name
+          ) TO 'jib-local-evidence/m4_catalog_audit.csv' WITH (FORMAT csv, HEADER true)
+          SQL
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -X -f "$RUNNER_TEMP/jib-m4-catalog-audit.sql"
+          {
+            echo "M4 LOCAL CATALOG AUDIT SUMMARY"
+            echo "store_rows=$(psql "$DATABASE_URL" -Atqc 'select count(*) from public.catalog_import_stores')"
+            echo "product_rows=$(psql "$DATABASE_URL" -Atqc 'select count(*) from public.catalog_import_products')"
+            echo "stores_with_products=$(psql "$DATABASE_URL" -Atqc 'select count(distinct import_store_id) from public.catalog_import_products')"
+            echo "products_with_source_image=$(psql "$DATABASE_URL" -Atqc 'select count(*) from public.catalog_import_products where image_url is not null')"
+            echo
+            echo "[partnership_status]"
+            psql "$DATABASE_URL" -Atqc 'select partnership_status || chr(9) || count(*) from public.catalog_import_stores group by partnership_status order by partnership_status'
+            echo
+            echo "[price_source_status]"
+            psql "$DATABASE_URL" -Atqc 'select price_source_status || chr(9) || count(*) from public.catalog_import_products group by price_source_status order by price_source_status'
+            echo
+            echo "[image_rights_status]"
+            psql "$DATABASE_URL" -Atqc 'select image_rights_status || chr(9) || count(*) from public.catalog_import_products group by image_rights_status order by image_rights_status'
+          } > jib-local-evidence/m4_catalog_summary.txt
+          cat jib-local-evidence/m4_catalog_summary.txt
+
       - name: Run local SQL security assertion suites
         if: success()
         shell: bash
