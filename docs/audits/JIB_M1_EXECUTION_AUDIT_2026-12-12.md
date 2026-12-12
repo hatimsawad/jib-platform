@@ -1,0 +1,64 @@
+# JIB M1 — Release baseline audit
+**تاريخ المراجعة:** 2026-12-12  
+**Base:** `release/jib-pilot` @ `19a9c99fd973d1c8b74f33adefd0b59e4f7f936b`  
+**Working branch:** `chore/m1-release-baseline-2026-12-12`  
+**Scope:** Repository and metadata inspection only. No Production SQL or schema changes.
+
+## Executive result
+- Branch head confirmed at `19a9c99`; branch is currently unprotected. The GitHub integration can read repository and branch metadata but its branch-protection endpoint returned HTTP 403, so protection could not be enabled through the connected tool.
+- Supabase reports 79 applied migration versions. The release tree contains 91 migration files. The 12 local-only versions are classified below. No missing migration was applied or repaired in Production.
+- Root `package-lock.json` is absent. The CI workflow currently creates it as an artifact after `npm install`; root dependency versions are pinned in `package.json`.
+- Playwright currently uses only 390×844. French UI is not implemented in `src/main.jsx`; no French toggle or locale selector was found. A test may record this as a launch gap, not pretend translation exists.
+- Latest commit CI: build verification, Supabase Native Local bootstrap, Android debug build, Cloudflare preview, secret-history scan, and mobile preview verification all completed successfully on commit `19a9c99`. This is baseline evidence, not evidence for changes in this branch.
+- Vercel has a READY preview built from exactly `19a9c99`; see deployment evidence in the release report. Production aliases/ENV were not changed.
+
+## Migration difference — all 12 files absent from Production ledger
+| Migration | Classification | Decision | Reason / required next step |
+|---|---|---|---|
+| `20261204180000_branch_hours_management.sql` | M3 capability | HOLD — review/replay | Adds branch hours and an `is_branch_open_now` function; rewrites `create_order` by replacing expected source text. Verify it against the canonical pricing/order RPC before including in the selected migration set. |
+| `20261206143000_convert_customer_branch_view_to_invoker.sql` | Superseded security change | DO NOT APPLY separately | Earlier A2-like version. The later `20261210160100` is the reviewed A2 candidate and omits address/precise coordinates while using `security_invoker`. |
+| `20261206152000_align_el_menzeh_p4014_branch_listings.sql` | Data patch | HOLD — row audit + owner confirmation | Changes two import listing rows using a supplied map link; explicitly does not assert coordinates and sets partnership unverified. Must compare exact target rows and evidence before a data patch. |
+| `20261208235900_require_customer_gps_for_catalog_orders.sql` | Legacy catalog-order conflict | DO NOT APPLY standalone | Retains and extends the old `catalog_orders` write path. M3 v0.2 plus A3 retire that path; applying this alone reactivates a competing order model. |
+| `20261209090000_create_catalog_regions.sql` | M3/M4 schema | HOLD — sequence after M3 review | Creates and backfills catalog regions. Needs duplicate/region semantics review and audit of generated region rows. It is not an emergency security patch. |
+| `20261209120000_enforce_catalog_region_availability.sql` | Conflict / superseded behavior | DO NOT APPLY | Gates customer directory and requests on region availability. The later `20261209170000` replaces this behavior; neither should be applied without resolving the current product rule. |
+| `20261209170000_keep_catalog_visible_when_region_closed.sql` | Conflict / behavior override | REWRITE before use | Replaces the prior region gate and sets `is_orderable=true` for the imported directory projection. This conflicts with the requirement that only a fully ready, approved, open branch is orderable. |
+| `20261209190000_create_catalog_order_with_location.sql` | Legacy catalog-order path | DO NOT APPLY standalone | Creates a location-required RPC for `catalog_orders`; superseded by the unified canonical order path and A3 retirement. Preserve only as migration history. |
+| `20261210160000_hide_unverified_catalog_image_urls.sql` | A1 security | PREPARED — not applied | Hides imported image URLs unless rights are verified. Candidate is `supabase/migrations/20261210160000...`; test: `supabase/tests/catalog_image_rights_a1.test.sql`. Apply only after explicit Production approval. |
+| `20261210160100_secure_customer_store_branches_view.sql` | A2 security | PREPARED — not applied | Recreates the customer branch view as `security_invoker`, with minimum public columns and no address/precise coordinates. Test: `supabase/tests/customer_store_branches_a2.test.sql`. Apply only after explicit Production approval. |
+| `20261210160200_revoke_legacy_catalog_order_rpc.sql` | A3 security / API retirement | PREPARED — sequence with M3 | Revokes the old 5-argument catalog-order RPC. Test: `supabase/tests/catalog_order_legacy_rpc_a3.test.sql`. Do not apply alone while old client flows might depend on it; retire the legacy flow as a coordinated release. |
+| `20261211190309_jib_unified_catalog_pricing_orders_v02.sql` | M3 schema | HOLD — M3 review gate | Adds normalized brands/products/offers, versioned tariffs, canonical pricing/order logic and image-rights metadata. 21 local assertions reportedly passed; production is not migrated and UI wiring is incomplete. |
+
+### Important history rules
+- The two applied files `20261206135503_convert_customer_branch_view_to_invoker.sql` and `20261206135510_convert_customer_branch_view_to_invoker.sql` have the same content/blob SHA. Both version records are historical. **Do not delete, rename, edit, or rewrite either applied migration.**
+- Do not apply the 12 files as a batch and do not run migration repair to make local and remote ledgers look equal.
+- The 79 Production migration records remain untouched. The only safe migration strategy before a future Production approval is: (1) replay the exact 79 applied SQL versions into a disposable isolated database using an audited baseline manifest, (2) verify schema/catalog/function/policy parity against a schema-only export of the intended 79-version state, (3) select and order only the required 12 migration files, (4) replay the resulting candidate sequence from a clean Native Local stack and run all SQL suites, and (5) obtain separate written Production approval for each actual Production migration operation.
+- A full reset of the release branch's 91 files is not equivalent to a 79-version Production bootstrap followed by a selected upgrade. Both paths need a schema-and-data-shape comparison before M1 can pass.
+
+## Dependency and duplicate audit
+- `package.json` pins direct dependency versions. `package-lock.json` is not in the repository root.
+- Latest CI audit artifact reports 4 moderate vulnerabilities, 0 high, 0 critical; all reported fixes are unavailable. Findings include `@capacitor/assets` (direct), `node-html-parser`, `css-select`, and `css-what`. Do not run a blanket upgrade.
+- Exact file duplicate: the two migration files noted above. Keep both for applied history.
+- Knip lists `supabase/functions/admin-invite-courier/index.ts` and `supabase/functions/courier-location/index.ts` as unused; both are deployed Edge Function entrypoints, so these are not safe deletion candidates. `@capacitor/android` is also used by native build configuration; don't remove it based only on static import analysis.
+- No source files or migrations were deleted in this audit.
+
+## CI split to target
+1. **Debug smoke offline:** Node unit tests, Vite build, Playwright mobile+desktop workspaces, no Supabase project credentials or remote DB.
+2. **Pilot connected build — Supabase Native Local only:** starts the ephemeral Native stack, replays the reviewed local migrations, runs SQL assertions and local E2E against synthetic fixtures. “Connected” means connected to the ephemeral Native Local stack, not the hosted Production project.
+3. Release branch protection should require PRs and both required CI checks, block force-push and deletion. GitHub connector cannot enable these rules because the protection write/read endpoint is denied; enable from GitHub mobile UI (instructions in the parent report).
+
+## M1 acceptance status
+| Gate | Status | Proof / gap |
+|---|---|---|
+| 79 remote / 91 local difference classified | ✅ documented | Supabase migration metadata + release tree inspected; 12 missing versions classified above. |
+| Recreate Production baseline from the 79 applied versions | 🟡 not demonstrated | Existing Native Local workflow currently resets from all branch migrations; a 79-version replay manifest and parity proof are still required. |
+| Root lockfile committed | ❌ not yet | Missing at baseline. CI-only lock generation is not a repository lockfile. |
+| npm audit reviewed | ✅ baseline reviewed | 4 moderate, 0 high/critical, no available automated fix. |
+| Branch protection | ⛔ access unavailable | `protected=false`; connector received 403. Requires mobile GitHub settings action. |
+| Desktop 1440×900 Playwright | 🟡 configured work pending | Existing config only uses mobile. |
+| French coverage | ❌ product gap | No French locale/toggle found. Tests must mark this honestly until M5 implements translations. |
+| Offline vs Native Local CI separation | 🟡 baseline split documented | Workflow changes and successful runs on this branch required. |
+| Status inventory and release gates | ✅ documented | See `JIB_RELEASE_BASELINE_2026-12-12.json`, this file and release checklist. |
+| A1/A2/A3 package prepared, not applied | ✅ source + tests exist; review pending | No Production change made. |
+
+## Red-line confirmation
+No SQL was executed against `eqktaqqkyubsiikelagl`. No Production environment, deployment, domain, Worker, or Supabase/Vercel project was changed. No other user project was read or modified.
