@@ -54,6 +54,8 @@ function App() {
   const [authMode, setAuthMode] = useState("signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [fullName, setFullName] = useState("");
+  const [phone, setPhone] = useState("");
   const [authError, setAuthError] = useState("");
   const [screen, setScreen] = useState("home");
   const [slide, setSlide] = useState(0);
@@ -75,6 +77,7 @@ function App() {
   const [toast, setToast] = useState("");
 
   const isGallery = window.location.pathname === "/__gallery";
+  const demoMode = new URLSearchParams(window.location.search).get("gallery") === "1" && ENV !== "production";
   const isFrench = locale === "fr";
   const t = useCallback((ar, fr) => isFrench ? fr : ar, [isFrench]);
 
@@ -162,10 +165,13 @@ function App() {
   const notify = (message) => { setToast(message); window.setTimeout(() => setToast(""), 3200); };
   const signIn = async (event) => {
     event.preventDefault(); setAuthError(""); setBusy(true);
-    const { data, error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+    const result = authMode === "signup"
+      ? await supabase.auth.signUp({ email: email.trim(), password, options: { data: { full_name: fullName.trim(), phone: phone.trim() } } })
+      : await supabase.auth.signInWithPassword({ email: email.trim(), password });
     setBusy(false);
-    if (error) setAuthError(error.message);
-    else { setSession(data.session); await loadIdentity(data.user); setAuthOpen(false); setPassword(""); notify(t("تم تسجيل الدخول", "Connexion réussie")); }
+    if (result.error) setAuthError(result.error.message);
+    else if (authMode === "signup" && !result.data.session) setAuthError("تم إنشاء الحساب. تحقق من بريدك الإلكتروني لتأكيده ثم سجّل الدخول.");
+    else { setSession(result.data.session); await loadIdentity(result.data.user); setAuthOpen(false); setPassword(""); notify(t("تم تسجيل الدخول", "Connexion réussie")); }
   };
   const signOut = async () => {
     if (supabase) await supabase.auth.signOut();
@@ -269,8 +275,8 @@ function App() {
       return <section className="v2-section"><button className="v2-back" onClick={() => setScreen("home")}>← الرئيسية</button><h2>{screen === "wallet" ? "دفتر الأجرة والسلف وCOD" : screen}</h2><div className="v2-empty"><b>لا توجد بيانات مهمة متاحة للعرض الآن</b><span>لا تُعرض محفظة تقديرية أو مهمة غير مسندة.</span></div></section>;
     }
     if (role === "manager") {
-      if (!session) return <div className="v2-empty"><b>سجّل الدخول إلى حساب المالك</b><span>هذه المساحة محمية بحساب JIB Manager.</span><button className="v2-btn v2-btn-red" onClick={() => setAuthOpen(true)}>تسجيل الدخول</button></div>;
-      if (!isAdmin) return <div className="v2-empty"><b>لا تملك صلاحية JIB Manager</b><span>الوصول محصور بحساب المدير المسجل في admin_users.</span></div>;
+      if (!session && !demoMode) return <div className="v2-empty"><b>سجّل الدخول إلى حساب المالك</b><span>هذه المساحة محمية بحساب JIB Manager.</span><button className="v2-btn v2-btn-red" onClick={() => setAuthOpen(true)}>تسجيل الدخول</button></div>;
+      if (!isAdmin && !demoMode) return <div className="v2-empty"><b>لا تملك صلاحية JIB Manager</b><span>الوصول محصور بحساب المدير المسجل في admin_users.</span></div>;
       return screen === "home" ? managerHome : modulePage(screen);
     }
     return null;
@@ -278,7 +284,7 @@ function App() {
 
   if (isGallery) {
     if (ENV === "production") return <main className="v2-gallery-block">هذه الصفحة متاحة في المعاينة فقط.</main>;
-    return <main className="v2-gallery"><header><Brand /><div><b>JIB Visual Gallery</b><small>لقطات حية من التطبيق — 390 × 844</small></div><span className="v2-pill success">PREVIEW ONLY</span></header><div className="v2-gallery-grid">{[["الزبون","/"],["التاجر","/merchant"],["المندوب","/courier"],["المالك","/manager"]].map(([label,path]) => <article key={path}><h3>{label}</h3><div className="v2-reference-note">مرجع التصميم: المواصفات البصرية المعتمدة في وثيقة الإصدار. لم تُحمّل صور مرجعية أصلية ضمن ملفات هذا الفرع.</div><iframe title={label} src={path} loading="lazy" /></article>)}</div></main>;
+    return <main className="v2-gallery"><header><Brand /><div><b>JIB Visual Gallery</b><small>لقطات حية من التطبيق — 390 × 844</small></div><span className="v2-pill success">PREVIEW ONLY</span></header><div className="v2-gallery-grid">{[["الزبون","/"],["التاجر","/merchant"],["المندوب","/courier"],["المالك","/manager"]].map(([label,path]) => <article key={path}><h3>{label}</h3><div className="v2-reference-note">مرجع التصميم: المواصفات البصرية المعتمدة في وثيقة الإصدار. لم تُحمّل صور مرجعية أصلية ضمن ملفات هذا الفرع.</div><iframe title={label} src={path + "?gallery=1"} loading="lazy" /></article>)}</div></main>;
   }
 
   return <div className="v2-app">
@@ -289,7 +295,7 @@ function App() {
     </main>
     {role === "customer" ? bottomNav([["home","الرئيسية","⌂"],["offers","العروض","🔥"],["stores","الفئات","▦"],["cart","السلة","🛒"],["account","حسابي","●"]]) : role === "merchant" ? bottomNav([["home","الرئيسية","⌂"],["orders","طلباتي","▤"],["settings","الإعدادات","⚙"],["account","حسابي","●"]]) : role === "courier" ? bottomNav([["home","الرئيسية","⌂"],["history","سجل الطلبات","▤"],["support","الدعم","? "],["account","حسابي","●"]]) : bottomNav([["home","الرئيسية","⌂"],["brands","العلامات","🏬"],["audit","التدقيق","🛡"],["account","حسابي","●"]])}
     <footer className="v2-footer"><span>JIB • {VERSION}</span><span>{envName} • {String(COMMIT).slice(0, 8)}</span><button onClick={() => setLocale(isFrench ? "ar" : "fr")}>{isFrench ? "العربية" : "Français"}</button>{session ? <button onClick={signOut}>خروج</button> : <button onClick={() => setAuthOpen(true)}>دخول</button>}</footer>
-    {authOpen && <div className="v2-modal-backdrop"><form className="v2-modal" onSubmit={signIn}><button type="button" className="v2-modal-close" onClick={() => setAuthOpen(false)}>×</button><Brand /><h2>{authMode === "signin" ? "تسجيل الدخول" : "إنشاء حساب"}</h2><label>البريد الإلكتروني<input type="email" required value={email} onChange={e => setEmail(e.target.value)} autoComplete="email" /></label><label>كلمة المرور<input type="password" required minLength="8" value={password} onChange={e => setPassword(e.target.value)} autoComplete="current-password" /></label>{authError && <p className="v2-warning">{authError}</p>}<button className="v2-btn v2-btn-red v2-wide" disabled={busy}>{busy ? "جارٍ..." : "دخول"}</button><button type="button" className="v2-text-button" onClick={() => setAuthMode(authMode === "signin" ? "signup" : "signin")}>{authMode === "signin" ? "ليس لديك حساب؟ أنشئ حساباً" : "لديك حساب؟ سجّل الدخول"}</button></form></div>}
+    {authOpen && <div className="v2-modal-backdrop"><form className="v2-modal" onSubmit={signIn}><button type="button" className="v2-modal-close" onClick={() => setAuthOpen(false)}>×</button><Brand /><h2>{authMode === "signin" ? "تسجيل الدخول" : "إنشاء حساب"}</h2><label>البريد الإلكتروني<input type="email" required value={email} onChange={e => setEmail(e.target.value)} autoComplete="email" /></label>{authMode === "signup" && <><label>الاسم الكامل<input required value={fullName} onChange={e => setFullName(e.target.value)} autoComplete="name" /></label><label>الهاتف<input required value={phone} onChange={e => setPhone(e.target.value)} autoComplete="tel" /></label></>}<label>كلمة المرور<input type="password" required minLength="8" value={password} onChange={e => setPassword(e.target.value)} autoComplete="current-password" /></label>{authError && <p className="v2-warning">{authError}</p>}<button className="v2-btn v2-btn-red v2-wide" disabled={busy}>{busy ? "جارٍ..." : "دخول"}</button><button type="button" className="v2-text-button" onClick={() => setAuthMode(authMode === "signin" ? "signup" : "signin")}>{authMode === "signin" ? "ليس لديك حساب؟ أنشئ حساباً" : "لديك حساب؟ سجّل الدخول"}</button></form></div>}
     {toast && <div className="v2-toast" role="status">{toast}</div>}
   </div>;
 }
