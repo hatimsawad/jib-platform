@@ -169,14 +169,61 @@ jobs:
           probe Storage "$API_URL/storage/v1/status" storage
           probe Studio "$STUDIO_URL/" studio
           echo "Verified local REST, Auth, Storage and Studio HTTP endpoints."
-      - name: Reset local database from all branch migrations
+      - name: Replay exact 79-version Production baseline plus selected A1/A2 on Native Local
         if: success()
         shell: bash
         env:
           SUPABASE_EXPERIMENTAL_STACK_ENABLED: "1"
         run: |
           set -euo pipefail
-          supabase db reset 2>&1 | tee jib-local-evidence/db-reset.log
+          mkdir -p jib-local-evidence/migration-replay
+          ALL_MIGRATIONS="${RUNNER_TEMP}/jib-release-all91-migrations"
+          cp -a supabase/migrations "$ALL_MIGRATIONS"
+          restore_migrations() {
+            rm -rf supabase/migrations
+            cp -a "$ALL_MIGRATIONS" supabase/migrations
+          }
+          trap restore_migrations EXIT
+
+          rm -rf supabase/migrations
+          mkdir -p supabase/migrations
+          while IFS=, read -r version name local_file; do
+            [ "$version" = "version" ] && continue
+            [ -n "$version" ] || continue
+            source_file="$(find "$ALL_MIGRATIONS" -maxdepth 1 -type f -name "${version}_*.sql" -print -quit)"
+            test -n "$source_file" || { echo "::error::Applied Production migration ${version} is absent from the release tree"; exit 1; }
+            cp "$source_file" supabase/migrations/
+          done < docs/audits/JIB_PRODUCTION_MIGRATION_LEDGER_79.csv
+
+          # These are the only two selected additions in this M1 replay.
+          cp "$ALL_MIGRATIONS/20261210160000_hide_unverified_catalog_image_urls.sql" supabase/migrations/
+          cp "$ALL_MIGRATIONS/20261210160100_secure_customer_store_branches_view.sql" supabase/migrations/
+          supabase db reset 2>&1 | tee jib-local-evidence/migration-replay/reset-79-plus-A12.log
+
+          DATABASE_URL="$(supabase status 2>&1 | sed -nE 's/.*(postgresql:\/\/[^[:space:]│]+).*/\1/p' | head -n 1)"
+          test -n "$DATABASE_URL"
+          APPLIED_COUNT="$(psql "$DATABASE_URL" -Atqc 'select count(*) from supabase_migrations.schema_migrations')"
+          echo "79-version Production baseline + selected A1/A2: applied_count=$APPLIED_COUNT" | tee jib-local-evidence/migration-replay/79-plus-A12-summary.txt
+          test "$APPLIED_COUNT" = "81"
+          pg_dump "$DATABASE_URL" --schema-only --no-owner --no-privileges > jib-local-evidence/migration-replay/schema-79-plus-A12.sql
+
+          for file in supabase/tests/catalog_image_rights_a1.test.sql supabase/tests/customer_store_branches_a2.test.sql; do
+            echo "RUN selected upgrade assertion: $file"
+            psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -X -f "$file" 2>&1 | tee "jib-local-evidence/migration-replay/$(basename "$file").log"
+          done
+
+          # Restore and replay all 91 branch migrations from a clean database.
+          restore_migrations
+          trap - EXIT
+          supabase db reset 2>&1 | tee jib-local-evidence/migration-replay/reset-full-91.log
+          DATABASE_URL="$(supabase status 2>&1 | sed -nE 's/.*(postgresql:\/\/[^[:space:]│]+).*/\1/p' | head -n 1)"
+          FULL_COUNT="$(psql "$DATABASE_URL" -Atqc 'select count(*) from supabase_migrations.schema_migrations')"
+          echo "Clean replay of all release migrations: applied_count=$FULL_COUNT" | tee -a jib-local-evidence/migration-replay/79-plus-A12-summary.txt
+          test "$FULL_COUNT" = "91"
+          pg_dump "$DATABASE_URL" --schema-only --no-owner --no-privileges > jib-local-evidence/migration-replay/schema-full-91.sql
+          diff -u jib-local-evidence/migration-replay/schema-79-plus-A12.sql jib-local-evidence/migration-replay/schema-full-91.sql > jib-local-evidence/migration-replay/schema-diff-expected-later-migrations.patch || true
+          echo "Schema diff is an inspection artifact: 10 further branch-only migrations are not in the 79+selected-A1/A2 baseline." >> jib-local-evidence/migration-replay/79-plus-A12-summary.txt
+          cat jib-local-evidence/migration-replay/79-plus-A12-summary.txt
 
       - name: List applied local migrations
         if: success()
