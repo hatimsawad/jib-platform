@@ -217,7 +217,7 @@ jobs:
             local database_url="$1"
             local output_file="$2"
             psql "$database_url" -v ON_ERROR_STOP=1 -X -A -t -F '|' <<'SQL' | LC_ALL=C sort > "$output_file"
-          SELECT 'REL|' || n.nspname || '|' || c.relname || '|' || c.relkind
+          SELECT 'REL|' || n.nspname || '|' || c.relname || '|' || c.relkind::text
             FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
            WHERE n.nspname IN ('public','private') AND c.relkind IN ('r','p','v','m','f','S')
           UNION ALL
