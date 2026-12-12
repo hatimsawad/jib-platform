@@ -21,6 +21,7 @@ import { describeAuditAction, describeAuditEntity, formatAuditState } from "./li
 import { CUSTOMER_DELIVERY_FEE_BANDS, COURIER_COMPENSATION_BANDS } from "./lib/delivery-pricing.js";
 import { shouldTrackCourierLocation } from "./lib/courier-tracking.js";
 import "./styles.css";
+import PreviewDemo from "./preview-demo.jsx";
 
 const CATEGORIES = [
   ["all","الكل"],["restaurant","مطاعم"],["cafe","مقاهي"],["grocery","بقالة"],["bakery","مخبزة"],
@@ -2700,4 +2701,5 @@ function ReviewList({title,rows,getName,getExtra,review,busy}){
   </div>;
 }
 
-createRoot(document.getElementById("root")).render(<App/>);
+const safePreviewMode = new URLSearchParams(window.location.search).get("demo") === "1";
+createRoot(document.getElementById("root")).render(safePreviewMode ? <PreviewDemo/> : <App/>);
