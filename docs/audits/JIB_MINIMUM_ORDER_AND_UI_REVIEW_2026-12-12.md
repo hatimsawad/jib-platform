@@ -26,3 +26,18 @@
 
 ## Safety boundary
 This branch is based on `release/jib-pilot` and is review-only. No hosted Supabase SQL, production deployment, `main` merge, paid service, or unrelated project is touched.
+
+
+## CI evidence — 2026-12-12
+- Native Local migration replay + security suites + customer/merchant/courier/COD E2E: PASS — https://github.com/hatimsawad/jib-platform/actions/runs/48978434801
+- Node unit tests: 109 passed, 0 failed, 0 skipped; Vite build: PASS.
+- Playwright workspace smoke: 7 passed.
+- Build verification: PASS — https://github.com/hatimsawad/jib-platform/actions/runs/48978478264
+- Preview build verification: PASS — https://github.com/hatimsawad/jib-platform/actions/runs/48978478312
+- Database boundary evidence from Native Local:
+  - operational order: 27.00 MAD rejected; 69.00 MAD accepted;
+  - catalog order: 68.99 MAD rejected; 69.00 MAD accepted;
+  - successful COD lifecycle continued through courier assignment, delivery and reconciliation.
+
+## Remaining visual verification
+The Playwright run is a workspace/navigation smoke test, not a screenshot-based visual regression. Source-level responsive styles and section order were reviewed, but a human phone screenshot review and a separate 1440px visual comparison remain open. French copy/content remains incomplete.
