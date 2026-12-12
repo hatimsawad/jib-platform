@@ -41,7 +41,3 @@ export function filterPilotCatalogStores(stores = []) {
 export function filterPilotCatalogProducts(products = []) {
   return (Array.isArray(products) ? products : []).filter(isPilotCatalogProductVisible);
 }
-
-export function getCatalogRelationshipLabel() {
-  return "فرع تشغيلي معتمد ومربوط من إدارة JIB";
-}
