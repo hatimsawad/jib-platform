@@ -130,7 +130,7 @@ if (
     `Below-minimum order was not rejected by the database: ${JSON.stringify(belowMinimumAttempt)}`,
   );
 }
-console.log('PASS: database rejected a 35.00 MAD product subtotal before creating an order.');
+console.log('PASS: database rejected a 27.00 MAD product subtotal before creating an order.');
 
 const [firstCreate, concurrentCreate] = await Promise.all([
   customer.rpc('create_order_idempotent', orderArgs),
