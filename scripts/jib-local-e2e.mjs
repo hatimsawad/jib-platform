@@ -63,6 +63,34 @@ const psqlArgs = [
 execFileSync('psql', psqlArgs, { stdio: 'inherit' });
 console.log('PASS: isolated TEST ONLY brand, branch, five products, roles and confirmed offers seeded.');
 
+const catalogBelowMinimumSql = `INSERT INTO public.catalog_orders
+  (customer_id, customer_phone, delivery_address, delivery_city, subtotal_mad)
+VALUES
+  ('${users.customer.id}', '+212600000001', 'JIB E2E TEST ONLY, Rabat Centre, Rabat, Morocco', 'Rabat', 68.99);`;
+let catalogBelowMinimumRejected = false;
+try {
+  execFileSync('psql', [databaseUrl, '-X', '-v', 'ON_ERROR_STOP=1', '-c', catalogBelowMinimumSql], {
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+} catch (error) {
+  const output = String(error.stderr || error.stdout || error.message || '');
+  if (!output.includes('MINIMUM_ORDER_AMOUNT_NOT_MET')) throw error;
+  catalogBelowMinimumRejected = true;
+}
+if (!catalogBelowMinimumRejected) {
+  throw new Error('Catalog order trigger accepted a 68.99 MAD product subtotal.');
+}
+console.log('PASS: catalog_orders database trigger rejected 68.99 MAD.');
+
+const catalogExactMinimumSql = `INSERT INTO public.catalog_orders
+  (customer_id, customer_phone, delivery_address, delivery_city, subtotal_mad)
+VALUES
+  ('${users.customer.id}', '+212600000001', 'JIB E2E TEST ONLY, Rabat Centre, Rabat, Morocco', 'Rabat', 69.00);`;
+execFileSync('psql', [databaseUrl, '-X', '-v', 'ON_ERROR_STOP=1', '-c', catalogExactMinimumSql], {
+  stdio: 'inherit',
+});
+console.log('PASS: catalog_orders database trigger accepted exactly 69.00 MAD.');
+
 async function signIn(role) {
   const client = createClient(url, publishableKey, {
     auth: { autoRefreshToken: false, persistSession: false },
@@ -110,10 +138,27 @@ const orderArgs = {
   p_customer_longitude: customerLongitude,
   p_expected_delivery_fee: 12,
   p_items: [
-    { product_id: ids.product_1, quantity: 1, expected_price_mad: 35, option_ids: [] },
+    { product_id: ids.product_1, quantity: 1, expected_price_mad: 27, option_ids: [] },
     { product_id: ids.product_2, quantity: 1, expected_price_mad: 42, option_ids: [] },
   ],
 };
+
+const belowMinimumAttempt = await customer.rpc('create_order_idempotent', {
+  ...orderArgs,
+  p_request_id: randomUUID(),
+  p_items: [
+    { product_id: ids.product_1, quantity: 1, expected_price_mad: 27, option_ids: [] },
+  ],
+});
+if (
+  !belowMinimumAttempt.error ||
+  !String(belowMinimumAttempt.error.message || '').includes('MINIMUM_ORDER_AMOUNT_NOT_MET')
+) {
+  throw new Error(
+    `Below-minimum order was not rejected by the database: ${JSON.stringify(belowMinimumAttempt)}`,
+  );
+}
+console.log('PASS: database rejected a 27.00 MAD product subtotal before creating an order.');
 
 const [firstCreate, concurrentCreate] = await Promise.all([
   customer.rpc('create_order_idempotent', orderArgs),
@@ -135,6 +180,10 @@ if (placedError) throw new Error(`Customer cannot read own placed order: ${place
 if (placedOrder.status !== 'placed' || placedOrder.payment_method !== 'cash_on_delivery') {
   throw new Error(`Unexpected initial order state: ${JSON.stringify(placedOrder)}`);
 }
+if (Number(placedOrder.subtotal_mad) !== 69) {
+  throw new Error(`Exact 69.00 MAD minimum order was not accepted: ${JSON.stringify(placedOrder)}`);
+}
+console.log('PASS: database accepted an exact 69.00 MAD product subtotal.');
 if (Number(placedOrder.delivery_fee_mad) !== 12 || Number(placedOrder.courier_fee_mad) !== 10) {
   throw new Error(`Unexpected distance tariff snapshot: ${JSON.stringify(placedOrder)}`);
 }

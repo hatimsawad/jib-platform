@@ -106,7 +106,7 @@ ON CONFLICT (id) DO NOTHING;
 INSERT INTO public.products
   (id, store_id, name, category, price_mad, status, is_available, brand_product_id, slug, code)
 VALUES
-  (:'product_1'::uuid, :'store_id'::uuid, 'TEST ONLY Big Burger', 'burger', 35.00, 'approved', true, :'brand_product_1'::uuid, 'test-only-big-burger', 'TEST-PROD-BIG-BURGER'),
+  (:'product_1'::uuid, :'store_id'::uuid, 'TEST ONLY Big Burger', 'burger', 27.00, 'approved', true, :'brand_product_1'::uuid, 'test-only-big-burger', 'TEST-PROD-BIG-BURGER'),
   (:'product_2'::uuid, :'store_id'::uuid, 'TEST ONLY Chicken Burger', 'burger', 42.00, 'approved', true, :'brand_product_2'::uuid, 'test-only-chicken-burger', 'TEST-PROD-CHICKEN-BURGER'),
   (:'product_3'::uuid, :'store_id'::uuid, 'TEST ONLY Fries', 'side', 18.00, 'approved', true, :'brand_product_3'::uuid, 'test-only-fries', 'TEST-PROD-FRIES'),
   (:'product_4'::uuid, :'store_id'::uuid, 'TEST ONLY Nuggets', 'side', 25.00, 'approved', true, :'brand_product_4'::uuid, 'test-only-nuggets', 'TEST-PROD-NUGGETS'),
@@ -117,7 +117,7 @@ INSERT INTO public.branch_product_offers
   (store_id, branch_id, brand_id, brand_product_id, operational_product_id,
    price_mad, price_source_status, is_available, confirmed_at, confirmed_by)
 VALUES
-  (:'store_id'::uuid, :'branch_id'::uuid, :'brand_id'::uuid, :'brand_product_1'::uuid, :'product_1'::uuid, 35.00, 'merchant_confirmed', true, now(), :'merchant_id'::uuid),
+  (:'store_id'::uuid, :'branch_id'::uuid, :'brand_id'::uuid, :'brand_product_1'::uuid, :'product_1'::uuid, 27.00, 'merchant_confirmed', true, now(), :'merchant_id'::uuid),
   (:'store_id'::uuid, :'branch_id'::uuid, :'brand_id'::uuid, :'brand_product_2'::uuid, :'product_2'::uuid, 42.00, 'merchant_confirmed', true, now(), :'merchant_id'::uuid),
   (:'store_id'::uuid, :'branch_id'::uuid, :'brand_id'::uuid, :'brand_product_3'::uuid, :'product_3'::uuid, 18.00, 'merchant_confirmed', true, now(), :'merchant_id'::uuid),
   (:'store_id'::uuid, :'branch_id'::uuid, :'brand_id'::uuid, :'brand_product_4'::uuid, :'product_4'::uuid, 25.00, 'merchant_confirmed', true, now(), :'merchant_id'::uuid),

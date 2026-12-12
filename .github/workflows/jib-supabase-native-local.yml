@@ -4,6 +4,16 @@ on:
   push:
     branches:
       - release/jib-pilot
+      - feat/customer-minimum-order-69-ui-review
+      - feat/customer-brand-directory-account-first-2026-12-12
+    paths:
+      - .github/workflows/jib-supabase-native-local.yml
+      - supabase/migrations/**
+      - supabase/tests/**
+      - supabase/seed-test-data.sql
+      - scripts/**
+  pull_request:
+    branches: [release/jib-pilot]
     paths:
       - .github/workflows/jib-supabase-native-local.yml
       - supabase/migrations/**
@@ -248,6 +258,7 @@ jobs:
           test -n "$DATABASE_URL"
           mkdir -p jib-local-evidence/security-tests
           for file in \
+            supabase/tests/catalog_directory_visibility.test.sql \
             supabase/tests/catalog_image_rights_a1.test.sql \
             supabase/tests/customer_store_branches_a2.test.sql \
             supabase/tests/catalog_order_legacy_rpc_a3.test.sql \

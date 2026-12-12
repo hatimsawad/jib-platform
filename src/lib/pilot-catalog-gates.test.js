@@ -4,6 +4,7 @@ import {
   filterPilotCatalogProducts,
   filterPilotCatalogStores,
   isPilotCatalogProductVisible,
+  isPilotCatalogStoreOrderable,
   isPilotCatalogStoreVisible
 } from "./pilot-catalog-gates.js";
 
@@ -28,15 +29,24 @@ const approvedProduct = {
   owner_approved_unit_price_mad: 49
 };
 
-test("import authorization alone never makes a source listing customer-visible", () => {
-  assert.equal(isPilotCatalogStoreVisible({partnership_status:"authorized",coverage_status:"verified_listing"}), false);
-  assert.equal(filterPilotCatalogStores([{id:"x",partnership_status:"authorized"}]).length, 0);
+test("Manager-approved directory brands are visible without an operational branch mapping", () => {
+  const brand = { id:"brand-1", approval_status:"approved_for_import", listing_type:"brand_listing" };
+  assert.equal(isPilotCatalogStoreVisible(brand), true);
+  assert.equal(isPilotCatalogStoreOrderable(brand), false);
+  assert.equal(filterPilotCatalogStores([brand]).length, 1);
+  assert.equal(filterPilotCatalogStores([brand])[0].is_orderable, false);
 });
 
-test("a customer-visible imported brand requires an owner-approved open operational branch mapping", () => {
-  assert.equal(isPilotCatalogStoreVisible(approvedStore), true);
-  assert.equal(isPilotCatalogStoreVisible({...approvedStore,operational_branch_is_open:false}), false);
-  assert.equal(isPilotCatalogStoreVisible({...approvedStore,owner_branch_mapping_approved_by:null}), false);
+test("explicitly pending or rejected directory brands stay hidden", () => {
+  assert.equal(isPilotCatalogStoreVisible({approval_status:"pending"}), false);
+  assert.equal(isPilotCatalogStoreVisible({approval_status:"rejected"}), false);
+  assert.equal(filterPilotCatalogStores([{id:"pending",approval_status:"pending"}]).length, 0);
+});
+
+test("only an owner-approved open operational branch makes a directory brand orderable", () => {
+  assert.equal(isPilotCatalogStoreOrderable(approvedStore), true);
+  assert.equal(isPilotCatalogStoreOrderable({...approvedStore,operational_branch_is_open:false}), false);
+  assert.equal(isPilotCatalogStoreOrderable({...approvedStore,owner_branch_mapping_approved_by:null}), false);
 });
 
 test("reference prices and unapproved product mappings are not customer-visible", () => {

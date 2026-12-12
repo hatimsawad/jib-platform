@@ -1,13 +1,16 @@
 /**
- * Pilot visibility gates for the imported catalogue.
- *
- * A source-directory approval is not an operational branch approval.
- * Imported catalogue records become customer-visible only after a JIB owner
- * approves their mapping to a real, approved and open operational branch.
- * Products additionally require an approved operational product and an
- * explicitly owner-approved branch price.
+ * Customer-facing directory visibility gates.
+ * The public customer_catalog_directory view is the database boundary: it must
+ * return only records approved by JIB Manager. This client gate keeps an
+ * explicitly pending/rejected record hidden if a future view exposes status.
+ * Directory visibility is separate from operational orderability.
  */
 export function isPilotCatalogStoreVisible(store = {}) {
+  const status = store.approval_status;
+  return status == null || status === "approved_for_import";
+}
+
+export function isPilotCatalogStoreOrderable(store = {}) {
   return Boolean(
     store.operational_branch_id &&
     store.operational_branch_status === "approved" &&
@@ -35,7 +38,9 @@ export function isPilotCatalogProductVisible(product = {}) {
 }
 
 export function filterPilotCatalogStores(stores = []) {
-  return (Array.isArray(stores) ? stores : []).filter(isPilotCatalogStoreVisible);
+  return (Array.isArray(stores) ? stores : [])
+    .filter(isPilotCatalogStoreVisible)
+    .map(store => ({ ...store, is_orderable: isPilotCatalogStoreOrderable(store) }));
 }
 
 export function filterPilotCatalogProducts(products = []) {
