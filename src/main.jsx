@@ -11,6 +11,7 @@ import { getCurrentPosition, hasLocationSupport, isNativePlatform, requestCourie
 import { BackgroundGeolocation } from "@capgo/background-geolocation";
 import { syncFailedLocationLog } from "./lib/location-log.js";
 import { getOrCreateOrderRequestId, clearOrderRequestId } from "./lib/order-idempotency.js";
+import { MINIMUM_ORDER_SUBTOTAL_MAD, getMinimumOrderShortfall, meetsMinimumOrder } from "./lib/minimum-order.js";
 import { buildCustomerBrandDirectory, filterCatalogProducts, filterCustomerDirectory, getCatalogBrandKey, getCatalogBrandNameForBranch, getCatalogPricePresentation, getCatalogStoreCoverageLabel } from "./lib/customer-catalog.js";
 import { isCatalogOrderSchemaMismatch } from "./lib/catalog-order-errors.js";
 import { filterPilotCatalogProducts, filterPilotCatalogStores } from "./lib/pilot-catalog-gates.js";
@@ -779,6 +780,7 @@ function App() {
   async function placeOrderInternal(branchId,customerPhone,address,deliveryNote,dropoff,deliveryQuote){
     if(!session){setAuthOpen(true);toast("سجّل الدخول أولاً لإتمام الطلب.");return;}
     if(!selectedStore || cart.length===0){toast("السلة فارغة.");return;}
+    if(!meetsMinimumOrder(cartTotal)){toast("الحد الأدنى لقيمة المنتجات هو "+money(MINIMUM_ORDER_SUBTOTAL_MAD)+". أضف "+money(getMinimumOrderShortfall(cartTotal))+" على الأقل لإرسال الطلب؛ رسوم التوصيل لا تُحتسب ضمن الحد الأدنى.");return;}
     const addressValue=String(address??deliveryAddress).trim();
     const phoneValue=String(customerPhone||profile?.phone||"").trim();
     const noteValue=String(deliveryNote||"").trim().slice(0,500);
@@ -1771,6 +1773,8 @@ function CustomerLocationMap({location}){
 function CatalogCheckoutScreen({cart,total,phone,busy,back,submit,remove,clearCart,storeName,location,locationStatus,locationError,captureLocation}){
   const [form,setForm]=useState({phone:phone||"",address:"",city:"Rabat",note:""});
   const set=(key,value)=>setForm(current=>({...current,[key]:value}));
+  const minimumOrderMet=meetsMinimumOrder(total);
+  const minimumOrderShortfall=getMinimumOrderShortfall(total);
   return <section className="catalog-checkout"><button className="back-button" type="button" onClick={back}>→ العودة إلى المنتجات</button>
     <div className="section-title"><div><h2>مراجعة وإرسال الطلب</h2><p>{storeName?storeName+" · ":""}راجع الكميات وعنوانك قبل إرسال الطلب إلى فريق JIB</p></div>{cart.length>0&&<button type="button" className="secondary small-button" onClick={clearCart} disabled={busy}>إفراغ السلة</button>}</div>
     {!cart.length?<EmptyState title="سلتك فارغة" body="أضف المنتجات التي تريدها من صفحة المتجر، وستظهر هنا لمراجعتها." action={<button type="button" className="primary" onClick={back}>العودة إلى المنتجات</button>}/>:<form className="catalog-checkout-form" onSubmit={event=>submit(event,form)}>
@@ -1794,10 +1798,11 @@ function CatalogCheckoutScreen({cart,total,phone,busy,back,submit,remove,clearCa
         return <div className="list-row" key={item.id}><div><b>{item.product_name}</b><small>{item.store_label} · {money(item.price_mad)} للوحدة</small><small className={price.merchantConfirmed?"catalog-price-confirmed":"catalog-price-reference"}>{price.label}</small></div><div className="row-actions"><button type="button" aria-label={"تقليل "+item.product_name} className="secondary small-button" disabled={busy} onClick={()=>remove(item.id,-1)}>−</button><b>{item.quantity}</b><button type="button" aria-label={"زيادة "+item.product_name} className="secondary small-button" disabled={busy||item.quantity>=50} onClick={()=>remove(item.id,1)}>+</button></div><strong>{money(item.price_mad*item.quantity)}</strong></div>;
       })}</div>
       <div className="checkout-total"><span>المجموع المرجعي للمنتجات</span><strong>{money(total)}</strong></div>
+      <div className={minimumOrderMet?"minimum-order-notice is-met":"minimum-order-notice"} role="status" aria-live="polite"><b>الحد الأدنى للشراء: {money(MINIMUM_ORDER_SUBTOTAL_MAD)}</b><span>{minimumOrderMet?"وصلت إلى الحد الأدنى ويمكن متابعة الطلب بعد استكمال بياناته.":"أضف "+money(minimumOrderShortfall)+" على الأقل من المنتجات. رسوم التوصيل لا تدخل في الحساب."}</span></div>
       <div className="checkout-total"><span>رسوم التوصيل</span><strong>تُحدد بعد مطابقة فرع التجهيز</strong></div>
       <div className="checkout-total total-due"><span>المبلغ الحالي غير شامل التوصيل</span><strong>{money(total)}</strong></div>
       <p className="muted-note">طلبات العلامات المدرجة تُرسل إلى JIB Manager لمراجعة الفرع الفعلي والتوفر والسعر ورسوم التوصيل. لا نعرض رسماً تقديرياً قبل تحديد نقطة التجهيز الحقيقية، ولن يُطلب منك تأكيد مبلغ غير معروف.</p>
-      <button className="primary full" disabled={busy||!cart.length||!location}>{busy?"جارٍ إرسال الطلب…":"إرسال الطلب إلى JIB"}</button>
+      <button className="primary full" disabled={busy||!cart.length||!location||!minimumOrderMet}>{busy?"جارٍ إرسال الطلب…":"إرسال الطلب إلى JIB"}</button>
     </form>}</section>;
 }
 const CATALOG_ORDER_STEPS=[
@@ -1928,6 +1933,8 @@ function StoreScreen({store,branches,products,cart,add,remove,clearCart,address,
     return matchesCategory&&matchesSearch;
   });
   const quantityFor=(id)=>cart.filter(item=>item.id===id).reduce((sum,item)=>sum+item.quantity,0);
+  const minimumOrderMet=meetsMinimumOrder(total);
+  const minimumOrderShortfall=getMinimumOrderShortfall(total);
   const groupsFor=(productId)=>productOptionGroups.filter(group=>group.product_id===productId&&group.options.length);
   const beginAdd=(product)=>{
     const groups=groupsFor(product.id);
@@ -2017,6 +2024,7 @@ function StoreScreen({store,branches,products,cart,add,remove,clearCart,address,
         </div>)}
       </>}
       <div className="cart-total"><span>مجموع المنتجات</span><b>{money(total)}</b></div>
+      <div className={minimumOrderMet?"minimum-order-notice is-met":"minimum-order-notice"} role="status" aria-live="polite"><b>الحد الأدنى للشراء: {money(MINIMUM_ORDER_SUBTOTAL_MAD)}</b><span>{minimumOrderMet?"تم بلوغ الحد الأدنى.":"أضف "+money(minimumOrderShortfall)+" من المنتجات لإتمام الطلب. لا تُحتسب رسوم التوصيل ضمن الحد."}</span></div>
       <div className="cart-total"><span>المسافة المستقيمة التقديرية</span><b>{deliveryQuote?Number(deliveryQuote.estimated_distance_km).toFixed(2)+" كم":deliveryQuoteLoading?"جارٍ الحساب…":"حدد موقع التسليم"}</b></div>
       <div className="cart-total"><span>رسوم التوصيل</span><b>{!deliverySettings?.delivery_fee_enabled?"غير مفعّلة":deliveryQuote?money(deliveryQuote.customer_delivery_fee_mad):deliveryQuoteLoading?"جارٍ حساب الرسوم…":"بانتظار تحديد الموقع"}</b></div>
       <div className="cart-total total-due"><span>الإجمالي التقديري</span><b>{deliveryQuote?money(total+Number(deliveryQuote.customer_delivery_fee_mad)):"غير متاح قبل حساب الرسوم"}</b></div>
@@ -2036,7 +2044,7 @@ function StoreScreen({store,branches,products,cart,add,remove,clearCart,address,
         <CustomerLocationMap location={dropoff}/>
         <div className="checkout-payment"><b>طريقة الدفع</b><div><span className="cash-icon">د.م</span><span><strong>نقداً عند الاستلام</strong><small>تدفع للمندوب عند استلام الطلب.</small></span><span className="payment-selected">✓</span></div></div>
         <div className="checkout-final-total"><span>المجموع النهائي عند الاستلام</span><strong>{deliveryQuote?money(total+Number(deliveryQuote.customer_delivery_fee_mad)):"حدد موقعك لحساب الإجمالي"}</strong></div>
-        <button className="primary full checkout-submit" disabled={busy||!deliveryQuote||!cart.length||!activeBranch||!deliverySettings?.delivery_fee_enabled||address.trim().length<8||!isValidContactPhone(customerPhone)||!dropoff} onClick={()=>submit(activeBranch?.id,customerPhone,address,deliveryNote,dropoff,deliveryQuote)}>{busy?"جارٍ إرسال الطلب…":"تأكيد الطلب وإرساله إلى المتجر"}</button>
+        <button className="primary full checkout-submit" disabled={busy||!deliveryQuote||!cart.length||!minimumOrderMet||!activeBranch||!deliverySettings?.delivery_fee_enabled||address.trim().length<8||!isValidContactPhone(customerPhone)||!dropoff} onClick={()=>submit(activeBranch?.id,customerPhone,address,deliveryNote,dropoff,deliveryQuote)}>{busy?"جارٍ إرسال الطلب…":"تأكيد الطلب وإرساله إلى المتجر"}</button>
         <small className="checkout-terms">بالتأكيد، ترسل طلبك إلى المتجر وتوافق على استخدام موقعك لتوصيله.</small>
       </div>:<button className="primary full checkout-start" disabled={!cart.length||!activeBranch||!deliverySettings?.delivery_fee_enabled} onClick={()=>setCheckoutOpen(true)}>متابعة إلى بيانات التوصيل <span>←</span></button>}
     </section>
