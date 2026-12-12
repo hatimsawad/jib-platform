@@ -138,6 +138,39 @@ if (placedOrder.status !== 'placed' || placedOrder.payment_method !== 'cash_on_d
 if (Number(placedOrder.delivery_fee_mad) !== 12 || Number(placedOrder.courier_fee_mad) !== 10) {
   throw new Error(`Unexpected distance tariff snapshot: ${JSON.stringify(placedOrder)}`);
 }
+
+const { data: revisedPricingVersion, error: pricingUpdateError } = await adminClient.rpc(
+  'admin_publish_delivery_pricing_version',
+  {
+    p_version_name: 'TEST ONLY revised tariffs',
+    p_effective_from: new Date(Date.now() - 5000).toISOString(),
+    p_tiers: [
+      { tier_code: 'D1', tier_name: 'TEST ONLY D1', min_distance_km: 0, max_distance_km: 5, min_exclusive: false, customer_fee_mad: 13, courier_fee_mad: 11 },
+      { tier_code: 'D2', tier_name: 'TEST ONLY D2', min_distance_km: 5, max_distance_km: 13, min_exclusive: true, customer_fee_mad: 23, courier_fee_mad: 21 },
+      { tier_code: 'D3', tier_name: 'TEST ONLY D3', min_distance_km: 13, max_distance_km: 20, min_exclusive: true, customer_fee_mad: 31, courier_fee_mad: 26 },
+      { tier_code: 'D4', tier_name: 'TEST ONLY D4', min_distance_km: 20, max_distance_km: null, min_exclusive: true, customer_fee_mad: 51, courier_fee_mad: 26 },
+    ],
+  },
+);
+if (pricingUpdateError || !revisedPricingVersion) {
+  throw new Error(`Admin tariff update failed: ${pricingUpdateError?.message || 'no version returned'}`);
+}
+
+const { data: preservedOrder, error: snapshotError } = await adminClient
+  .from('orders')
+  .select('delivery_fee_mad,courier_fee_mad,pricing_version_id,total_mad')
+  .eq('id', orderId)
+  .single();
+if (snapshotError) throw new Error(`Could not verify immutable order tariff snapshot: ${snapshotError.message}`);
+if (
+  Number(preservedOrder.delivery_fee_mad) !== Number(placedOrder.delivery_fee_mad) ||
+  Number(preservedOrder.courier_fee_mad) !== Number(placedOrder.courier_fee_mad) ||
+  preservedOrder.pricing_version_id !== placedOrder.pricing_version_id ||
+  Number(preservedOrder.total_mad) !== Number(placedOrder.total_mad)
+) {
+  throw new Error(`Existing order changed after tariff update: ${JSON.stringify(preservedOrder)}`);
+}
+console.log('PASS: publishing a new tariff version did not change the existing order snapshot.');
 console.log(`PASS: concurrent idempotent requests produced one placed COD order ${orderId}.`);
 
 const { data: merchantOrder, error: merchantReadError } = await merchant
@@ -316,6 +349,7 @@ const result = {
     'auth: admin/customer/merchant/courier sign-in',
     'customer: approved branch discovery',
     'customer: concurrent idempotent COD order creation',
+    'pricing: publish new tariff version and verify previous order snapshot is immutable',
     'merchant: order visibility and acceptance',
     'dispatch: AUTO ASSIGN to eligible courier',
     'courier: picked_up then delivered',
