@@ -1,5 +1,5 @@
 @import url('https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;600;700;800;900&display=swap');
-:root{font-family:'Cairo',Tahoma,Arial,sans-serif;color:#17231f;background:#f5f8f6;font-synthesis:none;text-rendering:optimizeLegibility;--red:#df2535;--red-dark:#b91f30;--green:#13834d;--green-dark:#0e6239;--ink:#17231f;--muted:#7c8a82;--line:#e5ece7;--soft:#f6f9f7;--gold:#c7a45b;--gold-soft:#fbf7ed}
+:root{font-family:'Tajawal',Tahoma,Arial,sans-serif;color:#17231f;background:#fff;font-synthesis:none;text-rendering:optimizeLegibility;--red:#df2535;--red-dark:#b91f30;--green:#13834d;--green-dark:#0e6239;--ink:#17231f;--muted:#7c8a82;--line:#e5ece7;--soft:#f6f9f7;--gold:#c7a45b;--gold-soft:#fbf7ed}
 *{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;min-width:320px;background:#f5f8f6}button,input,select,textarea{font:inherit}button{cursor:pointer;border:0}button:disabled{opacity:.55;cursor:not-allowed}input,select,textarea{color:var(--ink)}img{max-width:100%;display:block}
 .app-shell{min-height:100vh;display:flex;flex-direction:column}.topbar{height:76px;background:#fff;display:flex;align-items:center;justify-content:space-between;padding:0 max(20px,calc((100% - 1160px)/2));border-bottom:1px solid var(--line);position:sticky;top:0;z-index:8}
 .brand{display:flex;align-items:center;gap:10px;background:transparent;color:var(--ink);padding:0}.brand-mark{width:44px;height:44px;border-radius:15px;background:var(--red);color:#fff;display:grid;place-items:center;font-size:27px;font-weight:900;box-shadow:inset -5px -5px 0 #b51b2a}.brand-name b{display:block;font-size:20px;line-height:1;letter-spacing:1.3px}.brand-name small{display:block;color:var(--green);font-size:11px;font-weight:900}.top-slogan{text-align:center;display:flex;flex-direction:column;gap:1px}.top-slogan strong{font-size:13px}.top-slogan span{font-size:11px;color:var(--muted)}.top-actions{display:flex;align-items:center;gap:8px}.avatar{min-width:42px;height:40px;padding:0 14px;border-radius:99px;background:#edf5ef;color:var(--green-dark);font-weight:800;font-size:12px}
@@ -1428,4 +1428,58 @@ button,a{ -webkit-tap-highlight-color:transparent }
 @media(prefers-reduced-motion:reduce){
   html{scroll-behavior:auto}
   .hero:before,.hero:after{animation:none!important}
+}
+
+
+/* JIB visual identity alignment — customer, merchant, courier and manager */
+:root{--jib-red:#df2535;--jib-green:#13834d;--jib-white:#fff;--jib-gold:#c7a45b}
+body{font-family:'Tajawal',Tahoma,Arial,sans-serif;background:#fff;color:#17231f}
+.topbar{background:#fff;border-bottom:1px solid #e9eee9;box-shadow:0 3px 16px #17231f08}
+.brand-mark{background:linear-gradient(145deg,#ed3342 0%,#c51e31 100%);box-shadow:inset -4px -4px 0 #a91c2a,0 3px 10px #df253522}
+.brand-name b{color:var(--jib-red);font-weight:950;letter-spacing:1.5px}
+.brand-name small{color:var(--jib-green)}
+.hero{background:linear-gradient(112deg,#df2535 0%,#c91f32 54%,#a8192d 100%);border:1px solid #c7a45b66;box-shadow:0 12px 30px #df25351c}
+.hero:before{content:"";position:absolute;inset:auto -7% -58% 35%;height:155px;border:14px solid #13834d;border-radius:50%;opacity:.95;transform:rotate(-9deg);pointer-events:none}
+.hero:after{content:"";position:absolute;inset:-78% 45% auto -8%;height:145px;border:7px solid #c7a45b;border-radius:50%;opacity:.85;transform:rotate(-8deg);pointer-events:none}
+.hero-copy{z-index:2}
+.hero h1{letter-spacing:-.3px;text-shadow:0 2px 10px #74102035}
+.hero-pills span{border-color:#ffffff66;background:#ffffff16}
+.content{background:#fff;border-color:#e9eee9;box-shadow:0 8px 28px #14251c08}
+.searchbar{background:#fff;border:1px solid #dfe8e2;border-radius:999px;box-shadow:0 3px 12px #17231f0a}
+.searchbar:focus-within{border-color:var(--jib-green);box-shadow:0 0 0 3px #13834d18}
+.category-row{padding-block:13px 17px}
+.chip{background:#fff;border:1px solid #e5ece7;color:#27362e}
+.chip.selected{background:var(--jib-red);border-color:var(--jib-red);color:#fff;box-shadow:0 4px 12px #df25352b}
+.promo-strip{background:linear-gradient(100deg,#eef7f1,#fffaf0);border:1px solid #c7a45b66;color:#0e6239}
+.promo-strip b{color:var(--jib-green)}
+.section-title h2,.section-title h3{color:#17231f;font-weight:900}
+.section-title:after{content:"";height:3px;width:34px;background:linear-gradient(90deg,var(--jib-red) 0 62%,var(--jib-green) 62%);border-radius:8px;align-self:flex-end;margin:0 0 5px 10px}
+.store-card,.product-card,.glovo-product-card{border-color:#e6ece7;border-radius:18px;box-shadow:0 5px 18px #17231f0a}
+.store-card:hover,.product-card:hover,.glovo-product-card:hover{border-color:#c7a45b;box-shadow:0 10px 24px #17231f12}
+.store-art,.product-image{background:linear-gradient(145deg,#f1f8f3,#fff8ed)}
+.store-meta>span,.product-info strong{color:var(--jib-green)}
+.primary,.danger{background:var(--jib-red);box-shadow:0 4px 12px #df25351c}
+.secondary{background:#eaf5ee;color:var(--jib-green);border:1px solid #cde6d5}
+.glovo-category{background:#fff;border-color:#e3ebe5;color:#26372d}
+.glovo-category.active{background:var(--jib-red);border-color:var(--jib-red);color:#fff;box-shadow:0 4px 12px #df25352b}
+.glovo-product-card{border-radius:18px}
+.glovo-product-photo{background:linear-gradient(145deg,#f5f8f5,#fffaf0)}
+.glovo-product-buy>strong{color:var(--jib-red)}
+.glovo-add,.glovo-sticky-basket{background:var(--jib-red);color:#fff}
+.glovo-store-logo{background:#fff0f1;color:var(--jib-red);border:1px solid #f5d0d4}
+.glovo-store-hero{border-radius:20px;border-color:#e5ece7;box-shadow:0 5px 18px #17231f08}
+nav button[aria-current="page"],.active-nav{color:var(--jib-red)}
+:where(.manager-nav,.merchant-nav,.courier-nav) .active{color:var(--jib-red);border-color:var(--jib-red)}
+:where(.stat-card,.metric-card,.dashboard-card){border-color:#e6ece7;background:#fff}
+:where(.stat-card,.metric-card,.dashboard-card) :where(svg,.icon){color:var(--jib-green)}
+:where(.status-online,.available,.approved-pill){background:#eaf5ee;color:var(--jib-green);border:1px solid #cde6d5}
+:where(.badge,.notification-badge){background:var(--jib-red);color:#fff}
+:where(.gold,.rating,.rating-star){color:var(--jib-gold)}
+:where(input,select,textarea):focus{outline-color:var(--jib-green)}
+@media(max-width:560px){
+ .hero{border-radius:20px;padding:18px 17px}
+ .hero:before{inset:auto -16% -65% 20%;height:120px;border-width:10px}
+ .hero:after{inset:-86% 40% auto -20%;height:115px}
+ .content{border-radius:18px}
+ .store-card,.product-card,.glovo-product-card{border-radius:15px}
 }
