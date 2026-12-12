@@ -137,17 +137,24 @@ function App() {
   }, [locale]);
 
   useEffect(() => {
-    // JIB v2 no longer uses an app-shell service worker. Remove legacy registrations and origin caches.
+    // Run once per app version: remove legacy app-shell workers/caches without disabling future browser caching.
+    let shouldClean = true;
+    try { shouldClean = window.localStorage.getItem("jib-v2-cache-cleanup") !== VERSION; } catch (_) {}
+    if (!shouldClean) return;
+    const tasks = [];
     if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.getRegistrations()
+      tasks.push(navigator.serviceWorker.getRegistrations()
         .then(registrations => Promise.all(registrations.map(registration => registration.unregister())))
-        .catch(() => {});
+        .catch(() => {}));
     }
     if ("caches" in window) {
-      window.caches.keys()
+      tasks.push(window.caches.keys()
         .then(keys => Promise.all(keys.map(key => window.caches.delete(key))))
-        .catch(() => {});
+        .catch(() => {}));
     }
+    Promise.all(tasks).finally(() => {
+      try { window.localStorage.setItem("jib-v2-cache-cleanup", VERSION); } catch (_) {}
+    });
   }, []);
 
 
