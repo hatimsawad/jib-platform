@@ -169,7 +169,7 @@ jobs:
           probe Storage "$API_URL/storage/v1/status" storage
           probe Studio "$STUDIO_URL/" studio
           echo "Verified local REST, Auth, Storage and Studio HTTP endpoints."
-      - name: Replay exact 79-version Production baseline plus selected A1/A2 on Native Local
+      - name: Replay 79 recorded versions plus inferred hours prerequisite and selected A1/A2 on Native Local
         if: success()
         shell: bash
         env:
@@ -195,17 +195,24 @@ jobs:
             cp "$source_file" supabase/migrations/
           done < docs/audits/JIB_PRODUCTION_MIGRATION_LEDGER_79.csv
 
-          # These are the only two selected additions in this M1 replay.
+          # A later recorded migration 20261206134918 references hours_mode,
+          # but its earlier prerequisite file 20261204180000 is absent from the
+          # 79-version Production ledger. Include it only as an inferred,
+          # local-only reconstruction prerequisite. This is not approval to
+          # apply or repair Production history.
+          cp "$ALL_MIGRATIONS/20261204180000_branch_hours_management.sql" supabase/migrations/
+
+          # Selected A1/A2 security changes are tested locally only.
           cp "$ALL_MIGRATIONS/20261210160000_hide_unverified_catalog_image_urls.sql" supabase/migrations/
           cp "$ALL_MIGRATIONS/20261210160100_secure_customer_store_branches_view.sql" supabase/migrations/
-          supabase db reset 2>&1 | tee jib-local-evidence/migration-replay/reset-79-plus-A12.log
+          supabase db reset 2>&1 | tee jib-local-evidence/migration-replay/reset-79-plus-H0-A12.log
 
           DATABASE_URL="$(supabase status 2>&1 | sed -nE 's/.*(postgresql:\/\/[^[:space:]│]+).*/\1/p' | head -n 1)"
           test -n "$DATABASE_URL"
           APPLIED_COUNT="$(psql "$DATABASE_URL" -Atqc 'select count(*) from supabase_migrations.schema_migrations')"
-          echo "79-version Production baseline + selected A1/A2: applied_count=$APPLIED_COUNT" | tee jib-local-evidence/migration-replay/79-plus-A12-summary.txt
-          test "$APPLIED_COUNT" = "81"
-          pg_dump "$DATABASE_URL" --schema-only --no-owner --no-privileges > jib-local-evidence/migration-replay/schema-79-plus-A12.sql
+          echo "79 recorded versions + inferred branch-hours prerequisite + selected A1/A2: applied_count=$APPLIED_COUNT" | tee jib-local-evidence/migration-replay/79-plus-H0-A12-summary.txt
+          test "$APPLIED_COUNT" = "82"
+          pg_dump "$DATABASE_URL" --schema-only --no-owner --no-privileges > jib-local-evidence/migration-replay/schema-79-plus-H0-A12.sql
 
           for file in supabase/tests/catalog_image_rights_a1.test.sql supabase/tests/customer_store_branches_a2.test.sql; do
             echo "RUN selected upgrade assertion: $file"
@@ -218,12 +225,12 @@ jobs:
           supabase db reset 2>&1 | tee jib-local-evidence/migration-replay/reset-full-91.log
           DATABASE_URL="$(supabase status 2>&1 | sed -nE 's/.*(postgresql:\/\/[^[:space:]│]+).*/\1/p' | head -n 1)"
           FULL_COUNT="$(psql "$DATABASE_URL" -Atqc 'select count(*) from supabase_migrations.schema_migrations')"
-          echo "Clean replay of all release migrations: applied_count=$FULL_COUNT" | tee -a jib-local-evidence/migration-replay/79-plus-A12-summary.txt
+          echo "Clean replay of all release migrations: applied_count=$FULL_COUNT" | tee -a jib-local-evidence/migration-replay/79-plus-H0-A12-summary.txt
           test "$FULL_COUNT" = "91"
           pg_dump "$DATABASE_URL" --schema-only --no-owner --no-privileges > jib-local-evidence/migration-replay/schema-full-91.sql
-          diff -u jib-local-evidence/migration-replay/schema-79-plus-A12.sql jib-local-evidence/migration-replay/schema-full-91.sql > jib-local-evidence/migration-replay/schema-diff-expected-later-migrations.patch || true
-          echo "Schema diff is an inspection artifact: 10 further branch-only migrations are not in the 79+selected-A1/A2 baseline." >> jib-local-evidence/migration-replay/79-plus-A12-summary.txt
-          cat jib-local-evidence/migration-replay/79-plus-A12-summary.txt
+          diff -u jib-local-evidence/migration-replay/schema-79-plus-H0-A12.sql jib-local-evidence/migration-replay/schema-full-91.sql > jib-local-evidence/migration-replay/schema-diff-unselected-branches.patch || true
+          echo "Schema diff is an inspection artifact: 9 other branch-only migrations are not in the 79+inferred prerequisite+A1/A2 replay." >> jib-local-evidence/migration-replay/79-plus-H0-A12-summary.txt
+          cat jib-local-evidence/migration-replay/79-plus-H0-A12-summary.txt
 
       - name: List applied local migrations
         if: success()
