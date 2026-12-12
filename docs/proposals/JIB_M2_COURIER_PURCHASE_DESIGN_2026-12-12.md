@@ -60,9 +60,7 @@ Terminal states are immutable. Corrections are compensating append-only ledger e
 
 ### 4.1 Configuration and dated policy
 
-**`brand_fulfillment_settings`** (or fields on brands plus branch override):
-- `brand_id` PK/FK, `fulfillment_mode`, `updated_at`, `updated_by`.
-- Branch override nullable on `store_branches`.
+**M2 source of truth before M3:** `stores.fulfillment_mode` plus nullable `store_branches.fulfillment_mode_override`. M3 may normalize to `brands.fulfillment_mode` only with an audited backfill preserving all effective values.
 
 **`purchase_policy_versions`**
 - `id`, `effective_from`, `effective_to`, `created_at`, `created_by`.
