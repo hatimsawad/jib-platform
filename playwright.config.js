@@ -8,11 +8,20 @@ export default defineConfig({
   reporter: "list",
   use: {
     baseURL: "http://127.0.0.1:4173",
-    viewport: { width: 390, height: 844 },
     serviceWorkers: "block",
     screenshot: "on",
     trace: "retain-on-failure"
   },
+  projects: [
+    {
+      name: "mobile-390x844",
+      use: { viewport: { width: 390, height: 844 } }
+    },
+    {
+      name: "desktop-1440x900",
+      use: { viewport: { width: 1440, height: 900 } }
+    }
+  ],
   webServer: {
     command: "npm run preview -- --host 127.0.0.1 --port 4173 --strictPort",
     url: "http://127.0.0.1:4173",
