@@ -161,6 +161,11 @@ function App() {
 
   useEffect(() => { if (isAdmin) loadManagerData(); }, [isAdmin, loadManagerData]);
   useEffect(() => { loadCustomerData(); }, [loadCustomerData]);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setSlide(current => (current + 1) % slides.length), 5000);
+    return () => window.clearInterval(timer);
+  }, []);
   useEffect(() => {
     const pop = () => {
       const p = window.location.pathname;
