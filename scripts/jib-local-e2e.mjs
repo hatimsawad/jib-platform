@@ -156,6 +156,21 @@ if (pricingUpdateError || !revisedPricingVersion) {
   throw new Error(`Admin tariff update failed: ${pricingUpdateError?.message || 'no version returned'}`);
 }
 
+const { data: liveQuoteRows, error: quoteError } = await customer.rpc('get_delivery_quote', {
+  p_branch_id: ids.branch_id,
+  p_customer_latitude: 34.017511,
+  p_customer_longitude: -6.834716,
+});
+if (quoteError) throw new Error(`Server delivery quote failed: ${quoteError.message}`);
+const liveQuote = Array.isArray(liveQuoteRows) ? liveQuoteRows[0] : liveQuoteRows;
+if (
+  Number(liveQuote?.customer_delivery_fee_mad) !== 13 ||
+  Number(liveQuote?.courier_fee_mad) !== 11
+) {
+  throw new Error(`get_delivery_quote did not use the active server tariff version: ${JSON.stringify(liveQuote)}`);
+}
+console.log('PASS: get_delivery_quote returned the new customer and courier tariffs from the server.');
+
 const { data: preservedOrder, error: snapshotError } = await adminClient
   .from('orders')
   .select('delivery_fee_mad,courier_fee_mad,pricing_version_id,total_mad')
@@ -349,7 +364,7 @@ const result = {
     'auth: admin/customer/merchant/courier sign-in',
     'customer: approved branch discovery',
     'customer: concurrent idempotent COD order creation',
-    'pricing: publish new tariff version and verify previous order snapshot is immutable',
+    'pricing: server quote uses active tariff version; previous order snapshot remains immutable',
     'merchant: order visibility and acceptance',
     'dispatch: AUTO ASSIGN to eligible courier',
     'courier: picked_up then delivered',
