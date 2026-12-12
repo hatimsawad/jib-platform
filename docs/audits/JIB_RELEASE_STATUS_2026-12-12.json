@@ -1,0 +1,53 @@
+{
+  "project": "JIB",
+  "baseline": {
+    "branch": "release/jib-pilot",
+    "commit": "19a9c99fd973d1c8b74f33adefd0b59e4f7f936b"
+  },
+  "audit_branch": "audit/m1-m2-design-20261212",
+  "overall": "NO_GO_M1_OPEN",
+  "evidence": {
+    "native_local_bootstrap": "verified_success_run_48958005156",
+    "native_local_e2e": "verified_legacy_merchant_accept_cod_flow_only",
+    "build_ci": "verified_success_run_48958005087",
+    "playwright": "7_pass_mobile_390x844_only",
+    "cloudflare_preview": "verified_disconnected",
+    "vercel_preview": "ready_on_baseline_commit"
+  },
+  "open_gates": [
+    "production_79_version_baseline_upgrade_rehearsal",
+    "root_package_lock_commit",
+    "playwright_desktop_1440x900",
+    "french_locale_test",
+    "branch_protection",
+    "connected_phone_preview",
+    "m1_a1_a2_a3_rollback_package"
+  ],
+  "safety": {
+    "production_sql": "not_performed",
+    "production_migrations": "not_performed",
+    "main_merge": "not_performed",
+    "production_deploy": "not_performed",
+    "env_changes": "not_performed",
+    "supabase_projects_paused_deleted_modified": "none",
+    "paid_upgrades": "none",
+    "other_projects_touched": [
+      "none"
+    ]
+  },
+  "migration_reconciliation": {
+    "branch_files": 92,
+    "last_documented_production_history": 79,
+    "branch_only_versions": 13,
+    "non_m3_candidates": 12,
+    "m3_v02": "20261211190309 — test-only"
+  },
+  "dependency_audit": {
+    "moderate": 4,
+    "high": 0,
+    "critical": 0,
+    "fix_available": false,
+    "lockfile_committed": false
+  },
+  "next": "Complete M1 gaps; M2 design is review-only and no SQL migration exists."
+}
