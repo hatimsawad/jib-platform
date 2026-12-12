@@ -6,6 +6,7 @@ DO $test$
 DECLARE
   v_definition text;
   v_function oid;
+  v_view_options text[];
   v_exposed integer;
 BEGIN
   v_function := to_regprocedure('private.customer_catalog_products()');
@@ -14,6 +15,13 @@ BEGIN
   END IF;
 
   SELECT pg_get_functiondef(v_function) INTO v_definition;
+
+  SELECT reloptions INTO v_view_options
+  FROM pg_class WHERE oid='public.customer_catalog_products'::regclass;
+
+  IF NOT (coalesce(v_view_options, ARRAY[]::text[]) @> ARRAY['security_invoker=true','security_barrier=true']) THEN
+    RAISE EXCEPTION 'A1: customer catalogue view must be SECURITY INVOKER and SECURITY BARRIER';
+  END IF;
 
   IF position('image_rights_status' IN v_definition) = 0
      OR position('image_rights_evidence' IN v_definition) = 0
@@ -50,8 +58,16 @@ $test$;
 -- The rights assertion above runs with the test owner so it can inspect source metadata.
 SET LOCAL ROLE anon;
 DO $anon_test$
+DECLARE
+  v_exposed integer;
 BEGIN
-  PERFORM 1 FROM public.customer_catalog_products LIMIT 1;
+  SELECT count(*)::integer INTO v_exposed
+  FROM public.customer_catalog_products
+  WHERE image_url IS NOT NULL;
+
+  IF v_exposed <> 0 THEN
+    RAISE EXCEPTION 'A1: anon can read % catalogue image URLs without any approved rights fixtures', v_exposed;
+  END IF;
 END;
 $anon_test$;
 RESET ROLE;
