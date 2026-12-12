@@ -101,11 +101,18 @@ jobs:
           HEAD_REF: ${{ github.head_ref }}
         run: |
           set -euo pipefail
+          LOCKFILE_COPY="${RUNNER_TEMP}/jib-package-lock.json"
+          cp package-lock.json "$LOCKFILE_COPY"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # The branch can advance while CI is running. Base the lockfile commit
+          # on the latest remote branch head rather than pushing the stale checkout.
+          git fetch origin "$HEAD_REF"
+          git reset --hard FETCH_HEAD
+          cp "$LOCKFILE_COPY" package-lock.json
           git add package-lock.json
           if git diff --cached --quiet; then
-            echo "Root lockfile already matches the generated dependency graph."
+            echo "Root lockfile already matches the latest branch head."
             exit 0
           fi
           git commit -m "chore(deps): commit reproducible root npm lockfile"
