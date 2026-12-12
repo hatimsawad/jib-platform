@@ -7,7 +7,6 @@ version,file,class,decision,status_reason
 20261209120000,20261209120000_enforce_catalog_region_availability.sql,conflict,do_not_apply_as_is,"Conflicts with later visibility behavior"
 20261209170000,20261209170000_keep_catalog_visible_when_region_closed.sql,conflict_stale_assumptions,rewrite_or_archive,"Comment assumptions conflict with region table sequence"
 20261209190000,20261209190000_create_catalog_order_with_location.sql,duplicate_rpc,compare_and_consolidate,"Overlaps earlier location-aware order RPC"
-20261209200000,20261209200000_expose_approved_branch_coordinates.sql,security_conflict_superseded,do_not_apply,"Later secure customer view removes precise public coordinates"
 20261210160000,20261210160000_hide_unverified_catalog_image_urls.sql,security_A1,isolated_validation,"Local A1 assertion passed; Production untouched"
 20261210160100,20261210160100_secure_customer_store_branches_view.sql,security_A2,isolated_validation,"Local A2 assertion passed; Production untouched"
 20261210160200,20261210160200_revoke_legacy_catalog_order_rpc.sql,security_A3,isolated_validation,"Local A3 assertion passed; Production untouched"
