@@ -1591,6 +1591,30 @@ function CustomerHome({
       {!session && <button type="button" className="primary" onClick={auth}>إنشاء حساب / تسجيل الدخول</button>}
       {session && <span className="customer-account-ready">✓ حسابك متصل</span>}
     </section>
+    {visibleCatalogStores.length>0&&<section className="catalog-directory-section" id="jib-customer-directory">
+      <div className="directory-heading">
+        <div><span className="eyebrow">دليل JIB · 01</span><h2>اكتشف العلامات التجارية</h2><p>تظهر هنا العلامات التي اعتمد مدير JIB إدراجها في دليل الزبائن. ظهور العلامة لا يعني أن جميع فروعها أو أسعار منتجاتها جاهزة للطلب.</p></div>
+        <div className="directory-total"><strong>{visibleCatalogStores.length}</strong><span>علامة معتمدة في دليل JIB</span></div>
+      </div>
+      <div className="catalog-brand-grid">{visibleCatalogStores.map(store=>{
+          const hasProducts=Number(store.product_count||0)>0;
+          const branchLabel=Number(store.branch_count||0)>0?store.branch_count+" فرعاً مدرجاً":"معلومات الفروع قيد التحديث";
+          const relationshipLabel=store.is_orderable?"فرع تشغيلي جاهز للطلب":"علامة معتمدة في الدليل · الطلب غير متاح بعد";
+          return <button type="button" className="catalog-brand-card" key={store.id} onClick={()=>openCatalogStore(store)}>
+            <div className="catalog-brand-card-head">
+              <BrandLogo name={store.store_name} category={store.category}/>
+              <span className={hasProducts?"catalog-count-pill has-products":"catalog-count-pill"}>{hasProducts?store.product_count+" منتج":"دليل المتجر"}</span>
+            </div>
+            <div className="catalog-brand-card-body">
+              <strong>{store.store_name}</strong>
+              <small>{CATEGORY_LABEL[store.category]||store.category||"متجر"} · {store.city||"المغرب"}</small>
+              <div className="catalog-brand-details"><span>{branchLabel}</span><span>{store.priced_count>0?store.priced_count+" منتجاً له سعر مرجعي":"الأسعار قيد التحقق"}</span><span>{relationshipLabel}</span></div>
+              <span className="catalog-brand-action">تصفح العلامة <b aria-hidden="true">←</b></span>
+            </div>
+          </button>;
+        })}</div>
+    </section>}
+
     <div className="customer-tools">
       <label className="searchbar"><span aria-hidden="true">⌕</span><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="ابحث عن متجر أو منتج أو علامة…" aria-label="البحث عن متجر أو منتج أو علامة"/>{search.trim()&&<button type="button" className="search-clear" onClick={()=>setSearch("")} aria-label="مسح البحث">×</button>}</label>
       <div className="quick-actions">
@@ -1615,29 +1639,7 @@ function CustomerHome({
       </div>
     </div>}
 
-    {visibleCatalogStores.length>0&&<section className="catalog-directory-section" id="jib-customer-directory">
-      <div className="directory-heading">
-        <div><span className="eyebrow">دليل JIB · 01</span><h2>اكتشف العلامات التجارية</h2><p>تظهر هنا العلامات التي اعتمد مدير JIB إدراجها في دليل الزبائن. ظهور العلامة لا يعني أن جميع فروعها أو أسعار منتجاتها جاهزة للطلب.</p></div>
-        <div className="directory-total"><strong>{visibleCatalogStores.length}</strong><span>علامة مرتبطة بفرع تشغيلي</span></div>
-      </div>
-      <div className="catalog-brand-grid">{visibleCatalogStores.map(store=>{
-          const hasProducts=Number(store.product_count||0)>0;
-          const branchLabel=Number(store.branch_count||0)>0?store.branch_count+" فرعاً مدرجاً":"معلومات الفروع قيد التحديث";
-          const relationshipLabel=store.is_orderable?"فرع تشغيلي جاهز للطلب":"علامة معتمدة في الدليل · الطلب غير متاح بعد";
-          return <button type="button" className="catalog-brand-card" key={store.id} onClick={()=>openCatalogStore(store)}>
-            <div className="catalog-brand-card-head">
-              <BrandLogo name={store.store_name} category={store.category}/>
-              <span className={hasProducts?"catalog-count-pill has-products":"catalog-count-pill"}>{hasProducts?store.product_count+" منتج":"دليل المتجر"}</span>
-            </div>
-            <div className="catalog-brand-card-body">
-              <strong>{store.store_name}</strong>
-              <small>{CATEGORY_LABEL[store.category]||store.category||"متجر"} · {store.city||"المغرب"}</small>
-              <div className="catalog-brand-details"><span>{branchLabel}</span><span>{store.priced_count>0?store.priced_count+" منتجاً له سعر مرجعي":"الأسعار قيد التحقق"}</span><span>{relationshipLabel}</span></div>
-              <span className="catalog-brand-action">تصفح العلامة <b aria-hidden="true">←</b></span>
-            </div>
-          </button>;
-        })}</div>
-    </section>}
+
 
     <section className="live-store-section">
       <div className="section-title"><div><h2>متاجر تستقبل الطلبات مباشرة</h2><p>{search.trim()||category!=="all"?visibleStores.length+" نتيجة مطابقة":openStoreCount+" متاح الآن · "+approvedStoreCount+" متجر تشغيلي معتمد"}</p></div><span className="directory-section-mark">JIB LIVE</span></div>
