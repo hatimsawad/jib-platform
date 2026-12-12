@@ -9,7 +9,7 @@ const workspaces = [
 ];
 
 for (const [path, heading] of workspaces) {
-  test(`mobile route ${path} renders the correct JIB workspace`, async ({ page }) => {
+  test(`route ${path} renders the correct JIB workspace`, async ({ page }) => {
     const pageErrors = [];
     page.on("pageerror", error => pageErrors.push(error.message));
 
@@ -39,7 +39,6 @@ test("customer entry does not expose private workspace labels", async ({ page })
   await expect(page.getByText("JIB Livreur", { exact: true })).toHaveCount(0);
 });
 
-
 test("signup form collects identity and contact details without a client-selected role", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "دخول" }).click();
@@ -50,4 +49,16 @@ test("signup form collects identity and contact details without a client-selecte
   await expect(page.locator('.modal input[type="email"]')).toBeVisible();
   await expect(page.locator('.modal input[type="password"]')).toHaveAttribute("minlength", "8");
   await expect(page.locator(".modal select")).toHaveCount(0);
+});
+
+test("French localization is implemented before it can be selected", async ({ page }) => {
+  await page.goto("/");
+  const frenchControl = page.getByRole("button", { name: /français/i });
+  if (await frenchControl.count() === 0) {
+    test.skip(true, "M5 blocker: French locale selector and translations are not implemented yet.");
+  }
+  await frenchControl.click();
+  await expect(page.locator("html")).toHaveAttribute("lang", "fr");
+  await expect(page.locator("html")).toHaveAttribute("dir", "ltr");
+  await expect(page.getByRole("button", { name: "Se connecter" })).toBeVisible();
 });
