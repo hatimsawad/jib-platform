@@ -72,3 +72,48 @@ No SQL was executed against `eqktaqqkyubsiikelagl`. No Production environment, d
 - This is now classified as a likely out-of-ledger prerequisite / schema-history drift. No Production SQL was run to see whether the live schema has these fields, and no migration history was repaired.
 - The Native Local workflow has been revised to replay 79 recorded versions + this inferred prerequisite + A1/A2 (expected 82 local ledger entries) before the clean 91-file branch replay. Results are pending on the latest PR head.
 - Final Production migration resolution remains ⛔ blocked until a separate written approval; do not run migration repair or batch apply.
+
+
+## Verification on PR #15 — commit 699e1b045986cc095f8431a475339a58136d3fe0
+
+**Run evidence (all three completed with conclusion success):**
+- Debug Smoke Offline: [run 48975493844](https://github.com/hatimsawad/jib-platform/actions/runs/48975493844).
+- Supabase Native Local: [run 48975493840](https://github.com/hatimsawad/jib-platform/actions/runs/48975493840).
+- Vercel Preview Build Verification: [run 48975493829](https://github.com/hatimsawad/jib-platform/actions/runs/48975493829).
+- Vercel preview deployment: `jib-platform-nna6u09zv-hatilswad-7642.vercel.app`, READY, exact commit above. Project SSO protection is enabled; the owner must be signed into the permitted Vercel team on the phone. This is not an unrestricted public preview.
+- Evidence artifacts: [Native Local evidence (7-day retention)](https://github.com/hatimsawad/jib-platform/actions/runs/48975493840/artifacts/16617575958), [Debug screenshots/videos + audit + lockfile (7-day retention)](https://github.com/hatimsawad/jib-platform/actions/runs/48975493844/artifacts/16617316397).
+
+### What Native Local proved
+- Native Local runtime started; PostgreSQL, REST, Auth, Storage and Studio smoke checks passed.
+- A reconstruction using the 79 migration versions listed by Production **failed when replayed alone**: recorded migration `20261206134918` expected `store_branches.hours_mode`, which was absent. This proves a schema/history dependency outside the 79-version ledger; it does not prove the exact live Production cause.
+- Adding the release-branch `20261204180000_branch_hours_management.sql` as an inferred local prerequisite, then selected A1 and A2, produced exactly 82 local migration records and succeeded. This is a reconstruction aid only, not authorization to apply H0 or repair Production history.
+- A clean full replay of all 91 release files also succeeded.
+- The schema catalogue comparison was captured as an inspection artifact, not asserted equal: the 82-version reconstruction intentionally excludes nine branch-only migrations. Its diff records M3-related relations/views/functions and policies (including brands, brand_products, branch_product_offers, featured_offers, catalog_regions, image assets and versioned pricing), plus the A3 legacy RPC retirement. These are meaningful differences, not noise to suppress. The full diff is in the Native artifact at `migration-replay/schema-diff-unselected-branches.patch`.
+- SQL assertions passed: A1, A2 and A3; JIB V2 security; RLS matrix with `RLS_MATRIX_PASSED=25`; M3 v0.2 with `M3_V02_TEST_PASSED=21`. These tests ran against the full local 91-file replay where applicable; they are not evidence of Production deployment.
+- The M4 local catalogue export is synthetic/local only: 49 imported-store rows, 55 product rows, 8 stores with products, 0 source images; partnership status unverified for all 49; prices are public_listing for all 55; original image rights required for all 55. This confirms these records must not be presented as approved real branches/prices/imagery.
+- Existing local order E2E passed: one idempotent COD order created, merchant_accept triggered auto-assignment, courier delivered, COD reconciled and courier wage settlement paid. It is a regression for the legacy `merchant_accept` path, **not courier_purchase**. It does not close M2.
+- The local E2E order total was 89 MAD: subtotal 77, delivery fee 12, courier delivery wage 10, distance method Haversine. All values were synthetic and the order existed only in Native Local.
+
+### Offline Playwright results
+- 16 tests executed: 14 passed, 2 skipped (French locale selector absent on each viewport). No failed tests.
+- Five workspaces/routes plus customer-private-label and sign-up checks passed on both 390×844 and 1440×900.
+- Screenshots and WebM recordings are in the Debug artifact.
+- French translation is still a product gap for M5; skip status is not a French-pass result.
+
+### Revised M1 acceptance matrix
+| Gate | Status | Evidence / remaining condition |
+|---|---|---|
+| 12 migrations classified | ✅ | Matrix above; no Production apply. |
+| 79 recorded version replay in isolation | ❌ | Missing `hours_mode` prerequisite at recorded migration 20261206134918. |
+| 79 + inferred H0 + selected A1/A2 | ✅ local reconstruction | Native run 48975493840, 82 migration records. H0 still needs Production history reconciliation. |
+| Full release bootstrap | ✅ | Native reset of all 91 migrations succeeded. |
+| 82-vs-91 schema diff | 🟡 | Captured for review; not declared equivalent because nine branch-only migrations are intentionally excluded. |
+| Root package-lock and npm ci | ✅ | Root `package-lock.json` committed; npm ci passed on PR. |
+| npm audit | ✅ reviewed | 4 moderate; 0 high; 0 critical; `fixAvailable=false`; no blanket updates. |
+| Branch protection | ⛔ owner action | GitHub connector returned 403 for protection API; branch remains unprotected. |
+| Playwright 390×844 + 1440×900 | ✅ | 14 passed, 2 French skips, 0 failures; screenshot/video artifact. |
+| French | ❌ | Not implemented; M5. |
+| CI Debug + Native Local + Preview Build | ✅ | All three runs passed for commit 699e1b0. |
+| Vercel link usable on phone | 🟡 | Exact-commit deployment READY, but SSO protection requires owner/team sign-in. |
+| A1/A2/A3 package | ✅ local tests / ⛔ Production | Assertions passed locally; live critical Production finding remains until separately authorized patch. |
+| M1 overall exit | 🟡 | Do not close until the 79-version/H0 ledger discrepancy is reconciled, branch protection is enabled, and owner confirms access to the SSO preview (or a separate protected temporary phone preview is authorized). |
