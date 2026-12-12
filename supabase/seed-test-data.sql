@@ -83,10 +83,14 @@ INSERT INTO public.store_branches
   (id, store_id, name, address, city, latitude, longitude, status, is_open,
    hours_mode, timezone, availability_override, slug, code)
 VALUES
-  (:'branch_id'::uuid, :'store_id'::uuid, 'Rabat Centre — JIB E2E TEST ONLY',
-   'TEST ONLY — Rabat Centre, Rabat, Morocco', 'Rabat', 34.0200, -6.8400,
+  (:'branch_id'::uuid, :'store_id'::uuid, 'Rabat Ville Centre — JIB E2E TEST ONLY',
+   'TEST ONLY — Rabat Ville Centre, Rabat, Morocco', 'Rabat', 34.0165, -6.8340,
    'approved', true, 'automatic', 'Africa/Casablanca', 'open',
-   'rabat-centre-jib-e2e-test', 'MCD-RABAT-E2E')
+   'rabat-centre-jib-e2e-test', 'MCD-RABAT-E2E-01'),
+  (:'branch_2_id'::uuid, :'store_id'::uuid, 'Hay Riad — JIB E2E TEST ONLY',
+   'TEST ONLY — Hay Riad, Rabat, Morocco', 'Rabat', 33.9560, -6.8726,
+   'approved', true, 'automatic', 'Africa/Casablanca', 'open',
+   'rabat-hay-riad-jib-e2e-test', 'MCD-RABAT-E2E-02')
 ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO public.brand_products
