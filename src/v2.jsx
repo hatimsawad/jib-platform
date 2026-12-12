@@ -285,7 +285,7 @@ function App() {
     }
     if (role === "merchant") {
       if (screen === "home") return merchantHome;
-      if (screen === "offers") return <section className="v2-section"><h2>طلب عرض خاص</h2><p>يُرسل الطلب إلى JIB Manager للمراجعة والاعتماد. لن يظهر للزبائن قبل الموافقة.</p><button className="v2-btn v2-btn-red" onClick={() => notify("نموذج طلب العرض سيُفعّل بعد ربط جدول مراجعة العروض.")}>إرسال طلب للمدير</button></section>;
+      if (screen === "offers") return <section className="v2-section"><h2>طلب عرض خاص</h2><p>يُرسل الطلب إلى JIB Manager للمراجعة والاعتماد. لن يظهر للزبائن قبل الموافقة.</p><button className="v2-btn v2-btn-outline" disabled>إرسال طلب للمدير — غير مفعّل حتى ربط سجل المراجعة</button></section>;
       return <section className="v2-section"><button className="v2-back" onClick={() => setScreen("home")}>← الرئيسية</button><h2>{screen}</h2><p>هذا القسم يعرض بيانات متجرك بعد ربط صلاحياته.</p></section>;
     }
     if (role === "courier") {
