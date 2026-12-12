@@ -127,6 +127,21 @@ function App() {
   }, [locale]);
 
   useEffect(() => {
+    // JIB v2 no longer uses an app-shell service worker. Remove legacy registrations and origin caches.
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.getRegistrations()
+        .then(registrations => Promise.all(registrations.map(registration => registration.unregister())))
+        .catch(() => {});
+    }
+    if ("caches" in window) {
+      window.caches.keys()
+        .then(keys => Promise.all(keys.map(key => window.caches.delete(key))))
+        .catch(() => {});
+    }
+  }, []);
+
+
+  useEffect(() => {
     if (!supabaseConfigured) { setLoading(false); return; }
     let alive = true;
     supabase.auth.getSession().then(async ({ data }) => {
