@@ -1,7 +1,8 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
-const commit = process.env.VERCEL_GIT_COMMIT_SHA || process.env.GITHUB_SHA || "local";
-const environment = process.env.VERCEL_ENV || (process.env.GITHUB_REF_NAME && process.env.GITHUB_REF_NAME !== "main" ? "preview" : "local");
+const branch = process.env.VERCEL_GIT_COMMIT_REF || process.env.CF_PAGES_BRANCH || process.env.GITHUB_REF_NAME || "";
+const commit = process.env.VERCEL_GIT_COMMIT_SHA || process.env.CF_PAGES_COMMIT_SHA || process.env.GITHUB_SHA || "local";
+const environment = process.env.VERCEL_ENV || (branch ? (branch === "main" ? "production" : "preview") : "local");
 export default defineConfig({
   plugins: [react()],
   define: {
