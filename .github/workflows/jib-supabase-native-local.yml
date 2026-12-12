@@ -1,4 +1,5 @@
 name: JIB Pilot Connected Build — Supabase Native Local only
+# All database work in this workflow targets the ephemeral Native Local runtime; never link Production.
 
 on:
   push:
