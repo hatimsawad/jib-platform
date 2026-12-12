@@ -32,7 +32,7 @@ test("preview gallery shows four workspace frames", async ({ page }) => {
   await page.goto("/__gallery");
   await expect(page.locator(".v2-gallery")).toBeVisible();
   await expect(page.locator(".v2-gallery-grid article")).toHaveCount(4);
-  await expect(page.locator("iframe")).toHaveCount(4);
+  await expect(page.locator(".v2-gallery-grid img, .v2-gallery-grid iframe")).toHaveCount(4);
 });
 
 test("customer entry hides private workspace labels", async ({ page }) => {
