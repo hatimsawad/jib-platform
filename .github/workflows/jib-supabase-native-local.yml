@@ -330,9 +330,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if [ ! -f package-lock.json ]; then
-            npm install --package-lock-only --ignore-scripts --no-audit --no-fund
-          fi
+          test -f package-lock.json || { echo "::error::Checked-in root package-lock.json is required."; exit 1; }
           npm ci --no-audit --no-fund
 
       - name: Run local customer-to-courier-to-COD E2E
