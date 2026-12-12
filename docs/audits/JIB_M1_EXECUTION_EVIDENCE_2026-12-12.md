@@ -38,9 +38,9 @@
 
 Cloudflare is explicitly built with empty Supabase URL/key and is UI-only. Vercel deployment metadata confirms the branch and commit, but no live order flow was validated through that URL. These links identify the base commit, not this audit branch.
 
-## Migration reconciliation — 12 historical/local candidates + M3 v0.2
+## Migration reconciliation — 12 files absent from the 79-version ledger
 
-The current branch has 92 migration files. The last documented Production history has 79 applied versions. The 13-version difference consists of 12 historical/local candidates below plus M3 v0.2. The 79-version Production count is from the 2026-12-11 read-only audit record; it was not re-queried because this work must not issue SQL against Production.
+The current branch has 91 migration files. The documented Production ledger has 79 applied versions. Exactly 12 branch files are absent from that ledger. The ledger was inspected from the committed 79-version manifest; no SQL was issued against Production.
 
 | Version / file | Class | Decision | Reason / safe next action |
 |---|---|---|---|
@@ -52,7 +52,6 @@ The current branch has 92 migration files. The last documented Production histor
 | `20261209120000_enforce_catalog_region_availability.sql` | Conflict | ❌ do not apply as-is | Availability enforcement conflicts with later catalog-visible-when-region-closed behavior. Rewrite after policy decision. |
 | `20261209170000_keep_catalog_visible_when_region_closed.sql` | Conflict / stale assumptions | ❌ rewrite or archive | Comment assumptions conflict with preceding region table creation; it removes region filtering. Do not preserve both contradictory policies blindly. |
 | `20261209190000_create_catalog_order_with_location.sql` | Duplicate / RPC conflict | 🟡 compare and consolidate | Overlaps the earlier location-aware RPC. Compare signature, auth, price-source validation, and side effects before choosing a single implementation. |
-| `20261209200000_expose_approved_branch_coordinates.sql` | Security conflict / superseded | ❌ do not apply | Later customer branch view intentionally removes precise address/coordinates from public projection. |
 | `20261210160000_hide_unverified_catalog_image_urls.sql` | Security candidate A1 | 🟡 keep for isolated validation | Local A1 assertion passed. Port/validate only against isolated baseline and test unlicensed images remain hidden. |
 | `20261210160100_secure_customer_store_branches_view.sql` | Security candidate A2 | 🟡 keep for isolated validation | Local A2 assertion passed. Validate security_invoker, minimal columns, grants and RLS. |
 | `20261210160200_revoke_legacy_catalog_order_rpc.sql` | Security candidate A3 | 🟡 keep for isolated validation | Local A3 assertion passed. Confirm all clients use the safe RPC before any future permission change. |
@@ -91,4 +90,4 @@ CI artifact: [dependency audit and generated lock artifact](https://github.com/h
 
 ## M1 exit gate
 
-**NOT PASSED.** A clean bootstrap and green CI are established, but the baseline-upgrade comparison, lockfile commit, desktop/French browser coverage, branch protection, and current-head mobile-accessible test preview are not all proven.
+**NOT PASSED.** A clean bootstrap and green CI are established, but the baseline-upgrade comparison, lockfile commit on the baseline (currently proposed in PR #15), desktop/French browser coverage, branch protection, and current-head mobile-accessible test preview are not all proven.
