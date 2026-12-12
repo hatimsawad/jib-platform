@@ -102,18 +102,18 @@ An existing draft PR already carries the main M1 implementation work, so no dupl
 - The PR includes root `package-lock.json`, `npm ci`, separate offline smoke and Native Local workflows, Playwright projects at 390×844 and 1440×900, an explicitly skipped French readiness test, migration ledger CSV, service inventory, release checklist, A1/A2/A3 proposal, and M2 design-only document.
 - Latest head offline smoke: [run 48976128402](https://github.com/hatimsawad/jib-platform/actions/runs/48976128402) — success. Its predecessor run logs show 14 passed, 2 skipped (French readiness only), 0 failed. The current run's job steps all completed successfully.
 - Latest head preview build verification: [run 48976128400](https://github.com/hatimsawad/jib-platform/actions/runs/48976128400) — success.
-- Latest head Native Local connected workflow: [run 48976128409](https://github.com/hatimsawad/jib-platform/actions/runs/48976128409) — still in progress at the 79-version + inferred prerequisite + A1/A2 replay step at last check. Do not count it as passed yet.
+- Latest head Native Local connected workflow: [run 48976128409](https://github.com/hatimsawad/jib-platform/actions/runs/48976128409) — success. It replayed the 79-version ledger plus inferred branch-hours prerequisite (80), incrementally applied A1/A2 (82), and performed a clean 91-migration replay. SQL security suites passed; RLS matrix 25/25; M3 v0.2 assertions 21/21; one legacy merchant_accept COD E2E completed.
 - Earlier ancestor commit `699e1b045986cc095f8431a475339a58136d3fe0` had successful offline, Native Local, and preview-build runs. That Native evidence includes a successful 82-version local reconstruction (79 + inferred H0 + A1/A2), full 91-file replay, A1/A2/A3 assertions, RLS matrix (25), M3 v0.2 assertions (21), and legacy `merchant_accept` COD E2E. It is ancestor evidence only; latest head Native run remains the gate.
 - The 79-version replay alone failed on recorded migration `20261206134918` because `store_branches.hours_mode` was absent. `20261204180000` is an inferred local-only prerequisite, not an approved Production history repair.
 - Vercel has no deployment record for current head `d95c203`. The last READY Vercel preview is from ancestor commit `699e1b0`: https://jib-platform-nna6u09zv-hatilswad-7642.vercel.app. It is SSO-protected and not the latest PR head. Vercel bot reported the free daily deployment API limit (>100 deployments; retry after 24 hours); no upgrade was made.
-- Cloudflare bot reports current head `d95c203` as **Building / Not deployed yet**, with no preview URL. The base-commit Worker preview is not current-head evidence.
+- Cloudflare bot reports current head `d95c203` as **Deployed**: https://507338df-jib-platform.hatilswad.workers.dev. It is a disconnected UI preview (no Supabase test data/API), and phone opening has not been confirmed by the owner. The base-commit Worker preview is not current-head evidence.
 
 ### Revised M1 status
 
 - Root lockfile + `npm ci`: 🟡 implemented on PR #15 and current offline workflow passed; keep pending Native workflow and review.
 - Playwright 390×844 + 1440×900: 🟡 implemented on PR #15; offline smoke passed. French remains ❌ product gap; the skipped test is not a French pass.
 - Workflow split: 🟡 implemented on PR #15; latest offline run passed, Native run still running.
-- 79-version replay: 🟡 prior ancestor reconstruction succeeded only with inferred H0 + selected A1/A2; latest PR head run still pending.
-- Current-head preview: ❌ not yet available. Vercel has no current-head deployment and Cloudflare has not deployed the current PR head.
+- 79-version replay: 🟡 current PR head passed the 79+H0→A1/A2 path and clean 91 replay; H0 is inferred and its Production status remains unverified. Schema diff includes nine unselected branch-only migrations and still needs triage.
+- Current-head preview: 🟡 Cloudflare preview deployed for d95c203, but is disconnected and owner phone-open confirmation is pending. Vercel has no current-head deployment.
 - Branch protection: ❌ still disabled; GitHub connector cannot change it (403). Owner action is required in GitHub mobile settings.
-- M1 exit gate: **NOT PASSED**.
+- M1 exit gate: **NOT PASSED** — branch protection, H0/79 baseline drift decision, nine unselected migration diffs, and owner phone-open confirmation remain.
