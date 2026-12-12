@@ -110,7 +110,7 @@ const orderArgs = {
   p_customer_longitude: customerLongitude,
   p_expected_delivery_fee: 12,
   p_items: [
-    { product_id: ids.product_1, quantity: 1, expected_price_mad: 35, option_ids: [] },
+    { product_id: ids.product_1, quantity: 1, expected_price_mad: 27, option_ids: [] },
     { product_id: ids.product_2, quantity: 1, expected_price_mad: 42, option_ids: [] },
   ],
 };
@@ -152,6 +152,10 @@ if (placedError) throw new Error(`Customer cannot read own placed order: ${place
 if (placedOrder.status !== 'placed' || placedOrder.payment_method !== 'cash_on_delivery') {
   throw new Error(`Unexpected initial order state: ${JSON.stringify(placedOrder)}`);
 }
+if (Number(placedOrder.subtotal_mad) !== 69) {
+  throw new Error(`Exact 69.00 MAD minimum order was not accepted: ${JSON.stringify(placedOrder)}`);
+}
+console.log('PASS: database accepted an exact 69.00 MAD product subtotal.');
 if (Number(placedOrder.delivery_fee_mad) !== 12 || Number(placedOrder.courier_fee_mad) !== 10) {
   throw new Error(`Unexpected distance tariff snapshot: ${JSON.stringify(placedOrder)}`);
 }
