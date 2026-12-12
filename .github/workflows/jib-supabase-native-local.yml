@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - release/jib-pilot
+      - feat/customer-minimum-order-69-ui-review
     paths:
       - .github/workflows/jib-supabase-native-local.yml
       - supabase/migrations/**
