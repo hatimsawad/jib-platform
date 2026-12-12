@@ -75,5 +75,24 @@
     "vercel_ancestor": "699e1b0 READY SSO protected",
     "cloudflare_current_head": "deployed https://507338df-jib-platform.hatilswad.workers.dev on d95c203, disconnected UI only; owner phone check pending",
     "base_cloudflare": "release/jib-pilot preview at 19a9c99"
+  },
+  "environment": {
+    "pilot_test_project_created": false,
+    "other_projects_touched": false,
+    "production_sql": false,
+    "paid_upgrade": false,
+    "supabase_free_limit": "2 active projects across organizations where user is Owner/Admin; paused projects do not count",
+    "native_local": "preferred",
+    "temporary_phone_preview": "feasible but workflow not yet implemented; Cloudflare Quick Tunnel with email allowlist; synthetic data only"
+  },
+  "phases": {
+    "M1": "partial_gate_open",
+    "M2": "design_only_no_sql",
+    "M3": "partial_catalog_not_orderable",
+    "M4": "partial_manager_workspace",
+    "M5": "partial_legacy_flow_only",
+    "M6": "partial_security_assertions_pass_31_function_matrix_open",
+    "M7": "debug_build_only_no_signed_release_or_real_device_proof",
+    "M8": "not_ready_no_field_legal_backup_restore_or_load_test"
   }
 }
