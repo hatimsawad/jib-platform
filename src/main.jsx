@@ -1599,7 +1599,8 @@ function CustomerHome({
       <div className="catalog-brand-grid">{visibleCatalogStores.map(store=>{
           const hasProducts=Number(store.product_count||0)>0;
           const branchLabel=Number(store.branch_count||0)>0?store.branch_count+" فرعاً مدرجاً":"معلومات الفروع قيد التحديث";
-          const relationshipLabel=store.is_orderable?"فرع تشغيلي جاهز للطلب":"علامة معتمدة في الدليل · الطلب غير متاح بعد";
+          const relationshipLabel=store.partnership_status==="authorized"?"شراكة تجارية معتمدة":"إدراج في دليل JIB · لا يعني شراكة تجارية";
+          const orderabilityLabel=store.is_orderable?"فرع تشغيلي جاهز للطلب":"الطلب يتطلب ربط فرع تشغيلي معتمد";
           return <button type="button" className="catalog-brand-card" key={store.id} onClick={()=>openCatalogStore(store)}>
             <div className="catalog-brand-card-head">
               <BrandLogo name={store.store_name} category={store.category}/>
@@ -1608,7 +1609,7 @@ function CustomerHome({
             <div className="catalog-brand-card-body">
               <strong>{store.store_name}</strong>
               <small>{CATEGORY_LABEL[store.category]||store.category||"متجر"} · {store.city||"المغرب"}</small>
-              <div className="catalog-brand-details"><span>{branchLabel}</span><span>{store.priced_count>0?store.priced_count+" منتجاً له سعر مرجعي":"الأسعار قيد التحقق"}</span><span>{relationshipLabel}</span></div>
+              <div className="catalog-brand-details"><span>{branchLabel}</span><span>{store.priced_count>0?store.priced_count+" منتجاً له سعر مرجعي":"الأسعار قيد التحقق"}</span><span>{relationshipLabel}</span><span>{orderabilityLabel}</span></div>
               <span className="catalog-brand-action">تصفح العلامة <b aria-hidden="true">←</b></span>
             </div>
           </button>;
