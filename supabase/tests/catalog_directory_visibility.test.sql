@@ -29,7 +29,7 @@ SET LOCAL ROLE anon;
 DO $$
 BEGIN
   IF NOT EXISTS (
-    SELECT 1 FROM public.customer_catalog_stores
+    SELECT 1 FROM public.customer_catalog_directory
     WHERE id = '72000000-0000-4000-8000-000000000001'
       AND partnership_status = 'unverified'
   ) THEN
@@ -37,14 +37,14 @@ BEGIN
   END IF;
 
   IF NOT EXISTS (
-    SELECT 1 FROM public.customer_catalog_stores
+    SELECT 1 FROM public.customer_catalog_directory
     WHERE id = '72000000-0000-4000-8000-000000000002'
   ) THEN
     RAISE EXCEPTION 'Approved authorized directory listing must remain visible.';
   END IF;
 
   IF EXISTS (
-    SELECT 1 FROM public.customer_catalog_stores
+    SELECT 1 FROM public.customer_catalog_directory
     WHERE id = '72000000-0000-4000-8000-000000000003'
   ) THEN
     RAISE EXCEPTION 'Pending directory listing must remain hidden from customers.';
