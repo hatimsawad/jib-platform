@@ -1609,6 +1609,16 @@ function CustomerHome({
       </div>
     </div>}
 
+    <section className="live-store-section">
+      <div className="section-title"><div><h2>متاجر تستقبل الطلبات مباشرة</h2><p>{search.trim()||category!=="all"?visibleStores.length+" نتيجة مطابقة":openStoreCount+" متاح الآن · "+approvedStoreCount+" متجر تشغيلي معتمد"}</p></div><span className="directory-section-mark">JIB LIVE</span></div>
+      {visibleStores.length===0
+        ?<div className="live-store-empty"><span>◷</span><div><b>{search.trim()||category!=="all"?"لا توجد متاجر مطابقة":"لا توجد متاجر تستقبل الطلبات الآن"}</b><small>{search.trim()||category!=="all"?"غيّر البحث أو اختر تصنيفاً آخر.":"ستظهر هنا المتاجر التي لديها فرع تشغيلي معتمد ومفعّل وساعات عمل مناسبة."}</small></div></div>
+        :<div className="store-grid live-store-grid">{visibleStores.map(store=><button type="button" className="store-card live-store-card" key={store.id} onClick={()=>openStore(store)}>
+          <div className="live-store-art"><BrandLogo name={store.name} category={store.category}/><span className="live-status-dot"/></div>
+          <div className="store-meta"><strong>{store.name}</strong><small>{CATEGORY_LABEL[store.category]||store.category||"متجر"} · {store.city||"الرباط"}</small><span>متاح للطلب المباشر ←</span></div>
+        </button>)}</div>}
+    </section>
+
     {visibleCatalogStores.length>0&&<section className="catalog-directory-section" id="jib-customer-directory">
       <div className="directory-heading">
         <div><span className="eyebrow">دليل JIB · 01</span><h2>اكتشف العلامات التجارية</h2><p>تظهر هنا العلامات المرتبطة فعلياً بفروع تشغيلية معتمدة وأسعار وافق عليها مدير JIB.</p></div>
@@ -1634,17 +1644,6 @@ function CustomerHome({
     </section>}
 
     {/* Best offers stay hidden until owner-controlled featured_offers are implemented and approved. */}
-    <section className="live-store-section">
-      <div className="section-title"><div><h2>متاجر تستقبل الطلبات مباشرة</h2><p>{search.trim()||category!=="all"?visibleStores.length+" نتيجة مطابقة":openStoreCount+" متاح الآن · "+approvedStoreCount+" متجر تشغيلي معتمد"}</p></div><span className="directory-section-mark">JIB LIVE</span></div>
-      {visibleStores.length===0
-        ?<div className="live-store-empty"><span>◷</span><div><b>{search.trim()||category!=="all"?"لا توجد متاجر مطابقة":"لا توجد متاجر تستقبل الطلبات الآن"}</b><small>{search.trim()||category!=="all"?"غيّر البحث أو اختر تصنيفاً آخر.":"ستظهر هنا المتاجر التي لديها فرع تشغيلي معتمد ومفعّل وساعات عمل مناسبة."}</small></div></div>
-        :<div className="store-grid live-store-grid">{visibleStores.map(store=><button type="button" className="store-card live-store-card" key={store.id} onClick={()=>openStore(store)}>
-          <div className="live-store-art"><BrandLogo name={store.name} category={store.category}/><span className="live-status-dot"/></div>
-          <div className="store-meta"><strong>{store.name}</strong><small>{CATEGORY_LABEL[store.category]||store.category||"متجر"} · {store.city||"الرباط"}</small><span>متاح للطلب المباشر ←</span></div>
-        </button>)}</div>}
-    </section>
-
-
 
     <CustomerHomeMap location={customerLocation} locationStatus={customerLocationStatus} locationError={customerLocationError} onLocate={captureCustomerLocation}/>
 
