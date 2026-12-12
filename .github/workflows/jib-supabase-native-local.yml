@@ -189,9 +189,11 @@ jobs:
           DATABASE_URL="$(supabase status 2>&1 | sed -nE 's/.*(postgresql:\/\/[^[:space:]│]+).*/\1/p' | head -n 1)"
           test -n "$DATABASE_URL"
           mkdir -p jib-local-evidence
-          cat > "$RUNNER_TEMP/jib-m4-catalog-audit.sql" <<'SQL'
-          \copy (
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -X -q -c "
+          COPY (
             SELECT
+              s.id AS import_store_id,
+              p.id AS import_product_id,
               s.store_name,
               s.category AS store_category,
               s.city,
@@ -215,9 +217,9 @@ jobs:
             JOIN public.catalog_import_batches b ON b.id = s.batch_id
             LEFT JOIN public.catalog_import_products p ON p.import_store_id = s.id
             ORDER BY s.store_name, p.product_name
-          ) TO 'jib-local-evidence/m4_catalog_audit.csv' WITH (FORMAT csv, HEADER true)
-          SQL
-          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -X -f "$RUNNER_TEMP/jib-m4-catalog-audit.sql"
+          ) TO STDOUT WITH (FORMAT csv, HEADER true)
+          " > jib-local-evidence/m4_catalog_audit.csv
+         psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -X -f "$RUNNER_TEMP/jib-m4-catalog-audit.sql"
           {
             echo "M4 LOCAL CATALOG AUDIT SUMMARY"
             echo "store_rows=$(psql "$DATABASE_URL" -Atqc 'select count(*) from public.catalog_import_stores')"
