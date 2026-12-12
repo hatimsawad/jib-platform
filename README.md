@@ -153,3 +153,16 @@ npm run build
 
 - [خطة الإصلاح والتحقق المرتبة](docs/JIB_REPAIR_PLAN.md)
 - [تدقيق ما قبل الإطلاق والخطة الهندسية الرئيسية](docs/JIB_RELEASE_AUDIT_AND_MASTER_PLAN.md)
+
+
+## Release safety gates (2026-12-12)
+
+- Scope: JIB only. Do not modify FILOVO, BLACKNESS, BLAD, or any unrelated Supabase/Vercel project.
+- Red gates requiring a fresh written owner approval each time: any Production SQL/migration; merge into `main`; Production deploy; Production ENV/domain/Worker change; pause/delete/modify any Supabase or Vercel project or its data/migration history; paid upgrade/spend; changes to FILOVO/BLACKNESS/BLAD; disabling RLS; placing secret keys in source.
+- No migration is to be applied to Production merely because it replays locally.
+- Never claim APK operational readiness, background GPS, Push, electronic payments, or 10,000 concurrent users without matching evidence.
+- PRs must target `release/jib-pilot`, include a test/rollback checklist, and remain unmerged pending owner review. PRs #1, #2, #3, #4 and #6 require separate written decisions.
+- Release status evidence: [JIB_RELEASE_STATUS_2026-12-12.json](docs/audits/JIB_RELEASE_STATUS_2026-12-12.json).
+- M1 evidence and open gates: [JIB_M1_EXECUTION_EVIDENCE_2026-12-12.md](docs/audits/JIB_M1_EXECUTION_EVIDENCE_2026-12-12.md).
+- M2 review-only design: [JIB_M2_COURIER_PURCHASE_DESIGN_2026-12-12.md](docs/proposals/JIB_M2_COURIER_PURCHASE_DESIGN_2026-12-12.md).
+
