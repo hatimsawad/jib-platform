@@ -165,5 +165,83 @@
     "commit": "19a9c99fd973d1c8b74f33adefd0b59e4f7f936b",
     "production_deployment": false
   },
-  "sensitive_values_included": false
+  "sensitive_values_included": false,
+  "execution_verification": {
+    "verified_commit": "699e1b045986cc095f8431a475339a58136d3fe0",
+    "current_pr_head_at_documentation_update": "a62ab26d9ba2bd81bea02b4fe3f43eb2cfe7bff5",
+    "pull_request_number": 15,
+    "pull_request_state": "open_draft_targeting_release_jib_pilot",
+    "workflows": [
+      {
+        "name": "JIB Pilot Connected Build — Supabase Native Local only",
+        "run_id": 48975493840,
+        "conclusion": "success"
+      },
+      {
+        "name": "JIB Debug Smoke Offline (No Remote DB)",
+        "run_id": 48975493844,
+        "conclusion": "success"
+      },
+      {
+        "name": "JIB Preview Build Verification",
+        "run_id": 48975493829,
+        "conclusion": "success"
+      }
+    ],
+    "root_package_lock": {
+      "present": true,
+      "bytes": 117195,
+      "git_blob_sha": "7ac9fef0309c1c123993f2dccdf0824149d97896",
+      "npm_ci_passed": true
+    },
+    "playwright": {
+      "tests": 16,
+      "passed": 14,
+      "skipped": 2,
+      "failed": 0,
+      "viewports": [
+        "390x844",
+        "1440x900"
+      ],
+      "french_skipped": true,
+      "screenshots": true,
+      "video": true
+    },
+    "native_local": {
+      "runtime_started": true,
+      "local_postgres_rest_auth_storage_studio_smoke_passed": true,
+      "replay_79_recorded_versions_alone": "failed_missing_store_branches_hours_mode_at_20261206134918",
+      "inferred_prerequisite": "20261204180000_branch_hours_management.sql",
+      "reconstructed_79_plus_prerequisite_plus_A1_A2_count": 82,
+      "reconstructed_replay": "success",
+      "full_release_replay_count": 91,
+      "full_release_replay": "success",
+      "schema_diff": "captured_for_review_not_claimed_equal",
+      "security_tests": [
+        "A1_pass",
+        "A2_pass",
+        "A3_pass",
+        "jib_v2_security_pass",
+        "RLS_matrix_25_pass",
+        "M3_v0_2_21_pass"
+      ],
+      "legacy_order_e2e": "success_merchant_accept_only",
+      "courier_purchase_e2e": "not_implemented"
+    },
+    "preview": {
+      "provider": "Vercel",
+      "deployment_id": "dpl_H2uNJsWRroVSDia8RTkdrcNNEbVn",
+      "url": "https://jib-platform-nna6u09zv-hatilswad-7642.vercel.app",
+      "state": "READY",
+      "commit": "699e1b045986cc095f8431a475339a58136d3fe0",
+      "sso_protection": "enabled"
+    },
+    "branch_protection": {
+      "protected": false,
+      "owner_action_required": true
+    },
+    "production_changes": false,
+    "other_projects_touched": false,
+    "interpretation": "M1 remains partial: the applied 79-version ledger cannot rebuild by itself because of an inferred out-of-ledger prerequisite; branch protection and owner preview access remain open."
+  }
 }
