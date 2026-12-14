@@ -319,7 +319,7 @@ function App() {
       .select("id,store_id,name,description,category,price_mad,image_url,is_available,created_at")
       .eq("is_available", true)
       .order("created_at", { ascending: false })
-      .limit(60);
+      .limit(180);
     if (error) {
       setHomeProducts([]);
       toast("تعذر تحميل المنتجات التشغيلية: " + errorText(error));
@@ -1673,12 +1673,21 @@ function CustomerHome({
     ["restaurant","مطاعم","🍕"],
     ["cafe","مشروبات","🥤"],
     ["bakery","حلويات","🍰"],
-    ["grocery","بقالة","🛒"]
+    ["grocery","بقالة","🛒"],
+    ["more","المزيد","▦"]
   ];
   const extraCategories=CATEGORIES.filter(([id])=>!["all","restaurant","cafe","bakery","grocery"].includes(id));
   const displayProductName=(name)=>({
-    "Jus d'orange":"عصير البرتقال",
+    "Jus d'orange":"عصير برتقال طبيعي",
+    "Grand Jus d'orange":"عصير برتقال كبير",
+    "Petit Jus d'orange":"عصير برتقال صغير",
     "Lait chaud":"حليب ساخن",
+    "Big Mac®":"بيغ ماك",
+    "Big Mac":"بيغ ماك",
+    "Hamburger":"هامبرغر",
+    "Cheeseburger":"تشيز برغر",
+    "Moyenne Crinkle Frites":"بطاطس مقرمشة متوسطة",
+    "Petite Frite":"بطاطس صغيرة",
     "Donut Chocolat":"دونات بالشوكولاتة",
     "Expresso Classique":"إسبريسو كلاسيكي",
     "Expresso Noisette":"إسبريسو بالبندق",
@@ -1689,28 +1698,37 @@ function CustomerHome({
     "Café au lait":"قهوة بالحليب",
     "Mocha Classique":"موكا كلاسيكية"
   })[name]||name;
-  const visibleProducts=(homeProducts||[])
-    .filter(product=>product.is_available!==false&&stores.some(store=>store.id===product.store_id))
-    .slice(0,3);
+  const available=(homeProducts||[]).filter(product=>product.is_available!==false&&stores.some(store=>store.id===product.store_id));
+  const priority=(product)=>{
+    const name=String(product.name||"").toLocaleLowerCase();
+    const cat=String(product.category||"").toLocaleLowerCase();
+    if(name.includes("jus d'orange")||name.includes("orange"))return 0;
+    if(name.includes("big mac")||name.includes("hamburger")||name.includes("cheeseburger"))return 1;
+    if(cat.includes("frites")||name.includes("frite"))return 2;
+    return 10;
+  };
+  const visibleProducts=[...available].sort((a,b)=>priority(a)-priority(b)||String(a.name).localeCompare(String(b.name))).slice(0,3);
   return <>
+    <section className="customer-hero-carousel" aria-label="عرض JIB الرئيسي">
+      <img src="/jib-customer-reference-banner.webp" alt="JIB: كل شيء تحبه في مكان واحد" fetchPriority="high"/>
+    </section>
+    <div className="customer-carousel-dots" aria-hidden="true"><i className="active"/><i/><i/><i/><i/></div>
+
     {session&&<section className="customer-account-entry customer-account-compact" aria-label="حساب الزبون">
       <div><span className="eyebrow">JIB ACCOUNT</span><h2>مرحباً بك في JIB</h2><p>تابع طلباتك وبيانات التوصيل من حسابك.</p></div>
       <span className="customer-account-ready">✓ حسابك متصل</span>
     </section>}
 
     <div className="customer-tools customer-search-bar">
-      <label className="searchbar"><span aria-hidden="true">⌕</span><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="ابحث عن وجبتك أو متجرك المفضل…" aria-label="البحث عن متجر أو منتج"/>{search.trim()&&<button type="button" className="search-clear" onClick={()=>setSearch("")} aria-label="مسح البحث">×</button>}</label>
+      <label className="searchbar"><span aria-hidden="true">⌕</span><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="ابحث عن وجبتك المفضلة..." aria-label="البحث عن متجر أو منتج"/>{search.trim()&&<button type="button" className="search-clear" onClick={()=>setSearch("")} aria-label="مسح البحث">×</button>}</label>
       <button className="customer-filter-button" type="button" onClick={()=>setAllCategoriesVisible(v=>!v)} aria-label="عرض جميع الفئات">☷</button>
     </div>
 
     <section className="customer-category-section" aria-label="تصنيفات المتاجر">
       <div className="customer-category-grid" id="customer-category-grid">
-        {quickCategories.map(([id,label,icon])=><button type="button" key={id} className={category===id?"customer-category-card selected":"customer-category-card"} onClick={()=>setCategory(category===id?"all":id)}>
-          <span>{icon}</span><b>{label}</b><small>متاجر تدريجياً</small>
+        {quickCategories.map(([id,label,icon])=><button type="button" key={id} className={id!=="more"&&category===id?"customer-category-card selected":"customer-category-card"} onClick={()=>id==="more"?setAllCategoriesVisible(v=>!v):setCategory(category===id?"all":id)}>
+          <span>{icon}</span><b>{label}</b><small>{id==="more"?"قريباً":"متاح تدريجياً"}</small>
         </button>)}
-        <button type="button" className={allCategoriesVisible?"customer-category-card selected":"customer-category-card"} onClick={()=>setAllCategoriesVisible(v=>!v)}>
-          <span>▦</span><b>المزيد</b><small>قريباً</small>
-        </button>
       </div>
       {allCategoriesVisible&&<div className="customer-extra-categories">
         {extraCategories.map(([id,label])=><button type="button" key={id} className={category===id?"chip selected":"chip"} onClick={()=>setCategory(category===id?"all":id)}>{label}</button>)}
@@ -1718,13 +1736,14 @@ function CustomerHome({
     </section>
 
     <section className="customer-featured-section" id="customer-offers">
-      <div className="customer-featured-heading"><h2>منتجات متاحة الآن</h2><button type="button" onClick={()=>document.getElementById("jib-customer-directory")?.scrollIntoView({behavior:"smooth",block:"start"})}>عرض الكل ‹</button></div>
+      <div className="customer-featured-heading"><h2><span aria-hidden="true">♨</span> أفضل منتجات JIB</h2><button type="button" onClick={()=>document.getElementById("jib-customer-directory")?.scrollIntoView({behavior:"smooth",block:"start"})}>عرض الكل ‹</button></div>
       {visibleProducts.length>0?<div className="customer-featured-grid">
         {visibleProducts.map(product=>{
           const parentStore=stores.find(store=>store.id===product.store_id);
           return <article className="customer-featured-card" key={product.id}>
-            <button type="button" className="customer-featured-image" onClick={()=>parentStore&&openStore(parentStore)} aria-label={"عرض "+product.name}>
-              {product.image_url?<img src={product.image_url} alt={product.name} loading="lazy" decoding="async"/>:<span>🍽️</span>}
+            <div className="customer-featured-ribbon">متاح الآن</div>
+            <button type="button" className="customer-featured-image" onClick={()=>parentStore&&openStore(parentStore)} aria-label={"عرض "+displayProductName(product.name)}>
+              {product.image_url?<img src={product.image_url} alt={displayProductName(product.name)} loading="lazy" decoding="async"/>:<span>🍽️</span>}
             </button>
             <div className="customer-featured-copy">
               <b>{displayProductName(product.name)}</b>
@@ -1738,8 +1757,8 @@ function CustomerHome({
     </section>
 
     <div className="customer-payment-strip">
-      <div><span className="payment-icon">💳</span><div><b>الدفع بالبطاقة</b><small>يفتح بعد تفعيل بوابة الدفع</small></div></div>
       <div><span className="payment-icon">💵</span><div><b>الدفع عند الاستلام</b><small>متاح ✓</small></div></div>
+      <div><span className="payment-icon">💳</span><div><b>الدفع بالبطاقة</b><small>يفتح قريباً</small></div></div>
     </div>
 
     {catalogStores.length>0&&<section className="catalog-directory-section" id="jib-customer-directory">
