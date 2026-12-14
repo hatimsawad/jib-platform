@@ -1671,8 +1671,8 @@ function CustomerHome({
   const [allCategoriesVisible,setAllCategoriesVisible]=useState(false);
   const [activeSlide,setActiveSlide]=useState(0);
   const carouselSlides=[
-    {src:"https://images.unsplash.com/photo-1550547660-d9450f859349?auto=format&fit=crop&w=1600&q=88",alt:"صورة فوتوغرافية توضيحية لبرغر وبطاطس — Unsplash",title:"عروض خاصة",subtitle:"على مطاعم مختارة",cta:"الطلب الآن"},
-    {src:"https://images.unsplash.com/photo-1513104890138-7c749659a591?auto=format&fit=crop&w=1600&q=88",alt:"صورة فوتوغرافية توضيحية لبيتزا — Unsplash",title:"كل شيء تحبه",subtitle:"في مكان واحد",cta:"اكتشف العروض"}
+    {src:"/jib-customer-banner-generated.webp",alt:"بانر JIB أصلي مولّد للمنصة — صورة توضيحية",title:"Jib وتكايس على JIB",subtitle:"كل شيأ تحبه في مكان واحد",cta:"اكتشف العروض"},
+    {src:"/jib-customer-hero.svg",alt:"رسم توضيحي أصلي لهوية JIB المغربية",title:"عروض خاصة",subtitle:"على متاجر JIB المعتمدة",cta:"الطلب الآن"}
   ];
   const quickCategories=[
     ["restaurant","مطاعم","pizza"],["cafe","مشروبات","coffee"],["bakery","حلويات","cake"],["grocery","بقالة","shoppingBasket"],["more","المزيد","grid"]
