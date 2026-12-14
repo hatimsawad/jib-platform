@@ -7,7 +7,7 @@ export function getImportedBranchEvidence(store = {}, linkedProductCount = 0) {
   const externalKey = String(store.external_key || "");
   const evidence = String(store.evidence || "");
   const isBranchRecord = externalKey.startsWith("branch:");
-  const coordinatesMentioned = /coordinates?\s+\d{2}\.\d+\s*[, ]\s*-?\d{2}\.\d+/i.test(evidence);
+  const coordinatesMentioned = /coordinates?\s+\d{1,3}\.\d+\s*[, ]\s*-?\d{1,3}\.\d+/i.test(evidence);
   const hoursEvidence = /(opening hours|business hours|hours confirmed|hours:|ساعات العمل|أوقات العمل)/i.test(evidence);
   const pickupUnconfirmed = /(pickup|operational pickup).{0,100}(not confirmed|unverified|requires separate confirmation|remain unverified)/i.test(evidence);
   const pickupConfirmed = /(pickup|operational pickup).{0,60}(confirmed|authorized)/i.test(evidence) && !pickupUnconfirmed;
