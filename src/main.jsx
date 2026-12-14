@@ -1565,7 +1565,7 @@ function App() {
 
     {role==="customer"&&<nav className="app-bottom-nav customer-bottom-nav" aria-label="التنقل الرئيسي">
       <button type="button" className={screen==="home"?"active":""} onClick={()=>{setScreen("home");window.scrollTo({top:0,behavior:"smooth"});}}><span>⌂</span><small>الرئيسية</small></button>
-      <button type="button" onClick={()=>{setScreen("home");document.getElementById("customer-offers")?.scrollIntoView({behavior:"smooth"});}}><span>％</span><small>المنتجات</small></button>
+      <button type="button" onClick={()=>{setScreen("home");document.getElementById("customer-offers")?.scrollIntoView({behavior:"smooth"});}}><span>％</span><small>العروض</small></button>
       <button type="button" onClick={()=>{setScreen("home");document.getElementById("customer-category-grid")?.scrollIntoView({behavior:"smooth"});}}><span>▦</span><small>الفئات</small></button>
       <button type="button" onClick={()=>{if(session&&catalogCartCount>0)setScreen("catalog-checkout");else if(session&&cartCount>0&&selectedStore)setScreen("store");else setAuthOpen(true);}}><span>🛒</span><small>السلة</small>{(cartCount+catalogCartCount)>0&&<i>{cartCount+catalogCartCount}</i>}</button>
       <button type="button" onClick={()=>session?setScreen("orders"):setAuthOpen(true)}><span>♙</span><small>حسابي</small></button>
@@ -1674,6 +1674,19 @@ function CustomerHome({
     ["grocery","بقالة","🛒"]
   ];
   const extraCategories=CATEGORIES.filter(([id])=>!["all","restaurant","cafe","bakery","grocery"].includes(id));
+  const displayProductName=(name)=>({
+    "Jus d'orange":"عصير البرتقال",
+    "Lait chaud":"حليب ساخن",
+    "Donut Chocolat":"دونات بالشوكولاتة",
+    "Expresso Classique":"إسبريسو كلاسيكي",
+    "Expresso Noisette":"إسبريسو بالبندق",
+    "Expresso Ristretto":"إسبريسو ريستريتو",
+    "Double Expresso":"إسبريسو مزدوج",
+    "Cappuccino":"كابتشينو",
+    "Café allongé":"قهوة طويلة",
+    "Café au lait":"قهوة بالحليب",
+    "Mocha Classique":"موكا كلاسيكية"
+  })[name]||name;
   const visibleProducts=(homeProducts||[])
     .filter(product=>product.is_available!==false&&stores.some(store=>store.id===product.store_id))
     .slice(0,3);
@@ -1712,10 +1725,10 @@ function CustomerHome({
               {product.image_url?<img src={product.image_url} alt={product.name} loading="lazy" decoding="async"/>:<span>🍽️</span>}
             </button>
             <div className="customer-featured-copy">
-              <b>{product.name}</b>
+              <b>{displayProductName(product.name)}</b>
               <small>{parentStore?.name||"متجر معتمد"}</small>
               <strong>{money(product.price_mad)}</strong>
-              <button type="button" className="customer-featured-add" disabled={!parentStore} onClick={()=>parentStore&&openStore(parentStore)}>تصفح المتجر</button>
+              <button type="button" className="customer-featured-add" disabled={!parentStore} onClick={()=>parentStore&&openStore(parentStore)} aria-label={"افتح "+displayProductName(product.name)+" في المتجر لإضافته إلى السلة"}>🛒</button>
             </div>
           </article>;
         })}
