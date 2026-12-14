@@ -2296,3 +2296,47 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
   .customer-featured-image{height:79px;min-height:79px}
   .customer-featured-copy b{font-size:8px}
 }
+
+
+/* JIB visual refinement: restrained, locally branded surfaces and no remote brand marks. */
+:root{
+  --red:#c92f3b;
+  --red-dark:#a92331;
+  --green:#176b45;
+  --green-dark:#124d35;
+  --ink:#202923;
+  --muted:#748078;
+  --line:#e8e9e3;
+  --soft:#f6f6f1;
+  --gold:#b89a5a;
+  --gold-soft:#f7f1e4;
+}
+body{background:#f5f5ef;color:var(--ink)}
+.topbar,.content,.store-card,.product-card,.catalog-brand-card{box-shadow:0 8px 26px rgba(29,43,33,.045)}
+.hero{background:linear-gradient(112deg,#b92735 0%,#c93440 54%,#8f2630 100%);box-shadow:0 16px 34px rgba(120,35,42,.12)}
+.hero-symbol{filter:saturate(.82)}
+.category-row .chip{background:#f2f3ed;border-color:#e8e9e2;color:#626d64}
+.category-row .chip.selected{background:#e7efe8;border-color:#cbdccf;color:#174e36}
+.customer-featured-card,.live-store-card,.catalog-brand-card{border-color:#e8e8e1;background:#fff}
+.customer-featured-image,.live-store-art,.catalog-store-art{background:#f0f0e9}
+.customer-featured-copy strong,.product-info strong,.catalog-product-price strong{color:#174e36}
+.customer-featured-add,.primary{background:#bd2d39}
+.secondary{background:#edf3ed;color:#174e36;border-color:#dce7dc}
+.catalog-brand-logo-local{background:linear-gradient(145deg,#f7f2e5,#e9eee7);border:1px solid #e3e5dc;box-shadow:none}
+.catalog-brand-logo-local .catalog-brand-monogram{color:#174e36;font-weight:900;letter-spacing:-.04em}
+.catalog-brand-card-head .catalog-count-pill{background:#f4f1e7;color:#806a3d}
+.product-image-fallback{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:14px;text-align:center;background:linear-gradient(145deg,#f4f3eb,#e9eee7);color:#315642}
+.product-image-fallback>span{width:48px;height:48px;display:grid;place-items:center;border-radius:15px;background:#fff;color:#315642;font-size:24px;box-shadow:0 4px 14px rgba(24,55,38,.07)}
+.product-image-fallback-name{font-size:11px;line-height:1.45;color:#34483b}
+.product-image-fallback small{font-size:9px;color:#7c8278}
+.product-image-fallback-brand{width:22px;height:22px;opacity:.75}
+.catalog-product-photo img:not(.jib-product-watermark){object-fit:cover}
+.customer-featured-image>.glovo-product-photo{width:100%;height:100%;min-height:130px}
+.customer-featured-image .catalog-product-photo{height:100%;min-height:130px}
+.customer-featured-image .product-image-fallback{height:100%;min-height:130px}
+.preview-readonly-banner{background:#f5f1e6;border-color:#e7dcc1;color:#715b2d}
+@media(max-width:560px){
+  .hero{border-radius:20px}
+  .customer-featured-grid{gap:10px}
+  .catalog-brand-logo-local{border-radius:15px}
+}
