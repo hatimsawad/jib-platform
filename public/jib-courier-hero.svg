@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 430" role="img" aria-label="JIB courier Rabat illustration">
+<defs>
+ <linearGradient id="r" x2="1" y2="1"><stop stop-color="#f52b3d"/><stop offset="1" stop-color="#a90d25"/></linearGradient>
+ <linearGradient id="g" x2="0" y2="1"><stop stop-color="#15985a"/><stop offset="1" stop-color="#075734"/></linearGradient>
+ <linearGradient id="gold" x2="0" y2="1"><stop stop-color="#ffe6a9"/><stop offset="1" stop-color="#bc8731"/></linearGradient>
+</defs>
+<rect width="1200" height="430" fill="#f8fbf8"/>
+<path d="M0 0H1200V150Q930 95 730 162T240 153Q92 114 0 170Z" fill="url(#g)"/>
+<path d="M0 60Q260 160 460 92T850 83Q1035 72 1200 10V340Q980 416 760 374T300 384Q115 390 0 330Z" fill="url(#r)"/>
+<path d="M0 52Q250 145 460 80T850 72Q1035 62 1200 0" fill="none" stroke="#fff" stroke-width="18"/>
+<path d="M0 52Q250 145 460 80T850 72Q1035 62 1200 0" fill="none" stroke="url(#gold)" stroke-width="4"/>
+<path d="M0 354Q235 405 460 375T850 375Q1060 394 1200 325V430H0Z" fill="url(#g)"/>
+<path d="M0 341Q235 392 460 362T850 362Q1060 381 1200 312" fill="none" stroke="#fff" stroke-width="16"/>
+<!-- Hassan Tower silhouette -->
+<g opacity=".95">
+ <rect x="965" y="88" width="88" height="273" fill="#d2a878"/>
+ <path d="M950 91L1008 34L1068 91Z" fill="#b87d48"/>
+ <path d="M983 120H1037V139H983ZM983 163H1037V182H983ZM983 206H1037V224H983ZM983 250H1037V267H983Z" fill="#8c5338"/>
+ <path d="M1000 284H1020V360H1000Z" fill="#7c4933"/>
+ <path d="M1090 179Q1121 112 1155 147Q1123 148 1110 204Q1150 183 1184 209Q1141 208 1111 240Q1148 231 1174 265Q1130 244 1097 263Z" fill="#0c7b42"/>
+ <path d="M1104 193L1125 390" stroke="#8b5938" stroke-width="13"/>
+</g>
+<!-- bike and courier -->
+<ellipse cx="510" cy="384" rx="260" ry="24" fill="#1a3c2b" opacity=".25"/>
+<g>
+ <circle cx="340" cy="353" r="61" fill="#182b26" stroke="#f8f8f1" stroke-width="12"/>
+ <circle cx="340" cy="353" r="28" fill="#afb8b1"/>
+ <circle cx="670" cy="353" r="61" fill="#182b26" stroke="#f8f8f1" stroke-width="12"/>
+ <circle cx="670" cy="353" r="28" fill="#afb8b1"/>
+ <path d="M340 353L444 262L536 353H340L405 286H578L670 353" fill="none" stroke="#cbd8d0" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
+ <path d="M452 258L522 252L562 276L590 278" fill="none" stroke="#e7eae3" stroke-width="16" stroke-linecap="round"/>
+ <path d="M542 353L570 273L600 273" stroke="#e7eae3" stroke-width="12"/>
+ <path d="M594 278L638 254" stroke="#eee" stroke-width="9" stroke-linecap="round"/>
+</g>
+<!-- red backpack -->
+<g>
+ <path d="M452 190Q448 163 482 151L558 156Q583 167 580 225L564 280L453 274Z" fill="#d91d31" stroke="#fff" stroke-width="7"/>
+ <path d="M470 192H560V250H470Z" fill="#b5142b" stroke="#f3d9ca" stroke-width="4"/>
+ <path d="M478 208H552" stroke="#fff" stroke-width="4" opacity=".7"/>
+ <text x="516" y="236" font-family="Arial,sans-serif" font-weight="900" font-size="28" fill="#fff" text-anchor="middle">JIB</text>
+</g>
+<!-- rider torso -->
+<path d="M432 158Q465 128 518 148Q565 167 577 249L544 302L444 275L410 217Z" fill="#d91d31" stroke="#fff" stroke-width="6"/>
+<path d="M454 160L490 172L505 257L460 261Z" fill="#b7162d"/>
+<path d="M458 173L510 188" stroke="#f4d6d0" stroke-width="6"/>
+<path d="M447 264L539 281" stroke="#f4d6d0" stroke-width="5"/>
+<!-- helmet and face -->
+<circle cx="478" cy="104" r="34" fill="#e9b891"/>
+<path d="M440 97Q443 43 493 47Q536 54 529 105L515 109Q512 77 480 78Q458 79 457 110Z" fill="#d81932" stroke="#fff" stroke-width="5"/>
+<path d="M459 103Q483 117 519 103L525 121Q488 141 456 123Z" fill="#152a26"/>
+<text x="485" y="88" font-family="Arial,sans-serif" font-size="19" font-weight="900" fill="#fff" text-anchor="middle">JIB</text>
+<path d="M461 133L431 168M513 132L559 179" stroke="#e9b891" stroke-width="14" stroke-linecap="round"/>
+<path d="M421 177L390 233M562 185L618 252" stroke="#d91d32" stroke-width="23" stroke-linecap="round"/>
+</g>
+</svg>
