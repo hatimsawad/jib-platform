@@ -319,7 +319,7 @@ function App() {
       .select("id,store_id,name,description,category,price_mad,image_url,is_available,created_at")
       .eq("is_available", true)
       .order("created_at", { ascending: false })
-      .limit(180);
+      .limit(1000);
     if (error) {
       setHomeProducts([]);
       toast("تعذر تحميل المنتجات التشغيلية: " + errorText(error));
@@ -1690,9 +1690,9 @@ function CustomerHome({
     const name=String(product.name||"").normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").toLocaleLowerCase();
     const cat=String(product.category||"").normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").toLocaleLowerCase();
     if(/big mac|burger|hamburger|cheeseburger|sandwich/.test(name))return 0;
-    if(/pizza|pizz/.test(name)||/pizza/.test(cat))return 1;
+    if(/frites|frite|fries/.test(name)||/frites/.test(cat))return 1;
     if(/jus d'orange|orange|juice/.test(name))return 2;
-    if(/frites|frite|fries/.test(name))return 3;
+    if(/pizza|pizz/.test(name)||/pizza/.test(cat))return 3;
     return 10;
   };
   const visibleProducts=[];
