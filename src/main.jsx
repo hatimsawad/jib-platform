@@ -20,6 +20,7 @@ import { getProductImageFallback, isApprovedProductImage, shouldLabelIllustrativ
 import { describeAuditAction, describeAuditEntity, formatAuditState } from "./lib/admin-audit.js";
 import { CUSTOMER_DELIVERY_FEE_BANDS, COURIER_COMPENSATION_BANDS } from "./lib/delivery-pricing.js";
 import { shouldTrackCourierLocation } from "./lib/courier-tracking.js";
+import { getImportedBranchEvidence } from "./lib/import-branch-readiness.js";
 import "@fontsource/tajawal/arabic-400.css";
 import "@fontsource/tajawal/arabic-700.css";
 import "./styles.css";
@@ -2587,6 +2588,19 @@ function CatalogImportManager({stores,products,operationalProducts=[],regions=[]
   const imageProducts=matchingProducts;
   const visibleImageProducts=imageProducts.slice(0,showAll?imageProducts.length:40);
   const authorizedStores=stores.filter(store=>store.partnership_status==="authorized").length;
+  const productsByImportStore=new Map();
+  for(const product of products){
+    if(!product.import_store_id)continue;
+    productsByImportStore.set(product.import_store_id,(productsByImportStore.get(product.import_store_id)||0)+1);
+  }
+  const branchImportRecords=stores.filter(store=>String(store.external_key||"").startsWith("branch:"));
+  const branchReadiness=branchImportRecords.map(store=>getImportedBranchEvidence(store,productsByImportStore.get(store.id)||0));
+  const branchCoordinatesEvidence=branchReadiness.filter(item=>item.coordinatesMentioned).length;
+  const branchHoursEvidence=branchReadiness.filter(item=>item.hoursEvidence).length;
+  const branchPickupConfirmed=branchReadiness.filter(item=>item.pickupConfirmed).length;
+  const branchProductsLinked=branchReadiness.filter(item=>item.productCount>0).length;
+  const operationalBranchesLinked=branchReadiness.filter(item=>item.operationalBranchLinked).length;
+  const operationallyReadyBranches=branchReadiness.filter(item=>item.operationallyReady).length;
   const importApprovedStores=stores.filter(store=>store.approval_status==="approved_for_import").length;
   const importApprovedProducts=products.filter(product=>product.approval_status==="approved_for_import").length;
   const unresolvedBranches=stores.filter(store=>store.coverage_status==="brand_list_only").length;
@@ -2600,13 +2614,26 @@ function CatalogImportManager({stores,products,operationalProducts=[],regions=[]
       <div><b>{stores.length}</b><span>جميع سجلات الدليل</span></div>
       <div><b>{stores.filter(store=>String(store.external_key||"").startsWith("branch:")).length}</b><span>فروع مدرجة</span></div>
       <div><b>{stores.filter(store=>!String(store.external_key||"").startsWith("branch:")).length}</b><span>علامات تجارية</span></div>
-      <div><b>{authorizedStores}</b><span>تفويضات مسجلة</span></div>
+      <div><b>{authorizedStores}</b><span>إذن إدراج للمراجعة</span></div>
       <div><b>{importApprovedStores}</b><span>موافق عليها للاستيراد</span></div>
       <div><b>{products.length}</b><span>سجلات المنتجات</span></div>
       <div><b>{importApprovedProducts}</b><span>منتجات موافق عليها للاستيراد</span></div>
       <div><b>{imagesWithUrl}</b><span>منتجات لها صورة</span></div>
       <div><b>{imageRightsPending}</b><span>صور تنتظر إثبات الإذن</span></div>
       <div><b>{missingImages}</b><span>منتجات بلا صورة</span></div>
+    </div>
+    <div className="catalog-import-readiness-audit">
+      <div className="section-title"><div><h4>فحص جاهزية سجلات الفروع</h4><p>هذه المؤشرات مشتقة من أدلة الاستيراد والربط الموجود حالياً، وليست اعتماداً تشغيلياً تلقائياً.</p></div><span className="catalog-stage-tag">{branchImportRecords.length} فرع مدرج</span></div>
+      <div className="catalog-import-stats">
+        <div><b>{branchImportRecords.length}</b><span>سجلات فروع في الدليل</span></div>
+        <div><b>{branchCoordinatesEvidence}</b><span>لديها إحداثيات مذكورة بالمصدر</span></div>
+        <div><b>{branchHoursEvidence}</b><span>لديها دليل ساعات عمل</span></div>
+        <div><b>{branchPickupConfirmed}</b><span>لديها إثبات استلام مؤكد</span></div>
+        <div><b>{branchProductsLinked}</b><span>لديها منتجات مرتبطة مباشرة بالفرع</span></div>
+        <div><b>{operationalBranchesLinked}</b><span>مرتبطة بفروع تشغيل JIB</span></div>
+        <div><b>{operationallyReadyBranches}</b><span>جاهزة وفق بوابة التشغيل</span></div>
+      </div>
+      <p className="muted-note">إذن إدراج السجل لا يثبت موافقة التاجر على الاستلام أو ساعات العمل أو مخزون الفرع، ولا ينشئ ربطاً بجدول الفروع والمنتجات. لا يتم استقبال طلب فعلي قبل إكمال كل هذه الروابط مع تفعيل منطقة التوصيل وتوفر مندوب معتمد.</p>
     </div>
     <div className="catalog-import-warning catalog-region-closed"><b>الكتالوج المستورد غير متاح للطلب التجريبي</b><p>الأسعار من القوائم العامة مرجعية فقط، وليست أسعار بيع معتمدة. لن تُفتح الطلبات المستوردة حتى يُربط كل منتج بمنتج وفرع تشغيليين، وتعتمد أنت السعر، ويعمل جسر الطلب إلى جدول orders والتوزيع التلقائي. تبقى السجلات الحالية محفوظة للمراجعة.</p></div>
     {regions.length===0&&<div className="catalog-import-warning catalog-region-closed"><b>إعداد مناطق التوصيل غير متاح في قاعدة البيانات الحالية</b><p>قائمة المناطق لا تُحمّل حالياً. يجب تطبيق ترحيلات JIB الخاصة بالمناطق والتحقق من التوفر قبل تفعيل إدارة المناطق أو استقبال طلبات GPS. لن يتم حذف العلامات أو المنتجات بسبب ذلك.</p></div>}
@@ -2648,7 +2675,14 @@ function CatalogImportManager({stores,products,operationalProducts=[],regions=[]
           <div className="catalog-import-copy">
             <b>{store.store_name}</b>
             <small>{store.category||"بدون تصنيف"} · {store.city||"مدينة غير محددة"} · {store.area||"لا توجد منطقة/بيانات فرع"}</small>
-            <small>{String(store.external_key||"").startsWith("branch:")?"فرع محدد في دليل عام — يلزم التحقق من العنوان والإحداثيات وساعات التشغيل":"اسم علامة في قائمة عامة — لا يثبت وجود فرع تشغيلي"} · {store.partnership_status==="authorized"?"التفويض مسجل من مالك JIB":"التفويض غير مسجل"}</small>
+            <small>{String(store.external_key||"").startsWith("branch:")?"فرع محدد في دليل عام — يلزم التحقق من العنوان والإحداثيات وساعات التشغيل":"اسم علامة في قائمة عامة — لا يثبت وجود فرع تشغيلي"} · {store.partnership_status==="authorized"?"إذن إدراج مسجل؛ لا يفعّل التشغيل":"إذن الإدراج غير مسجل"}</small>
+            {String(store.external_key||"").startsWith("branch:")&&<div className="catalog-import-branch-audit">
+              <small>منتجات مرتبطة بهذا السجل: {productsByImportStore.get(store.id)||0}</small>
+              <small>الإحداثيات: {getImportedBranchEvidence(store,productsByImportStore.get(store.id)||0).coordinatesMentioned?"مذكورة في المصدر؛ يلزم حفظها ومراجعتها":"غير مذكورة في دليل الاستيراد"}</small>
+              <small>ساعات العمل: {getImportedBranchEvidence(store,productsByImportStore.get(store.id)||0).hoursEvidence?"يوجد دليل ساعات يحتاج مراجعة":"غير موثقة في دليل الاستيراد"}</small>
+              <small>الاستلام من الفرع: {getImportedBranchEvidence(store,productsByImportStore.get(store.id)||0).pickupConfirmed?"يوجد إثبات صريح":"لا يوجد إثبات استلام مؤكد"}</small>
+              <small>الربط التشغيلي: {getImportedBranchEvidence(store,productsByImportStore.get(store.id)||0).operationalBranchLinked?"مرتبط بسجل فرع JIB":"غير مربوط بفرع تشغيلي"}</small>
+            </div>}
             {store.source_url&&<a href={store.source_url} target="_blank" rel="noopener noreferrer">فتح مصدر القائمة</a>}
           </div>
           <div className="catalog-import-actions">
