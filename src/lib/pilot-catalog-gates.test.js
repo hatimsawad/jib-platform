@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  filterPilotCatalogDirectoryProducts,
   filterPilotCatalogProducts,
   filterPilotCatalogStores,
   isPilotCatalogProductVisible,
@@ -53,6 +54,18 @@ test("reference prices and unapproved product mappings are not customer-visible"
   assert.equal(isPilotCatalogProductVisible({price_source_status:"public_listing",observed_price_mad:49}), false);
   assert.equal(isPilotCatalogProductVisible({...approvedProduct,owner_price_approved_by:null}), false);
   assert.equal(isPilotCatalogProductVisible({...approvedProduct,owner_approved_unit_price_mad:0}), false);
+});
+
+test("approved import products remain browseable while operational orderability stays gated", () => {
+  const rows = [
+    { id:"public-row", approval_status:"approved_for_import", price_source_status:"public_listing", jib_price_mad:49 },
+    { id:"pending-row", approval_status:"pending", price_source_status:"public_listing", jib_price_mad:20 },
+    { id:"operational-row", ...approvedProduct }
+  ];
+  const visible = filterPilotCatalogDirectoryProducts(rows);
+  assert.deepEqual(visible.map(row=>row.id), ["public-row","operational-row"]);
+  assert.equal(visible[0].is_orderable, false);
+  assert.equal(visible[1].is_orderable, true);
 });
 
 test("customer catalogue product requires owner-approved operational product and price", () => {

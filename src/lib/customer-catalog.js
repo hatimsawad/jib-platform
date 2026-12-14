@@ -33,7 +33,12 @@ function stripKnownBranchSuffix(value) {
 export function getCatalogBrandNameForBranch(branchName) {
   const name = String(branchName || "").trim();
   const canonical = stripKnownBranchSuffix(name);
-  return BRANCH_BRAND_ALIASES[name] || BRANCH_BRAND_ALIASES[canonical] || canonical;
+  if (canonical !== name) return BRANCH_BRAND_ALIASES[name] || BRANCH_BRAND_ALIASES[canonical] || canonical;
+
+  // Imported branch names are not all part of a known franchise list. Treat a spaced
+  // dash suffix as a branch label so products can be found under the matching brand row.
+  const genericBrandName = name.split(/\s+(?:-|–|—)\s+/, 2)[0]?.trim() || name;
+  return BRANCH_BRAND_ALIASES[name] || BRANCH_BRAND_ALIASES[genericBrandName] || genericBrandName;
 }
 
 export function getCatalogBrandKey(value) {
@@ -193,6 +198,28 @@ export function getCatalogPricePresentation(product = {}) {
       : amount === null
         ? "السعر غير معتمد للعرض"
         : "سعر مرجعي اعتمده JIB؛ لم يؤكده التاجر"
+  };
+}
+
+export function getCatalogDirectoryPricePresentation(product = {}) {
+  const approved = getCatalogPricePresentation(product);
+  if (approved.amount !== null) return approved;
+
+  const referenceValue = product.jib_price_mad ?? product.observed_price_mad;
+  const referenceAmount = referenceValue === null || referenceValue === undefined || referenceValue === ""
+    ? null
+    : Number(referenceValue);
+  if (product.price_source_status !== "public_listing" ||
+      !Number.isFinite(referenceAmount) || referenceAmount <= 0) {
+    return approved;
+  }
+
+  return {
+    amount: referenceAmount,
+    merchantConfirmed: false,
+    orderable: false,
+    referenceOnly: true,
+    label: "سعر منشور في مصدر عام؛ قد يتغير لدى الفرع"
   };
 }
 

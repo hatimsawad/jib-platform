@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="JIB courier avatar">
+<defs><clipPath id="c"><circle cx="64" cy="64" r="60"/></clipPath><linearGradient id="skin" x2="0" y2="1"><stop stop-color="#f6c79f"/><stop offset="1" stop-color="#d68e63"/></linearGradient><linearGradient id="red" x2="0" y2="1"><stop stop-color="#D9141C"/><stop offset="1" stop-color="#A90F16"/></linearGradient></defs>
+<g clip-path="url(#c)">
+<rect width="128" height="128" fill="#FFF6E8"/>
+<path d="M15 134Q20 82 62 80Q108 81 116 134Z" fill="url(#red)"/>
+<path d="M47 85L64 106L81 85" fill="#fff"/>
+<circle cx="64" cy="52" r="31" fill="url(#skin)"/>
+<path d="M31 48Q29 9 64 8Q100 9 98 49L83 38Q61 47 37 37Z" fill="url(#red)" stroke="#fff" stroke-width="3"/>
+<path d="M42 48Q64 59 88 46L92 54Q65 75 37 56Z" fill="#1a2e25"/>
+<path d="M50 58Q54 62 59 58M70 58Q75 62 79 58" fill="none" stroke="#512e25" stroke-width="3" stroke-linecap="round"/>
+<path d="M58 72Q64 77 71 71" fill="none" stroke="#8c493a" stroke-width="3" stroke-linecap="round"/>
+<text x="64" y="30" text-anchor="middle" font-family="Arial,sans-serif" font-size="12" font-weight="900" fill="#fff">JIB</text>
+<path d="M42 104Q63 116 85 104" fill="none" stroke="#F0B23C" stroke-width="4"/>
+</g><circle cx="64" cy="64" r="61" fill="none" stroke="#fff" stroke-width="6"/>
+</svg>
