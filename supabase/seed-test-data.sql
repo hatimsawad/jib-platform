@@ -107,7 +107,7 @@ INSERT INTO public.products
   (id, store_id, name, category, price_mad, status, is_available, brand_product_id, slug, code)
 VALUES
   (:'product_1'::uuid, :'store_id'::uuid, 'TEST ONLY Big Burger', 'burger', 27.00, 'approved', true, :'brand_product_1'::uuid, 'test-only-big-burger', 'TEST-PROD-BIG-BURGER'),
-  (:'product_2'::uuid, :'store_id'::uuid, 'TEST ONLY Chicken Burger', 'burger', 42.00, 'approved', true, :'brand_product_2'::uuid, 'test-only-chicken-burger', 'TEST-PROD-CHICKEN-BURGER'),
+  (:'product_2'::uuid, :'store_id'::uuid, 'TEST ONLY Chicken Burger', 'burger', 39.00, 'approved', true, :'brand_product_2'::uuid, 'test-only-chicken-burger', 'TEST-PROD-CHICKEN-BURGER'),
   (:'product_3'::uuid, :'store_id'::uuid, 'TEST ONLY Fries', 'side', 18.00, 'approved', true, :'brand_product_3'::uuid, 'test-only-fries', 'TEST-PROD-FRIES'),
   (:'product_4'::uuid, :'store_id'::uuid, 'TEST ONLY Nuggets', 'side', 25.00, 'approved', true, :'brand_product_4'::uuid, 'test-only-nuggets', 'TEST-PROD-NUGGETS'),
   (:'product_5'::uuid, :'store_id'::uuid, 'TEST ONLY Water', 'drink', 10.00, 'approved', true, :'brand_product_5'::uuid, 'test-only-water', 'TEST-PROD-WATER')
@@ -118,11 +118,24 @@ INSERT INTO public.branch_product_offers
    price_mad, price_source_status, is_available, confirmed_at, confirmed_by)
 VALUES
   (:'store_id'::uuid, :'branch_id'::uuid, :'brand_id'::uuid, :'brand_product_1'::uuid, :'product_1'::uuid, 27.00, 'merchant_confirmed', true, now(), :'merchant_id'::uuid),
-  (:'store_id'::uuid, :'branch_id'::uuid, :'brand_id'::uuid, :'brand_product_2'::uuid, :'product_2'::uuid, 42.00, 'merchant_confirmed', true, now(), :'merchant_id'::uuid),
+  (:'store_id'::uuid, :'branch_id'::uuid, :'brand_id'::uuid, :'brand_product_2'::uuid, :'product_2'::uuid, 39.00, 'merchant_confirmed', true, now(), :'merchant_id'::uuid),
   (:'store_id'::uuid, :'branch_id'::uuid, :'brand_id'::uuid, :'brand_product_3'::uuid, :'product_3'::uuid, 18.00, 'merchant_confirmed', true, now(), :'merchant_id'::uuid),
   (:'store_id'::uuid, :'branch_id'::uuid, :'brand_id'::uuid, :'brand_product_4'::uuid, :'product_4'::uuid, 25.00, 'merchant_confirmed', true, now(), :'merchant_id'::uuid),
   (:'store_id'::uuid, :'branch_id'::uuid, :'brand_id'::uuid, :'brand_product_5'::uuid, :'product_5'::uuid, 10.00, 'merchant_confirmed', true, now(), :'merchant_id'::uuid)
 ON CONFLICT (branch_id, brand_product_id) DO NOTHING;
+
+-- TEST ONLY: required product modifier for end-to-end validation and immutable snapshots.
+INSERT INTO public.product_option_groups
+  (id, product_id, title, selection_type, is_required, min_select, max_select, display_order, is_active)
+VALUES
+  (:'product_option_group_id'::uuid, :'product_2'::uuid, 'TEST ONLY required choice', 'single', true, 1, 1, 0, true)
+ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO public.product_options
+  (id, group_id, name, price_delta_mad, display_order, is_active)
+VALUES
+  (:'product_option_id'::uuid, :'product_option_group_id'::uuid, 'TEST ONLY Extra Cheese', 3.00, 0, true)
+ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO public.courier_profiles
   (user_id, legal_name, identity_document_path, kyc_status, city, vehicle_type, is_approved, is_online)
