@@ -1760,7 +1760,7 @@ function CustomerHome({
           return <article className="customer-featured-card" key={product.id}>
             <div className="customer-featured-ribbon">متاح الآن</div>
             <button type="button" className="customer-featured-image" onClick={()=>parentStore&&openStore(parentStore)} aria-label={"عرض "+displayProductName(product.name)}>
-              <ImageWithFallback product={{...product,product_name:displayProductName(product.name),image_visual_match_status:product.image_visual_match_status||"pending"}}/>
+              <ImageWithFallback product={{...product,product_name:displayProductName(product.name)}} databaseApproved/>
             </button>
             <div className="customer-featured-copy">
               <b>{displayProductName(product.name)}</b>
@@ -1826,11 +1826,11 @@ function BrandLogo({name,category}){
     <span className="catalog-brand-wordmark">{safeName}</span>
   </span>;
 }
-function ImageWithFallback({product}){
+function ImageWithFallback({product,databaseApproved=false}){
   const [failed,setFailed]=useState(false);
   useEffect(()=>setFailed(false),[product.image_url,product.image_visual_match_status,product.image_source_type]);
   const approvedImage=isApprovedProductImage(product);
-  const safeImageUrl=approvedImage?product.image_url.trim():null;
+  const safeImageUrl=(approvedImage||(databaseApproved&&/^https:\\/\\//i.test(String(product.image_url||""))))?product.image_url.trim():null;
   return <div className="glovo-product-photo catalog-product-photo">
     {safeImageUrl&&!failed
       ?<img src={safeImageUrl} alt={product.product_name} loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={()=>setFailed(true)}/>
