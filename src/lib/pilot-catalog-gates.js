@@ -1,6 +1,6 @@
 /**
  * Customer-facing directory visibility gates.
- * The public customer_catalog_directory view is the database boundary: it must
+ * The public customer_catalog_stores view is the database boundary: it must
  * return only records approved by JIB Manager. This client gate keeps an
  * explicitly pending/rejected record hidden if a future view exposes status.
  * Directory visibility is separate from operational orderability.
