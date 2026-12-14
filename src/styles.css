@@ -2449,3 +2449,6 @@ body{background:var(--jib-cream);font-family:'Cairo',Tahoma,Arial,sans-serif}
 .customer-category-card b{font-size:10px}
 .customer-category-card small{padding-inline:6px}
 }
+
+/* Keep the location pill visible on compact Android viewports */
+.topbar-customer .top-city{display:inline-flex!important}
