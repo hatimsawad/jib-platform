@@ -2492,3 +2492,120 @@ body{background:var(--jib-cream);font-family:'Cairo',Tahoma,Arial,sans-serif}
 .customer-account-fields{display:flex;gap:10px;align-items:end;margin:16px 0;padding:16px;background:#fff;border:1px solid var(--line);border-radius:18px}.customer-account-fields label{display:grid;gap:7px;flex:1;font-size:12px;font-weight:800}.customer-account-fields input{min-width:0;min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:12px;background:var(--cream);font:inherit}
 .customer-account-actions{display:grid;gap:10px}.customer-account-action{display:flex;align-items:center;gap:13px;width:100%;padding:16px;border:1px solid var(--line);border-radius:17px;background:#fff;color:var(--ink);text-align:start}.customer-account-action>span:nth-child(2){display:grid;gap:3px;flex:1}.customer-account-action small{font-size:11px;color:var(--muted)}.customer-account-action.danger{color:var(--red)}
 @media(max-width:520px){.customer-account-fields{align-items:stretch;flex-direction:column}.customer-account-profile{align-items:flex-start;flex-wrap:wrap}.customer-account-profile .customer-account-ready{margin-inline-start:0}}
+
+
+/* JIB customer home visual refresh — mobile-first, aligned with the approved red/green identity. */
+:root{
+  --jib-red:#d7192d;--jib-red-deep:#a90f24;--jib-green:#087b43;--jib-green-deep:#064d31;
+  --jib-gold:#d9b45e;--jib-cream:#fff9ed;--jib-paper:#fff;
+}
+body{background:#f4f7f4;color:#17251d}
+.app-shell{background:#f4f7f4}
+.topbar{
+  min-height:76px;height:76px;background:#092b1d;border:0;
+  box-shadow:0 5px 20px #061c1430;padding-inline:max(14px,calc((100% - 1180px)/2));
+}
+.topbar .brand,.topbar .brand-name b{color:#fff}
+.topbar .brand-name small{color:#f0c45e}
+.topbar .menu-button{background:#123c2b;color:#fff}
+.topbar .top-slogan strong{color:#fff}
+.topbar .top-slogan span{color:#c8dfd1}
+.topbar .top-city,.topbar .avatar{background:#f5f8f5;color:#075b35}
+.topbar .notification-bell{background:#fff;color:#0b6039}
+.preview-readonly-banner{background:#fff2cf;color:#70521a;border-bottom:1px solid #ead8a8}
+main{width:min(100% - 24px,1120px);margin:16px auto 32px}
+.content{padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;min-height:0;overflow:visible}
+.customer-hero-carousel{
+  border-radius:22px;overflow:hidden;margin:0 0 4px;
+  box-shadow:0 12px 28px #173c281c;background:#a90f24;
+}
+.customer-hero-carousel img{width:100%;aspect-ratio:2.05/1;object-fit:cover;object-position:center}
+.customer-hero-copy{inset:0;padding:clamp(16px,4vw,34px);justify-content:center;gap:8px}
+.customer-hero-copy>div{max-width:68%;display:flex;flex-direction:column;gap:8px}
+.customer-hero-copy b{font-size:clamp(20px,4vw,34px);line-height:1.35;text-shadow:0 2px 8px #41081455}
+.customer-hero-copy span{font-size:clamp(12px,2vw,17px);font-weight:800}
+.customer-hero-copy button{align-self:flex-start;min-height:42px;padding:0 20px;border-radius:99px;background:#f2bd48;color:#2b2516;font-weight:950;box-shadow:0 4px 12px #390a1640}
+.customer-carousel-dots{height:26px;margin:2px auto 9px;gap:8px}
+.customer-carousel-dots button{width:8px;height:8px;padding:0;border:0;border-radius:99px;background:#c8d2cb}
+.customer-carousel-dots button.active{width:24px;background:var(--jib-red)}
+.customer-account-entry{margin:10px 0 14px;border-inline-start:4px solid var(--jib-green);border-radius:17px;background:#fff;box-shadow:0 5px 18px #173c280b}
+.customer-account-entry h2{font-size:18px}
+.customer-tools.customer-search-bar{margin:12px 0 14px;gap:10px}
+.customer-search-bar .searchbar{min-height:52px;border:1px solid #dfe8e1;background:#fff;box-shadow:0 4px 14px #173c280c}
+.customer-filter-button{width:52px;height:52px;min-width:52px;border-radius:15px;background:var(--jib-red);box-shadow:0 5px 14px #d7192d30}
+.customer-category-section{margin:0 0 16px;padding:0}
+.customer-category-grid{display:flex;gap:9px;overflow-x:auto;padding:2px 1px 8px;scroll-snap-type:x mandatory;scrollbar-width:none}
+.customer-category-grid::-webkit-scrollbar{display:none}
+.customer-category-card{
+  flex:0 0 92px;height:94px;min-height:94px;padding:10px 6px;scroll-snap-align:start;
+  border:1px solid #e7dfca;border-radius:16px;background:#fff;box-shadow:0 4px 13px #1b35250b;
+}
+.customer-category-card>span{width:39px;height:39px;display:grid;place-items:center;border-radius:13px;background:#fff2f2;color:var(--jib-red)}
+.customer-category-card b{font-size:11px}
+.customer-category-card small{font-size:8px;background:#eaf5ee;color:#087b43}
+.customer-category-card:last-child small{background:#f7f0df;color:#8b6c2c}
+.customer-extra-categories{background:#fff;border-color:#e5ece6}
+.customer-featured-section{
+  margin:12px 0 16px;border:1px solid #e6ece7;border-radius:19px;
+  background:#fff;box-shadow:0 7px 20px #173c280b;padding-bottom:12px;
+}
+.customer-featured-heading{
+  min-height:54px;padding:10px 15px;background:#0a5635;
+  border-bottom:3px solid #d9b45e;
+}
+.customer-featured-heading h2{font-size:16px}
+.customer-featured-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:11px}
+.customer-featured-card{border:1px solid #e8ece8;border-radius:15px;box-shadow:none}
+.customer-featured-card .catalog-product-photo{height:145px;background:#f7f8f5}
+.customer-featured-copy{padding:11px;gap:6px}
+.customer-featured-copy>b{font-size:12px;min-height:34px}
+.customer-featured-copy>small{font-size:10px}
+.customer-featured-copy>strong{font-size:14px}
+.customer-featured-add{border-radius:12px;background:var(--jib-red);color:#fff}
+.customer-featured-empty,.live-store-empty{
+  margin:12px;padding:20px;border:1px dashed #d8e4da;border-radius:15px;background:#f8fbf8;
+}
+.catalog-directory-section{margin:16px 0;padding:16px;border:1px solid #e5ece6;border-radius:19px;background:#fff}
+.catalog-brand-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.catalog-brand-card{border-radius:15px;border-color:#e7ece8;box-shadow:0 4px 12px #173c280a}
+.live-store-section{padding:17px 0 0;margin-top:15px;border-top:1px solid #e3eae4}
+.live-store-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.live-store-card{border:1px solid #e6ece7;box-shadow:0 4px 13px #173c280a}
+.live-store-art{height:105px}
+.customer-payment-strip{border-radius:16px;border:1px solid #e3ebe4;background:#fff}
+.customer-home-map{border-radius:18px;overflow:hidden;background:#fff;border:1px solid #e3ebe4}
+.app-bottom-nav{
+  left:10px;right:10px;bottom:8px;width:auto;min-height:76px;
+  border:1px solid #dfe9e1;border-radius:22px;background:#fff;
+  box-shadow:0 8px 28px #0b2e1d25;padding-bottom:env(safe-area-inset-bottom);
+}
+.customer-bottom-nav{border-top:3px solid var(--jib-gold);border-radius:22px}
+.customer-bottom-nav:after{display:none}
+.app-bottom-nav button.active{color:var(--jib-red)}
+.app-bottom-nav button.active:before{background:var(--jib-red)}
+@media(max-width:560px){
+  main{width:calc(100% - 20px);padding:0;margin:12px auto 22px}
+  .topbar{height:68px;min-height:68px;padding:5px 10px}
+  .brand-name b{font-size:29px}
+  .customer-hero-carousel{border-radius:18px}
+  .customer-hero-carousel img{aspect-ratio:1.85/1}
+  .customer-hero-copy{padding:15px}
+  .customer-hero-copy>div{max-width:72%}
+  .customer-hero-copy b{font-size:20px}
+  .customer-hero-copy span{font-size:11px}
+  .customer-hero-copy button{min-height:36px;padding:0 14px;font-size:11px}
+  .customer-account-entry{padding:14px;flex-direction:row;align-items:center}
+  .customer-account-entry h2{font-size:15px}
+  .customer-account-entry p{font-size:10px}
+  .customer-account-ready{font-size:10px;padding:8px 10px}
+  .customer-featured-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .customer-featured-card .catalog-product-photo{height:122px}
+  .catalog-brand-grid,.live-store-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .app-bottom-nav{left:8px;right:8px;bottom:7px;min-height:72px}
+}
+@media(min-width:700px){
+  .customer-category-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));overflow:visible}
+  .customer-category-card{width:auto;flex:auto;height:105px}
+  .customer-featured-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .catalog-brand-grid,.live-store-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
