@@ -18,7 +18,7 @@ No production schema, production data, secrets, domain configuration, or payment
 - Extended `scripts/jib-local-e2e.mjs` to assert rejection when the required modifier is missing, rejection when an option belonging to another product is submitted, and correct immutable price/customization snapshots.
 - Kept the fixture entirely local; no test products, modifiers, orders, customer accounts, or courier accounts were created in the hosted Production project.
 - Verified the branch preview build and the offline workspace browser smoke workflow.
-- Ran the Supabase Native Local migration replay, SQL assertions and customer-to-courier-to-COD E2E. First run passed; first repeat passed; second repeat was started separately.
+- Ran the Supabase Native Local migration replay, SQL assertions and customer-to-courier-to-COD E2E. Three complete Native Local executions passed on the same tested code SHA: the initial run plus two separately triggered reruns. The two requested repeats both passed, including migration replay, SQL security assertions, and the full customer-to-courier-to-COD E2E with modifier validation.
 
 ## E2E evidence
 
