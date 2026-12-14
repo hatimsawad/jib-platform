@@ -77,6 +77,9 @@ test("manager entry keeps the manager shell private without inventing an admin a
 test("signup form opens from the customer account navigation without a client-selected role", async ({ page }) => {
   await page.goto("/");
   await page.locator(".customer-bottom-nav").getByRole("button", { name: /حسابي/ }).click();
+  await expect(page.locator(".empty-state h3")).toHaveText("سجّل الدخول أولاً");
+  await expect(page.getByText("تحتاج إلى حساب لمتابعة طلباتك.")).toBeVisible();
+  await page.locator(".empty-state").getByRole("button", { name: "تسجيل الدخول" }).click();
   await expect(page.locator(".modal h2")).toHaveText("تسجيل الدخول");
   await page.getByRole("button", { name: "ليس لديك حساب؟ أنشئ حساباً" }).click();
   await expect(page.locator(".modal h2")).toHaveText("إنشاء حساب جديد");
