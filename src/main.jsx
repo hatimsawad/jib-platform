@@ -1,4 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
+const JIB_ICON_PATHS={menu:["M4 6h16","M4 12h16","M4 18h16"],store:["M3 10l1.5-6h15L21 10","M5 10v10h14V10","M9 20v-6h6v6"],pin:["M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1116 0Z","M12 10h.01"],bell:["M18 8a6 6 0 00-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9","M10 21h4"],cart:["M3 3h2l2.2 11.5a2 2 0 002 1.5h8.9a2 2 0 002-1.6L22 7H6","M10 21h.01","M18 21h.01"],user:["M20 21a8 8 0 00-16 0","M12 13a5 5 0 100-10 5 5 0 000 10Z"],home:["m3 10 9-7 9 7","M5 9v12h14V9","M9 21v-7h6v7"],receipt:["M5 3h14v18l-3-2-4 2-4-2-3 2Z","M8 8h8","M8 12h8"],package:["m12 3 9 5-9 5-9-5 9-5Z","M3 8v9l9 5 9-5V8","M12 13v9"],headset:["M3 13v-2a9 9 0 0118 0v2","M3 13h4v7H5a2 2 0 01-2-2v-5Z","M21 13h-4v7h2a2 2 0 002-2v-5Z"],settings:["M12 8a4 4 0 100 8 4 4 0 000-8Z","M19 13a7 7 0 01-7 7 7 7 0 01-7-7 7 7 0 017-7 7 7 0 017 7Z"],search:["m20 20-4.5-4.5","M17 10a7 7 0 11-14 0 7 7 0 0114 0Z"],grid:["M3 3h7v7H3z","M14 3h7v7h-7z","M3 14h7v7H3z","M14 14h7v7h-7z"],utensils:["M3 3v7a4 4 0 004 4h1V3","M6 3v18","M16 3v18","M16 3c4 3 5 7 0 10"],coffee:["M4 8h13v9a4 4 0 01-4 4H8a4 4 0 01-4-4Z","M17 10h2a3 3 0 010 6h-2"],cake:["M4 12h16v8H4z","M4 12l4-4 4 4 4-4 4 4","M12 3v3"],wallet:["M3 6h18v14H3z","M3 6l2-3h14","M16 13h5"],map:["M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3Z","M9 3v15","M15 6v15"],chart:["M4 19V5","M4 19h17","M8 16v-4","M13 16V7","M18 16V3"],percent:["M19 5 5 19","M7 7h.01","M17 17h.01"],check:["m5 12 4 4L19 6"],star:["m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9Z"],heart:["M20.8 8.8c0 5.5-8.8 11-8.8 11s-8.8-5.5-8.8-11a4.8 4.8 0 018.8-2.5 4.8 4.8 0 018.8 2.5Z"]};
+function JibIcon({name="grid",size=20,className=""}){const paths=JIB_ICON_PATHS[name]||JIB_ICON_PATHS.grid;return <svg className={"jib-icon "+className} width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{paths.map((d,i)=><path key={i} d={d}/>)}</svg>}
 import { createRoot } from "react-dom/client";
 import { publicSupabase, supabase, supabaseConfigured, supabaseConfigurationStatus, isReadOnlyPreview } from "./lib/supabase.js";
 import { canManageStoreCatalog, getWorkspaceRecoveryPath, isValidContactPhone, resolveWorkspace } from "./lib/workspaces.js";
@@ -1521,16 +1523,16 @@ function App() {
   const workspaceLabel = role==="manager"?"JIB Manager":role==="merchant"?"JIB Merchant":"JIB Livreur";
   return <div className="app-shell">
     <header className={"topbar topbar-"+role}>
-      <button type="button" className="menu-button" aria-label="فتح قائمة مساحات JIB" aria-expanded={workspaceMenuOpen} onClick={()=>setWorkspaceMenuOpen(open=>!open)}>{role==="manager"?"🏬":"☰"}</button>
+      <button type="button" className="menu-button" aria-label="فتح قائمة مساحات JIB" aria-expanded={workspaceMenuOpen} onClick={()=>setWorkspaceMenuOpen(open=>!open)}><JibIcon name={role==="manager"?"store":"menu"} size={20}/></button>
       <div className="brand" aria-label="JIB">
-        <img className="brand-icon" src={role==="manager"?"/jib-manager-store.svg":"/jib-main-mark.svg"} alt=""/>
+        <img className="brand-icon" src="/jib-main-mark.svg" alt=""/>
         <span className="brand-name"><b>JIB</b><small>{role==="manager"?"Manager":"كل شيأ تحبه في مكان واحد"}</small></span>
         {role==="merchant"&&<strong className="workspace-title">{workspaceLabel}</strong>}
       </div>
       <div className="top-actions">
-        {role==="customer"&&<span className="top-city">📍 الرباط⌄</span>}
+        {role==="customer"&&<span className="top-city"><JibIcon name="pin" size={15}/> الرباط⌄</span>}
         <button type="button" className="notification-bell" aria-label={"الإشعارات: "+headerNoticeCount} onClick={()=>{if(role==="manager")document.getElementById("manager-orders")?.scrollIntoView({behavior:"smooth"});else if(role==="merchant")document.getElementById("merchant-orders")?.scrollIntoView({behavior:"smooth"});else if(role==="courier")document.getElementById("courier-jobs")?.scrollIntoView({behavior:"smooth"});else setScreen("orders");}}>
-          ♧{headerNoticeCount>0&&<i>{headerNoticeCount>99?"99+":headerNoticeCount}</i>}
+          <JibIcon name="bell" size={20}/>{headerNoticeCount>0&&<i>{headerNoticeCount>99?"99+":headerNoticeCount}</i>}
         </button>
         {role!=="customer"&&(session?<button className="avatar" onClick={signOut} title="تسجيل الخروج">خروج</button>:<button className="avatar" onClick={()=>setAuthOpen(true)}>دخول</button>)}
       </div>
@@ -1563,29 +1565,29 @@ function App() {
     </main>
 
     {role==="customer"&&<nav className="app-bottom-nav customer-bottom-nav" aria-label="التنقل الرئيسي">
-      <button type="button" className={screen==="home"?"active":""} onClick={()=>{setScreen("home");window.scrollTo({top:0,behavior:"smooth"});}}><span>⌂</span><small>الرئيسية</small></button>
+      <button type="button" className={screen==="home"?"active":""} onClick={()=>{setScreen("home");window.scrollTo({top:0,behavior:"smooth"});}}><span><JibIcon name="home"/></span><small>الرئيسية</small></button>
       <button type="button" onClick={()=>{setScreen("home");document.getElementById("customer-offers")?.scrollIntoView({behavior:"smooth"});}}><span>％</span><small>العروض</small></button>
       <button type="button" onClick={()=>{setScreen("home");document.getElementById("customer-category-grid")?.scrollIntoView({behavior:"smooth"});}}><span>▦</span><small>الفئات</small></button>
-      <button type="button" onClick={()=>{if(session&&catalogCartCount>0)setScreen("catalog-checkout");else if(session&&cartCount>0&&selectedStore)setScreen("store");else setAuthOpen(true);}}><span>🛒</span><small>السلة</small>{(cartCount+catalogCartCount)>0&&<i>{cartCount+catalogCartCount}</i>}</button>
-      <button type="button" onClick={()=>session?setScreen("orders"):setAuthOpen(true)}><span>♙</span><small>حسابي</small></button>
+      <button type="button" onClick={()=>{if(session&&catalogCartCount>0)setScreen("catalog-checkout");else if(session&&cartCount>0&&selectedStore)setScreen("store");else setAuthOpen(true);}}><span><JibIcon name="cart"/></span><small>السلة</small>{(cartCount+catalogCartCount)>0&&<i>{cartCount+catalogCartCount}</i>}</button>
+      <button type="button" onClick={()=>session?setScreen("orders"):setAuthOpen(true)}><span><JibIcon name="user"/></span><small>حسابي</small></button>
     </nav>}
     {role==="merchant"&&<nav className="app-bottom-nav" aria-label="تنقل التاجر">
-      <button type="button" onClick={()=>window.scrollTo({top:0,behavior:"smooth"})}><span>⌂</span><small>الرئيسية</small></button>
-      <button type="button" onClick={()=>document.getElementById("merchant-orders")?.scrollIntoView({behavior:"smooth"})}><span>▤</span><small>الطلبات</small></button>
-      <button type="button" onClick={()=>document.getElementById("merchant-products")?.scrollIntoView({behavior:"smooth"})}><span>▣</span><small>المنتجات</small></button>
-      <button type="button" onClick={()=>session?signOut():setAuthOpen(true)}><span>♙</span><small>حسابي</small></button>
+      <button type="button" onClick={()=>window.scrollTo({top:0,behavior:"smooth"})}><span><JibIcon name="home"/></span><small>الرئيسية</small></button>
+      <button type="button" onClick={()=>document.getElementById("merchant-orders")?.scrollIntoView({behavior:"smooth"})}><span><JibIcon name="receipt"/></span><small>الطلبات</small></button>
+      <button type="button" onClick={()=>document.getElementById("merchant-products")?.scrollIntoView({behavior:"smooth"})}><span><JibIcon name="package"/></span><small>المنتجات</small></button>
+      <button type="button" onClick={()=>session?signOut():setAuthOpen(true)}><span><JibIcon name="user"/></span><small>حسابي</small></button>
     </nav>}
     {role==="courier"&&<nav className="app-bottom-nav" aria-label="تنقل المندوب">
-      <button type="button" onClick={()=>window.scrollTo({top:0,behavior:"smooth"})}><span>⌂</span><small>الرئيسية</small></button>
-      <button type="button" onClick={()=>document.getElementById("courier-jobs")?.scrollIntoView({behavior:"smooth"})}><span>▤</span><small>سجل الطلبات</small></button>
-      <button type="button" onClick={()=>document.getElementById("courier-help")?.scrollIntoView({behavior:"smooth"})}><span>☏</span><small>الدعم</small></button>
-      <button type="button" onClick={()=>session?signOut():setAuthOpen(true)}><span>♙</span><small>حسابي</small></button>
+      <button type="button" onClick={()=>window.scrollTo({top:0,behavior:"smooth"})}><span><JibIcon name="home"/></span><small>الرئيسية</small></button>
+      <button type="button" onClick={()=>document.getElementById("courier-jobs")?.scrollIntoView({behavior:"smooth"})}><span><JibIcon name="receipt"/></span><small>سجل الطلبات</small></button>
+      <button type="button" onClick={()=>document.getElementById("courier-help")?.scrollIntoView({behavior:"smooth"})}><span><JibIcon name="headset"/></span><small>الدعم</small></button>
+      <button type="button" onClick={()=>session?signOut():setAuthOpen(true)}><span><JibIcon name="user"/></span><small>حسابي</small></button>
     </nav>}
     {role==="manager"&&<nav className="app-bottom-nav" aria-label="تنقل المدير">
-      <button type="button" onClick={()=>document.getElementById("manager-home")?.scrollIntoView({behavior:"smooth"})}><span>⌂</span><small>الرئيسية</small></button>
-      <button type="button" onClick={()=>document.getElementById("manager-orders")?.scrollIntoView({behavior:"smooth"})}><span>▤</span><small>الطلبات</small></button>
-      <button type="button" onClick={()=>document.getElementById("manager-settings")?.scrollIntoView({behavior:"smooth"})}><span>⚙</span><small>الإعدادات</small></button>
-      <button type="button" onClick={()=>session?signOut():setAuthOpen(true)}><span>♙</span><small>حسابي</small></button>
+      <button type="button" onClick={()=>document.getElementById("manager-home")?.scrollIntoView({behavior:"smooth"})}><span><JibIcon name="home"/></span><small>الرئيسية</small></button>
+      <button type="button" onClick={()=>document.getElementById("manager-orders")?.scrollIntoView({behavior:"smooth"})}><span><JibIcon name="receipt"/></span><small>الطلبات</small></button>
+      <button type="button" onClick={()=>document.getElementById("manager-settings")?.scrollIntoView({behavior:"smooth"})}><span><JibIcon name="settings"/></span><small>الإعدادات</small></button>
+      <button type="button" onClick={()=>session?signOut():setAuthOpen(true)}><span><JibIcon name="user"/></span><small>حسابي</small></button>
     </nav>}
     <footer><span>JIB © {new Date().getFullYear()}</span><span>Jib وتكايس على jib · منصة مغربية</span><span>نسخة تجريبية — لا تمثل بعد خدمة تجارية مكتملة</span></footer>
 
@@ -1667,11 +1669,7 @@ function CustomerHome({
 }){
   const [allCategoriesVisible,setAllCategoriesVisible]=useState(false);
   const quickCategories=[
-    ["restaurant","مطاعم","🍕"],
-    ["cafe","مشروبات","🥤"],
-    ["bakery","حلويات","🍰"],
-    ["grocery","بقالة","🛒"],
-    ["more","المزيد","▦"]
+    ["restaurant","مطاعم","utensils"],["cafe","مشروبات","coffee"],["bakery","حلويات","cake"],["grocery","بقالة","store"],["more","المزيد","grid"]
   ];
   const extraCategories=CATEGORIES.filter(([id])=>!["all","restaurant","cafe","bakery","grocery"].includes(id));
   const displayProductName=(name)=>({
@@ -1727,14 +1725,14 @@ function CustomerHome({
     </section>}
 
     <div className="customer-tools customer-search-bar">
-      <label className="searchbar"><span aria-hidden="true">⌕</span><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="ابحث عن وجبتك المفضلة..." aria-label="البحث عن متجر أو منتج"/>{search.trim()&&<button type="button" className="search-clear" onClick={()=>setSearch("")} aria-label="مسح البحث">×</button>}</label>
-      <button className="customer-filter-button" type="button" onClick={()=>setAllCategoriesVisible(v=>!v)} aria-label="عرض جميع الفئات">☷</button>
+      <label className="searchbar"><span aria-hidden="true"><JibIcon name="search" size={18}/></span><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="ابحث عن وجبتك المفضلة..." aria-label="البحث عن متجر أو منتج"/>{search.trim()&&<button type="button" className="search-clear" onClick={()=>setSearch("")} aria-label="مسح البحث">×</button>}</label>
+      <button className="customer-filter-button" type="button" onClick={()=>setAllCategoriesVisible(v=>!v)} aria-label="عرض جميع الفئات"><JibIcon name="grid"/></button>
     </div>
 
     <section className="customer-category-section" aria-label="تصنيفات المتاجر">
       <div className="customer-category-grid" id="customer-category-grid">
         {quickCategories.map(([id,label,icon])=><button type="button" key={id} className={id!=="more"&&category===id?"customer-category-card selected":"customer-category-card"} onClick={()=>id==="more"?setAllCategoriesVisible(v=>!v):setCategory(category===id?"all":id)}>
-          <span>{icon}</span><b>{label}</b><small>{id==="more"?"قريباً":"متاح تدريجياً"}</small>
+          <span><JibIcon name={icon} size={25}/></span><b>{label}</b><small>{id==="more"?"قريباً":"متاح تدريجياً"}</small>
         </button>)}
       </div>
       {allCategoriesVisible&&<div className="customer-extra-categories">
@@ -1743,7 +1741,7 @@ function CustomerHome({
     </section>
 
     <section className="customer-featured-section" id="customer-offers">
-      <div className="customer-featured-heading"><h2><span aria-hidden="true">♨</span> أفضل عروض JIB</h2><button type="button" onClick={()=>document.getElementById("jib-customer-directory")?.scrollIntoView({behavior:"smooth",block:"start"})}>عرض الكل ‹</button></div>
+      <div className="customer-featured-heading"><h2><JibIcon name="star" size={19}/> أفضل عروض JIB</h2><button type="button" onClick={()=>document.getElementById("jib-customer-directory")?.scrollIntoView({behavior:"smooth",block:"start"})}>عرض الكل ‹</button></div>
       {visibleProducts.length>0?<div className="customer-featured-grid">
         {visibleProducts.map(product=>{
           const parentStore=stores.find(store=>store.id===product.store_id);
@@ -1764,8 +1762,8 @@ function CustomerHome({
     </section>
 
     <div className="customer-payment-strip">
-      <div><span className="payment-icon">💵</span><div><b>الدفع عند الاستلام</b><small>متاح ✓</small></div></div>
-      <div><span className="payment-icon">💳</span><div><b>الدفع بالبطاقة</b><small>يفتح قريباً</small></div></div>
+      <div><span className="payment-icon"><JibIcon name="wallet"/></span><div><b>الدفع عند الاستلام</b><small>متاح ✓</small></div></div>
+      <div><span className="payment-icon"><JibIcon name="package"/></span><div><b>الدفع بالبطاقة</b><small>يفتح قريباً</small></div></div>
     </div>
 
     {catalogStores.length>0&&<section className="catalog-directory-section" id="jib-customer-directory">
@@ -1804,15 +1802,7 @@ function CustomerHome({
     {readOnlyPreview&&<p className="preview-readonly-note">المعاينة متصلة ببيانات JIB للقراءة فقط. عمليات الشراء والتعديل معطلة في هذه النسخة.</p>}
   </>;
 }
-function getCatalogCategoryGlyph(category){
-  const glyphs={
-    restaurant:"🍽️",cafe:"☕",grocery:"🛒",bakery:"🥐",pharmacy:"✚",
-    parapharmacy:"🧴",beauty:"✨",retail:"🛍️",fashion:"👕",electronics:"📱",
-    electronics_accessories:"🔌",electronics_games:"🎮",home:"🏠",home_improvement:"🛠️",
-    flowers:"🌷",optics:"👓",pet_supplies:"🐾",sports:"⚽",toys:"🧸"
-  };
-  return glyphs[category]||"✦";
-}
+function getCatalogCategoryGlyph(category){const icons={restaurant:"utensils",cafe:"coffee",grocery:"store",bakery:"cake",pharmacy:"package",parapharmacy:"package",beauty:"star",retail:"store",fashion:"user",electronics:"package",electronics_accessories:"package",electronics_games:"grid",home:"home",home_improvement:"settings",flowers:"star",optics:"user",pet_supplies:"heart",sports:"star",toys:"grid"};return icons[category]||"grid";}
 function getBrandMonogram(name){
   const words=String(name||"JIB").trim().split(/\s+/).filter(Boolean);
   if(words.length>1)return (words[0][0]+words[1][0]).toUpperCase();
@@ -1821,7 +1811,7 @@ function getBrandMonogram(name){
 function BrandLogo({name,category}){
   const monogram=getBrandMonogram(name);
   return <span className={"catalog-brand-logo catalog-brand-logo-local category-"+(category||"other")} aria-label={name} title={name}>
-    <span className="catalog-brand-monogram">{monogram||getCatalogCategoryGlyph(category)}</span>
+    <span className="catalog-brand-monogram">{monogram||<JibIcon name={getCatalogCategoryGlyph(category)} size={25}/>}</span>
   </span>;
 }
 function ImageWithFallback({product}){
@@ -1833,7 +1823,7 @@ function ImageWithFallback({product}){
     {safeImageUrl&&!failed
       ?<img src={safeImageUrl} alt={product.product_name} loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={()=>setFailed(true)}/>
       :<div className="product-image-fallback">
-        <span>{getCatalogCategoryGlyph(product.category)}</span>
+        <span><JibIcon name={getCatalogCategoryGlyph(product.category)} size={28}/></span>
         <b className="product-image-fallback-name">{product.product_name}</b>
         <small>{safeImageUrl&&failed?"تعذر تحميل الصورة":getProductImageFallback(product)}</small>
         <img className="product-image-fallback-brand" src="/jib-mark.svg" alt="JIB" loading="lazy" decoding="async"/>
@@ -2265,121 +2255,15 @@ function CourierScreen({courier,online,setOnline,warning,jobs,ledger,walletSumma
   const scrollTo=(id)=>document.getElementById(id)?.scrollIntoView({behavior:"smooth",block:"start"});
   const openCurrentMap=()=>{if(mapAddress)window.open("https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(mapAddress),"_blank","noopener,noreferrer");};
   if(!courier.is_approved)return <EmptyState title="طلبك قيد المراجعة" body="لم تعتمد الإدارة حساب المندوب بعد. لن يمكنك الاتصال أو استقبال الطلبات قبل الموافقة."/>;
-  const shortcuts=[
-    ["wallet","محفظتي وأرباحي","▣"],
-    ["jobs","الطلبات المقبولة","▤"],
-    ["nearby","الطلبات القريبة","⌖"],
-    ["help","الدعم والمساعدة","☏"],
-    ["stats","إحصائياتي","▥"],
-    ["map","خريطة الطلبات","⌖"]
-  ];
-  return <>
-    <div className="courier-hero-banner" id="courier-home">
-      <img src="/jib-courier-reference-banner.webp" alt="مندوب JIB على دراجته في الرباط" fetchPriority="high"/>
-      <button type="button" className="courier-workspace-menu-button" aria-label="فتح مساحات JIB" aria-expanded={workspaceMenuOpen} onClick={()=>setWorkspaceMenuOpen(open=>!open)}>☰</button>
-      {workspaceMenuOpen&&<nav className="courier-workspace-menu" aria-label="مساحات العمل">
-        <a href="/">تطبيق الزبون</a><a href="/merchant">مساحة التاجر</a><a href="/courier">تطبيق المندوب</a><a href="/manager">JIB Manager</a>
-      </nav>}
-    </div>
-    <div className="courier-profile-card">
-      <img className="courier-profile-avatar" src="/jib-courier-avatar-reference.webp" alt="صورة المندوب المرجعية"/>
-      <div><b>{courier.legal_name||"ملف المندوب"}</b><small>مندوب معتمد ✓</small></div>
-      <span className="courier-profile-arrow">›</span>
-    </div>
-    <div className="courier-shortcut-grid" aria-label="اختصارات المندوب">
-      {shortcuts.map(([id,label,icon])=><button type="button" key={id} onClick={()=>{
-        if(id==="wallet")scrollTo("courier-wallet");
-        else if(id==="jobs"||id==="nearby")scrollTo("courier-jobs");
-        else if(id==="stats")scrollTo("courier-stats");
-        else if(id==="help")scrollTo("courier-help");
-        else if(id==="map")openCurrentMap();
-      }} disabled={id==="map"&&!mapAddress}>
-        <span>{icon}</span><b>{label}</b>
-      </button>)}
-    </div>
-    <div className="courier-status" id="courier-shift">
-      <span className="courier-status-dot"/>
-      <div><b>{readOnlyPreview?"معاينة آمنة — القراءة فقط":online?"حالتك الآن: متاح لاستلام الطلبات":"حالتك الآن: خارج الوردية"}</b><small>{readOnlyPreview?"تغيير حالة الاتصال وتتبع GPS متوقفان في هذه المعاينة.":online?"الموقع يُحدّث أثناء الوردية النشطة فقط.":"ابدأ العمل لتصبح مؤهلاً للإسناد الآلي."}</small></div>
-      <button className={online?"danger":"primary"} disabled={busy||readOnlyPreview} onClick={()=>setOnline(!online)} aria-label={online?"إيقاف استقبال الطلبات":"بدء استقبال الطلبات"}><span>{online?"●":"○"}</span></button>
-    </div>
-    {warning&&<div className="warning-box">{warning}</div>}
-    <div className="stats-grid bento-grid courier-stats-grid" id="courier-stats">
-      <div className="stat-card"><span>مستحقات التوصيل المتبقية</span><strong>{money(earned)}</strong></div>
-      <div className="stat-card"><span>COD المتبقي لتسليمه إلى JIB</span><strong>{money(cod)}</strong></div>
-      <div className="stat-card"><span>الطلبات النشطة</span><strong>{jobs.length}</strong></div>
-    </div>
-    <div className="section-title" id="courier-jobs"><div><h3>الطلبات المسندة إليك</h3><p>تظهر المهام التي أسندها النظام إليك تلقائياً، ولا تحتاج إلى قبولها يدوياً.</p></div></div>
-    {!jobs.length?<EmptyState title="لا توجد طلبات مسندة" body="عند قبول متجر لطلب، سيوزع النظام الطلب آلياً على مندوب مؤهل ومتصل."/>:
-      <div className="order-list">{jobs.map(job=><article className="order-card" key={job.id}>
-        <div className="row-between"><b>المحطة {job.courier_route_sequence||"—"} · طلب #{job.id.slice(0,8).toUpperCase()}</b><span className={"status status-"+job.status}>{STATUS_LABEL[job.status]}</span></div>
-        <div className="pickup-details"><b>الاستلام من: {job.store?.name||"المتجر"}</b><span>{job.branch?.name||""} · {job.branch?.address||"عنوان الفرع غير متوفر"}</span></div>
-        <div className="order-details"><span>التوصيل إلى: {job.delivery_address}</span><strong>مستحقك: {money(job.courier_fee_mad)}</strong></div>
-        <p>هاتف الزبون: <a href={job.customer_phone?"tel:"+job.customer_phone:undefined}>{job.customer_phone||"غير متوفر"}</a></p>
-        <div className="item-snapshot">{(job.order_items||[]).map((item,i)=><span key={i}>{item.product_name_snapshot} × {item.quantity}{(item.customization_snapshot||[]).length>0?" · "+item.customization_snapshot.map(choice=>choice.option_name).join("، "):""}</span>)}</div>
-        {job.status==="assigned"&&<button className="primary small-button" disabled={busy} onClick={()=>step(job.id,"picked_up")}>تأكيد استلام الطلب</button>}
-        {job.status==="picked_up"&&<button className="primary small-button" disabled={busy} onClick={()=>step(job.id,"delivered")}>تأكيد التسليم والتحصيل النقدي</button>}
-      </article>)}</div>}
-    <div className="courier-quality-banner"><span>★</span><div><b>خدمة توصيل موثوقة</b><small>التزم بالمسار وتعامل مع الطلبات بعناية واحترام.</small></div></div>
-    <div className="section-title" id="courier-wallet"><div><h3>محفظتي وأرباحي</h3><p>الأجرة والتحصيل النقدي في بندين منفصلين</p></div></div>
-    <div className="simple-list">{ledger.map(row=><div className="list-row" key={row.id}><span>{row.entry_type==="delivery_fee_earned"?"أجرة توصيل مستحقة":row.entry_type==="cod_collected"?"COD محصل من الزبون":row.entry_type==="cod_remitted"?"COD مسلّم إلى JIB":row.entry_type==="settlement"?"تسوية مدفوعة":row.entry_type}</span><b>{money(row.amount_mad)}</b><small>{new Date(row.created_at).toLocaleDateString("ar-MA")}</small></div>)}</div>
-    <div className="notice-box courier-help-box" id="courier-help"><b>الدعم والمساعدة</b><p>تأكد من تفعيل GPS والإنترنت أثناء الوردية. إذا لم تظهر مهمة مسندة، حدّث القائمة وتحقق من حالة الاتصال واعتماد الحساب. لا تقبل مهمة يدوياً؛ الإسناد يتم آلياً من النظام.</p></div>
-  </>;
-}
-function BranchHoursPanel({branches,save,busy}){
-  const [drafts,setDrafts]=useState({});
-  const getDraft=(branch)=>drafts[branch.id]||{
-    is_open:branch.is_open,
-    hours_mode:branch.hours_mode||"automatic",
-    availability_override:branch.availability_override||"schedule",
-    opening_hours:branch.opening_hours||DEFAULT_OPENING_HOURS
-  };
-  const patch=(branch,changes)=>setDrafts(current=>({...current,[branch.id]:{...getDraft(branch),...changes}}));
-  return <section className="branch-hours-panel">
-    <div className="section-title"><div><h3>ساعات عمل الفروع</h3><p>كل فرع مستقل. الإغلاق التلقائي يطبق الجدول بتوقيت المغرب، ويمكن اختيار 24/24 أو فرض الفتح/الإغلاق يدوياً.</p></div></div>
-    {!branches.length?<p className="muted-note">لا توجد فروع معتمدة لإعداد ساعات عملها.</p>:branches.map(branch=>{
-      const draft=getDraft(branch),hours=draft.opening_hours||DEFAULT_OPENING_HOURS;
-      return <form className="branch-hours-card" key={branch.id} onSubmit={event=>{event.preventDefault();save(branch.id,draft);}}>
-        <div className="row-between"><b>{branch.store?.name||"متجر"} — {branch.name}</b><span className={"status "+(branch.is_open?"status-approved":"status-rejected")}>{branch.is_open?"مفعّل إدارياً":"معطّل إدارياً"}</span></div>
-        <label className="branch-enable"><input type="checkbox" checked={draft.is_open} onChange={event=>patch(branch,{is_open:event.target.checked})}/> السماح لهذا الفرع باستقبال الطلبات</label>
-        <div className="branch-hours-controls">
-          <label>نظام العمل<select value={draft.hours_mode} onChange={event=>patch(branch,{hours_mode:event.target.value})}><option value="automatic">إغلاق تلقائي حسب الجدول</option><option value="always_open">مفتوح 24 ساعة / 7 أيام</option></select></label>
-          <label>استثناء يدوي<select value={draft.availability_override} onChange={event=>patch(branch,{availability_override:event.target.value})}><option value="schedule">اتباع الجدول</option><option value="open">فتح استثنائي الآن</option><option value="closed">إغلاق استثنائي الآن</option></select></label>
-        </div>
-        {draft.hours_mode==="automatic"&&<div className="branch-week-grid">{WEEK_DAYS.map(([day,label])=>{
-          const slot=hours[day]||{open:"08:00",close:"01:00",closed:false};
-          return <div className="branch-day-row" key={day}><b>{label}</b><label><input type="checkbox" checked={!slot.closed} onChange={event=>patch(branch,{opening_hours:{...hours,[day]:{...slot,closed:!event.target.checked}}})}/> مفتوح</label><label>من <input type="time" value={slot.open||"08:00"} disabled={slot.closed} onChange={event=>patch(branch,{opening_hours:{...hours,[day]:{...slot,open:event.target.value}}})}/></label><label>إلى <input type="time" value={slot.close||"01:00"} disabled={slot.closed} onChange={event=>patch(branch,{opening_hours:{...hours,[day]:{...slot,close:event.target.value}}})}/></label></div>;
-        })}</div>}
-        <div className="row-between"><small>المنطقة الزمنية: Africa/Casablanca</small><button className="primary" disabled={busy}>حفظ إعدادات هذا الفرع</button></div>
-      </form>;
-    })}
-  </section>;
-}
-
-function ManagerScreen({stores,products,branches,couriers,courierRoutes,loadCourierRoute,reorderOrder,inviteCourier,courierInviteEmail,setCourierInviteEmail,settlements,orders,catalogOrders,catalogOrderStatus,catalogOrderPrice,auditEvents,catalogStores,catalogProducts,reviewCatalogStore,reviewCatalogProduct,saveCatalogPrice,clearCatalogPrice,verifyCatalogImageRights,addCatalogProduct,addCatalogStore,createSettlement,markSettlementPaid,reconcileCOD,review,busy,saveDeliverySettings,deliveryFeeEnabled,saveBranchHours}){
-  const metrics=getManagerDashboardMetrics({stores,products,branches,couriers,orders});
-  const attentionOrders=getManagerAttentionOrders(orders,{couriers});
-  const attentionAge=(milliseconds)=>{
-    const minutes=Math.max(1,Math.floor(milliseconds/60000));
-    return minutes>=60?Math.floor(minutes/60)+" س "+(minutes%60)+" د":minutes+" د";
-  };
-  const scrollTo=(id)=>document.getElementById(id)?.scrollIntoView({behavior:"smooth",block:"start"});
-  const shortcuts=[
-    ["manager-stats","إحصائيات المتجر","▥"],
-    ["manager-orders","الطلبات الجديدة","▤"],
-    ["manager-stores","إدارة المتجر","🏬"],
-    ["manager-catalog","العروض والكتالوج","％"],
-    ["manager-catalog","المنتجات والمخزون","▣"],
-    ["manager-wallet","المحفظة والأرباح","▰"]
-  ];
-  return <>
+  const shortcuts=[["manager-stats","إحصائيات المتجر","chart"],["manager-orders","الطلبات الجديدة","receipt"],["manager-stores","إدارة المتجر","store"],["manager-catalog","العروض والكتالوج","percent"],["manager-catalog","المنتجات والمخزون","package"],["manager-wallet","المحفظة والأرباح","wallet"]];  return <>
     <div className="section-title manager-page-title" id="manager-home"><div><span className="eyebrow">لوحة المالك</span><h2>JIB Manager</h2><p>مركز قيادة JIB — الطلبات والفروع والمندوبون والمالية.</p></div></div>
     <div className="manager-store-card">
-      <div className="manager-store-logo"><img src="/jib-manager-store-reference.webp" alt="صورة المتجر المرجعية"/></div>
+      <div className="manager-store-logo"><img src="/jib-main-mark.svg" alt="شعار JIB"/></div>
       <div><b>{stores[0]?.name||"متاجر JIB المعتمدة"}</b><small>{stores.length} متجر معتمد · {branches.length} فرع في قائمة المراجعة</small></div>
-      <span className="manager-store-status">{stores.length>0?"معتمد ✓":"بانتظار متجر تشغيلي"}</span>
+      <span className="manager-store-status">{stores.length>0?<>معتمد <JibIcon name="check" size={12}/></>:"بانتظار متجر تشغيلي"}</span>
     </div>
     <div className="manager-shortcut-grid">
-      {shortcuts.map(([id,label,icon])=><button type="button" key={id} onClick={()=>scrollTo(id)}><span>{icon}</span><b>{label}</b></button>)}
+      {shortcuts.map(([id,label,icon])=><button type="button" key={id} onClick={()=>scrollTo(id)}><span><JibIcon name={icon} size={23}/></span><b>{label}</b></button>)}
     </div>
     <div className="manager-latest-orders">
       <div className="manager-latest-heading"><b>آخر الطلبات</b><button type="button" onClick={()=>scrollTo("manager-orders")}>عرض الكل ‹</button></div>
