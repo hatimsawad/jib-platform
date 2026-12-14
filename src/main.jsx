@@ -318,8 +318,9 @@ function App() {
     const { data, error } = await publicSupabase.from("customer_store_products")
       .select("id,store_id,name,description,category,price_mad,image_url,is_available,created_at")
       .eq("is_available", true)
-      .order("created_at", { ascending: false })
-      .limit(1000);
+      .in("name", ["Big Mac®", "Moyenne McShaker™ Fries – Assaisonnement BBQ", "Grand Jus d'orange"])
+      .order("name", { ascending: true })
+      .limit(20);
     if (error) {
       setHomeProducts([]);
       toast("تعذر تحميل المنتجات التشغيلية: " + errorText(error));
@@ -1674,6 +1675,7 @@ function CustomerHome({
     "Hamburger":"هامبرغر",
     "Cheeseburger":"تشيز برغر",
     "Moyenne Crinkle Frites":"بطاطس مقرمشة متوسطة",
+    "Moyenne McShaker™ Fries – Assaisonnement BBQ":"بطاطس ماكدونالدز بنكهة الباربكيو",
     "Petite Frite":"بطاطس صغيرة",
     "Donut Chocolat":"دونات بالشوكولاتة",
     "Expresso Classique":"إسبريسو كلاسيكي",
