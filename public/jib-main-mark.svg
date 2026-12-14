@@ -1,10 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 88" role="img" aria-label="JIB shopping bag mark">
-<defs><linearGradient id="r" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f12a3e"/><stop offset="1" stop-color="#b9132c"/></linearGradient><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#19a35e"/><stop offset="1" stop-color="#08703f"/></linearGradient></defs>
-<path d="M30 30V22C30 10 39 4 49 4S68 10 68 22V30" fill="none" stroke="url(#r)" stroke-width="7" stroke-linecap="round"/>
-<path d="M18 29Q18 25 23 25H76Q81 25 81 30L87 76Q88 83 80 83H15Q8 83 10 76Z" fill="url(#r)"/>
-<path d="M19 38L7 44M18 49L3 56" stroke="url(#r)" stroke-width="5" stroke-linecap="round"/>
-<path d="M24 61L80 33" stroke="#fff" stroke-width="6" opacity=".95"/>
-<path d="M34 33Q56 45 78 54L75 68Q54 61 31 47Z" fill="url(#g)"/>
-<path d="M47 46L52 34L56 45L68 48L57 53L55 65L49 55L37 54Z" fill="#fff"/>
-<text x="48" y="78" text-anchor="middle" font-family="Arial,sans-serif" font-size="17" font-weight="900" fill="#fff">JIB</text>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="JIB Moroccan delivery bag"><path d="M42 35V27c0-14 9-23 22-23s22 9 22 23v8" fill="none" stroke="#0A7B33" stroke-width="8" stroke-linecap="round"/><path d="M24 36h80l8 76a8 8 0 0 1-8 9H24a8 8 0 0 1-8-9Z" fill="#D9141C"/><path d="M25 51h78" stroke="#F0B23C" stroke-width="5" stroke-linecap="round"/><path d="m64 57 6 13 14 2-10 10 2 14-12-7-12 7 2-14-10-10 14-2Z" fill="#FFF6E8"/><path d="M39 104h50" stroke="#FFF6E8" stroke-width="4" stroke-linecap="round" opacity=".9"/></svg>
