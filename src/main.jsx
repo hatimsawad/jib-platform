@@ -1741,7 +1741,7 @@ function CustomerHome({
           return <article className="customer-featured-card" key={product.id}>
             <div className="customer-featured-ribbon">متاح الآن</div>
             <button type="button" className="customer-featured-image" onClick={()=>parentStore&&openStore(parentStore)} aria-label={"عرض "+displayProductName(product.name)}>
-              {product.image_url?<img src={product.image_url} alt={displayProductName(product.name)} loading="lazy" decoding="async"/>:<span>🍽️</span>}
+              <ImageWithFallback product={{...product,product_name:displayProductName(product.name),image_visual_match_status:product.image_visual_match_status||"pending"}}/>
             </button>
             <div className="customer-featured-copy">
               <b>{displayProductName(product.name)}</b>
@@ -1794,29 +1794,14 @@ function CustomerHome({
     {readOnlyPreview&&<p className="preview-readonly-note">المعاينة متصلة ببيانات JIB للقراءة فقط. عمليات الشراء والتعديل معطلة في هذه النسخة.</p>}
   </>;
 }
-const BRAND_LOGO_DOMAINS = [
-  ["mcdonald","mcdonalds.ma"],
-  ["kfc","kfc.com"],
-  ["burger king","bk.com"],
-  ["tacos avenue","tacosavenue.com"],
-  ["marjane","marjane.ma"],
-  ["bricoma","bricoma.ma"],
-  ["electroplanet","electroplanet.ma"],
-  ["carrefour","carrefour.ma"],
-  ["paul","paul.fr"],
-  ["nespresso","nespresso.com"],
-  ["marwa","marwa.com"],
-  ["yves rocher","yves-rocher.com"],
-  ["pizza hut","pizzahut.com"],
-  ["domino","dominos.com"],
-  ["yoka sushi","yokasushi.com"],
-  ["nys collection","nyscollection.ma"],
-  ["king jouet","king-jouet.ma"]
-];
-
-function getCatalogLogoDomain(name){
-  const key=getCatalogBrandKey(name);
-  return BRAND_LOGO_DOMAINS.find(([brand])=>key.includes(brand))?.[1]||null;
+function getCatalogCategoryGlyph(category){
+  const glyphs={
+    restaurant:"🍽️",cafe:"☕",grocery:"🛒",bakery:"🥐",pharmacy:"✚",
+    parapharmacy:"🧴",beauty:"✦",retail:"▦",fashion:"◇",electronics:"▣",
+    electronics_accessories:"⌁",electronics_games:"◎",home:"⌂",home_improvement:"⌘",
+    flowers:"✿",optics:"◉",pet_supplies:"♧",sports:"◌",toys:"✧"
+  };
+  return glyphs[category]||"✦";
 }
 function getCatalogCategoryGlyph(category){
   const glyphs={
@@ -1833,13 +1818,9 @@ function getBrandMonogram(name){
   return String(words[0]||"J").slice(0,2).toUpperCase();
 }
 function BrandLogo({name,category}){
-  const domain=getCatalogLogoDomain(name);
-  const sources=domain?["https://"+domain+"/favicon.ico","https://www.google.com/s2/favicons?domain="+domain+"&sz=128","https://icons.duckduckgo.com/ip3/"+domain+".ico"]:[];
-  const [sourceIndex,setSourceIndex]=useState(0);
-  useEffect(()=>setSourceIndex(0),[domain]);
-  const source=sources[sourceIndex]||null;
-  return <span className="catalog-brand-logo" aria-label={name}>
-    {source?<img src={source} alt={name+" logo"} loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={()=>setSourceIndex(index=>index+1)}/>:<span className="catalog-brand-monogram">{getBrandMonogram(name)||getCatalogCategoryGlyph(category)}</span>}
+  const monogram=getBrandMonogram(name);
+  return <span className={"catalog-brand-logo catalog-brand-logo-local category-"+(category||"other")} aria-label={name} title={name}>
+    <span className="catalog-brand-monogram">{monogram||getCatalogCategoryGlyph(category)}</span>
   </span>;
 }
 function ImageWithFallback({product}){
