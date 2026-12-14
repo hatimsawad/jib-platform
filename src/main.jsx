@@ -1501,6 +1501,8 @@ function App() {
   const visibleStores = filterCustomerDirectory(stores, directoryFilters);
   const customerBrandDirectory = buildCustomerBrandDirectory(catalogStores,catalogProductIndex);
   const visibleCatalogStores = filterCustomerDirectory(customerBrandDirectory, directoryFilters);
+  const cartCount = cart.reduce((sum,item)=>sum+Number(item.quantity||0),0);
+  const catalogCartCount = catalogCart.reduce((sum,item)=>sum+Number(item.quantity||0),0);
   const headerNoticeCount = role==="manager"
     ? managerOrders.filter(order=>["placed","accepted","assigned","picked_up"].includes(order.status)).length
     : role==="merchant" ? merchantOrders.filter(order=>order.status==="placed").length
