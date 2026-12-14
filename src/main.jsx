@@ -1830,7 +1830,7 @@ function ImageWithFallback({product,databaseApproved=false}){
   const [failed,setFailed]=useState(false);
   useEffect(()=>setFailed(false),[product.image_url,product.image_visual_match_status,product.image_source_type]);
   const approvedImage=isApprovedProductImage(product);
-  const safeImageUrl=(approvedImage||(databaseApproved&&/^https:\\/\\//i.test(String(product.image_url||""))))?product.image_url.trim():null;
+  const safeImageUrl=(approvedImage||(databaseApproved&&String(product.image_url||"").trim().startsWith("https://")))?product.image_url.trim():null;
   return <div className="glovo-product-photo catalog-product-photo">
     {safeImageUrl&&!failed
       ?<img src={safeImageUrl} alt={product.product_name} loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={()=>setFailed(true)}/>
