@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-const JIB_ICON_PATHS={menu:["M4 6h16","M4 12h16","M4 18h16"],store:["M3 10l1.5-6h15L21 10","M5 10v10h14V10","M9 20v-6h6v6"],pin:["M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1116 0Z","M12 10h.01"],bell:["M18 8a6 6 0 00-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9","M10 21h4"],cart:["M3 3h2l2.2 11.5a2 2 0 002 1.5h8.9a2 2 0 002-1.6L22 7H6","M10 21h.01","M18 21h.01"],user:["M20 21a8 8 0 00-16 0","M12 13a5 5 0 100-10 5 5 0 000 10Z"],home:["m3 10 9-7 9 7","M5 9v12h14V9","M9 21v-7h6v7"],receipt:["M5 3h14v18l-3-2-4 2-4-2-3 2Z","M8 8h8","M8 12h8"],package:["m12 3 9 5-9 5-9-5 9-5Z","M3 8v9l9 5 9-5V8","M12 13v9"],headset:["M3 13v-2a9 9 0 0118 0v2","M3 13h4v7H5a2 2 0 01-2-2v-5Z","M21 13h-4v7h2a2 2 0 002-2v-5Z"],settings:["M12 8a4 4 0 100 8 4 4 0 000-8Z","M19 13a7 7 0 01-7 7 7 7 0 01-7-7 7 7 0 017-7 7 7 0 017 7Z"],search:["m20 20-4.5-4.5","M17 10a7 7 0 11-14 0 7 7 0 0114 0Z"],grid:["M3 3h7v7H3z","M14 3h7v7h-7z","M3 14h7v7H3z","M14 14h7v7h-7z"],utensils:["M3 3v7a4 4 0 004 4h1V3","M6 3v18","M16 3v18","M16 3c4 3 5 7 0 10"],coffee:["M4 8h13v9a4 4 0 01-4 4H8a4 4 0 01-4-4Z","M17 10h2a3 3 0 010 6h-2"],cake:["M4 12h16v8H4z","M4 12l4-4 4 4 4-4 4 4","M12 3v3"],wallet:["M3 6h18v14H3z","M3 6l2-3h14","M16 13h5"],map:["M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3Z","M9 3v15","M15 6v15"],chart:["M4 19V5","M4 19h17","M8 16v-4","M13 16V7","M18 16V3"],percent:["M19 5 5 19","M7 7h.01","M17 17h.01"],check:["m5 12 4 4L19 6"],star:["m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9Z"],heart:["M20.8 8.8c0 5.5-8.8 11-8.8 11s-8.8-5.5-8.8-11a4.8 4.8 0 018.8-2.5 4.8 4.8 0 018.8 2.5Z"]};
+const JIB_ICON_PATHS={menu:["M4 6h16","M4 12h16","M4 18h16"],store:["M3 10l1.5-6h15L21 10","M5 10v10h14V10","M9 20v-6h6v6"],pin:["M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1116 0Z","M12 10h.01"],bell:["M18 8a6 6 0 00-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9","M10 21h4"],cart:["M3 3h2l2.2 11.5a2 2 0 002 1.5h8.9a2 2 0 002-1.6L22 7H6","M10 21h.01","M18 21h.01"],user:["M20 21a8 8 0 00-16 0","M12 13a5 5 0 100-10 5 5 0 000 10Z"],home:["m3 10 9-7 9 7","M5 9v12h14V9","M9 21v-7h6v7"],receipt:["M5 3h14v18l-3-2-4 2-4-2-3 2Z","M8 8h8","M8 12h8"],package:["m12 3 9 5-9 5-9-5 9-5Z","M3 8v9l9 5 9-5V8","M12 13v9"],headset:["M3 13v-2a9 9 0 0118 0v2","M3 13h4v7H5a2 2 0 01-2-2v-5Z","M21 13h-4v7h2a2 2 0 002-2v-5Z"],settings:["M12 8a4 4 0 100 8 4 4 0 000-8Z","M19 13a7 7 0 01-7 7 7 7 0 01-7-7 7 7 0 017-7 7 7 0 017 7Z"],search:["m20 20-4.5-4.5","M17 10a7 7 0 11-14 0 7 7 0 0114 0Z"],grid:["M3 3h7v7H3z","M14 3h7v7h-7z","M3 14h7v7H3z","M14 14h7v7h-7z"],utensils:["M3 3v7a4 4 0 004 4h1V3","M6 3v18","M16 3v18","M16 3c4 3 5 7 0 10"],coffee:["M4 8h13v9a4 4 0 01-4 4H8a4 4 0 01-4-4Z","M17 10h2a3 3 0 010 6h-2"],cake:["M4 12h16v8H4z","M4 12l4-4 4 4 4-4 4 4","M12 3v3"],wallet:["M3 6h18v14H3z","M3 6l2-3h14","M16 13h5"],map:["M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3Z","M9 3v15","M15 6v15"],chart:["M4 19V5","M4 19h17","M8 16v-4","M13 16V7","M18 16V3"],percent:["M19 5 5 19","M7 7h.01","M17 17h.01"],check:["m5 12 4 4L19 6"],star:["m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9Z"],heart:["M20.8 8.8c0 5.5-8.8 11-8.8 11s-8.8-5.5-8.8-11a4.8 4.8 0 018.8-2.5 4.8 4.8 0 018.8 2.5Z"],chevronDown:["m6 9 6 6 6-6"],clock:["M12 22a10 10 0 110-20 10 10 0 010 20Z","M12 6v6l4 2"],shoppingBag:["M5 8h14l1 13H4L5 8Z","M9 8V6a3 3 0 016 0v2"],plus:["M12 5v14","M5 12h14"],minus:["M5 12h14"],arrowLeft:["M19 12H5","m12 19-7-7 7-7"],arrowRight:["M5 12h14","m12 5 7 7-7 7"],arrowUp:["M12 19V5","m5 12 7-7 7 7"],arrowDown:["M12 5v14","m19 12-7 7-7-7"]};
 function JibIcon({name="grid",size=20,className=""}){const paths=JIB_ICON_PATHS[name]||JIB_ICON_PATHS.grid;return <svg className={"jib-icon "+className} width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{paths.map((d,i)=><path key={i} d={d}/>)}</svg>}
 import { createRoot } from "react-dom/client";
 import { publicSupabase, supabase, supabaseConfigured, supabaseConfigurationStatus, isReadOnlyPreview } from "./lib/supabase.js";
@@ -23,8 +23,6 @@ import { describeAuditAction, describeAuditEntity, formatAuditState } from "./li
 import { CUSTOMER_DELIVERY_FEE_BANDS, COURIER_COMPENSATION_BANDS } from "./lib/delivery-pricing.js";
 import { shouldTrackCourierLocation } from "./lib/courier-tracking.js";
 import { getImportedBranchEvidence } from "./lib/import-branch-readiness.js";
-import "@fontsource/tajawal/arabic-400.css";
-import "@fontsource/tajawal/arabic-700.css";
 import "./styles.css";
 
 const CATEGORIES = [
@@ -1567,7 +1565,7 @@ function App() {
     {role==="customer"&&<nav className="app-bottom-nav customer-bottom-nav" aria-label="التنقل الرئيسي">
       <button type="button" className={screen==="home"?"active":""} onClick={()=>{setScreen("home");window.scrollTo({top:0,behavior:"smooth"});}}><span><JibIcon name="home"/></span><small>الرئيسية</small></button>
       <button type="button" onClick={()=>{setScreen("home");document.getElementById("customer-offers")?.scrollIntoView({behavior:"smooth"});}}><span>％</span><small>العروض</small></button>
-      <button type="button" onClick={()=>{setScreen("home");document.getElementById("customer-category-grid")?.scrollIntoView({behavior:"smooth"});}}><span>▦</span><small>الفئات</small></button>
+      <button type="button" onClick={()=>{setScreen("home");document.getElementById("customer-category-grid")?.scrollIntoView({behavior:"smooth"});}}><span><JibIcon name="grid"/></span><small>الفئات</small></button>
       <button type="button" onClick={()=>{if(session&&catalogCartCount>0)setScreen("catalog-checkout");else if(session&&cartCount>0&&selectedStore)setScreen("store");else setAuthOpen(true);}}><span><JibIcon name="cart"/></span><small>السلة</small>{(cartCount+catalogCartCount)>0&&<i>{cartCount+catalogCartCount}</i>}</button>
       <button type="button" onClick={()=>session?setScreen("orders"):setAuthOpen(true)}><span><JibIcon name="user"/></span><small>حسابي</small></button>
     </nav>}
@@ -1790,7 +1788,7 @@ function CustomerHome({
 
     <section className="live-store-section">
       <div className="section-title"><div><h2>متاجر تستقبل الطلبات مباشرة</h2><p>{search.trim()||category!=="all"?stores.length+" نتيجة مطابقة":openStoreCount+" متاح الآن · "+approvedStoreCount+" متجر تشغيلي معتمد"}</p></div><span className="directory-section-mark">JIB LIVE</span></div>
-      {stores.length===0?<div className="live-store-empty"><span>◷</span><div><b>{search.trim()||category!=="all"?"لا توجد متاجر مطابقة":"لا توجد متاجر تستقبل الطلبات الآن"}</b><small>{search.trim()||category!=="all"?"غيّر البحث أو اختر تصنيفاً آخر.":"ستظهر هنا المتاجر التي لديها فرع تشغيلي معتمد ومفعّل وساعات عمل مناسبة."}</small></div></div>:
+      {stores.length===0?<div className="live-store-empty"><span><JibIcon name="clock"/></span><div><b>{search.trim()||category!=="all"?"لا توجد متاجر مطابقة":"لا توجد متاجر تستقبل الطلبات الآن"}</b><small>{search.trim()||category!=="all"?"غيّر البحث أو اختر تصنيفاً آخر.":"ستظهر هنا المتاجر التي لديها فرع تشغيلي معتمد ومفعّل وساعات عمل مناسبة."}</small></div></div>:
       <div className="store-grid live-store-grid">{stores.map(store=><button type="button" className="store-card live-store-card" key={store.id} onClick={()=>openStore(store)}>
         <div className="live-store-art"><BrandLogo name={store.name} category={store.category}/><span className="live-status-dot"/></div>
         <div className="store-meta"><strong>{store.name}</strong><small>{CATEGORY_LABEL[store.category]||store.category||"متجر"} · {store.city||"الرباط"}</small><span>متاح للطلب المباشر ←</span></div>
@@ -1841,7 +1839,7 @@ function ImportedCatalogStoreScreen({store,products,loading,back,cartCount,addTo
   const productCategories=[...new Set(products.map(product=>product.category).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"ar"));
   const visibleProducts=filterCatalogProducts(products,{search:productSearch,category:activeCategory,pricedOnly});
   return <>
-    <button className="back-button" onClick={back}>→ العودة إلى الدليل</button>
+    <button className="back-button" onClick={back}><JibIcon name="arrowRight" size={16}/> العودة إلى الدليل</button>
     <div className="glovo-store-hero catalog-store-hero">
       <BrandLogo name={store.store_name} category={store.category}/>
       <div className="glovo-store-title"><h2>{store.store_name}</h2><p>{CATEGORY_LABEL[store.category]||store.category||"متجر"} · {store.city||"المغرب"}</p>
@@ -1853,7 +1851,7 @@ function ImportedCatalogStoreScreen({store,products,loading,back,cartCount,addTo
     {cartCount>0&&<div className="merchant-cta"><div><b>سلة الكتالوغ · {cartCount} منتج</b><p>يمكنك مراجعة السلة وإرسال طلبك إلى JIB.</p></div><button className="primary" onClick={openCart}>مراجعة السلة</button></div>}
     <div className="section-title"><div><h3>المنتجات المدرجة</h3><p>{loading?"جارٍ تحميل المنتجات…":visibleProducts.length+" من "+products.length+" منتجاً"}</p></div></div>
     {!loading&&products.length>0&&<div className="catalog-product-tools">
-      <label className="searchbar"><span>⌕</span><input value={productSearch} onChange={event=>setProductSearch(event.target.value)} placeholder="ابحث داخل منتجات المتجر…" aria-label="البحث داخل منتجات المتجر"/></label>
+      <label className="searchbar"><span><JibIcon name="search"/></span><input value={productSearch} onChange={event=>setProductSearch(event.target.value)} placeholder="ابحث داخل منتجات المتجر…" aria-label="البحث داخل منتجات المتجر"/></label>
       {productCategories.length>1&&<div className="category-row" aria-label="تصنيفات المنتجات">
         <button type="button" className={activeCategory==="all"?"chip selected":"chip"} onClick={()=>setActiveCategory("all")}>الكل</button>
         {productCategories.map(category=><button type="button" key={category} className={activeCategory===category?"chip selected":"chip"} onClick={()=>setActiveCategory(category)}>{category}</button>)}
@@ -1874,7 +1872,7 @@ function ImportedCatalogStoreScreen({store,products,loading,back,cartCount,addTo
         </article>;
       })}</div>}
     <p className="muted-note">الأسعار المصنفة «منشورة في مصدر عام» مرجعية وليست تأكيداً لمخزون الفرع أو سعراً تجارياً نهائياً. لا يُفعّل زر الشراء إلا بعد اعتماد ربط المنتج والسعر والتوفر للفرع.</p>
-    {cartCount>0&&<div className="catalog-cart-dock" role="region" aria-label="ملخص سلة التسوق"><div><b>سلتك جاهزة للمراجعة</b><span>{cartCount} منتج في السلة · الأسعار النهائية يؤكدها فريق JIB</span></div><button type="button" className="primary" onClick={openCart}>مراجعة السلة <span aria-hidden="true">←</span></button></div>}
+    {cartCount>0&&<div className="catalog-cart-dock" role="region" aria-label="ملخص سلة التسوق"><div><b>سلتك جاهزة للمراجعة</b><span>{cartCount} منتج في السلة · الأسعار النهائية يؤكدها فريق JIB</span></div><button type="button" className="primary" onClick={openCart}>مراجعة السلة <span aria-hidden="true"><JibIcon name="arrowLeft" size={15}/></span></button></div>}
   </>;
 }
 function CustomerLocationMap({location}){
@@ -1889,7 +1887,7 @@ function CatalogCheckoutScreen({cart,total,phone,busy,back,submit,remove,clearCa
   const set=(key,value)=>setForm(current=>({...current,[key]:value}));
   const minimumOrderMet=meetsMinimumOrder(total);
   const minimumOrderShortfall=getMinimumOrderShortfall(total);
-  return <section className="catalog-checkout"><button className="back-button" type="button" onClick={back}>→ العودة إلى المنتجات</button>
+  return <section className="catalog-checkout"><button className="back-button" type="button" onClick={back}><JibIcon name="arrowRight" size={16}/> العودة إلى المنتجات</button>
     <div className="section-title"><div><h2>مراجعة وإرسال الطلب</h2><p>{storeName?storeName+" · ":""}راجع الكميات وعنوانك قبل إرسال الطلب إلى فريق JIB</p></div>{cart.length>0&&<button type="button" className="secondary small-button" onClick={clearCart} disabled={busy}>إفراغ السلة</button>}</div>
     {!cart.length?<EmptyState title="سلتك فارغة" body="أضف المنتجات التي تريدها من صفحة المتجر، وستظهر هنا لمراجعتها." action={<button type="button" className="primary" onClick={back}>العودة إلى المنتجات</button>}/>:<form className="catalog-checkout-form" onSubmit={event=>submit(event,form)}>
       <div className={location ? "customer-location-panel is-ready" : "customer-location-panel is-required"} role="status" aria-live="polite">
@@ -1909,7 +1907,7 @@ function CatalogCheckoutScreen({cart,total,phone,busy,back,submit,remove,clearCa
       <div className="section-title"><div><h3>محتويات السلة</h3><p>{cart.length} منتج مختلف · يمكنك تعديل الكميات قبل الإرسال</p></div></div>
       <div className="simple-list">{cart.map(item=>{
         const price=getCatalogPricePresentation(item);
-        return <div className="list-row" key={item.id}><div><b>{item.product_name}</b><small>{item.store_label} · {money(item.price_mad)} للوحدة</small><small className={price.merchantConfirmed?"catalog-price-confirmed":"catalog-price-reference"}>{price.label}</small></div><div className="row-actions"><button type="button" aria-label={"تقليل "+item.product_name} className="secondary small-button" disabled={busy} onClick={()=>remove(item.id,-1)}>−</button><b>{item.quantity}</b><button type="button" aria-label={"زيادة "+item.product_name} className="secondary small-button" disabled={busy||item.quantity>=50} onClick={()=>remove(item.id,1)}>+</button></div><strong>{money(item.price_mad*item.quantity)}</strong></div>;
+        return <div className="list-row" key={item.id}><div><b>{item.product_name}</b><small>{item.store_label} · {money(item.price_mad)} للوحدة</small><small className={price.merchantConfirmed?"catalog-price-confirmed":"catalog-price-reference"}>{price.label}</small></div><div className="row-actions"><button type="button" aria-label={"تقليل "+item.product_name} className="secondary small-button" disabled={busy} onClick={()=>remove(item.id,-1)}><JibIcon name="minus" size={14}/></button><b>{item.quantity}</b><button type="button" aria-label={"زيادة "+item.product_name} className="secondary small-button" disabled={busy||item.quantity>=50} onClick={()=>remove(item.id,1)}>+</button></div><strong>{money(item.price_mad*item.quantity)}</strong></div>;
       })}</div>
       <div className="checkout-total"><span>المجموع المرجعي للمنتجات</span><strong>{money(total)}</strong></div>
       <div className={minimumOrderMet?"minimum-order-notice is-met":"minimum-order-notice"} role="status" aria-live="polite"><b>الحد الأدنى للشراء: {money(MINIMUM_ORDER_SUBTOTAL_MAD)}</b><span>{minimumOrderMet?"وصلت إلى الحد الأدنى ويمكن متابعة الطلب بعد استكمال بياناته.":"أضف "+money(minimumOrderShortfall)+" على الأقل من المنتجات. رسوم التوصيل لا تدخل في الحساب."}</span></div>
@@ -1929,7 +1927,7 @@ const CATALOG_ORDER_STEPS=[
 ];
 const CATALOG_ORDER_STATUS={placed:"طلب جديد",confirmed:"تم تأكيد الطلب",preparing:"قيد التجهيز",ready_for_pickup:"جاهز للتوصيل",out_for_delivery:"في الطريق إليك",delivered:"تم التسليم",cancelled:"ملغى"};
 function CatalogOrdersScreen({orders,back}){
-  return <section><button className="back-button" onClick={back}>→ العودة</button><div className="section-title"><div><h2>طلباتي من دليل JIB</h2><p>تابع حالة الطلب والتحديثات التي يضيفها فريق JIB</p></div></div>\n    <p className="muted-note">طلبات الدليل تمر بمراجعة يدوية للتوفر والسعر وفرع التنفيذ. لا يتوفر لها حالياً تتبع GPS مباشر للمندوب مثل الطلبات التشغيلية المعتمدة.</p>
+  return <section><button className="back-button" onClick={back}><JibIcon name="arrowRight" size={16}/> العودة</button><div className="section-title"><div><h2>طلباتي من دليل JIB</h2><p>تابع حالة الطلب والتحديثات التي يضيفها فريق JIB</p></div></div>\n    <p className="muted-note">طلبات الدليل تمر بمراجعة يدوية للتوفر والسعر وفرع التنفيذ. لا يتوفر لها حالياً تتبع GPS مباشر للمندوب مثل الطلبات التشغيلية المعتمدة.</p>
     {!orders.length?<EmptyState title="لا توجد طلبات بعد" body="ستظهر هنا الطلبات التي أرسلتها عبر دليل المتاجر."/>:<div className="order-list">{orders.map(order=>{
       const currentStep=CATALOG_ORDER_STEPS.findIndex(([status])=>status===order.status);
       const cancelled=order.status==="cancelled";
@@ -2076,13 +2074,13 @@ function StoreScreen({store,branches,products,cart,add,remove,clearCart,address,
     setConfiguringProduct(null);setOptionSelections({});
   };
   return <>
-    <button className="back-button" onClick={back}>→ العودة للمتاجر</button>
+    <button className="back-button" onClick={back}><JibIcon name="arrowRight" size={16}/> العودة للمتاجر</button>
     <div className="glovo-store-hero">
       <div className="glovo-store-logo" aria-hidden="true">{String(store.name||"J").trim().slice(0,1)}</div>
       <div className="glovo-store-title"><h2>{store.name}</h2><p>{store.city} · المنتجات المعتمدة والمتاحة من المتجر</p><span className="approved-tag">متجر معتمد</span></div>
     </div>
     <div className="store-purchase-tools">
-      <label className="searchbar"><span>⌕</span><input value={productSearch} onChange={e=>setProductSearch(e.target.value)} placeholder={"ابحث عن منتج داخل "+store.name+"…"} aria-label="البحث عن منتج"/></label>
+      <label className="searchbar"><span><JibIcon name="search"/></span><input value={productSearch} onChange={e=>setProductSearch(e.target.value)} placeholder={"ابحث عن منتج داخل "+store.name+"…"} aria-label="البحث عن منتج"/></label>
       <span className="store-product-count">{products.length} منتج</span>
     </div>
     <nav className="glovo-category-nav" aria-label="تصنيفات المنتجات">
@@ -2097,7 +2095,7 @@ function StoreScreen({store,branches,products,cart,add,remove,clearCart,address,
           <div className="glovo-product-copy"><b>{product.name}</b>{product.description&&<small>{product.description}</small>}
             <div className="glovo-product-buy"><strong>{money(product.price_mad)}</strong>
               {quantity===0?<button className="glovo-add glovo-add-label" onClick={()=>beginAdd(product)} aria-label={"أضف "+product.name+" إلى السلة"}><span>{groupsFor(product.id).length?"خصّص الوجبة":"أضف للسلة"}</span><b>+</b></button>:
-                <div className="glovo-quantity"><button onClick={()=>{const line=cart.find(item=>item.id===product.id);if(line)remove(line.cart_key||line.id,-1);}} aria-label="نقص الكمية">−</button><b>{quantity}</b><button onClick={()=>beginAdd(product)} aria-label="إضافة نسخة أخرى من المنتج">+</button></div>}
+                <div className="glovo-quantity"><button onClick={()=>{const line=cart.find(item=>item.id===product.id);if(line)remove(line.cart_key||line.id,-1);}} aria-label="نقص الكمية"><JibIcon name="minus" size={14}/></button><b>{quantity}</b><button onClick={()=>beginAdd(product)} aria-label="إضافة نسخة أخرى من المنتج">+</button></div>}
             </div>
           </div>
         </article>;
@@ -2106,7 +2104,7 @@ function StoreScreen({store,branches,products,cart,add,remove,clearCart,address,
       <span className="glovo-sticky-count">{cart.reduce((sum,item)=>sum+item.quantity,0)}</span>
       <span className="glovo-sticky-label">عرض السلة وإتمام الطلب</span>
       <strong>{money(total)}</strong>
-      <span aria-hidden="true">←</span>
+      <span aria-hidden="true"><JibIcon name="arrowLeft" size={15}/></span>
     </button>}
     {configuringProduct&&<div className="modal-backdrop" role="presentation" onMouseDown={event=>{if(event.target===event.currentTarget)setConfiguringProduct(null);}}>
       <section className="modal product-config-modal" role="dialog" aria-modal="true" aria-labelledby="product-config-title">
@@ -2127,13 +2125,13 @@ function StoreScreen({store,branches,products,cart,add,remove,clearCart,address,
       </section>
     </div>}
     <section className="glovo-cart-panel" id="jib-cart-panel">
-      <div className="glovo-cart-heading"><div><h3>سلة الطلب</h3><p>{cart.reduce((sum,item)=>sum+item.quantity,0)} عنصر · {store.name}</p></div><span className="cart-bag-icon">▣</span></div>
+      <div className="glovo-cart-heading"><div><h3>سلة الطلب</h3><p>{cart.reduce((sum,item)=>sum+item.quantity,0)} عنصر · {store.name}</p></div><span className="cart-bag-icon"><JibIcon name="shoppingBag"/></span></div>
       {cart.length===0?<p className="muted-note">أضف المنتجات التي تريدها، وستظهر هنا مع إمكانية تعديل الكمية.</p>:<>
         <div className="cart-actions"><button className="danger" onClick={clearCart}>إفراغ السلة</button></div>
         {cart.map(item=><div className="glovo-cart-line" key={item.cart_key||item.id}>
           <div className="glovo-cart-item"><b>{item.name}</b><small>{money(Number(item.price_mad)+Number(item.customization_total_mad||0))} للوحدة</small>
             {(item.selected_options||[]).length>0&&<small>{item.selected_options.map(option=>option.name).join(" · ")}</small>}</div>
-          <div className="glovo-quantity"><button onClick={()=>remove(item.cart_key||item.id,-1)} aria-label="نقص الكمية">−</button><b>{item.quantity}</b><button onClick={()=>remove(item.cart_key||item.id,1)} aria-label="زيادة الكمية">+</button></div>
+          <div className="glovo-quantity"><button onClick={()=>remove(item.cart_key||item.id,-1)} aria-label="نقص الكمية"><JibIcon name="minus" size={14}/></button><b>{item.quantity}</b><button onClick={()=>remove(item.cart_key||item.id,1)} aria-label="زيادة الكمية">+</button></div>
           <strong>{money((Number(item.price_mad)+Number(item.customization_total_mad||0))*item.quantity)}</strong>
         </div>)}
       </>}
@@ -2184,7 +2182,7 @@ function OrdersScreen({orders,cancel,liveLocations=[]}){
     <OrderProgress status={order.status}/>
     {liveLocations.find(location=>location.order_id===order.id)&&<div className="live-courier-location">
       <span><b>موقع المندوب مباشر</b><small>آخر تحديث: {new Date(liveLocations.find(location=>location.order_id===order.id).updated_at).toLocaleTimeString("ar-MA")}</small></span>
-      <a href={"https://www.google.com/maps?q="+liveLocations.find(location=>location.order_id===order.id).latitude+","+liveLocations.find(location=>location.order_id===order.id).longitude} target="_blank" rel="noopener noreferrer">عرض على الخريطة ↗</a>
+      <a href={"https://www.google.com/maps?q="+liveLocations.find(location=>location.order_id===order.id).latitude+","+liveLocations.find(location=>location.order_id===order.id).longitude} target="_blank" rel="noopener noreferrer">عرض على الخريطة <JibIcon name="arrowRight" size={13}/></a>
     </div>}
     <div className="order-details"><span>{new Date(order.created_at).toLocaleString("ar-MA")} · المنتجات {money(order.subtotal_mad)} · التوصيل {money(order.delivery_fee_mad)}</span><strong>المجموع {money(order.total_mad)}</strong></div>
     <p>{order.delivery_address}</p><div className="item-snapshot">{(order.order_items||[]).map((item,i)=><span key={i}>{item.product_name_snapshot} × {item.quantity} — {money(item.line_total_mad)}{(item.customization_snapshot||[]).length>0?" · "+item.customization_snapshot.map(choice=>choice.option_name).join("، "):""}</span>)}</div><small>الدفع نقداً عند الاستلام · {order.payment_status==="reconciled"?"تم تسليم COD إلى إدارة JIB":order.payment_status==="collected"?"تم التحصيل من الزبون":"لم يتم التحصيل بعد"}</small>
@@ -2197,10 +2195,10 @@ function MerchantScreen({stores,selectedStoreId,setSelectedStoreId,orders,produc
   return <>
     <div className="merchant-workspace-hero" id="merchant-store"><div><span className="eyebrow">JIB MERCHANT</span><h2>مساحة التاجر الموحدة</h2><p>صندوق واحد لاستقبال طلبات زبائن JIB، مع الاحتفاظ باسم كل متجر ومنتجاته داخل الطلب.</p></div><span className="merchant-workspace-mark">JIB</span></div>
     <div className="merchant-shortcut-grid">
-      <button type="button" onClick={()=>scrollTo("merchant-store")}><span>▥</span><b>إدارة المتجر</b></button>
-      <button type="button" onClick={()=>scrollTo("merchant-orders")}><span>▤</span><b>الطلبات الجديدة</b></button>
-      <button type="button" onClick={()=>scrollTo("merchant-products")}><span>▣</span><b>المنتجات والمخزون</b></button>
-      <button type="button" onClick={()=>scrollTo("merchant-branches")}><span>⌖</span><b>الفروع</b></button>
+      <button type="button" onClick={()=>scrollTo("merchant-store")}><span><JibIcon name="store"/></span><b>إدارة المتجر</b></button>
+      <button type="button" onClick={()=>scrollTo("merchant-orders")}><span><JibIcon name="receipt"/></span><b>الطلبات الجديدة</b></button>
+      <button type="button" onClick={()=>scrollTo("merchant-products")}><span><JibIcon name="package"/></span><b>المنتجات والمخزون</b></button>
+      <button type="button" onClick={()=>scrollTo("merchant-branches")}><span><JibIcon name="map"/></span><b>الفروع</b></button>
     </div>
     {stores.length>1&&<select className="branch-select" value={selectedStoreId} onChange={e=>setSelectedStoreId(e.target.value)}>{stores.map(s=><option value={s.id} key={s.id}>{s.name} — {STATUS_LABEL[s.status]}</option>)}</select>}
     {activeStore&&<div className="status-banner"><b>{activeStore.name}</b><span className={"status status-"+activeStore.status}>{STATUS_LABEL[activeStore.status]}</span><p>{activeStore.status==="approved"?"المتجر معتمد. يمكنك إضافة الفروع والمنتجات لإرسالها للمراجعة.":"لن يظهر المتجر للزبائن قبل موافقة JIB Manager."}</p></div>}
@@ -2308,7 +2306,7 @@ function CourierScreen({courier,online,setOnline,warning,jobs,ledger,walletSumma
         <div className="order-details"><span>{order.customer_phone} · {order.branch?.address||""}</span><strong>{money(order.total_mad)}</strong></div>
         <p>{order.delivery_address}</p>
         {order.status==="accepted"&&!order.courier_id&&<p className="muted-note">بانتظار الإسناد الآلي إلى مندوب معتمد ومتصل وموقعه حديث.</p>}
-        {order.courier_id&&<div className="route-order-controls"><small>المندوب: {couriers.find(c=>c.user_id===order.courier_id)?.legal_name||order.courier_id.slice(0,8)} · ترتيب المسار: {order.courier_route_sequence||"—"}</small>{order.status==="assigned"&&<div className="row-actions"><button type="button" className="secondary small-button" disabled={busy||orders.filter(x=>x.courier_id===order.courier_id&&x.status==="assigned").sort((a,b)=>(a.courier_route_sequence||0)-(b.courier_route_sequence||0)).findIndex(x=>x.id===order.id)<=0} onClick={()=>reorderOrder(order.id,(order.courier_route_sequence||1)-1)}>↑ تقديم في المسار</button><button type="button" className="secondary small-button" disabled={busy||orders.filter(x=>x.courier_id===order.courier_id&&x.status==="assigned").sort((a,b)=>(a.courier_route_sequence||0)-(b.courier_route_sequence||0)).findIndex(x=>x.id===order.id)>=orders.filter(x=>x.courier_id===order.courier_id&&x.status==="assigned").length-1} onClick={()=>reorderOrder(order.id,(order.courier_route_sequence||1)+1)}>↓ تأخير في المسار</button></div>}</div>}
+        {order.courier_id&&<div className="route-order-controls"><small>المندوب: {couriers.find(c=>c.user_id===order.courier_id)?.legal_name||order.courier_id.slice(0,8)} · ترتيب المسار: {order.courier_route_sequence||"—"}</small>{order.status==="assigned"&&<div className="row-actions"><button type="button" className="secondary small-button" disabled={busy||orders.filter(x=>x.courier_id===order.courier_id&&x.status==="assigned").sort((a,b)=>(a.courier_route_sequence||0)-(b.courier_route_sequence||0)).findIndex(x=>x.id===order.id)<=0} onClick={()=>reorderOrder(order.id,(order.courier_route_sequence||1)-1)}><JibIcon name="arrowUp" size={14}/> تقديم في المسار</button><button type="button" className="secondary small-button" disabled={busy||orders.filter(x=>x.courier_id===order.courier_id&&x.status==="assigned").sort((a,b)=>(a.courier_route_sequence||0)-(b.courier_route_sequence||0)).findIndex(x=>x.id===order.id)>=orders.filter(x=>x.courier_id===order.courier_id&&x.status==="assigned").length-1} onClick={()=>reorderOrder(order.id,(order.courier_route_sequence||1)+1)}><JibIcon name="arrowDown" size={14}/> تأخير في المسار</button></div>}</div>}
         <div className="item-snapshot">{(order.order_items||[]).map((item,i)=><span key={i}>{item.product_name_snapshot} × {item.quantity}</span>)}</div>
         <div className="row-between"><small>COD: {order.payment_status==="reconciled"?"تم تسليمه إلى JIB":order.payment_status==="collected"?"محصل من الزبون — بانتظار تسليمه":"بانتظار التحصيل"}</small>
           {order.payment_status==="collected"&&<button className="primary small-button" disabled={busy} onClick={()=>reconcileCOD(order.id)}>تأكيد استلام COD من المندوب</button>}
@@ -2387,7 +2385,7 @@ function CatalogRegionManager({stores,products,regions,addStore,createRegion,upd
           <button type="button" className="catalog-region-head" aria-expanded={open} onClick={()=>setExpanded(open?"":region.id)}>
             <span><b>{region.name}</b><small>{region.city}</small></span>
             <span className="catalog-region-counts"><strong>{regionStores.length}</strong><small>متجر</small></span>
-            <span className="catalog-region-chevron">{open?"−":"＋"}</span>
+            <span className="catalog-region-chevron">{open?<JibIcon name="minus" size={15}/>:<JibIcon name="plus" size={15}/>}</span>
           </button>
           <div className="catalog-region-summary"><span>{approved} معتمد</span><span>{pending} قيد المراجعة</span><span>{rejected} مرفوض</span><span>{region.is_active?"المنطقة مفعلة":"المنطقة متوقفة"}</span><span>{region.service_enabled?"إعداد الطلبات مفعّل":"إعداد الطلبات متوقف"}</span></div>
           {open&&<>
