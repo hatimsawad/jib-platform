@@ -123,7 +123,7 @@ function App() {
   const loadCustomerData = useCallback(async () => {
     if (!supabaseConfigured) { setDirectoryLoaded(false); return; }
     setDirectoryError("");
-    const { data, error } = await supabase.from("customer_catalog_directory").select("id,store_name,category,city,area,coverage_status,listing_type,partnership_status").order("store_name").limit(300);
+    const { data, error } = await supabase.from("customer_catalog_stores").select("id,store_name,category,city,area,coverage_status,listing_type,partnership_status").order("store_name").limit(300);
     if (error) setDirectoryError(error.message || "تعذر تحميل دليل المتاجر");
     else setDirectoryRows(data || []);
     setDirectoryLoaded(true);
