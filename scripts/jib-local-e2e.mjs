@@ -42,6 +42,8 @@ const ids = {
   product_3: randomUUID(),
   product_4: randomUUID(),
   product_5: randomUUID(),
+  product_option_group_id: randomUUID(),
+  product_option_id: randomUUID(),
 };
 
 const psqlValues = {
@@ -139,7 +141,7 @@ const orderArgs = {
   p_expected_delivery_fee: 12,
   p_items: [
     { product_id: ids.product_1, quantity: 1, expected_price_mad: 27, option_ids: [] },
-    { product_id: ids.product_2, quantity: 1, expected_price_mad: 42, option_ids: [] },
+    { product_id: ids.product_2, quantity: 1, expected_price_mad: 39, option_ids: [ids.product_option_id] },
   ],
 };
 
@@ -159,6 +161,33 @@ if (
   );
 }
 console.log('PASS: database rejected a 27.00 MAD product subtotal before creating an order.');
+
+const missingRequiredModifier = await customer.rpc('create_order_idempotent', {
+  ...orderArgs,
+  p_request_id: randomUUID(),
+  p_items: [
+    { product_id: ids.product_1, quantity: 1, expected_price_mad: 27, option_ids: [] },
+    { product_id: ids.product_2, quantity: 1, expected_price_mad: 39, option_ids: [] },
+  ],
+});
+if (!missingRequiredModifier.error ||
+    !String(missingRequiredModifier.error.message || '').includes('PRODUCT_OPTION_SELECTION_INVALID')) {
+  throw new Error(`Database did not reject a missing required product option: ${JSON.stringify(missingRequiredModifier)}`);
+}
+console.log('PASS: database rejected an order that omitted a required product customization.');
+
+const wrongProductOption = await customer.rpc('create_order_idempotent', {
+  ...orderArgs,
+  p_request_id: randomUUID(),
+  p_items: [
+    { product_id: ids.product_1, quantity: 1, expected_price_mad: 27, option_ids: [ids.product_option_id] },
+  ],
+});
+if (!wrongProductOption.error ||
+    !String(wrongProductOption.error.message || '').includes('INVALID_PRODUCT_OPTIONS')) {
+  throw new Error(`Database accepted an option belonging to another product: ${JSON.stringify(wrongProductOption)}`);
+}
+console.log('PASS: database rejected a customization belonging to another product.');
 
 const [firstCreate, concurrentCreate] = await Promise.all([
   customer.rpc('create_order_idempotent', orderArgs),
@@ -343,6 +372,17 @@ if (snapshotsError) throw new Error(`Order item snapshot query failed: ${snapsho
 if (snapshots.length !== 2 || snapshots.some(x => x.price_source_snapshot?.source !== 'merchant_confirmed_branch_offer')) {
   throw new Error(`Unexpected immutable item snapshots: ${JSON.stringify(snapshots)}`);
 }
+const customizedItem = snapshots.find(item => item.product_name_snapshot === 'TEST ONLY Chicken Burger');
+const selectedOption = customizedItem?.options_snapshot?.[0];
+if (!customizedItem ||
+    Number(customizedItem.unit_price_snapshot) !== 39 ||
+    Number(customizedItem.line_total_mad) !== 42 ||
+    !selectedOption ||
+    selectedOption.option_name !== 'TEST ONLY Extra Cheese' ||
+    Number(selectedOption.price_delta_mad) !== 3) {
+  throw new Error(`Customization price or immutable order snapshot mismatch: ${JSON.stringify(customizedItem)}`);
+}
+console.log('PASS: required product customization added 3.00 MAD and was preserved in the immutable order snapshot.');
 
 const { data: customerFinalOrder, error: customerFinalError } = await customer
   .from('orders')
@@ -412,6 +452,7 @@ const result = {
   steps: [
     'auth: admin/customer/merchant/courier sign-in',
     'customer: approved branch discovery',
+    'customer: required product customization validation and immutable price snapshot',
     'customer: concurrent idempotent COD order creation',
     'pricing: server quote uses active tariff version; previous order snapshot remains immutable',
     'merchant: order visibility and acceptance',
