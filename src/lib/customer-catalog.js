@@ -33,7 +33,12 @@ function stripKnownBranchSuffix(value) {
 export function getCatalogBrandNameForBranch(branchName) {
   const name = String(branchName || "").trim();
   const canonical = stripKnownBranchSuffix(name);
-  return BRANCH_BRAND_ALIASES[name] || BRANCH_BRAND_ALIASES[canonical] || canonical;
+  if (canonical !== name) return BRANCH_BRAND_ALIASES[name] || BRANCH_BRAND_ALIASES[canonical] || canonical;
+
+  // Imported branch names are not all part of a known franchise list. Treat a spaced
+  // dash suffix as a branch label so products can be found under the matching brand row.
+  const genericBrandName = name.split(/\s+(?:-|–|—)\s+/, 2)[0]?.trim() || name;
+  return BRANCH_BRAND_ALIASES[name] || BRANCH_BRAND_ALIASES[genericBrandName] || genericBrandName;
 }
 
 export function getCatalogBrandKey(value) {
@@ -177,22 +182,31 @@ export function getCatalogPricePresentation(product = {}) {
     Boolean(product.owner_price_approved_at && product.owner_price_approved_by);
   const approvedPrice = product.owner_approved_unit_price_mad ??
     (ownerApproved ? product.jib_price_mad : null);
-  const parsedPrice = approvedPrice === null || approvedPrice === undefined || approvedPrice === ""
+  const parsedApprovedPrice = approvedPrice === null || approvedPrice === undefined || approvedPrice === ""
     ? null
     : Number(approvedPrice);
-  const amount = ownerApproved && Number.isFinite(parsedPrice) && parsedPrice > 0
-    ? parsedPrice
-    : null;
+  const referenceValue = product.jib_price_mad ?? product.observed_price_mad;
+  const parsedReferencePrice = referenceValue === null || referenceValue === undefined || referenceValue === ""
+    ? null
+    : Number(referenceValue);
+  const hasApprovedPrice = ownerApproved && Number.isFinite(parsedApprovedPrice) && parsedApprovedPrice > 0;
+  const hasPublicReferencePrice = sourceStatus === "public_listing" &&
+    Number.isFinite(parsedReferencePrice) && parsedReferencePrice > 0;
+  const amount = hasApprovedPrice ? parsedApprovedPrice : hasPublicReferencePrice ? parsedReferencePrice : null;
   const merchantConfirmed = amount !== null && sourceStatus === "merchant_confirmed";
 
   return {
     amount,
     merchantConfirmed,
+    orderable: hasApprovedPrice && product.is_orderable === true,
+    referenceOnly: hasPublicReferencePrice && !hasApprovedPrice,
     label: merchantConfirmed
       ? "سعر أكده التاجر واعتمده JIB"
-      : amount === null
-        ? "السعر غير معتمد للعرض"
-        : "سعر مرجعي اعتمده JIB؛ لم يؤكده التاجر"
+      : hasApprovedPrice
+        ? "سعر مرجعي اعتمده JIB؛ لم يؤكده التاجر"
+        : hasPublicReferencePrice
+          ? "سعر منشور في مصدر عام؛ قد يتغير لدى الفرع"
+          : "السعر غير معتمد للعرض"
   };
 }
 
