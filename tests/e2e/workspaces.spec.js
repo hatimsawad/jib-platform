@@ -1,15 +1,15 @@
 import { test, expect } from "@playwright/test";
 
 const workspaces = [
-  ["/", "customer", null],
-  ["/stores", "customer", null],
-  ["/merchant", "merchant", "JIB Merchant"],
-  ["/courier", "courier", "JIB Livreur"],
-  ["/manager", "manager", "JIB Manager"]
+  ["/", "customer"],
+  ["/stores", "customer"],
+  ["/merchant", "merchant"],
+  ["/courier", "courier"],
+  ["/manager", "manager"]
 ];
 
-for (const [path, role, heading] of workspaces) {
-  test(`route ${path} loads the correct JIB workspace shell`, async ({ page }) => {
+for (const [path, role] of workspaces) {
+  test(`route ${path} loads its JIB role shell without horizontal overflow`, async ({ page }) => {
     const pageErrors = [];
     page.on("pageerror", error => pageErrors.push(error.message));
 
@@ -17,8 +17,6 @@ for (const [path, role, heading] of workspaces) {
     await expect(page.locator(".app-shell")).toBeVisible();
     await expect(page.locator(".topbar")).toHaveClass(new RegExp("topbar-" + role));
     await expect(page.locator(".brand-name b")).toHaveText("JIB");
-    if (heading) await expect(page.locator(".workspace-title")).toHaveText(heading);
-    else await expect(page.locator(".workspace-title")).toHaveCount(0);
     await expect(page.locator("main")).toBeVisible();
 
     const dimensions = await page.evaluate(() => ({
@@ -30,12 +28,15 @@ for (const [path, role, heading] of workspaces) {
   });
 }
 
-test("customer entry uses the approved JIB brand and hero copy", async ({ page }) => {
+test("customer home uses the exact supplied JIB banner, categories, offer cards and navigation", async ({ page }) => {
   await page.goto("/");
-  await expect(page.locator(".hero h1")).toHaveText("Jib وتكايس على Jib");
-  await expect(page.locator(".hero p")).toHaveText("كل شيأ تحبه في مكان واحد");
-  await expect(page.locator(".hero")).toHaveClass(/jib-customer-hero/);
-  await expect(page.locator(".app-bottom-nav")).toBeVisible();
+  await expect(page.locator(".customer-hero-carousel img")).toHaveAttribute("src", "/jib-customer-reference-banner.webp");
+  await expect(page.locator(".customer-carousel-dots")).toBeVisible();
+  await expect(page.locator(".customer-category-card")).toHaveCount(5);
+  await expect(page.locator(".customer-featured-heading h2")).toContainText("أفضل منتجات JIB");
+  await expect(page.locator(".customer-payment-strip")).toBeVisible();
+  await expect(page.locator(".customer-bottom-nav")).toBeVisible();
+  await expect(page.locator(".topbar-customer")).toBeVisible();
 });
 
 test("customer header menu exposes all four existing JIB workspaces", async ({ page }) => {
@@ -56,15 +57,27 @@ test("customer entry does not expose private workspace labels", async ({ page })
   await expect(page.getByText("JIB Livreur", { exact: true })).toHaveCount(0);
 });
 
-test("JIB hero artwork is available as a local asset", async ({ request }) => {
-  const response = await request.get("/jib-customer-hero.svg");
-  expect(response.ok()).toBeTruthy();
-  expect(response.headers()["content-type"]).toContain("image/svg+xml");
+test("customer and courier reference banners are served as local assets", async ({ request }) => {
+  const customer = await request.get("/jib-customer-reference-banner.webp");
+  expect(customer.ok()).toBeTruthy();
+  expect(customer.headers()["content-type"]).toContain("image/webp");
+
+  const courier = await request.get("/jib-courier-reference-banner.webp");
+  expect(courier.ok()).toBeTruthy();
+  expect(courier.headers()["content-type"]).toContain("image/webp");
 });
 
-test("signup form collects identity and contact details without a client-selected role", async ({ page }) => {
+test("manager entry keeps the manager shell private without inventing an admin account", async ({ page }) => {
+  await page.goto("/manager");
+  await expect(page.locator(".topbar-manager")).toBeVisible();
+  await expect(page.locator(".manager-page-title")).toHaveCount(0);
+  await expect(page.getByText("مساحة JIB Manager خاصة")).toBeVisible();
+});
+
+test("signup form opens from the customer account navigation without a client-selected role", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "دخول" }).click();
+  await page.locator(".customer-bottom-nav").getByRole("button", { name: /حسابي/ }).click();
+  await expect(page.locator(".modal h2")).toHaveText("تسجيل الدخول");
   await page.getByRole("button", { name: "ليس لديك حساب؟ أنشئ حساباً" }).click();
   await expect(page.locator(".modal h2")).toHaveText("إنشاء حساب جديد");
   await expect(page.locator('.modal input[autocomplete="name"]')).toBeVisible();
