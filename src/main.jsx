@@ -446,7 +446,30 @@ function App() {
   },[loadBootstrap,toast]);
 
   useEffect(() => {
-    if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(()=>{});
+    // Remove the legacy app-shell worker/caches once. Never register the retirement
+    // worker again: it unregisters itself and performs one navigation on activation.
+    const cleanupKey = "jib-legacy-sw-cleanup-2026-12-14";
+    try {
+      if (window.localStorage.getItem(cleanupKey) === "done") return;
+    } catch (_) {}
+    const tasks = [];
+    if ("serviceWorker" in navigator) {
+      tasks.push(
+        navigator.serviceWorker.getRegistrations()
+          .then(registrations => Promise.all(registrations.map(registration => registration.unregister())))
+          .catch(() => {})
+      );
+    }
+    if ("caches" in window) {
+      tasks.push(
+        window.caches.keys()
+          .then(names => Promise.all(names.map(name => window.caches.delete(name))))
+          .catch(() => {})
+      );
+    }
+    Promise.all(tasks).finally(() => {
+      try { window.localStorage.setItem(cleanupKey, "done"); } catch (_) {}
+    });
   },[]);
 
   useEffect(() => {
