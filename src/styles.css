@@ -2331,3 +2331,6 @@ body{font-family:'Cairo',Tahoma,Arial,sans-serif;background:var(--cream);color:v
 .payment-icon{display:grid;place-items:center;color:var(--green)}
 .preview-readonly-banner{background:var(--gold-soft);border-color:#F0D28C;color:#76500B}
 @media(max-width:560px){.hero{border-radius:20px}.customer-featured-grid{gap:10px}.catalog-brand-logo-local{border-radius:15px}}
+
+/* JIB customer reference polish: exact spacing, direction and functional controls */
+.customer-bottom-nav{direction:rtl!important}
