@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-const JIB_ICON_PATHS={menu:["M4 6h16","M4 12h16","M4 18h16"],store:["M3 10l1.5-6h15L21 10","M5 10v10h14V10","M9 20v-6h6v6"],pin:["M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1116 0Z","M12 10h.01"],bell:["M18 8a6 6 0 00-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9","M10 21h4"],cart:["M3 3h2l2.2 11.5a2 2 0 002 1.5h8.9a2 2 0 002-1.6L22 7H6","M10 21h.01","M18 21h.01"],user:["M20 21a8 8 0 00-16 0","M12 13a5 5 0 100-10 5 5 0 000 10Z"],home:["m3 10 9-7 9 7","M5 9v12h14V9","M9 21v-7h6v7"],receipt:["M5 3h14v18l-3-2-4 2-4-2-3 2Z","M8 8h8","M8 12h8"],package:["m12 3 9 5-9 5-9-5 9-5Z","M3 8v9l9 5 9-5V8","M12 13v9"],headset:["M3 13v-2a9 9 0 0118 0v2","M3 13h4v7H5a2 2 0 01-2-2v-5Z","M21 13h-4v7h2a2 2 0 002-2v-5Z"],settings:["M12 8a4 4 0 100 8 4 4 0 000-8Z","M19 13a7 7 0 01-7 7 7 7 0 01-7-7 7 7 0 017-7 7 7 0 017 7Z"],search:["m20 20-4.5-4.5","M17 10a7 7 0 11-14 0 7 7 0 0114 0Z"],grid:["M3 3h7v7H3z","M14 3h7v7h-7z","M3 14h7v7H3z","M14 14h7v7h-7z"],utensils:["M3 3v7a4 4 0 004 4h1V3","M6 3v18","M16 3v18","M16 3c4 3 5 7 0 10"],coffee:["M4 8h13v9a4 4 0 01-4 4H8a4 4 0 01-4-4Z","M17 10h2a3 3 0 010 6h-2"],cake:["M4 12h16v8H4z","M4 12l4-4 4 4 4-4 4 4","M12 3v3"],wallet:["M3 6h18v14H3z","M3 6l2-3h14","M16 13h5"],map:["M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3Z","M9 3v15","M15 6v15"],chart:["M4 19V5","M4 19h17","M8 16v-4","M13 16V7","M18 16V3"],percent:["M19 5 5 19","M7 7h.01","M17 17h.01"],check:["m5 12 4 4L19 6"],star:["m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9Z"],heart:["M20.8 8.8c0 5.5-8.8 11-8.8 11s-8.8-5.5-8.8-11a4.8 4.8 0 018.8-2.5 4.8 4.8 0 018.8 2.5Z"],chevronDown:["m6 9 6 6 6-6"],clock:["M12 22a10 10 0 110-20 10 10 0 010 20Z","M12 6v6l4 2"],shoppingBag:["M5 8h14l1 13H4L5 8Z","M9 8V6a3 3 0 016 0v2"],plus:["M12 5v14","M5 12h14"],minus:["M5 12h14"],arrowLeft:["M19 12H5","m12 19-7-7 7-7"],arrowRight:["M5 12h14","m12 5 7 7-7 7"],arrowUp:["M12 19V5","m5 12 7-7 7 7"],arrowDown:["M12 5v14","m19 12-7 7-7-7"]};
+const JIB_ICON_PATHS={menu:["M4 6h16","M4 12h16","M4 18h16"],store:["M3 10l1.5-6h15L21 10","M5 10v10h14V10","M9 20v-6h6v6"],pin:["M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1116 0Z","M12 10h.01"],bell:["M18 8a6 6 0 00-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9","M10 21h4"],cart:["M3 3h2l2.2 11.5a2 2 0 002 1.5h8.9a2 2 0 002-1.6L22 7H6","M10 21h.01","M18 21h.01"],user:["M20 21a8 8 0 00-16 0","M12 13a5 5 0 100-10 5 5 0 000 10Z"],home:["m3 10 9-7 9 7","M5 9v12h14V9","M9 21v-7h6v7"],receipt:["M5 3h14v18l-3-2-4 2-4-2-3 2Z","M8 8h8","M8 12h8"],package:["m12 3 9 5-9 5-9-5 9-5Z","M3 8v9l9 5 9-5V8","M12 13v9"],headset:["M3 13v-2a9 9 0 0118 0v2","M3 13h4v7H5a2 2 0 01-2-2v-5Z","M21 13h-4v7h2a2 2 0 002-2v-5Z"],settings:["M12 8a4 4 0 100 8 4 4 0 000-8Z","M19 13a7 7 0 01-7 7 7 7 0 01-7-7 7 7 0 017-7 7 7 0 017 7Z"],search:["m20 20-4.5-4.5","M17 10a7 7 0 11-14 0 7 7 0 0114 0Z"],grid:["M3 3h7v7H3z","M14 3h7v7h-7z","M3 14h7v7H3z","M14 14h7v7h-7z"],utensils:["M3 3v7a4 4 0 004 4h1V3","M6 3v18","M16 3v18","M16 3c4 3 5 7 0 10"],coffee:["M4 8h13v9a4 4 0 01-4 4H8a4 4 0 01-4-4Z","M17 10h2a3 3 0 010 6h-2"],cake:["M4 12h16v8H4z","M4 12l4-4 4 4 4-4 4 4","M12 3v3"],wallet:["M3 6h18v14H3z","M3 6l2-3h14","M16 13h5"],map:["M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3Z","M9 3v15","M15 6v15"],chart:["M4 19V5","M4 19h17","M8 16v-4","M13 16V7","M18 16V3"],percent:["M19 5 5 19","M7 7h.01","M17 17h.01"],check:["m5 12 4 4L19 6"],star:["m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9Z"],heart:["M20.8 8.8c0 5.5-8.8 11-8.8 11s-8.8-5.5-8.8-11a4.8 4.8 0 018.8-2.5 4.8 4.8 0 018.8 2.5Z"],chevronDown:["m6 9 6 6 6-6"],clock:["M12 22a10 10 0 110-20 10 10 0 010 20Z","M12 6v6l4 2"],shoppingBag:["M5 8h14l1 13H4L5 8Z","M9 8V6a3 3 0 016 0v2"],plus:["M12 5v14","M5 12h14"],minus:["M5 12h14"],arrowLeft:["M19 12H5","m12 19-7-7 7-7"],arrowRight:["M5 12h14","m12 5 7 7-7 7"],arrowUp:["M12 19V5","m5 12 7-7 7 7"],arrowDown:["M12 5v14","m19 12-7 7-7-7"],pizza:["M5 3 3 7l5 14 13-14-9-4Z","M12 3l9 4","M8 8h.01","M13 11h.01","M10 16h.01"],shoppingBasket:["M3 10h18l-2 11H5L3 10Z","M7 10l5-7 5 7","M8 13v4","M12 13v4","M16 13v4"],sliders:["M4 6h16","M4 12h16","M4 18h16","M8 4v4","M15 10v4","M10 16v4"],fire:["M12 22c4 0 7-3 7-7 0-3-2-5-4-7 0 3-2 4-2 4 0-4-2-7-5-10 0 5-3 8-3 13 0 4 3 7 7 7Z","M12 22c2 0 3-2 3-4 0-1-1-3-2-4 0 2-2 2-2 4-1-1-1-2-1-3-2 2-2 4-2 5 0 1 2 2 4 2Z"],creditCard:["M2 5h20v14H2z","M2 10h20","M6 15h4"]};
 function JibIcon({name="grid",size=20,className=""}){const paths=JIB_ICON_PATHS[name]||JIB_ICON_PATHS.grid;return <svg className={"jib-icon "+className} width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{paths.map((d,i)=><path key={i} d={d}/>)}</svg>}
 import { createRoot } from "react-dom/client";
 import { publicSupabase, supabase, supabaseConfigured, supabaseConfigurationStatus, isReadOnlyPreview } from "./lib/supabase.js";
@@ -1528,7 +1528,7 @@ function App() {
         {role==="merchant"&&<strong className="workspace-title">{workspaceLabel}</strong>}
       </div>
       <div className="top-actions">
-        {role==="customer"&&<span className="top-city"><JibIcon name="pin" size={15}/> الرباط⌄</span>}
+        {role==="customer"&&<button type="button" className="top-city" onClick={async()=>{const location=await captureCustomerLocation();toast(location?"تم تحديث موقعك بنجاح.":"تعذر تحديد موقعك؛ تحقق من إذن GPS.");}} aria-label="تحديث موقع التوصيل في الرباط"><JibIcon name="pin" size={15}/> الرباط <JibIcon name="chevronDown" size={12}/></button>}
         <button type="button" className="notification-bell" aria-label={"الإشعارات: "+headerNoticeCount} onClick={()=>{if(role==="manager")document.getElementById("manager-orders")?.scrollIntoView({behavior:"smooth"});else if(role==="merchant")document.getElementById("merchant-orders")?.scrollIntoView({behavior:"smooth"});else if(role==="courier")document.getElementById("courier-jobs")?.scrollIntoView({behavior:"smooth"});else setScreen("orders");}}>
           <JibIcon name="bell" size={20}/>{headerNoticeCount>0&&<i>{headerNoticeCount>99?"99+":headerNoticeCount}</i>}
         </button>
@@ -1666,8 +1666,14 @@ function CustomerHome({
   requestStore
 }){
   const [allCategoriesVisible,setAllCategoriesVisible]=useState(false);
+  const [activeSlide,setActiveSlide]=useState(0);
+  const carouselSlides=[
+    {src:"/jib-customer-reference-banner.webp",alt:"عروض JIB على المطاعم المختارة"},
+    {src:"/jib-customer-banner-generated.webp",alt:"اكتشف اختيارات JIB اليومية"},
+    {src:"/jib-customer-hero.svg",alt:"JIB كل شيء تحبه في مكان واحد"}
+  ];
   const quickCategories=[
-    ["restaurant","مطاعم","utensils"],["cafe","مشروبات","coffee"],["bakery","حلويات","cake"],["grocery","بقالة","store"],["more","المزيد","grid"]
+    ["restaurant","مطاعم","pizza"],["cafe","مشروبات","coffee"],["bakery","حلويات","cake"],["grocery","بقالة","shoppingBasket"],["more","المزيد","grid"]
   ];
   const extraCategories=CATEGORIES.filter(([id])=>!["all","restaurant","cafe","bakery","grocery"].includes(id));
   const displayProductName=(name)=>({
@@ -1709,13 +1715,15 @@ function CustomerHome({
     if(!key||seenProductNames.has(key))continue;
     seenProductNames.add(key);
     visibleProducts.push(product);
-    if(visibleProducts.length===3)break;
+    if(visibleProducts.length===2)break;
   }
   return <>
-    <section className="customer-hero-carousel" aria-label="عرض JIB الرئيسي">
-      <img src="/jib-customer-reference-banner.webp" alt="JIB: كل شيء تحبه في مكان واحد" fetchPriority="high"/>
+    <section className="customer-hero-carousel" aria-label="عروض JIB الرئيسية">
+      <img src={carouselSlides[activeSlide].src} alt={carouselSlides[activeSlide].alt} fetchPriority="high"/>
     </section>
-    <div className="customer-carousel-dots" aria-hidden="true"><i className="active"/><i/><i/><i/><i/></div>
+    <div className="customer-carousel-dots" role="group" aria-label="اختيار عرض JIB">
+      {carouselSlides.map((slide,index)=><button key={slide.src} type="button" className={activeSlide===index?"active":""} onClick={()=>setActiveSlide(index)} aria-label={"عرض الشريحة "+(index+1)} aria-pressed={activeSlide===index}/>)}
+    </div>
 
     {session&&<section className="customer-account-entry customer-account-compact" aria-label="حساب الزبون">
       <div><span className="eyebrow">JIB ACCOUNT</span><h2>مرحباً بك في JIB</h2><p>تابع طلباتك وبيانات التوصيل من حسابك.</p></div>
@@ -1724,13 +1732,13 @@ function CustomerHome({
 
     <div className="customer-tools customer-search-bar">
       <label className="searchbar"><span aria-hidden="true"><JibIcon name="search" size={18}/></span><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="ابحث عن وجبتك المفضلة..." aria-label="البحث عن متجر أو منتج"/>{search.trim()&&<button type="button" className="search-clear" onClick={()=>setSearch("")} aria-label="مسح البحث">×</button>}</label>
-      <button className="customer-filter-button" type="button" onClick={()=>setAllCategoriesVisible(v=>!v)} aria-label="عرض جميع الفئات"><JibIcon name="grid"/></button>
+      <button className="customer-filter-button" type="button" onClick={()=>setAllCategoriesVisible(v=>!v)} aria-label="عرض جميع الفئات"><JibIcon name="sliders"/></button>
     </div>
 
     <section className="customer-category-section" aria-label="تصنيفات المتاجر">
       <div className="customer-category-grid" id="customer-category-grid">
         {quickCategories.map(([id,label,icon])=><button type="button" key={id} className={id!=="more"&&category===id?"customer-category-card selected":"customer-category-card"} onClick={()=>id==="more"?setAllCategoriesVisible(v=>!v):setCategory(category===id?"all":id)}>
-          <span><JibIcon name={icon} size={25}/></span><b>{label}</b><small>{id==="more"?"قريباً":"متاح تدريجياً"}</small>
+          <span><JibIcon name={icon} size={25}/></span><b>{label}</b><small>{id==="more"?"قريباً":"متاح"}</small>
         </button>)}
       </div>
       {allCategoriesVisible&&<div className="customer-extra-categories">
@@ -1739,7 +1747,7 @@ function CustomerHome({
     </section>
 
     <section className="customer-featured-section" id="customer-offers">
-      <div className="customer-featured-heading"><h2><JibIcon name="star" size={19}/> أفضل عروض JIB</h2><button type="button" onClick={()=>document.getElementById("jib-customer-directory")?.scrollIntoView({behavior:"smooth",block:"start"})}>عرض الكل ‹</button></div>
+      <div className="customer-featured-heading"><h2><JibIcon name="fire" size={19}/> أفضل عروض JIB</h2><button type="button" onClick={()=>document.getElementById("jib-customer-directory")?.scrollIntoView({behavior:"smooth",block:"start"})}>عرض الكل ‹</button></div>
       {visibleProducts.length>0?<div className="customer-featured-grid">
         {visibleProducts.map(product=>{
           const parentStore=stores.find(store=>store.id===product.store_id);
@@ -1761,7 +1769,7 @@ function CustomerHome({
 
     <div className="customer-payment-strip">
       <div><span className="payment-icon"><JibIcon name="wallet"/></span><div><b>الدفع عند الاستلام</b><small>متاح</small></div></div>
-      <div><span className="payment-icon"><JibIcon name="package"/></span><div><b>الدفع بالبطاقة</b><small>يفتح قريباً</small></div></div>
+      <div><span className="payment-icon"><JibIcon name="creditCard"/></span><div><b>الدفع بالبطاقة</b><small>يفتح قريباً</small></div></div>
     </div>
 
     {catalogStores.length>0&&<section className="catalog-directory-section" id="jib-customer-directory">
