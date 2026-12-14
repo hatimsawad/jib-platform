@@ -1530,19 +1530,6 @@ function App() {
     </header>
     {isReadOnlyPreview&&<div className="preview-readonly-banner"><b>معاينة متصلة ببيانات JIB</b><span>القراءة فقط — لا يتم إنشاء طلبات أو تعديل بيانات الإنتاج من هذه النسخة.</span></div>}
     <main>
-      {role==="customer"&&<>
-      <section className="hero jib-customer-hero">
-        <div className="hero-copy">
-          <span className="eyebrow">JIB • RABAT</span>
-          <h1>Jib وتكايس على Jib</h1>
-          <p>كل شيأ تحبه في مكان واحد</p>
-          <div className="hero-actions">
-            <button type="button" className="hero-primary" onClick={()=>document.getElementById("customer-offers")?.scrollIntoView({behavior:"smooth",block:"start"})}>اكتشف المنتجات <span aria-hidden="true">←</span></button>
-          </div>
-        </div>
-      </section>
-      </>}
-
       <section className="content">
         {!supabaseConfigured?<SetupState status={supabaseConfigurationStatus}/>:loading?<LoadingState label="جارٍ الاتصال وتحميل المتاجر والبيانات المعتمدة…"/>:
           role==="manager"&&!isAdmin?<EmptyState title="مساحة JIB Manager خاصة" body={session?"هذا الحساب لا يملك صلاحية إدارة JIB.":"سجّل الدخول بحساب المدير المعتمد للوصول إلى لوحة الإدارة."} action={!session?<button className="primary" onClick={()=>setAuthOpen(true)}>تسجيل الدخول</button>:null}/>:
@@ -1700,14 +1687,23 @@ function CustomerHome({
   })[name]||name;
   const available=(homeProducts||[]).filter(product=>product.is_available!==false&&stores.some(store=>store.id===product.store_id));
   const priority=(product)=>{
-    const name=String(product.name||"").toLocaleLowerCase();
-    const cat=String(product.category||"").toLocaleLowerCase();
-    if(name.includes("jus d'orange")||name.includes("orange"))return 0;
-    if(name.includes("big mac")||name.includes("hamburger")||name.includes("cheeseburger"))return 1;
-    if(cat.includes("frites")||name.includes("frite"))return 2;
+    const name=String(product.name||"").normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").toLocaleLowerCase();
+    const cat=String(product.category||"").normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").toLocaleLowerCase();
+    if(/big mac|burger|hamburger|cheeseburger|sandwich/.test(name))return 0;
+    if(/pizza|pizz/.test(name)||/pizza/.test(cat))return 1;
+    if(/jus d'orange|orange|juice/.test(name))return 2;
+    if(/frites|frite|fries/.test(name))return 3;
     return 10;
   };
-  const visibleProducts=[...available].sort((a,b)=>priority(a)-priority(b)||String(a.name).localeCompare(String(b.name))).slice(0,3);
+  const visibleProducts=[];
+  const seenProductNames=new Set();
+  for(const product of [...available].sort((a,b)=>priority(a)-priority(b)||String(a.name).localeCompare(String(b.name)))){
+    const key=String(product.name||"").trim().toLocaleLowerCase();
+    if(!key||seenProductNames.has(key))continue;
+    seenProductNames.add(key);
+    visibleProducts.push(product);
+    if(visibleProducts.length===3)break;
+  }
   return <>
     <section className="customer-hero-carousel" aria-label="عرض JIB الرئيسي">
       <img src="/jib-customer-reference-banner.webp" alt="JIB: كل شيء تحبه في مكان واحد" fetchPriority="high"/>
@@ -1736,7 +1732,7 @@ function CustomerHome({
     </section>
 
     <section className="customer-featured-section" id="customer-offers">
-      <div className="customer-featured-heading"><h2><span aria-hidden="true">♨</span> أفضل منتجات JIB</h2><button type="button" onClick={()=>document.getElementById("jib-customer-directory")?.scrollIntoView({behavior:"smooth",block:"start"})}>عرض الكل ‹</button></div>
+      <div className="customer-featured-heading"><h2><span aria-hidden="true">♨</span> أفضل عروض JIB</h2><button type="button" onClick={()=>document.getElementById("jib-customer-directory")?.scrollIntoView({behavior:"smooth",block:"start"})}>عرض الكل ‹</button></div>
       {visibleProducts.length>0?<div className="customer-featured-grid">
         {visibleProducts.map(product=>{
           const parentStore=stores.find(store=>store.id===product.store_id);
