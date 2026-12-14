@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 500" role="img" aria-label="JIB food banner illustration">
+<defs>
+ <linearGradient id="red" x2="1" y2="1"><stop stop-color="#f2293b"/><stop offset="1" stop-color="#a90e26"/></linearGradient>
+ <linearGradient id="green" x2="0" y2="1"><stop stop-color="#0b9b58"/><stop offset="1" stop-color="#075b37"/></linearGradient>
+ <linearGradient id="gold" x2="0" y2="1"><stop stop-color="#ffe3a0"/><stop offset="1" stop-color="#c28d38"/></linearGradient>
+ <linearGradient id="bun" x2="0" y2="1"><stop stop-color="#ffd37a"/><stop offset="1" stop-color="#c77a28"/></linearGradient>
+ <linearGradient id="juice" x2="0" y2="1"><stop stop-color="#ffe85b"/><stop offset="1" stop-color="#f28a16"/></linearGradient>
+ <filter id="shadow"><feGaussianBlur stdDeviation="10"/></filter>
+</defs>
+<rect width="1200" height="500" fill="#f7fbf7"/>
+<path d="M0 0H1200V86Q980 34 730 90T250 93Q90 60 0 125Z" fill="url(#green)"/>
+<path d="M0 82Q220 150 430 93T850 74Q1060 56 1200 0V390Q1000 446 800 414T380 415Q150 430 0 370Z" fill="url(#red)"/>
+<path d="M0 0Q195 88 370 78T740 45Q970 2 1200 0" fill="none" stroke="#fff" stroke-width="18"/>
+<path d="M0 0Q195 88 370 78T740 45Q970 2 1200 0" fill="none" stroke="url(#gold)" stroke-width="4"/>
+<path d="M0 422Q240 480 440 442T830 438Q1050 458 1200 394V500H0Z" fill="url(#green)"/>
+<path d="M0 406Q240 468 440 427T830 423Q1050 443 1200 380" fill="none" stroke="#fff" stroke-width="18"/>
+<path d="M0 406Q240 468 440 427T830 423Q1050 443 1200 380" fill="none" stroke="url(#gold)" stroke-width="4"/>
+<!-- Rabat tower and palms -->
+<g opacity=".98">
+ <rect x="1005" y="118" width="70" height="284" fill="#e9c28a"/>
+ <path d="M995 118L1040 70L1087 118Z" fill="#c58b52"/>
+ <path d="M1017 142H1063V160H1017ZM1017 184H1063V198H1017ZM1017 224H1063V238H1017ZM1017 264H1063V278H1017Z" fill="#8f563b"/>
+ <path d="M1032 310V402H1048V310Q1040 283 1032 310Z" fill="#5c392e"/>
+ <path d="M1090 205Q1135 130 1170 170Q1130 158 1110 218Q1155 195 1195 222Q1142 208 1110 247Q1153 239 1180 277Q1134 252 1099 270Z" fill="#087845"/>
+ <path d="M1105 215L1127 420" stroke="#8f5938" stroke-width="13"/>
+ <path d="M948 258Q980 195 1000 230Q978 223 965 273Q991 252 1015 274Q985 265 968 298Q994 292 1008 320Q978 301 955 316Z" fill="#0c8a4d"/>
+</g>
+<!-- vegetables and JIB paper bag -->
+<g>
+ <path d="M0 245Q80 178 180 225Q248 180 322 257L290 437H0Z" fill="#c98e43" opacity=".92"/>
+ <path d="M34 183Q76 129 126 178Q105 210 66 215Z" fill="#178c43"/>
+ <path d="M118 173Q155 118 202 169Q182 202 137 202Z" fill="#198b4b"/>
+ <path d="M204 182Q250 137 283 194Q255 220 218 214Z" fill="#1a9a50"/>
+ <ellipse cx="48" cy="255" rx="31" ry="37" fill="#e13d2d"/><ellipse cx="110" cy="243" rx="34" ry="42" fill="#d82c2c"/>
+ <ellipse cx="183" cy="246" rx="30" ry="39" fill="#e54a25"/><path d="M45 214l5-13 8 11M108 202l5-12 8 11M180 205l6-12 7 12" stroke="#168044" stroke-width="7" fill="none"/>
+ <path d="M20 255Q40 216 54 242Q71 211 85 249Q65 282 20 255Z" fill="#e54b2f"/>
+ <path d="M85 215L107 140L126 144L112 228ZM145 220L166 137L185 140L169 231Z" fill="#ef8e27"/>
+ <path d="M298 278L347 278L330 435L312 435Z" fill="#bd7d47"/>
+ <path d="M282 278Q292 255 324 255Q357 255 366 278Z" fill="#e7bb7c"/>
+ <path d="M306 278Q300 244 319 244Q339 244 337 278M333 278Q329 240 348 245Q368 250 356 280" stroke="#7b5137" stroke-width="5" fill="none"/>
+</g>
+<!-- burger -->
+<g>
+ <ellipse cx="480" cy="435" rx="190" ry="26" fill="#4d1c12" opacity=".26" filter="url(#shadow)"/>
+ <path d="M305 357Q310 265 486 260Q658 263 666 357Z" fill="url(#bun)" stroke="#b76d27" stroke-width="8"/>
+ <g fill="#fff0c3"><ellipse cx="397" cy="293" rx="5" ry="2"/><ellipse cx="450" cy="279" rx="5" ry="2"/><ellipse cx="508" cy="286" rx="5" ry="2"/><ellipse cx="564" cy="305" rx="5" ry="2"/><ellipse cx="360" cy="325" rx="5" ry="2"/><ellipse cx="612" cy="332" rx="5" ry="2"/></g>
+ <path d="M310 360Q480 337 661 360L646 385Q480 405 320 386Z" fill="#39a83e"/>
+ <path d="M315 382Q484 362 654 383L634 409Q473 429 333 411Z" fill="#e7b52b"/>
+ <path d="M326 405Q480 379 646 408Q650 447 480 449Q325 448 326 405Z" fill="#553126"/>
+ <path d="M333 443Q480 420 638 443Q626 482 480 485Q351 481 333 443Z" fill="url(#bun)"/>
+ <path d="M340 374Q480 358 640 374" stroke="#df332d" stroke-width="14" fill="none"/>
+</g>
+<!-- fries -->
+<g fill="#f6c448" stroke="#d89225" stroke-width="5">
+ <path d="M575 330L585 204L604 201L613 336Z"/><path d="M605 327L620 177L639 180L638 338Z"/><path d="M632 335L648 205L668 210L660 347Z"/><path d="M558 333L551 219L570 214L589 333Z"/>
+</g>
+<path d="M575 325L674 325L661 411Q624 438 584 410Z" fill="#d91b2c"/>
+<!-- juice -->
+<g>
+ <path d="M725 214H796L785 398Q760 417 738 398Z" fill="#fff" opacity=".55" stroke="#eff6ed" stroke-width="9"/>
+ <path d="M734 270H791L783 395Q760 410 740 395Z" fill="url(#juice)"/>
+ <path d="M767 209L807 145" stroke="#f6f7e9" stroke-width="8" stroke-linecap="round"/>
+ <path d="M726 215Q759 201 797 215" stroke="#fff" stroke-width="8" fill="none"/>
+ <circle cx="806" cy="185" r="40" fill="#f4a128" stroke="#fff3c0" stroke-width="8"/>
+ <circle cx="806" cy="185" r="28" fill="#ffdb64"/><path d="M806 157V213M778 185H834M786 165L826 205M826 165L786 205" stroke="#fff3cf" stroke-width="3"/>
+</g>
+<!-- pizza -->
+<g>
+ <ellipse cx="916" cy="438" rx="191" ry="23" fill="#431d13" opacity=".3"/>
+ <ellipse cx="913" cy="386" rx="190" ry="90" fill="#d88a34" stroke="#f7d17a" stroke-width="12"/>
+ <ellipse cx="913" cy="380" rx="170" ry="75" fill="#f4d080"/>
+ <ellipse cx="913" cy="380" rx="149" ry="60" fill="#c73723"/>
+ <g fill="#2f3227"><circle cx="833" cy="351" r="12"/><circle cx="910" cy="335" r="12"/><circle cx="988" cy="357" r="12"/><circle cx="870" cy="410" r="12"/><circle cx="964" cy="410" r="12"/></g>
+ <g fill="#f4d79c"><circle cx="867" cy="372" r="8"/><circle cx="943" cy="365" r="8"/><circle cx="1017" cy="389" r="8"/></g>
+ <g fill="#e6c34b"><circle cx="850" cy="391" r="17"/><circle cx="927" cy="400" r="15"/><circle cx="1000" cy="377" r="15"/></g>
+ <g fill="#2c8d4d"><ellipse cx="881" cy="340" rx="8" ry="16" transform="rotate(32 881 340)"/><ellipse cx="972" cy="388" rx="8" ry="16" transform="rotate(-24 972 388)"/></g>
+</g>
+</svg>
