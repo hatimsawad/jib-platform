@@ -2461,3 +2461,24 @@ body{background:var(--jib-cream);font-family:'Cairo',Tahoma,Arial,sans-serif}
 .customer-hero-copy span{font-size:clamp(11px,1.8vw,16px);line-height:1.45;font-weight:800;color:#fff;text-shadow:0 2px 7px #5b1010a6}
 .customer-hero-copy button{pointer-events:auto;min-height:36px;padding:7px 20px;border:0;border-radius:999px;background:var(--jib-gold);color:#20170a;font-size:13px;font-weight:1000;box-shadow:0 3px 10px #5a160e45}
 @media(max-width:560px){.customer-hero-copy{right:4%;width:43%;gap:7px}.customer-hero-copy button{min-height:30px;padding:5px 14px;font-size:11px}}
+
+
+/* Photo-first customer home: replace legacy vector-looking fallbacks with clearly labelled real photography. */
+.customer-hero-carousel{position:relative;isolation:isolate;overflow:hidden;border-radius:18px;background:#b80f1d}
+.customer-hero-carousel::before{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;background:linear-gradient(90deg,rgba(10,123,51,.18) 0%,rgba(217,20,28,.14) 34%,rgba(150,8,18,.86) 63%,rgba(150,8,18,.94) 100%)}
+.customer-hero-carousel img{width:100%;height:auto;aspect-ratio:2.48/1;object-fit:cover;object-position:42% center;filter:saturate(1.08) contrast(1.04)}
+.customer-hero-copy{z-index:2}
+.customer-featured-card{background:#fffaf2;border:1px solid #efdfc4;box-shadow:0 5px 16px rgba(80,45,18,.06)}
+.customer-featured-image{overflow:hidden;background:#eadcc9}
+.customer-featured-image img{display:block;object-fit:cover}
+.product-image-photo-fallback{position:relative!important;display:block!important;min-height:100%!important;height:100%!important;padding:0!important;overflow:hidden;background:#eadcc9!important}
+.product-image-photo-fallback .product-fallback-photo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.product-image-photo-fallback .photo-fallback-label{position:absolute;right:7px;bottom:7px;padding:4px 8px;border-radius:99px;background:rgba(20,20,20,.72);color:#fff;font-size:9px;font-weight:800;line-height:1.2}
+.customer-payment-strip{background:#fff0d9;border:1px solid #f0d9ae}
+@media(max-width:560px){
+ .customer-hero-carousel{border-radius:17px}
+ .customer-hero-carousel img{aspect-ratio:2.08/1;object-position:38% center}
+ .customer-hero-copy{right:4%;width:48%}
+ .customer-hero-copy b{font-size:clamp(16px,5vw,23px)}
+ .customer-hero-copy span{font-size:clamp(10px,3.1vw,14px)}
+}
