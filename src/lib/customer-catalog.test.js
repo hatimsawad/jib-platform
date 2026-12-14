@@ -5,6 +5,7 @@ import {
   filterCustomerDirectory,
   filterCatalogProducts,
   getCatalogBrandNameForBranch,
+  getCatalogDirectoryPricePresentation,
   getCatalogPricePresentation,
   getCatalogStoreCoverageLabel
 } from "./customer-catalog.js";
@@ -26,6 +27,20 @@ test("public listing price is clearly marked as unconfirmed", () => {
   assert.equal(result.amount, null);
   assert.equal(result.merchantConfirmed, false);
   assert.equal(result.label, "السعر غير معتمد للعرض");
+});
+
+test("public listing price is browseable as a reference without becoming an approved sale price", () => {
+  const result = getCatalogDirectoryPricePresentation({
+    jib_price_mad: "49.00",
+    observed_price_mad: "49.00",
+    price_source_status: "public_listing",
+    is_orderable: false
+  });
+  assert.equal(result.amount, 49);
+  assert.equal(result.merchantConfirmed, false);
+  assert.equal(result.orderable, false);
+  assert.equal(result.referenceOnly, true);
+  assert.match(result.label, /مصدر عام/);
 });
 
 test("merchant-confirmed price is presented as confirmed", () => {
@@ -72,6 +87,8 @@ test("branch brand mapping keeps Marjane Market separate from Marjane Hyper", ()
   assert.equal(getCatalogBrandNameForBranch("Marjane Market"), "Marjane Market");
   assert.equal(getCatalogBrandNameForBranch("Yatout"), "Yatout Home");
   assert.equal(getCatalogBrandNameForBranch("PAUL"), "PAUL");
+  assert.equal(getCatalogBrandNameForBranch("Bricoma - Hay Riad"), "Bricoma");
+  assert.equal(getCatalogBrandNameForBranch("YOKA Sushi - Galeries Indigo"), "YOKA Sushi");
 });
 
 
