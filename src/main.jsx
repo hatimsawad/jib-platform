@@ -276,7 +276,7 @@ function App() {
   }, []);
 
   useEffect(() => {
-    if (role !== "customer") return;
+    if (role !== "customer" || isReadOnlyPreview) return;
     void captureCustomerLocation();
   }, [role, captureCustomerLocation]);
 
@@ -490,7 +490,7 @@ function App() {
   },[screen,session,toast]);
 
   useEffect(() => {
-    if (!shouldTrackCourierLocation({role,userId:session?.user?.id,isApproved:courier?.is_approved,isOnline:courierOnline}) || !supabaseConfigured) return;
+    if (isReadOnlyPreview || !shouldTrackCourierLocation({role,userId:session?.user?.id,isApproved:courier?.is_approved,isOnline:courierOnline}) || !supabaseConfigured) return;
     if (!hasLocationSupport()) { setLocationWarning("هذا الجهاز لا يتيح تحديد الموقع."); return; }
     let active=true;
     const native=isNativePlatform();
@@ -577,7 +577,7 @@ function App() {
 
 
   useEffect(()=>{
-    if(role!=="courier" || !session?.user?.id || !courier?.is_approved || !courierOnline || !isNativePlatform())return;
+    if(isReadOnlyPreview || role!=="courier" || !session?.user?.id || !courier?.is_approved || !courierOnline || !isNativePlatform())return;
     let active=true;
     let running=false;
 
@@ -1525,7 +1525,7 @@ function App() {
           role==="merchant"&&!merchantStores.length?<MerchantEntry session={session} auth={()=>setAuthOpen(true)} storeForm={newStore} setStoreForm={setNewStore} submitStore={requestStore} busy={busy}/>:
           role==="merchant"&&merchantStores.length?<MerchantScreen stores={merchantStores} selectedStoreId={merchantStoreId} setSelectedStoreId={setMerchantStoreId} orders={merchantOrders} products={pendingProducts} branches={pendingBranches.filter((b)=>b.store_id===merchantStoreId)} setBranchOpen={setMerchantBranchOpen} setProductAvailable={setMerchantProductAvailable} addProduct={addProduct} addBranch={addBranch} product={newProduct} setProduct={setNewProduct} branch={newBranch} setBranch={setNewBranch} accept={acceptMerchantOrder} centralOrders={isAdmin?managerCatalogOrders:[]} updateCentralOrderStatus={updateCatalogOrderStatus} updateCentralOrderPrice={updateCatalogOrderItemPrice} isCentralOperator={isAdmin} busy={busy}/>:
           role==="courier"&&courier&&!courier.is_approved&&courier.kyc_status==="rejected"?<CourierApply courier={courier} form={courierForm} setForm={setCourierForm} kycFile={kycFile} setKycFile={setKycFile} submit={applyCourier} busy={busy}/>:
-          role==="courier"&&courier?<CourierScreen courier={courier} online={courierOnline} setOnline={setOnline} warning={locationWarning} jobs={courierJobs} ledger={ledger} walletSummary={walletSummary} step={courierStep} busy={busy}/>:
+          role==="courier"&&courier?<CourierScreen courier={courier} online={courierOnline} setOnline={setOnline} warning={locationWarning} jobs={courierJobs} ledger={ledger} walletSummary={walletSummary} step={courierStep} busy={busy} readOnlyPreview={isReadOnlyPreview}/>:
           role==="courier"&&!session?<EmptyState title="بوابة المندوب" body="سجّل الدخول أو أنشئ حساباً قبل تقديم طلب الانضمام كمندوب." action={<button className="primary" onClick={()=>setAuthOpen(true)}>تسجيل الدخول أو إنشاء حساب</button>}/>:
           role==="courier"&&!courier?<CourierApply form={courierForm} setForm={setCourierForm} kycFile={kycFile} setKycFile={setKycFile} submit={applyCourier} busy={busy}/>:
           screen==="catalog-store"&&selectedCatalogStore?<ImportedCatalogStoreScreen store={selectedCatalogStore} products={catalogProducts} loading={catalogProductsLoading} back={()=>setScreen("home")} cartCount={catalogCart.filter(item=>item.catalog_store_id===selectedCatalogStore.id).reduce((sum,item)=>sum+item.quantity,0)} addToCart={addCatalogToCart} openCart={()=>setScreen("catalog-checkout")} session={session}/>:
@@ -2221,7 +2221,7 @@ function CourierApply({courier,form,setForm,kycFile,setKycFile,submit,busy}){
     <p className="muted-note">الوثيقة داخل مخزن خاص غير عام، بحد أقصى 5MB. يستطيع صاحب الحساب والمدير المعتمد فقط الوصول إليها. لن يبدأ تتبع الموقع أو توزيع الطلبات قبل الاعتماد.</p>
   </form>;
 }
-function CourierScreen({courier,online,setOnline,warning,jobs,ledger,walletSummary,step,busy}){
+function CourierScreen({courier,online,setOnline,warning,jobs,ledger,walletSummary,step,busy,readOnlyPreview=false}){
   const earned=Number(walletSummary?.delivery_balance_mad||0);
   const cod=Number(walletSummary?.cod_held_mad||0);
   const mapAddress=jobs[0]?.branch?.address||jobs[0]?.delivery_address||"";
@@ -2257,7 +2257,7 @@ function CourierScreen({courier,online,setOnline,warning,jobs,ledger,walletSumma
         <span>{icon}</span><b>{label}</b>
       </button>)}
     </div>
-    <div className="courier-status" id="courier-shift"><div><b>{online?"أنت متصل الآن":"أنت خارج الوردية"}</b><p>{online?"تستقبل الطلبات الآن؛ يتتبع JIB موقعك أثناء الوردية النشطة فقط.":"لن تُسند إليك طلبات ولن يتتبع JIB موقعك حتى تبدأ الوردية مجدداً."}</p></div><button className={online?"danger":"primary"} disabled={busy} onClick={()=>setOnline(!online)}>{online?"إيقاف الاتصال":"بدء العمل"}</button></div>
+    <div className="courier-status" id="courier-shift"><div><b>{readOnlyPreview?"معاينة آمنة — القراءة فقط":online?"أنت متصل الآن":"أنت خارج الوردية"}</b><p>{readOnlyPreview?"بدء الوردية وتتبع GPS وتغيير الحالة متوقف في هذه المعاينة؛ لن نرسل تحديثات إلى قاعدة الإنتاج.":online?"تستقبل الطلبات الآن؛ يتتبع JIB موقعك أثناء الوردية النشطة فقط.":"لن تُسند إليك طلبات ولن يتتبع JIB موقعك حتى تبدأ الوردية مجدداً."}</p></div><button className={online?"danger":"primary"} disabled={busy||readOnlyPreview} onClick={()=>setOnline(!online)}>{online?"إيقاف الاتصال":"بدء العمل"}</button></div>
     {warning&&<div className="warning-box">{warning}</div>}
     <div className="stats-grid bento-grid courier-stats-grid" id="courier-stats">
       <div className="stat-card"><span>مستحقات التوصيل المتبقية</span><strong>{money(earned)}</strong></div>
