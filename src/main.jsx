@@ -118,6 +118,7 @@ function App() {
   const [phone,setPhone] = useState("");
   const [profilePhone,setProfilePhone] = useState("");
   const [screen,setScreen] = useState("home");
+  const [workspaceMenuOpen,setWorkspaceMenuOpen] = useState(false);
   const [stores,setStores] = useState([]);
   const [customerBranches,setCustomerBranches] = useState([]);
   const [approvedStoreCount,setApprovedStoreCount] = useState(0);
@@ -1477,37 +1478,44 @@ function App() {
   const visibleStores = filterCustomerDirectory(stores, directoryFilters);
   const customerBrandDirectory = buildCustomerBrandDirectory(catalogStores,catalogProductIndex);
   const visibleCatalogStores = filterCustomerDirectory(customerBrandDirectory, directoryFilters);
+  const headerNoticeCount = role==="manager"
+    ? managerOrders.filter(order=>["placed","accepted","assigned","picked_up"].includes(order.status)).length
+    : role==="merchant" ? merchantOrders.filter(order=>order.status==="placed").length
+    : role==="courier" ? courierJobs.length
+    : orders.length + catalogOrders.length;
+  const workspaceLabel = role==="manager"?"JIB Manager":role==="merchant"?"JIB Merchant":"JIB Livreur";
   return <div className="app-shell">
-    <header className="topbar">
+    <header className={"topbar topbar-"+role}>
+      <button type="button" className="menu-button" aria-label="فتح قائمة مساحات JIB" aria-expanded={workspaceMenuOpen} onClick={()=>setWorkspaceMenuOpen(open=>!open)}>☰</button>
       <div className="brand" aria-label="JIB">
-        <span className="brand-mark">J</span><span className="brand-name"><b>JIB</b><small>جيب</small></span>
+        <img className="brand-icon" src="/jib-mark.svg" alt=""/>
+        <span className="brand-name"><b>JIB</b><small>كل شيأ تحبه في مكان واحد</small></span>
+        {role!=="customer"&&<strong className="workspace-title">{workspaceLabel}</strong>}
       </div>
-      {role==="customer"?<div className="top-slogan"><strong>Jib وتكايس على jib</strong><span>كل شيأ تحبه في مكان واحد</span></div>:<div className="top-slogan"><strong>{role==="manager"?"JIB Manager":role==="merchant"?"بوابة التاجر":"JIB Livreur"}</strong><span>مساحة عمل مستقلة</span></div>}
       <div className="top-actions">
-        <button
-          type="button"
-          className="theme-toggle"
-          onClick={cycleTheme}
-          aria-label={theme==="system"?"تغيير المظهر، الحالي تلقائي":theme==="dark"?"تغيير المظهر إلى الفاتح":"تغيير المظهر إلى التلقائي"}
-          title={theme==="system"?"المظهر التلقائي":theme==="dark"?"المظهر الداكن":"المظهر الفاتح"}
-        >{theme==="system"?"◐":theme==="dark"?"☾":"☀"}</button>
+        {role==="customer"&&<span className="top-city">📍 الرباط⌄</span>}
+        <button type="button" className="notification-bell" aria-label={"الإشعارات: "+headerNoticeCount}>
+          ♧{headerNoticeCount>0&&<i>{headerNoticeCount>99?"99+":headerNoticeCount}</i>}
+        </button>
+        <button type="button" className="theme-toggle" onClick={cycleTheme} aria-label="تغيير المظهر">{theme==="system"?"◐":theme==="dark"?"☾":"☀"}</button>
         {session?<button className="avatar" onClick={signOut} title="تسجيل الخروج">خروج</button>:<button className="avatar" onClick={()=>setAuthOpen(true)}>دخول</button>}
       </div>
+      {workspaceMenuOpen&&<nav className="workspace-menu" aria-label="مساحات العمل">
+        <a href="/">تطبيق الزبون</a><a href="/merchant">مساحة التاجر</a><a href="/courier">تطبيق المندوب</a><a href="/manager">JIB Manager</a>
+      </nav>}
     </header>
+    {isReadOnlyPreview&&<div className="preview-readonly-banner"><b>معاينة متصلة ببيانات JIB</b><span>القراءة فقط — لا يتم إنشاء طلبات أو تعديل بيانات الإنتاج من هذه النسخة.</span></div>}
     <main>
       {role==="customer"&&<>
-      <section className="hero">
+      <section className="hero jib-customer-hero">
         <div className="hero-copy">
-          <span className="eyebrow">منصة التوصيل المغربية</span>
-          <h1>Jib وتكايس على jib</h1>
+          <span className="eyebrow">JIB • RABAT</span>
+          <h1>Jib وتكايس على Jib</h1>
           <p>كل شيأ تحبه في مكان واحد</p>
-          <div className="hero-pills"><span>الدفع نقداً عند الاستلام</span><span>دليل متاجر ومنتجات</span><span>تأكيد التوفر قبل الطلب</span></div>
           <div className="hero-actions">
-            <button type="button" className="hero-primary" onClick={()=>document.getElementById("jib-customer-directory")?.scrollIntoView({behavior:"smooth",block:"start"})}>اكتشف المتاجر <span aria-hidden="true">←</span></button>
-            {session&&<button type="button" className="hero-secondary" onClick={()=>setScreen("catalog-orders")}>تتبع طلباتي</button>}
+            <button type="button" className="hero-primary" onClick={()=>document.getElementById("customer-offers")?.scrollIntoView({behavior:"smooth",block:"start"})}>اكتشف المنتجات <span aria-hidden="true">←</span></button>
           </div>
         </div>
-        <div className="hero-symbol" aria-hidden="true"><div className="hero-ring"></div><div className="hero-bag">J</div><span className="hero-star">✦</span></div>
       </section>
       </>}
 
@@ -1532,6 +1540,32 @@ function App() {
         }
       </section>
     </main>
+
+    {role==="customer"&&<nav className="app-bottom-nav customer-bottom-nav" aria-label="التنقل الرئيسي">
+      <button type="button" className={screen==="home"?"active":""} onClick={()=>{setScreen("home");window.scrollTo({top:0,behavior:"smooth"});}}><span>⌂</span><small>الرئيسية</small></button>
+      <button type="button" onClick={()=>{setScreen("home");document.getElementById("customer-offers")?.scrollIntoView({behavior:"smooth"});}}><span>％</span><small>المنتجات</small></button>
+      <button type="button" onClick={()=>{setScreen("home");document.getElementById("customer-category-grid")?.scrollIntoView({behavior:"smooth"});}}><span>▦</span><small>الفئات</small></button>
+      <button type="button" onClick={()=>{if(session&&catalogCartCount>0)setScreen("catalog-checkout");else if(session&&cartCount>0&&selectedStore)setScreen("store");else setAuthOpen(true);}}><span>🛒</span><small>السلة</small>{(cartCount+catalogCartCount)>0&&<i>{cartCount+catalogCartCount}</i>}</button>
+      <button type="button" onClick={()=>session?setScreen("orders"):setAuthOpen(true)}><span>♙</span><small>حسابي</small></button>
+    </nav>}
+    {role==="merchant"&&<nav className="app-bottom-nav" aria-label="تنقل التاجر">
+      <button type="button" onClick={()=>window.scrollTo({top:0,behavior:"smooth"})}><span>⌂</span><small>الرئيسية</small></button>
+      <button type="button" onClick={()=>document.getElementById("merchant-orders")?.scrollIntoView({behavior:"smooth"})}><span>▤</span><small>الطلبات</small></button>
+      <button type="button" onClick={()=>document.getElementById("merchant-products")?.scrollIntoView({behavior:"smooth"})}><span>▣</span><small>المنتجات</small></button>
+      <button type="button" onClick={()=>session?signOut():setAuthOpen(true)}><span>♙</span><small>حسابي</small></button>
+    </nav>}
+    {role==="courier"&&<nav className="app-bottom-nav" aria-label="تنقل المندوب">
+      <button type="button" onClick={()=>window.scrollTo({top:0,behavior:"smooth"})}><span>⌂</span><small>الرئيسية</small></button>
+      <button type="button" onClick={()=>document.getElementById("courier-jobs")?.scrollIntoView({behavior:"smooth"})}><span>▤</span><small>سجل الطلبات</small></button>
+      <button type="button" onClick={()=>document.getElementById("courier-help")?.scrollIntoView({behavior:"smooth"})}><span>☏</span><small>الدعم</small></button>
+      <button type="button" onClick={()=>session?signOut():setAuthOpen(true)}><span>♙</span><small>حسابي</small></button>
+    </nav>}
+    {role==="manager"&&<nav className="app-bottom-nav" aria-label="تنقل المدير">
+      <button type="button" onClick={()=>document.getElementById("manager-home")?.scrollIntoView({behavior:"smooth"})}><span>⌂</span><small>الرئيسية</small></button>
+      <button type="button" onClick={()=>document.getElementById("manager-orders")?.scrollIntoView({behavior:"smooth"})}><span>▤</span><small>الطلبات</small></button>
+      <button type="button" onClick={()=>document.getElementById("manager-settings")?.scrollIntoView({behavior:"smooth"})}><span>⚙</span><small>الإعدادات</small></button>
+      <button type="button" onClick={()=>session?signOut():setAuthOpen(true)}><span>♙</span><small>حسابي</small></button>
+    </nav>}
     <footer><span>JIB © {new Date().getFullYear()}</span><span>Jib وتكايس على jib · منصة مغربية</span><span>نسخة تجريبية — لا تمثل بعد خدمة تجارية مكتملة</span></footer>
 
     {authOpen&&<div className="modal-backdrop" onMouseDown={(event)=>{if(event.target===event.currentTarget)setAuthOpen(false);}}>
