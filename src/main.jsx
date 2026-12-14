@@ -1797,15 +1797,6 @@ function CustomerHome({
 function getCatalogCategoryGlyph(category){
   const glyphs={
     restaurant:"🍽️",cafe:"☕",grocery:"🛒",bakery:"🥐",pharmacy:"✚",
-    parapharmacy:"🧴",beauty:"✦",retail:"▦",fashion:"◇",electronics:"▣",
-    electronics_accessories:"⌁",electronics_games:"◎",home:"⌂",home_improvement:"⌘",
-    flowers:"✿",optics:"◉",pet_supplies:"♧",sports:"◌",toys:"✧"
-  };
-  return glyphs[category]||"✦";
-}
-function getCatalogCategoryGlyph(category){
-  const glyphs={
-    restaurant:"🍽️",cafe:"☕",grocery:"🛒",bakery:"🥐",pharmacy:"✚",
     parapharmacy:"🧴",beauty:"✨",retail:"🛍️",fashion:"👕",electronics:"📱",
     electronics_accessories:"🔌",electronics_games:"🎮",home:"🏠",home_improvement:"🛠️",
     flowers:"🌷",optics:"👓",pet_supplies:"🐾",sports:"⚽",toys:"🧸"
