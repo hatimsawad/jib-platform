@@ -28,15 +28,12 @@ for (const [path, role] of workspaces) {
   });
 }
 
-test("customer home uses the exact supplied JIB banner, categories, offer cards and navigation", async ({ page }) => {
+test("customer route does not invent a storefront while database access is disabled in this isolated test", async ({ page }) => {
   await page.goto("/");
-  await expect(page.locator(".customer-hero-carousel img")).toHaveAttribute("src", "/jib-customer-reference-banner.webp");
-  await expect(page.locator(".customer-carousel-dots")).toBeVisible();
-  await expect(page.locator(".customer-category-card")).toHaveCount(5);
-  await expect(page.locator(".customer-featured-heading h2")).toContainText("أفضل منتجات JIB");
-  await expect(page.locator(".customer-payment-strip")).toBeVisible();
-  await expect(page.locator(".customer-bottom-nav")).toBeVisible();
   await expect(page.locator(".topbar-customer")).toBeVisible();
+  await expect(page.locator(".brand-name b")).toHaveText("JIB");
+  await expect(page.locator(".empty-state h3")).toHaveText("تعذر الاتصال بقاعدة البيانات");
+  await expect(page.getByText(/لا نعرض بيانات تجريبية أو متاجر وهمية/)).toBeVisible();
 });
 
 test("customer header menu exposes all four existing JIB workspaces", async ({ page }) => {
@@ -71,7 +68,7 @@ test("manager entry keeps the manager shell private without inventing an admin a
   await page.goto("/manager");
   await expect(page.locator(".topbar-manager")).toBeVisible();
   await expect(page.locator(".manager-page-title")).toHaveCount(0);
-  await expect(page.getByText("مساحة JIB Manager خاصة")).toBeVisible();
+  await expect(page.locator(".empty-state h3")).toHaveText("تعذر الاتصال بقاعدة البيانات");
 });
 
 test("signup form opens from the customer account navigation without a client-selected role", async ({ page }) => {
