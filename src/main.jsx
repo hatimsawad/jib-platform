@@ -1556,6 +1556,8 @@ function App() {
           screen==="catalog-orders"&&session?<CatalogOrdersScreen orders={catalogOrders} back={()=>setScreen("home")}/>:
           (screen==="catalog-checkout"||screen==="catalog-orders")&&!session?<EmptyState title="سجّل الدخول أولاً" body="تحتاج إلى حساب لإرسال الطلب ومتابعة حالته." action={<button className="primary" onClick={()=>setAuthOpen(true)}>تسجيل الدخول</button>}/>:
           screen==="store"&&selectedStore?<StoreScreen store={selectedStore} branches={branches} products={products} cart={cart} add={addToCart} remove={changeQuantity} clearCart={()=>setCart([])} address={deliveryAddress} setAddress={setDeliveryAddress} phone={profile?.phone||profilePhone} total={cartTotal} deliverySettings={customerDeliverySettings} submit={placeOrder} busy={busy} back={()=>setScreen("home")} customerLocation={customerLocation}/>:
+          screen==="account"&&session?<CustomerAccountScreen session={session} profile={profile} phone={profilePhone} setPhone={setProfilePhone} savePhone={saveProfilePhone} busy={busy} openOrders={()=>setScreen("orders")} signOut={signOut} locationStatus={customerLocationStatus} locate={captureCustomerLocation}/>:
+          screen==="account"&&!session?<EmptyState title="حسابك في JIB" body="سجّل الدخول أو أنشئ حساباً لمتابعة طلباتك وبياناتك." action={<button className="primary" onClick={()=>setAuthOpen(true)}>تسجيل الدخول أو إنشاء حساب</button>}/>:
           screen==="orders"&&session?<OrdersScreen orders={orders} liveLocations={liveLocations} cancel={async(id)=>{const {error}=await supabase.rpc("customer_cancel_order",{p_order_id:id});if(error)toast(errorText(error));else toast("تم إلغاء الطلب.");}}/>:
           screen==="orders"&&!session?<EmptyState title="سجّل الدخول أولاً" body="تحتاج إلى حساب لمتابعة طلباتك." action={<button className="primary" onClick={()=>setAuthOpen(true)}>تسجيل الدخول</button>}/>:
           <>{session&&!isValidContactPhone(profile?.phone)&&<ProfilePhoneCard value={profilePhone} setValue={setProfilePhone} save={saveProfilePhone} busy={busy}/>}<CustomerHome stores={visibleStores} openStoreCount={stores.length} approvedStoreCount={approvedStoreCount} customerBranches={customerBranches} customerLocation={customerLocation} customerLocationStatus={customerLocationStatus} customerLocationError={customerLocationError} captureCustomerLocation={captureCustomerLocation} catalogStores={visibleCatalogStores} homeProducts={homeProducts} readOnlyPreview={isReadOnlyPreview} catalogProducts={catalogProductIndex} catalogProductsLoading={catalogIndexLoading} catalogProductsError={catalogIndexError} retryCatalogProducts={loadCustomerCatalog} openCatalogStore={openCatalogStore} category={category} setCategory={setCategory} search={search} setSearch={setSearch} openStore={openStore} session={session} auth={()=>{setAuthMode("signup");setAuthOpen(true);}} requestStore={()=>window.location.assign("/merchant")} orders={()=>session?setScreen("orders"):setAuthOpen(true)} catalogOrdersAction={()=>session?setScreen("catalog-orders"):setAuthOpen(true)} catalogCartCount={catalogCart.reduce((sum,item)=>sum+item.quantity,0)} catalogCartTotal={catalogCartTotal} openCatalogCart={()=>setScreen("catalog-checkout")} cartCount={cart.reduce((sum,item)=>sum+item.quantity,0)} cartTotal={cartTotal} savedCartStore={stores.find(store=>store.id===cart[0]?.store_id)||null} resumeCart={()=>{const store=stores.find(item=>item.id===cart[0]?.store_id);if(store)openStore(store);}} clearSavedCart={()=>setCart([])} cartOpen={()=>{if(selectedStore)setScreen("store");else toast("اختر المتجر الذي حفظت منه السلة أولاً.");}} storeForm={newStore} setStoreForm={setNewStore} submitStore={requestStore} busy={busy}/></>
@@ -1568,7 +1570,7 @@ function App() {
       <button type="button" className={customerNavActive==="offers"?"active":""} onClick={()=>{setCustomerNavActive("offers");setScreen("home");document.getElementById("customer-offers")?.scrollIntoView({behavior:"smooth"});}}><span><JibIcon name="tag"/></span><small>العروض</small></button>
       <button type="button" className={customerNavActive==="categories"?"active":""} onClick={()=>{setCustomerNavActive("categories");setScreen("home");document.getElementById("customer-category-grid")?.scrollIntoView({behavior:"smooth"});}}><span><JibIcon name="grid"/></span><small>الفئات</small></button>
       <button type="button" className={customerNavActive==="cart"?"active":""} onClick={()=>{setCustomerNavActive("cart");if(!session){setScreen("catalog-checkout");return;}if(catalogCartCount>0){setScreen("catalog-checkout");return;}if(cartCount>0&&selectedStore){setScreen("store");return;}setScreen("home");toast("السلة فارغة حالياً؛ اختر متجراً لإضافة المنتجات.");}}><span><JibIcon name="cart"/></span><small>السلة</small>{(cartCount+catalogCartCount)>0&&<i>{cartCount+catalogCartCount}</i>}</button>
-      <button type="button" className={customerNavActive==="account"?"active":""} onClick={()=>{setCustomerNavActive("account");setScreen("orders");}}><span><JibIcon name="user"/></span><small>حسابي</small></button>
+      <button type="button" className={customerNavActive==="account"?"active":""} onClick={()=>{setCustomerNavActive("account");setScreen("account");window.scrollTo({top:0,behavior:"smooth"});}}><span><JibIcon name="user"/></span><small>حسابي</small></button>
     </nav>}
     {role==="merchant"&&<nav className="app-bottom-nav" aria-label="تنقل التاجر">
       <button type="button" onClick={()=>window.scrollTo({top:0,behavior:"smooth"})}><span><JibIcon name="home"/></span><small>الرئيسية</small></button>
@@ -1819,9 +1821,9 @@ function getBrandMonogram(name){
   return String(words[0]||"J").slice(0,2).toUpperCase();
 }
 function BrandLogo({name,category}){
-  const monogram=getBrandMonogram(name);
-  return <span className={"catalog-brand-logo catalog-brand-logo-local category-"+(category||"other")} aria-label={name} title={name}>
-    <span className="catalog-brand-monogram">{monogram||<JibIcon name={getCatalogCategoryGlyph(category)} size={25}/>}</span>
+  const safeName=String(name||"متجر").trim();
+  return <span className={"catalog-brand-logo catalog-brand-logo-local category-"+(category||"other")} aria-label={safeName} title={safeName}>
+    <span className="catalog-brand-wordmark">{safeName}</span>
   </span>;
 }
 function ImageWithFallback({product}){
@@ -2184,6 +2186,17 @@ function OrderProgress({status}){
     <p className="order-progress-message">{progress.currentStep.message}</p>
   </div>;
 }
+function CustomerAccountScreen({session,profile,phone,setPhone,savePhone,busy,openOrders,signOut,locationStatus,locate}){
+  const name=profile?.full_name||session?.user?.user_metadata?.full_name||"زبون JIB";
+  const email=session?.user?.email||"—";
+  return <section className="customer-account-page">
+    <div className="customer-account-page-head"><span className="eyebrow">JIB CUSTOMER ACCOUNT</span><h1>حسابي</h1><p>إدارة بياناتك ومتابعة مشترياتك من مكان واحد.</p></div>
+    <article className="customer-account-profile"><span className="customer-account-avatar"><JibIcon name="user" size={30}/></span><div><h2>{name}</h2><p>{email}</p><small>حساب زبون JIB</small></div><span className="customer-account-ready"><JibIcon name="check" size={13}/> متصل</span></article>
+    <div className="customer-account-fields"><label>رقم الهاتف<input type="tel" inputMode="tel" value={phone||profile?.phone||""} onChange={event=>setPhone(event.target.value)} placeholder="06XXXXXXXX"/></label><button type="button" className="primary" disabled={busy||!String(phone||profile?.phone||"").trim()} onClick={savePhone}>حفظ رقم الهاتف</button></div>
+    <div className="customer-account-actions"><button type="button" className="customer-account-action" onClick={openOrders}><JibIcon name="receipt"/><span><b>طلباتي</b><small>عرض سجل الطلبات وحالاتها</small></span><JibIcon name="arrowRight" size={16}/></button><button type="button" className="customer-account-action" onClick={locate} disabled={locationStatus==="locating"}><JibIcon name="map"/><span><b>موقع التوصيل</b><small>{locationStatus==="locating"?"جارٍ تحديد الموقع…":"تحديث موقعي الحالي"}</small></span><JibIcon name="arrowRight" size={16}/></button><button type="button" className="customer-account-action danger" onClick={signOut}><JibIcon name="user"/><span><b>تسجيل الخروج</b><small>إنهاء جلسة هذا الجهاز</small></span><JibIcon name="arrowRight" size={16}/></button></div>
+  </section>;
+}
+
 function OrdersScreen({orders,cancel,liveLocations=[]}){
   if(!orders.length)return <EmptyState title="لا توجد طلبات بعد" body="ستظهر هنا الطلبات التي أرسلتها من حسابك."/>
   return <><div className="section-title"><div><h2>طلباتي</h2><p>تُحدّث الحالة تلقائياً كل 15 ثانية · تابع كل مرحلة حتى الاستلام</p></div></div><div className="order-list">{orders.map(order=><article className="order-card" key={order.id}>
