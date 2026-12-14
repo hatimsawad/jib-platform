@@ -54,14 +54,17 @@ test("customer entry does not expose private workspace labels", async ({ page })
   await expect(page.getByText("JIB Livreur", { exact: true })).toHaveCount(0);
 });
 
-test("customer and courier reference banners are served as local assets", async ({ request }) => {
-  const customer = await request.get("/jib-customer-reference-banner.webp");
-  expect(customer.ok()).toBeTruthy();
-  expect(customer.headers()["content-type"]).toContain("image/webp");
-
-  const courier = await request.get("/jib-courier-reference-banner.webp");
-  expect(courier.ok()).toBeTruthy();
-  expect(courier.headers()["content-type"]).toContain("image/webp");
+test("all photo crops taken from the supplied JIB references are served locally", async ({ request }) => {
+  for (const path of [
+    "/jib-customer-reference-banner.webp",
+    "/jib-courier-reference-banner.webp",
+    "/jib-manager-store-reference.webp",
+    "/jib-courier-avatar-reference.webp"
+  ]) {
+    const response = await request.get(path);
+    expect(response.ok(), path).toBeTruthy();
+    expect(response.headers()["content-type"], path).toContain("image/webp");
+  }
 });
 
 test("manager entry keeps the manager shell private without inventing an admin account", async ({ page }) => {
