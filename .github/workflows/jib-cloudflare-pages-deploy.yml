@@ -5,6 +5,7 @@ on:
     branches:
       - release/jib-pilot
       - feat/jib-v2-legacy-parity-2026-12-12
+      - fix/customer-home-visual-refresh-2026-12-14
   pull_request:
     branches:
       - release/jib-pilot
