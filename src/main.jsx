@@ -1528,7 +1528,6 @@ function App() {
         <a href="/">تطبيق الزبون</a><a href="/merchant">مساحة التاجر</a><a href="/courier">تطبيق المندوب</a><a href="/manager">JIB Manager</a><button type="button" onClick={cycleTheme}>تغيير المظهر · {theme==="system"?"تلقائي":theme==="dark"?"داكن":"فاتح"}</button>
       </nav>}
     </header>
-    {role==="courier"&&workspaceMenuOpen&&<nav className="workspace-menu courier-workspace-menu-global" aria-label="مساحات العمل"><a href="/">تطبيق الزبون</a><a href="/merchant">مساحة التاجر</a><a href="/courier">تطبيق المندوب</a><a href="/manager">JIB Manager</a></nav>}
     {isReadOnlyPreview&&<div className="preview-readonly-banner"><b>معاينة متصلة ببيانات JIB</b><span>القراءة فقط — لا يتم إنشاء طلبات أو تعديل بيانات الإنتاج من هذه النسخة.</span></div>}
     <main>
       {role==="customer"&&<>
@@ -2385,12 +2384,12 @@ function ManagerScreen({stores,products,branches,couriers,courierRoutes,loadCour
   };
   const scrollTo=(id)=>document.getElementById(id)?.scrollIntoView({behavior:"smooth",block:"start"});
   const shortcuts=[
+    ["manager-stats","إحصائيات المتجر","▥"],
     ["manager-orders","الطلبات الجديدة","▤"],
-    ["manager-stores","إدارة المتاجر","▥"],
-    ["manager-branches","الفروع وساعات العمل","⌖"],
-    ["manager-catalog","الكتالوج والمنتجات","▣"],
-    ["manager-settings","رسوم التوصيل","⚙"],
-    ["manager-audit","التدقيق والسجل","✓"]
+    ["manager-stores","إدارة المتجر","🏬"],
+    ["manager-catalog","العروض والكتالوج","％"],
+    ["manager-catalog","المنتجات والمخزون","▣"],
+    ["manager-wallet","المحفظة والأرباح","▰"]
   ];
   return <>
     <div className="section-title manager-page-title" id="manager-home"><div><span className="eyebrow">لوحة المالك</span><h2>JIB Manager</h2><p>مركز قيادة JIB — الطلبات والفروع والمندوبون والمالية.</p></div></div>
