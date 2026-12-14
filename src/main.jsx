@@ -1511,9 +1511,9 @@ function App() {
   const workspaceLabel = role==="manager"?"JIB Manager":role==="merchant"?"JIB Merchant":"JIB Livreur";
   return <div className="app-shell">
     <header className={"topbar topbar-"+role}>
-      <button type="button" className="menu-button" aria-label="فتح قائمة مساحات JIB" aria-expanded={workspaceMenuOpen} onClick={()=>setWorkspaceMenuOpen(open=>!open)}>☰</button>
+      <button type="button" className="menu-button" aria-label="فتح قائمة مساحات JIB" aria-expanded={workspaceMenuOpen} onClick={()=>setWorkspaceMenuOpen(open=>!open)}>{role==="manager"?"🏬":"☰"}</button>
       <div className="brand" aria-label="JIB">
-        <img className="brand-icon" src="/jib-mark.svg" alt=""/>
+        <img className="brand-icon" src={role==="manager"?"/jib-manager-store.svg":"/jib-main-mark.svg"} alt=""/>
         <span className="brand-name"><b>JIB</b><small>كل شيأ تحبه في مكان واحد</small></span>
         {role!=="customer"&&<strong className="workspace-title">{workspaceLabel}</strong>}
       </div>
@@ -1522,12 +1522,13 @@ function App() {
         <button type="button" className="notification-bell" aria-label={"الإشعارات: "+headerNoticeCount} onClick={()=>{if(role==="manager")document.getElementById("manager-orders")?.scrollIntoView({behavior:"smooth"});else if(role==="merchant")document.getElementById("merchant-orders")?.scrollIntoView({behavior:"smooth"});else if(role==="courier")document.getElementById("courier-jobs")?.scrollIntoView({behavior:"smooth"});else setScreen("orders");}}>
           ♧{headerNoticeCount>0&&<i>{headerNoticeCount>99?"99+":headerNoticeCount}</i>}
         </button>
-        {session?<button className="avatar" onClick={signOut} title="تسجيل الخروج">خروج</button>:<button className="avatar" onClick={()=>setAuthOpen(true)}>دخول</button>}
+        {role!=="customer"&&(session?<button className="avatar" onClick={signOut} title="تسجيل الخروج">خروج</button>:<button className="avatar" onClick={()=>setAuthOpen(true)}>دخول</button>)}
       </div>
-      {workspaceMenuOpen&&<nav className="workspace-menu" aria-label="مساحات العمل">
+      {workspaceMenuOpen&&role!=="courier"&&<nav className="workspace-menu" aria-label="مساحات العمل">
         <a href="/">تطبيق الزبون</a><a href="/merchant">مساحة التاجر</a><a href="/courier">تطبيق المندوب</a><a href="/manager">JIB Manager</a><button type="button" onClick={cycleTheme}>تغيير المظهر · {theme==="system"?"تلقائي":theme==="dark"?"داكن":"فاتح"}</button>
       </nav>}
     </header>
+    {role==="courier"&&workspaceMenuOpen&&<nav className="workspace-menu courier-workspace-menu-global" aria-label="مساحات العمل"><a href="/">تطبيق الزبون</a><a href="/merchant">مساحة التاجر</a><a href="/courier">تطبيق المندوب</a><a href="/manager">JIB Manager</a></nav>}
     {isReadOnlyPreview&&<div className="preview-readonly-banner"><b>معاينة متصلة ببيانات JIB</b><span>القراءة فقط — لا يتم إنشاء طلبات أو تعديل بيانات الإنتاج من هذه النسخة.</span></div>}
     <main>
       {role==="customer"&&<>
@@ -1550,7 +1551,7 @@ function App() {
           role==="merchant"&&!merchantStores.length?<MerchantEntry session={session} auth={()=>setAuthOpen(true)} storeForm={newStore} setStoreForm={setNewStore} submitStore={requestStore} busy={busy}/>:
           role==="merchant"&&merchantStores.length?<MerchantScreen stores={merchantStores} selectedStoreId={merchantStoreId} setSelectedStoreId={setMerchantStoreId} orders={merchantOrders} products={pendingProducts} branches={pendingBranches.filter((b)=>b.store_id===merchantStoreId)} setBranchOpen={setMerchantBranchOpen} setProductAvailable={setMerchantProductAvailable} addProduct={addProduct} addBranch={addBranch} product={newProduct} setProduct={setNewProduct} branch={newBranch} setBranch={setNewBranch} accept={acceptMerchantOrder} centralOrders={isAdmin?managerCatalogOrders:[]} updateCentralOrderStatus={updateCatalogOrderStatus} updateCentralOrderPrice={updateCatalogOrderItemPrice} isCentralOperator={isAdmin} busy={busy}/>:
           role==="courier"&&courier&&!courier.is_approved&&courier.kyc_status==="rejected"?<CourierApply courier={courier} form={courierForm} setForm={setCourierForm} kycFile={kycFile} setKycFile={setKycFile} submit={applyCourier} busy={busy}/>:
-          role==="courier"&&courier?<CourierScreen courier={courier} online={courierOnline} setOnline={setOnline} warning={locationWarning} jobs={courierJobs} ledger={ledger} walletSummary={walletSummary} step={courierStep} busy={busy} readOnlyPreview={isReadOnlyPreview}/>:
+          role==="courier"&&courier?<CourierScreen courier={courier} online={courierOnline} setOnline={setOnline} warning={locationWarning} jobs={courierJobs} ledger={ledger} walletSummary={walletSummary} step={courierStep} busy={busy} readOnlyPreview={isReadOnlyPreview} workspaceMenuOpen={workspaceMenuOpen} setWorkspaceMenuOpen={setWorkspaceMenuOpen}/>:
           role==="courier"&&!session?<EmptyState title="بوابة المندوب" body="سجّل الدخول أو أنشئ حساباً قبل تقديم طلب الانضمام كمندوب." action={<button className="primary" onClick={()=>setAuthOpen(true)}>تسجيل الدخول أو إنشاء حساب</button>}/>:
           role==="courier"&&!courier?<CourierApply form={courierForm} setForm={setCourierForm} kycFile={kycFile} setKycFile={setKycFile} submit={applyCourier} busy={busy}/>:
           screen==="catalog-store"&&selectedCatalogStore?<ImportedCatalogStoreScreen store={selectedCatalogStore} products={catalogProducts} loading={catalogProductsLoading} back={()=>setScreen("home")} cartCount={catalogCart.filter(item=>item.catalog_store_id===selectedCatalogStore.id).reduce((sum,item)=>sum+item.quantity,0)} addToCart={addCatalogToCart} openCart={()=>setScreen("catalog-checkout")} session={session}/>:
@@ -2278,50 +2279,57 @@ function CourierApply({courier,form,setForm,kycFile,setKycFile,submit,busy}){
     <p className="muted-note">الوثيقة داخل مخزن خاص غير عام، بحد أقصى 5MB. يستطيع صاحب الحساب والمدير المعتمد فقط الوصول إليها. لن يبدأ تتبع الموقع أو توزيع الطلبات قبل الاعتماد.</p>
   </form>;
 }
-function CourierScreen({courier,online,setOnline,warning,jobs,ledger,walletSummary,step,busy,readOnlyPreview=false}){
+function CourierScreen({courier,online,setOnline,warning,jobs,ledger,walletSummary,step,busy,readOnlyPreview=false,workspaceMenuOpen=false,setWorkspaceMenuOpen=()=>{}}){
   const earned=Number(walletSummary?.delivery_balance_mad||0);
   const cod=Number(walletSummary?.cod_held_mad||0);
   const mapAddress=jobs[0]?.branch?.address||jobs[0]?.delivery_address||"";
   const scrollTo=(id)=>document.getElementById(id)?.scrollIntoView({behavior:"smooth",block:"start"});
+  const openCurrentMap=()=>{if(mapAddress)window.open("https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(mapAddress),"_blank","noopener,noreferrer");};
   if(!courier.is_approved)return <EmptyState title="طلبك قيد المراجعة" body="لم تعتمد الإدارة حساب المندوب بعد. لن يمكنك الاتصال أو استقبال الطلبات قبل الموافقة."/>;
   const shortcuts=[
-    ["wallet","محفظتي وأجري","▣"],
-    ["jobs","الطلبات المسندة","▤"],
-    ["map","موقع المهمة","⌖"],
+    ["wallet","محفظتي وأرباحي","▣"],
+    ["jobs","الطلبات المقبولة","▤"],
+    ["nearby","الطلبات القريبة","⌖"],
+    ["help","الدعم والمساعدة","☏"],
     ["stats","إحصائياتي","▥"],
-    ["shift","حالة الوردية","◉"],
-    ["help","الدعم والمساعدة","☏"]
+    ["map","خريطة الطلبات","⌖"]
   ];
   return <>
-    <div className="courier-hero-banner">
-      <div><span>JIB DELIVERY</span><h2>JIB <em>Livreur</em></h2><p>مسار واضح · توصيل موثوق · أجرتك مسجلة</p></div>
-      <img src="/jib-courier-hero.svg" alt="" aria-hidden="true"/>
+    <div className="courier-hero-banner" id="courier-home">
+      <img src="/jib-courier-reference-banner.webp" alt="مندوب JIB على دراجته في الرباط" fetchPriority="high"/>
+      <button type="button" className="courier-workspace-menu-button" aria-label="فتح مساحات JIB" aria-expanded={workspaceMenuOpen} onClick={()=>setWorkspaceMenuOpen(open=>!open)}>☰</button>
+      {workspaceMenuOpen&&<nav className="courier-workspace-menu" aria-label="مساحات العمل">
+        <a href="/">تطبيق الزبون</a><a href="/merchant">مساحة التاجر</a><a href="/courier">تطبيق المندوب</a><a href="/manager">JIB Manager</a>
+      </nav>}
     </div>
     <div className="courier-profile-card">
-      <div className="courier-profile-avatar">{String(courier.legal_name||"م").trim().slice(0,1)}</div>
+      <img className="courier-profile-avatar" src="/jib-courier-avatar.svg" alt=""/>
       <div><b>{courier.legal_name||"ملف المندوب"}</b><small>مندوب معتمد ✓</small></div>
       <span className="courier-profile-arrow">›</span>
     </div>
     <div className="courier-shortcut-grid" aria-label="اختصارات المندوب">
       {shortcuts.map(([id,label,icon])=><button type="button" key={id} onClick={()=>{
         if(id==="wallet")scrollTo("courier-wallet");
-        else if(id==="jobs")scrollTo("courier-jobs");
+        else if(id==="jobs"||id==="nearby")scrollTo("courier-jobs");
         else if(id==="stats")scrollTo("courier-stats");
-        else if(id==="shift")scrollTo("courier-shift");
         else if(id==="help")scrollTo("courier-help");
-        else if(id==="map"&&mapAddress)window.open("https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(mapAddress),"_blank","noopener,noreferrer");
+        else if(id==="map")openCurrentMap();
       }} disabled={id==="map"&&!mapAddress}>
         <span>{icon}</span><b>{label}</b>
       </button>)}
     </div>
-    <div className="courier-status" id="courier-shift"><div><b>{readOnlyPreview?"معاينة آمنة — القراءة فقط":online?"أنت متصل الآن":"أنت خارج الوردية"}</b><p>{readOnlyPreview?"بدء الوردية وتتبع GPS وتغيير الحالة متوقف في هذه المعاينة؛ لن نرسل تحديثات إلى قاعدة الإنتاج.":online?"تستقبل الطلبات الآن؛ يتتبع JIB موقعك أثناء الوردية النشطة فقط.":"لن تُسند إليك طلبات ولن يتتبع JIB موقعك حتى تبدأ الوردية مجدداً."}</p></div><button className={online?"danger":"primary"} disabled={busy||readOnlyPreview} onClick={()=>setOnline(!online)}>{online?"إيقاف الاتصال":"بدء العمل"}</button></div>
+    <div className="courier-status" id="courier-shift">
+      <span className="courier-status-dot"/>
+      <div><b>{readOnlyPreview?"معاينة آمنة — القراءة فقط":online?"حالتك الآن: متاح لاستلام الطلبات":"حالتك الآن: خارج الوردية"}</b><small>{readOnlyPreview?"تغيير حالة الاتصال وتتبع GPS متوقفان في هذه المعاينة.":online?"الموقع يُحدّث أثناء الوردية النشطة فقط.":"ابدأ العمل لتصبح مؤهلاً للإسناد الآلي."}</small></div>
+      <button className={online?"danger":"primary"} disabled={busy||readOnlyPreview} onClick={()=>setOnline(!online)} aria-label={online?"إيقاف استقبال الطلبات":"بدء استقبال الطلبات"}><span>{online?"●":"○"}</span></button>
+    </div>
     {warning&&<div className="warning-box">{warning}</div>}
     <div className="stats-grid bento-grid courier-stats-grid" id="courier-stats">
       <div className="stat-card"><span>مستحقات التوصيل المتبقية</span><strong>{money(earned)}</strong></div>
       <div className="stat-card"><span>COD المتبقي لتسليمه إلى JIB</span><strong>{money(cod)}</strong></div>
       <div className="stat-card"><span>الطلبات النشطة</span><strong>{jobs.length}</strong></div>
     </div>
-    <div className="section-title" id="courier-jobs"><div><h3>الطلبات المسندة إليك</h3><p>مرتبة حسب تسلسل المسار الذي حدده النظام أو عدلته الإدارة.</p></div></div>
+    <div className="section-title" id="courier-jobs"><div><h3>الطلبات المسندة إليك</h3><p>تظهر المهام التي أسندها النظام إليك تلقائياً، ولا تحتاج إلى قبولها يدوياً.</p></div></div>
     {!jobs.length?<EmptyState title="لا توجد طلبات مسندة" body="عند قبول متجر لطلب، سيوزع النظام الطلب آلياً على مندوب مؤهل ومتصل."/>:
       <div className="order-list">{jobs.map(job=><article className="order-card" key={job.id}>
         <div className="row-between"><b>المحطة {job.courier_route_sequence||"—"} · طلب #{job.id.slice(0,8).toUpperCase()}</b><span className={"status status-"+job.status}>{STATUS_LABEL[job.status]}</span></div>
@@ -2332,8 +2340,8 @@ function CourierScreen({courier,online,setOnline,warning,jobs,ledger,walletSumma
         {job.status==="assigned"&&<button className="primary small-button" disabled={busy} onClick={()=>step(job.id,"picked_up")}>تأكيد استلام الطلب</button>}
         {job.status==="picked_up"&&<button className="primary small-button" disabled={busy} onClick={()=>step(job.id,"delivered")}>تأكيد التسليم والتحصيل النقدي</button>}
       </article>)}</div>}
-    <div className="notice-box"><b>الأجور والتحصيل</b><p>تُسجل مستحقات التوصيل مستقلة عن مبالغ COD، ولا يخصم مبلغ COD من أجرة المندوب. التسوية الدورية تحتاج مطابقة إدارية قبل التشغيل الفعلي.</p></div>
-    <div className="section-title" id="courier-wallet"><div><h3>سجل الحساب</h3><p>الأجرة والتحصيل النقدي في بندين منفصلين</p></div></div>
+    <div className="courier-quality-banner"><span>★</span><div><b>خدمة توصيل موثوقة</b><small>التزم بالمسار وتعامل مع الطلبات بعناية واحترام.</small></div></div>
+    <div className="section-title" id="courier-wallet"><div><h3>محفظتي وأرباحي</h3><p>الأجرة والتحصيل النقدي في بندين منفصلين</p></div></div>
     <div className="simple-list">{ledger.map(row=><div className="list-row" key={row.id}><span>{row.entry_type==="delivery_fee_earned"?"أجرة توصيل مستحقة":row.entry_type==="cod_collected"?"COD محصل من الزبون":row.entry_type==="cod_remitted"?"COD مسلّم إلى JIB":row.entry_type==="settlement"?"تسوية مدفوعة":row.entry_type}</span><b>{money(row.amount_mad)}</b><small>{new Date(row.created_at).toLocaleDateString("ar-MA")}</small></div>)}</div>
     <div className="notice-box courier-help-box" id="courier-help"><b>الدعم والمساعدة</b><p>تأكد من تفعيل GPS والإنترنت أثناء الوردية. إذا لم تظهر مهمة مسندة، حدّث القائمة وتحقق من حالة الاتصال واعتماد الحساب. لا تقبل مهمة يدوياً؛ الإسناد يتم آلياً من النظام.</p></div>
   </>;
