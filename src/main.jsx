@@ -1494,14 +1494,13 @@ function App() {
       </div>
       <div className="top-actions">
         {role==="customer"&&<span className="top-city">📍 الرباط⌄</span>}
-        <button type="button" className="notification-bell" aria-label={"الإشعارات: "+headerNoticeCount}>
+        <button type="button" className="notification-bell" aria-label={"الإشعارات: "+headerNoticeCount} onClick={()=>{if(role==="manager")document.getElementById("manager-orders")?.scrollIntoView({behavior:"smooth"});else if(role==="merchant")document.getElementById("merchant-orders")?.scrollIntoView({behavior:"smooth"});else if(role==="courier")document.getElementById("courier-jobs")?.scrollIntoView({behavior:"smooth"});else setScreen("orders");}}>
           ♧{headerNoticeCount>0&&<i>{headerNoticeCount>99?"99+":headerNoticeCount}</i>}
         </button>
-        <button type="button" className="theme-toggle" onClick={cycleTheme} aria-label="تغيير المظهر">{theme==="system"?"◐":theme==="dark"?"☾":"☀"}</button>
         {session?<button className="avatar" onClick={signOut} title="تسجيل الخروج">خروج</button>:<button className="avatar" onClick={()=>setAuthOpen(true)}>دخول</button>}
       </div>
       {workspaceMenuOpen&&<nav className="workspace-menu" aria-label="مساحات العمل">
-        <a href="/">تطبيق الزبون</a><a href="/merchant">مساحة التاجر</a><a href="/courier">تطبيق المندوب</a><a href="/manager">JIB Manager</a>
+        <a href="/">تطبيق الزبون</a><a href="/merchant">مساحة التاجر</a><a href="/courier">تطبيق المندوب</a><a href="/manager">JIB Manager</a><button type="button" onClick={cycleTheme}>تغيير المظهر · {theme==="system"?"تلقائي":theme==="dark"?"داكن":"فاتح"}</button>
       </nav>}
     </header>
     {isReadOnlyPreview&&<div className="preview-readonly-banner"><b>معاينة متصلة ببيانات JIB</b><span>القراءة فقط — لا يتم إنشاء طلبات أو تعديل بيانات الإنتاج من هذه النسخة.</span></div>}
@@ -2167,8 +2166,15 @@ function OrdersScreen({orders,cancel,liveLocations=[]}){
 }
 function MerchantScreen({stores,selectedStoreId,setSelectedStoreId,orders,products,branches,setBranchOpen,setProductAvailable,addProduct,addBranch,product,setProduct,branch,setBranch,accept,centralOrders=[],updateCentralOrderStatus,updateCentralOrderPrice,isCentralOperator=false,busy}){
   const activeStore=stores.find(s=>s.id===selectedStoreId);
+  const scrollTo=(id)=>document.getElementById(id)?.scrollIntoView({behavior:"smooth",block:"start"});
   return <>
-    <div className="merchant-workspace-hero"><div><span className="eyebrow">JIB MERCHANT</span><h2>مساحة التاجر الموحدة</h2><p>صندوق واحد لاستقبال طلبات زبائن JIB، مع الاحتفاظ باسم كل متجر ومنتجاته داخل الطلب.</p></div><span className="merchant-workspace-mark">JIB</span></div>
+    <div className="merchant-workspace-hero" id="merchant-store"><div><span className="eyebrow">JIB MERCHANT</span><h2>مساحة التاجر الموحدة</h2><p>صندوق واحد لاستقبال طلبات زبائن JIB، مع الاحتفاظ باسم كل متجر ومنتجاته داخل الطلب.</p></div><span className="merchant-workspace-mark">JIB</span></div>
+    <div className="merchant-shortcut-grid">
+      <button type="button" onClick={()=>scrollTo("merchant-store")}><span>▥</span><b>إدارة المتجر</b></button>
+      <button type="button" onClick={()=>scrollTo("merchant-orders")}><span>▤</span><b>الطلبات الجديدة</b></button>
+      <button type="button" onClick={()=>scrollTo("merchant-products")}><span>▣</span><b>المنتجات والمخزون</b></button>
+      <button type="button" onClick={()=>scrollTo("merchant-branches")}><span>⌖</span><b>الفروع</b></button>
+    </div>
     {stores.length>1&&<select className="branch-select" value={selectedStoreId} onChange={e=>setSelectedStoreId(e.target.value)}>{stores.map(s=><option value={s.id} key={s.id}>{s.name} — {STATUS_LABEL[s.status]}</option>)}</select>}
     {activeStore&&<div className="status-banner"><b>{activeStore.name}</b><span className={"status status-"+activeStore.status}>{STATUS_LABEL[activeStore.status]}</span><p>{activeStore.status==="approved"?"المتجر معتمد. يمكنك إضافة الفروع والمنتجات لإرسالها للمراجعة.":"لن يظهر المتجر للزبائن قبل موافقة JIB Manager."}</p></div>}
     {isCentralOperator&&<section className="merchant-central-orders"><div className="section-title"><div><h3>صندوق طلبات جميع متاجر JIB</h3><p>تصل هنا طلبات الكتالوغ من جميع العلامات؛ يظهر اسم المتجر والمنتج في كل سطر. راجع التوفر والسعر قبل اعتماد التوصيل.</p></div><span className="central-order-count">{centralOrders.length} طلب</span></div><CatalogOrdersAdmin orders={centralOrders} updateStatus={updateCentralOrderStatus} updatePrice={updateCentralOrderPrice} busy={busy}/></section>}{canManageStoreCatalog(activeStore?.status)?<div className="merchant-columns bento-grid">
@@ -2189,11 +2195,11 @@ function MerchantScreen({stores,selectedStoreId,setSelectedStoreId,orders,produc
         <button className="primary" disabled={busy}>إرسال الفرع للمراجعة</button>
       </form>
     </div>:<div className="notice-box"><b>اعتماد المتجر مطلوب</b><p>بعد اعتماد المتجر من JIB Manager، ستتمكن من إضافة الفروع والمنتجات وإرسالها للمراجعة.</p></div>}
-    <div className="section-title"><div><h3>المنتجات</h3><p>حالة المراجعة لكل منتج</p></div></div>
+    <div className="section-title" id="merchant-products"><div><h3>المنتجات</h3><p>حالة المراجعة لكل منتج</p></div></div>
     <div className="simple-list">{products.map(item=><div className="list-row" key={item.id}><span>{item.name}</span><span>{money(item.price_mad)}</span><span className={"status status-"+item.status}>{STATUS_LABEL[item.status]}</span>{canManageStoreCatalog(activeStore?.status)&&item.status==="approved"&&<button className={item.is_available?"danger":"secondary"} disabled={busy} onClick={()=>setProductAvailable(item.id,!item.is_available)}>{item.is_available?"إيقاف البيع":"تفعيل البيع"}</button>}</div>)}</div>
-    <div className="section-title"><div><h3>الفروع</h3><p>الفروع المعتمدة والمقدمة</p></div></div>
+    <div className="section-title" id="merchant-branches"><div><h3>الفروع</h3><p>الفروع المعتمدة والمقدمة</p></div></div>
     <div className="simple-list">{branches.map(item=><div className="list-row" key={item.id}><span>{item.name}</span><span className={"status status-"+item.status}>{STATUS_LABEL[item.status]}</span>{canManageStoreCatalog(activeStore?.status)&&item.status==="approved"?<button className={item.is_open?"danger":"secondary"} disabled={busy} onClick={()=>setBranchOpen(item.id,!item.is_open)}>{item.is_open?"إغلاق الفرع":"فتح الفرع"}</button>:<span>مغلق حتى الاعتماد</span>}</div>)}</div>
-    <div className="section-title"><div><h3>الطلبات</h3><p>بعد قبول المتجر، يحاول النظام إسناده تلقائياً إلى مندوب مؤهل ومتصل.</p></div></div>
+    <div className="section-title" id="merchant-orders"><div><h3>الطلبات</h3><p>بعد قبول المتجر، يحاول النظام إسناده تلقائياً إلى مندوب مؤهل ومتصل.</p></div></div>
     {!orders.length?<EmptyState title="لا توجد طلبات" body="ستظهر الطلبات الجديدة الخاصة بمتجرك هنا."/>:
       <div className="order-list">{orders.map(order=><article className="order-card" key={order.id}>
         <div className="row-between"><b>طلب #{order.id.slice(0,8).toUpperCase()}</b><span className={"status status-"+order.status}>{STATUS_LABEL[order.status]}</span></div>
