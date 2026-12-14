@@ -20,7 +20,7 @@ export function isPilotCatalogStoreOrderable(store = {}) {
   );
 }
 
-export function isPilotCatalogProductVisible(product = {}) {
+export function isPilotCatalogProductOrderable(product = {}) {
   const approvedPrice = Number(product.owner_approved_unit_price_mad);
   return Boolean(
     product.operational_branch_id &&
@@ -37,12 +37,25 @@ export function isPilotCatalogProductVisible(product = {}) {
   );
 }
 
+export function isPilotCatalogProductVisible(product = {}) {
+  return isPilotCatalogProductOrderable(product);
+}
+
 export function filterPilotCatalogStores(stores = []) {
   return (Array.isArray(stores) ? stores : [])
     .filter(isPilotCatalogStoreVisible)
     .map(store => ({ ...store, is_orderable: isPilotCatalogStoreOrderable(store) }));
 }
 
+// Customer directory visibility is distinct from orderability. The backing view exposes
+// only manager-approved import rows; these can be browsed with public-listing prices,
+// but cannot be purchased until a branch/product/price mapping is approved.
+export function filterPilotCatalogDirectoryProducts(products = []) {
+  return (Array.isArray(products) ? products : [])
+    .filter(product => product.approval_status == null || product.approval_status === "approved_for_import")
+    .map(product => ({ ...product, is_orderable: isPilotCatalogProductOrderable(product) }));
+}
+
 export function filterPilotCatalogProducts(products = []) {
-  return (Array.isArray(products) ? products : []).filter(isPilotCatalogProductVisible);
+  return (Array.isArray(products) ? products : []).filter(isPilotCatalogProductOrderable);
 }
