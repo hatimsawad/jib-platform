@@ -182,31 +182,44 @@ export function getCatalogPricePresentation(product = {}) {
     Boolean(product.owner_price_approved_at && product.owner_price_approved_by);
   const approvedPrice = product.owner_approved_unit_price_mad ??
     (ownerApproved ? product.jib_price_mad : null);
-  const parsedApprovedPrice = approvedPrice === null || approvedPrice === undefined || approvedPrice === ""
+  const parsedPrice = approvedPrice === null || approvedPrice === undefined || approvedPrice === ""
     ? null
     : Number(approvedPrice);
-  const referenceValue = product.jib_price_mad ?? product.observed_price_mad;
-  const parsedReferencePrice = referenceValue === null || referenceValue === undefined || referenceValue === ""
-    ? null
-    : Number(referenceValue);
-  const hasApprovedPrice = ownerApproved && Number.isFinite(parsedApprovedPrice) && parsedApprovedPrice > 0;
-  const hasPublicReferencePrice = sourceStatus === "public_listing" &&
-    Number.isFinite(parsedReferencePrice) && parsedReferencePrice > 0;
-  const amount = hasApprovedPrice ? parsedApprovedPrice : hasPublicReferencePrice ? parsedReferencePrice : null;
+  const amount = ownerApproved && Number.isFinite(parsedPrice) && parsedPrice > 0
+    ? parsedPrice
+    : null;
   const merchantConfirmed = amount !== null && sourceStatus === "merchant_confirmed";
 
   return {
     amount,
     merchantConfirmed,
-    orderable: hasApprovedPrice && product.is_orderable === true,
-    referenceOnly: hasPublicReferencePrice && !hasApprovedPrice,
     label: merchantConfirmed
       ? "سعر أكده التاجر واعتمده JIB"
-      : hasApprovedPrice
-        ? "سعر مرجعي اعتمده JIB؛ لم يؤكده التاجر"
-        : hasPublicReferencePrice
-          ? "سعر منشور في مصدر عام؛ قد يتغير لدى الفرع"
-          : "السعر غير معتمد للعرض"
+      : amount === null
+        ? "السعر غير معتمد للعرض"
+        : "سعر مرجعي اعتمده JIB؛ لم يؤكده التاجر"
+  };
+}
+
+export function getCatalogDirectoryPricePresentation(product = {}) {
+  const approved = getCatalogPricePresentation(product);
+  if (approved.amount !== null) return approved;
+
+  const referenceValue = product.jib_price_mad ?? product.observed_price_mad;
+  const referenceAmount = referenceValue === null || referenceValue === undefined || referenceValue === ""
+    ? null
+    : Number(referenceValue);
+  if (product.price_source_status !== "public_listing" ||
+      !Number.isFinite(referenceAmount) || referenceAmount <= 0) {
+    return approved;
+  }
+
+  return {
+    amount: referenceAmount,
+    merchantConfirmed: false,
+    orderable: false,
+    referenceOnly: true,
+    label: "سعر منشور في مصدر عام؛ قد يتغير لدى الفرع"
   };
 }
 
