@@ -1667,7 +1667,7 @@ function CustomerHome({
     </div>
 
     <section className="customer-category-section" aria-label="تصنيفات المتاجر">
-      <div className="customer-category-grid">
+      <div className="customer-category-grid" id="customer-category-grid">
         {quickCategories.map(([id,label,icon])=><button type="button" key={id} className={category===id?"customer-category-card selected":"customer-category-card"} onClick={()=>setCategory(category===id?"all":id)}>
           <span>{icon}</span><b>{label}</b><small>متاجر تدريجياً</small>
         </button>)}
@@ -2218,13 +2218,47 @@ function CourierApply({courier,form,setForm,kycFile,setKycFile,submit,busy}){
 function CourierScreen({courier,online,setOnline,warning,jobs,ledger,walletSummary,step,busy}){
   const earned=Number(walletSummary?.delivery_balance_mad||0);
   const cod=Number(walletSummary?.cod_held_mad||0);
-  if(!courier.is_approved)return <EmptyState title="طلبك قيد المراجعة" body="لم تعتمد الإدارة حساب المندوب بعد. لن يمكنك الاتصال أو استقبال الطلبات قبل الموافقة."/>
+  const mapAddress=jobs[0]?.branch?.address||jobs[0]?.delivery_address||"";
+  const scrollTo=(id)=>document.getElementById(id)?.scrollIntoView({behavior:"smooth",block:"start"});
+  if(!courier.is_approved)return <EmptyState title="طلبك قيد المراجعة" body="لم تعتمد الإدارة حساب المندوب بعد. لن يمكنك الاتصال أو استقبال الطلبات قبل الموافقة."/>;
+  const shortcuts=[
+    ["wallet","محفظتي وأجري","▣"],
+    ["jobs","الطلبات المسندة","▤"],
+    ["map","موقع المهمة","⌖"],
+    ["stats","إحصائياتي","▥"],
+    ["shift","حالة الوردية","◉"],
+    ["help","الدعم والمساعدة","☏"]
+  ];
   return <>
-    <div className="section-title"><div><h2>مساحة المندوب</h2><p>يوزع النظام الطلبات تلقائياً، وتستطيع الإدارة تعديل ترتيب الطلبات المتقاربة في المسار.</p></div></div>
-    <div className="courier-status"><div><b>{online?"أنت متصل":"أنت غير متصل"}</b><p>{online?"تستقبل الطلبات الآن؛ يتتبع JIB موقعك أثناء الوردية النشطة فقط.":"لن تُسند إليك طلبات ولن يتتبع JIB موقعك حتى تبدأ الوردية مجدداً."}</p></div><button className={online?"danger":"primary"} disabled={busy} onClick={()=>setOnline(!online)}>{online?"إيقاف الاتصال":"بدء العمل"}</button></div>
+    <div className="courier-hero-banner">
+      <div><span>JIB DELIVERY</span><h2>JIB <em>Livreur</em></h2><p>مسار واضح · توصيل موثوق · أجرتك مسجلة</p></div>
+      <img src="/jib-courier-hero.svg" alt="" aria-hidden="true"/>
+    </div>
+    <div className="courier-profile-card">
+      <div className="courier-profile-avatar">{String(courier.legal_name||"م").trim().slice(0,1)}</div>
+      <div><b>{courier.legal_name||"ملف المندوب"}</b><small>مندوب معتمد ✓</small></div>
+      <span className="courier-profile-arrow">›</span>
+    </div>
+    <div className="courier-shortcut-grid" aria-label="اختصارات المندوب">
+      {shortcuts.map(([id,label,icon])=><button type="button" key={id} onClick={()=>{
+        if(id==="wallet")scrollTo("courier-wallet");
+        else if(id==="jobs")scrollTo("courier-jobs");
+        else if(id==="stats")scrollTo("courier-stats");
+        else if(id==="shift")scrollTo("courier-shift");
+        else if(id==="help")scrollTo("courier-help");
+        else if(id==="map"&&mapAddress)window.open("https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(mapAddress),"_blank","noopener,noreferrer");
+      }} disabled={id==="map"&&!mapAddress}>
+        <span>{icon}</span><b>{label}</b>
+      </button>)}
+    </div>
+    <div className="courier-status" id="courier-shift"><div><b>{online?"أنت متصل الآن":"أنت خارج الوردية"}</b><p>{online?"تستقبل الطلبات الآن؛ يتتبع JIB موقعك أثناء الوردية النشطة فقط.":"لن تُسند إليك طلبات ولن يتتبع JIB موقعك حتى تبدأ الوردية مجدداً."}</p></div><button className={online?"danger":"primary"} disabled={busy} onClick={()=>setOnline(!online)}>{online?"إيقاف الاتصال":"بدء العمل"}</button></div>
     {warning&&<div className="warning-box">{warning}</div>}
-    <div className="stats-grid"><div className="stat-card"><span>رصيد مستحقات التوصيل المتبقي</span><strong>{money(earned)}</strong></div><div className="stat-card"><span>COD المتبقي لتسليمه إلى JIB</span><strong>{money(cod)}</strong></div><div className="stat-card"><span>الطلبات النشطة</span><strong>{jobs.length}</strong></div></div>
-    <div className="section-title"><div><h3>الطلبات المسندة إليك</h3><p>مرتبة حسب تسلسل المسار الذي حدده النظام أو عدلته الإدارة.</p></div></div>
+    <div className="stats-grid bento-grid courier-stats-grid" id="courier-stats">
+      <div className="stat-card"><span>مستحقات التوصيل المتبقية</span><strong>{money(earned)}</strong></div>
+      <div className="stat-card"><span>COD المتبقي لتسليمه إلى JIB</span><strong>{money(cod)}</strong></div>
+      <div className="stat-card"><span>الطلبات النشطة</span><strong>{jobs.length}</strong></div>
+    </div>
+    <div className="section-title" id="courier-jobs"><div><h3>الطلبات المسندة إليك</h3><p>مرتبة حسب تسلسل المسار الذي حدده النظام أو عدلته الإدارة.</p></div></div>
     {!jobs.length?<EmptyState title="لا توجد طلبات مسندة" body="عند قبول متجر لطلب، سيوزع النظام الطلب آلياً على مندوب مؤهل ومتصل."/>:
       <div className="order-list">{jobs.map(job=><article className="order-card" key={job.id}>
         <div className="row-between"><b>المحطة {job.courier_route_sequence||"—"} · طلب #{job.id.slice(0,8).toUpperCase()}</b><span className={"status status-"+job.status}>{STATUS_LABEL[job.status]}</span></div>
@@ -2235,9 +2269,10 @@ function CourierScreen({courier,online,setOnline,warning,jobs,ledger,walletSumma
         {job.status==="assigned"&&<button className="primary small-button" disabled={busy} onClick={()=>step(job.id,"picked_up")}>تأكيد استلام الطلب</button>}
         {job.status==="picked_up"&&<button className="primary small-button" disabled={busy} onClick={()=>step(job.id,"delivered")}>تأكيد التسليم والتحصيل النقدي</button>}
       </article>)}</div>}
-    <div className="notice-box"><b>الأجور والتحصيل</b><p>تُسجل مستحقات التوصيل مستقلة عن مبالغ COD، ولا يخصم مبلغ COD من أجرة المندوب. التسوية الدورية مستهدفة كل 15 يوماً، وتحتاج تفعيل إجراء مالي ومطابقة إدارية قبل التشغيل الفعلي.</p></div>
-    <div className="section-title"><div><h3>سجل الحساب</h3><p>الأجرة والتحصيل النقدي في بندين منفصلين</p></div></div>
+    <div className="notice-box"><b>الأجور والتحصيل</b><p>تُسجل مستحقات التوصيل مستقلة عن مبالغ COD، ولا يخصم مبلغ COD من أجرة المندوب. التسوية الدورية تحتاج مطابقة إدارية قبل التشغيل الفعلي.</p></div>
+    <div className="section-title" id="courier-wallet"><div><h3>سجل الحساب</h3><p>الأجرة والتحصيل النقدي في بندين منفصلين</p></div></div>
     <div className="simple-list">{ledger.map(row=><div className="list-row" key={row.id}><span>{row.entry_type==="delivery_fee_earned"?"أجرة توصيل مستحقة":row.entry_type==="cod_collected"?"COD محصل من الزبون":row.entry_type==="cod_remitted"?"COD مسلّم إلى JIB":row.entry_type==="settlement"?"تسوية مدفوعة":row.entry_type}</span><b>{money(row.amount_mad)}</b><small>{new Date(row.created_at).toLocaleDateString("ar-MA")}</small></div>)}</div>
+    <div className="notice-box courier-help-box" id="courier-help"><b>الدعم والمساعدة</b><p>تأكد من تفعيل GPS والإنترنت أثناء الوردية. إذا لم تظهر مهمة مسندة، حدّث القائمة وتحقق من حالة الاتصال واعتماد الحساب. لا تقبل مهمة يدوياً؛ الإسناد يتم آلياً من النظام.</p></div>
   </>;
 }
 function BranchHoursPanel({branches,save,busy}){
@@ -2277,8 +2312,29 @@ function ManagerScreen({stores,products,branches,couriers,courierRoutes,loadCour
     const minutes=Math.max(1,Math.floor(milliseconds/60000));
     return minutes>=60?Math.floor(minutes/60)+" س "+(minutes%60)+" د":minutes+" د";
   };
+  const scrollTo=(id)=>document.getElementById(id)?.scrollIntoView({behavior:"smooth",block:"start"});
+  const shortcuts=[
+    ["manager-orders","الطلبات الجديدة","▤"],
+    ["manager-stores","إدارة المتاجر","▥"],
+    ["manager-branches","الفروع وساعات العمل","⌖"],
+    ["manager-catalog","الكتالوج والمنتجات","▣"],
+    ["manager-settings","رسوم التوصيل","⚙"],
+    ["manager-audit","التدقيق والسجل","✓"]
+  ];
   return <>
-    <div className="section-title"><div><h2>JIB Manager</h2><p>مركز قيادة JIB — مراقبة الطلبات والتغطية والموارد والتنبيهات التشغيلية.</p></div></div>
+    <div className="section-title manager-page-title" id="manager-home"><div><span className="eyebrow">لوحة المالك</span><h2>JIB Manager</h2><p>مركز قيادة JIB — الطلبات والفروع والمندوبون والمالية.</p></div></div>
+    <div className="manager-store-card">
+      <div className="manager-store-logo"><BrandLogo name={stores[0]?.name||"JIB"} category={stores[0]?.category}/></div>
+      <div><b>{stores[0]?.name||"متاجر JIB المعتمدة"}</b><small>{stores.length} متجر معتمد · {branches.length} فرع في قائمة المراجعة</small></div>
+      <span className="manager-store-status">{stores.length>0?"معتمد ✓":"بانتظار متجر تشغيلي"}</span>
+    </div>
+    <div className="manager-shortcut-grid">
+      {shortcuts.map(([id,label,icon])=><button type="button" key={id} onClick={()=>scrollTo(id)}><span>{icon}</span><b>{label}</b></button>)}
+    </div>
+    <div className="manager-latest-orders">
+      <div className="manager-latest-heading"><b>آخر الطلبات</b><button type="button" onClick={()=>scrollTo("manager-orders")}>عرض الكل ‹</button></div>
+      {!orders.length?<p>لا توجد طلبات مسجلة حالياً.</p>:orders.slice(0,3).map(order=><div className="manager-latest-row" key={order.id}><span className={"status status-"+order.status}>{STATUS_LABEL[order.status]||order.status}</span><b>{money(order.total_mad)}</b><small>{order.store?.name||"متجر"} · {new Date(order.created_at).toLocaleTimeString("ar-MA",{hour:"2-digit",minute:"2-digit"})}</small></div>)}
+    </div>
     <div className="stats-grid bento-grid">
       <div className="stat-card"><span>الطلبات النشطة</span><strong>{metrics.activeOrders}</strong><small>جديدة أو قيد التنفيذ</small></div>
       <div className="stat-card"><span>تنتظر قبول المتجر</span><strong>{metrics.waitingMerchant}</strong><small>طلبات وصلت للمتجر</small></div>
@@ -2298,7 +2354,7 @@ function ManagerScreen({stores,products,branches,couriers,courierRoutes,loadCour
         <div><b>طلب #{order.id.slice(0,8).toUpperCase()} · {order.store?.name||"متجر"}</b><small>{order.attentionLabel} · منذ {attentionAge(order.attentionAgeMs)} · {order.customer_phone||"لا يوجد هاتف"}</small></div>
         <span className="status status-pending">{order.attentionCode==="merchant_response_overdue"?"بانتظار المتجر":order.attentionCode==="courier_assignment_overdue"?"بانتظار مندوب":"انقطاع اتصال المندوب"}</span>
       </div>)}</div>}
-    <form className="pricing-card" onSubmit={saveDeliverySettings}>
+    <form className="pricing-card" id="manager-settings" onSubmit={saveDeliverySettings}>
       <div className="pricing-config">
         <div><b>رسوم التوصيل التي يدفعها الزبون</b><p>تعريفة معتمدة تُحسب آلياً من الخادم حسب المسافة المستقيمة بين الفرع وموقع التسليم.</p>
           <div className="simple-list">{CUSTOMER_DELIVERY_FEE_BANDS.map(band=><div className="list-row" key={band.label}><span>{band.label}</span><b>{money(band.customerFee)}</b></div>)}</div>
@@ -2324,11 +2380,11 @@ function ManagerScreen({stores,products,branches,couriers,courierRoutes,loadCour
           {order.payment_status==="collected"&&<button className="primary small-button" disabled={busy} onClick={()=>reconcileCOD(order.id)}>تأكيد استلام COD من المندوب</button>}
         </div>
       </article>)}</div>}
-    <ReviewList title="متاجر تنتظر المراجعة" rows={stores} getName={x=>x.name} getExtra={x=>(CATEGORY_LABEL[x.category]||x.category)+" · "+x.city+" · "+(x.phone||"بدون هاتف")+(x.description?" · "+x.description:"")} review={(id,status)=>review("admin_review_store",id,status)} busy={busy}/>
-    <BranchHoursPanel branches={branches.filter(branch=>branch.status==="approved")} save={saveBranchHours} busy={busy}/>
-    <ReviewList title="فروع تنتظر المراجعة" rows={branches} getName={x=>x.name} getExtra={x=>(x.store?.name||"متجر")+" · "+x.city+" · "+x.address+" · "+STATUS_LABEL[x.status]} review={(id,status)=>review("admin_review_branch",id,status)} busy={busy}/>
-    <ReviewList title="منتجات تنتظر المراجعة" rows={products} getName={x=>x.name} getExtra={x=>(x.store?.name||"متجر")+" · "+money(x.price_mad)+(x.description?" · "+x.description:"")} review={(id,status)=>review("admin_review_product",id,status)} busy={busy}/>
-    <CatalogImportManager stores={catalogStores} products={catalogProducts} operationalProducts={managerProducts} regions={managerCatalogRegions} reviewStore={reviewCatalogStore} reviewProduct={reviewCatalogProduct} savePrice={saveCatalogPrice} clearPrice={clearCatalogPrice} saveImage={saveCatalogImage} verifyImageRights={verifyCatalogImageRights} approveVisualMatch={approveCatalogImageVisualMatch} approveOperationalVisualMatch={approveOperationalImageVisualMatch} addProduct={addCatalogProduct} addStore={addCatalogStore} createRegion={createCatalogRegion} updateRegion={updateCatalogRegion} deleteRegion={deleteCatalogRegion} moveStore={moveCatalogStore} updateStore={updateCatalogStore} busy={busy}/>
+    <div id="manager-stores" className="manager-anchor"><ReviewList title="متاجر تنتظر المراجعة" rows={stores} getName={x=>x.name} getExtra={x=>(CATEGORY_LABEL[x.category]||x.category)+" · "+x.city+" · "+(x.phone||"بدون هاتف")+(x.description?" · "+x.description:"")} review={(id,status)=>review("admin_review_store",id,status)} busy={busy}/></div>
+    <div id="manager-branches" className="manager-anchor"><BranchHoursPanel branches={branches.filter(branch=>branch.status==="approved")} save={saveBranchHours} busy={busy}/></div>
+    <div className="manager-anchor"><ReviewList title="فروع تنتظر المراجعة" rows={branches} getName={x=>x.name} getExtra={x=>(x.store?.name||"متجر")+" · "+x.city+" · "+x.address+" · "+STATUS_LABEL[x.status]} review={(id,status)=>review("admin_review_branch",id,status)} busy={busy}/>
+    <ReviewList title="منتجات تنتظر المراجعة" rows={products} getName={x=>x.name} getExtra={x=>(x.store?.name||"متجر")+" · "+money(x.price_mad)+(x.description?" · "+x.description:"")} review={(id,status)=>review("admin_review_product",id,status)} busy={busy}/></div>
+    <div id="manager-catalog" className="manager-anchor"><CatalogImportManager stores={catalogStores} products={catalogProducts} operationalProducts={managerProducts} regions={managerCatalogRegions} reviewStore={reviewCatalogStore} reviewProduct={reviewCatalogProduct} savePrice={saveCatalogPrice} clearPrice={clearCatalogPrice} saveImage={saveCatalogImage} verifyImageRights={verifyCatalogImageRights} approveVisualMatch={approveCatalogImageVisualMatch} approveOperationalVisualMatch={approveOperationalImageVisualMatch} addProduct={addCatalogProduct} addStore={addCatalogStore} createRegion={createCatalogRegion} updateRegion={updateCatalogRegion} deleteRegion={deleteCatalogRegion} moveStore={moveCatalogStore} updateStore={updateCatalogStore} busy={busy}/>
     <ProductOptionsManager products={products.filter(product=>product.status==="approved")}/>
     <form className="courier-invite-form" onSubmit={inviteCourier}><div><b>فتح حساب لمندوب جديد</b><small>أدخل بريده الإلكتروني لإرسال دعوة آمنة لإنشاء الحساب وتعيين كلمة المرور.</small></div><input type="email" required placeholder="courier@example.com" value={courierInviteEmail} onChange={e=>setCourierInviteEmail(e.target.value)}/><button className="primary" disabled={busy}>إرسال دعوة الحساب</button></form>
     <section className="audit-log-panel">
