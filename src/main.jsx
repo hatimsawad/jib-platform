@@ -12,9 +12,9 @@ import { BackgroundGeolocation } from "@capgo/background-geolocation";
 import { syncFailedLocationLog } from "./lib/location-log.js";
 import { getOrCreateOrderRequestId, clearOrderRequestId } from "./lib/order-idempotency.js";
 import { MINIMUM_ORDER_SUBTOTAL_MAD, getMinimumOrderShortfall, meetsMinimumOrder } from "./lib/minimum-order.js";
-import { buildCustomerBrandDirectory, filterCatalogProducts, filterCustomerDirectory, getCatalogBrandKey, getCatalogBrandNameForBranch, getCatalogPricePresentation, getCatalogStoreCoverageLabel } from "./lib/customer-catalog.js";
+import { filterCatalogProducts, filterCustomerDirectory, getCatalogBrandKey, getCatalogBrandNameForBranch, getCatalogPricePresentation, getCatalogStoreCoverageLabel } from "./lib/customer-catalog.js";
 import { isCatalogOrderSchemaMismatch } from "./lib/catalog-order-errors.js";
-import { filterPilotCatalogProducts, filterPilotCatalogStores } from "./lib/pilot-catalog-gates.js";
+import { filterPilotCatalogDirectoryProducts, filterPilotCatalogStores } from "./lib/pilot-catalog-gates.js";
 import { canVerifyImageRights, isHttpsEvidenceUrl } from "./lib/image-rights.js";
 import { getProductImageFallback, isApprovedProductImage, shouldLabelIllustrativeImage } from "./lib/product-image-policy.js";
 import { describeAuditAction, describeAuditEntity, formatAuditState } from "./lib/admin-audit.js";
@@ -346,7 +346,7 @@ function App() {
       // Source import approval is not an approved operational branch or a sellable price.
       setCatalogStores(filterPilotCatalogStores(storesResult.data||[]));
       if(productsResult.error) throw productsResult.error;
-      setCatalogProductIndex(filterPilotCatalogProducts(productsResult.data||[]));
+      setCatalogProductIndex(filterPilotCatalogDirectoryProducts(productsResult.data||[]));
     } catch(error) {
       const message=errorText(error);
       setCatalogIndexError(message);
@@ -724,6 +724,10 @@ function App() {
 
   function addCatalogToCart(product){
     if(!session){setAuthOpen(true);toast("سجّل الدخول أولاً لإضافة المنتجات إلى السلة.");return;}
+    if(selectedCatalogStore?.is_orderable!==true||product?.is_orderable!==true){
+      toast("هذا الفرع لم يُفعّل بعد للطلبات المباشرة. يمكنك تصفح القائمة والأسعار المرجعية فقط.");
+      return;
+    }
     const price=getCatalogPricePresentation(product);
     if(price.amount===null||price.amount<=0){toast("هذا المنتج يحتاج إلى تحديد سعره من JIB Manager قبل شرائه.");return;}
     const listingId=selectedCatalogStore?.id;if(!listingId)return;
@@ -748,13 +752,17 @@ function App() {
 
   async function openCatalogStore(store){
     const requestId=++catalogLoadSequenceRef.current;
-    const normalizedBrandName=getCatalogBrandKey(store.store_name);
+    const normalizedBrandName=getCatalogBrandKey(
+      store.listing_type==="branch_listing"
+        ?getCatalogBrandNameForBranch(store.store_name)
+        :store.store_name
+    );
     const sourceIds=new Set(store.source_store_ids||[]);
     let productStores=sourceIds.size
       ?catalogStores.filter(item=>item.listing_type==="brand_listing"&&sourceIds.has(item.id))
       :catalogStores.filter(item=>item.listing_type==="brand_listing"&&getCatalogBrandKey(item.store_name)===normalizedBrandName);
 
-    setSelectedCatalogStore({...store,listing_type:"brand_listing",product_source_name:productStores.map(item=>item.store_name).filter(Boolean).join("، ")||null});
+    setSelectedCatalogStore({...store,product_source_name:productStores.map(item=>item.store_name).filter(Boolean).join("، ")||null});
     setCatalogProducts([]);
     setCatalogProductsLoading(true);
     setScreen("catalog-store");
@@ -768,7 +776,7 @@ function App() {
         ?[...new Set(productStores.map(item=>item.id))]
         :[];
       const sourceNames=[...new Set(productStores.map(item=>item.store_name).filter(Boolean))];
-      setSelectedCatalogStore({...store,listing_type:"brand_listing",product_source_name:sourceNames.join("، ")||null});
+      setSelectedCatalogStore({...store,product_source_name:sourceNames.join("، ")||null});
       if(!sourceStoreIds.length){
         setCatalogProducts([]);
         return;
@@ -779,7 +787,7 @@ function App() {
       if(error)throw error;
       if(requestId!==catalogLoadSequenceRef.current)return;
       const uniqueProducts=new Map();
-      for(const product of filterPilotCatalogProducts(data||[])){
+      for(const product of filterPilotCatalogDirectoryProducts(data||[])){
         const normalizeProductText=value=>String(value||"").normalize("NFD").replace(/\p{M}/gu,"").replace(/[’‘`]/g,"'").replace(/\s+/g," ").trim().toLocaleLowerCase("ar");
         const key=normalizeProductText(product.product_name)+"|"+normalizeProductText(product.category);
         const existing=uniqueProducts.get(key);
@@ -1500,8 +1508,8 @@ function App() {
 
   const directoryFilters = { category, search };
   const visibleStores = filterCustomerDirectory(stores, directoryFilters);
-  const customerBrandDirectory = buildCustomerBrandDirectory(catalogStores,catalogProductIndex);
-  const visibleCatalogStores = filterCustomerDirectory(customerBrandDirectory, directoryFilters);
+  // Keep every manager-approved import row visible as its own brand or physical-branch record.
+  const visibleCatalogStores = filterCustomerDirectory(catalogStores, directoryFilters);
   const cartCount = cart.reduce((sum,item)=>sum+Number(item.quantity||0),0);
   const catalogCartCount = catalogCart.reduce((sum,item)=>sum+Number(item.quantity||0),0);
   const headerNoticeCount = role==="manager"
@@ -1761,16 +1769,17 @@ function CustomerHome({
 
     {catalogStores.length>0&&<section className="catalog-directory-section" id="jib-customer-directory">
       <div className="directory-heading">
-        <div><span className="eyebrow">دليل JIB · 01</span><h2>اكتشف العلامات التجارية</h2><p>قائمة العلامات المعتمدة. لا يعني ظهور العلامة أن فرعها جاهز لاستقبال الطلبات.</p></div>
-        <div className="directory-total"><strong>{catalogStores.length}</strong><span>علامة وفرع في الدليل</span></div>
+        <div><span className="eyebrow">دليل JIB · 01</span><h2>اكتشف المتاجر والفروع</h2><p>كل سجل معتمد يظهر منفصلاً؛ حالة الطلب والتوصيل موضحة لكل فرع على حدة.</p></div>
+        <div className="directory-total"><strong>{catalogStores.length}</strong><span>سجل متجر أو فرع</span></div>
       </div>
       <div className="catalog-brand-grid">{catalogStores.map(store=><button type="button" className="catalog-brand-card" key={store.id} onClick={()=>openCatalogStore(store)}>
         <div className="catalog-brand-card-head"><BrandLogo name={store.store_name} category={store.category}/><span className="catalog-count-pill">دليل المتجر</span></div>
         <div className="catalog-brand-card-body">
           <strong>{store.store_name}</strong>
           <small>{CATEGORY_LABEL[store.category]||store.category||"متجر"} · {store.city||"المغرب"}</small>
-          <div className="catalog-brand-details"><span>{store.listing_type==="branch_listing"?"فرع مدرج في الدليل":"علامة مدرجة في الدليل"}</span><span>{store.coverage_status==="verified_listing"?"مصدر القائمة موثق":"البيانات قيد التحقق"}</span><span>{store.partnership_status==="authorized"?"تفويض مسجل":"لا يوجد إثبات شراكة"}</span><span>غير قابل للطلب حتى اعتماد فرع تشغيلي</span></div>
-          <span className="catalog-brand-action">تفاصيل العلامة <b aria-hidden="true">←</b></span>
+          {store.listing_type==="branch_listing"&&store.area&&<small className="catalog-store-areas">{store.area}</small>}
+          <div className="catalog-brand-details"><span>{store.listing_type==="branch_listing"?"فرع مدرج بشكل مستقل":"علامة تجارية مدرجة"}</span><span>{store.coverage_status==="verified_listing"?"مصدر الفرع/القائمة موثق":"البيانات قيد التحقق"}</span><span>{store.partnership_status==="authorized"?"اعتماد إدراج مسجل":"لا يوجد اعتماد إدراج"}</span><span>{store.is_orderable===true?"جاهز للطلب":"قيد ربط الفرع والمنتجات والتوصيل"}</span></div>
+          <span className="catalog-brand-action">عرض التفاصيل <b aria-hidden="true">←</b></span>
         </div>
       </button>)}</div>
     </section>}
@@ -1849,7 +1858,7 @@ function ImportedCatalogStoreScreen({store,products,loading,back,cartCount,addTo
         {store.branch_areas?.length>0&&<small className="catalog-store-areas">الفروع/المناطق المدرجة: {store.branch_areas.join(" · ")}</small>}
       </div>
     </div>
-    <div className={orderable?"catalog-import-warning":"catalog-import-warning catalog-region-closed"}><b>{orderable?"كيف يعمل الطلب؟":"المتجر ظاهر في الدليل — الطلب متوقف مؤقتاً"}</b><p>{orderable?"ترسل طلب مراجعة إلى فريق JIB. يتحقق الفريق من وجود فرع تجهيز فعلي، وتوفر المنتجات، والسعر النهائي ورسوم التوصيل. لن يتم تأكيد الشراء أو التوصيل حتى تصلك تفاصيل التنفيذ وتوافق عليها.":"نحتفظ بالمتجر ومنتجاته ظاهرة في الدليل، لكن المنطقة لا تستقبل طلبات حالياً. يمكنك تصفح المنتجات والعودة لاحقاً."}</p></div>
+    <div className={orderable?"catalog-import-warning":"catalog-import-warning catalog-region-closed"}><b>{orderable?"الفرع مؤهل لاستقبال الطلبات":"الفرع مدرج في الدليل — لم يُفعّل للطلبات بعد"}</b><p>{orderable?"يرتبط هذا الفرع ببيانات تشغيلية معتمدة، وتظهر المنتجات التي اجتازت ربط الفرع والسعر والتوفر.":"يمكنك تصفح قائمة الفرع وأسعاره المرجعية. لا يتم إرسال طلب أو حجز مندوب قبل إتمام ربط الفرع ببياناته التشغيلية والمنتجات والأسعار المعتمدة وتوفر خدمة التوصيل."}</p></div>
     {cartCount>0&&<div className="merchant-cta"><div><b>سلة الكتالوغ · {cartCount} منتج</b><p>يمكنك مراجعة السلة وإرسال طلبك إلى JIB.</p></div><button className="primary" onClick={openCart}>مراجعة السلة</button></div>}
     <div className="section-title"><div><h3>المنتجات المدرجة</h3><p>{loading?"جارٍ تحميل المنتجات…":visibleProducts.length+" من "+products.length+" منتجاً"}</p></div></div>
     {!loading&&products.length>0&&<div className="catalog-product-tools">
@@ -1873,7 +1882,7 @@ function ImportedCatalogStoreScreen({store,products,loading,back,cartCount,addTo
           </div>
         </article>;
       })}</div>}
-    <p className="muted-note">الأسعار المعروضة مرجعية؛ يتواصل JIB معك لتأكيد التوفر والسعر النهائي قبل التجهيز.</p>
+    <p className="muted-note">الأسعار المصنفة «منشورة في مصدر عام» مرجعية وليست تأكيداً لمخزون الفرع أو سعراً تجارياً نهائياً. لا يُفعّل زر الشراء إلا بعد اعتماد ربط المنتج والسعر والتوفر للفرع.</p>
     {cartCount>0&&<div className="catalog-cart-dock" role="region" aria-label="ملخص سلة التسوق"><div><b>سلتك جاهزة للمراجعة</b><span>{cartCount} منتج في السلة · الأسعار النهائية يؤكدها فريق JIB</span></div><button type="button" className="primary" onClick={openCart}>مراجعة السلة <span aria-hidden="true">←</span></button></div>}
   </>;
 }
