@@ -1578,7 +1578,7 @@ main{width:min(100% - 24px,1120px);margin:15px auto 36px}
 .customer-featured-copy b{font-size:11px;line-height:1.45;min-height:30px;color:#17231f}
 .customer-featured-copy small{font-size:9px;color:#78867e;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .customer-featured-copy strong{font-size:16px;color:var(--jib-red);font-weight:1000}
-.customer-featured-add{min-height:34px;border-radius:99px;background:var(--jib-red);color:#fff;font-size:10px;font-weight:950;padding:0 8px}
+.customer-featured-add{width:38px;height:38px;min-height:38px;align-self:flex-end;border-radius:50%;background:var(--jib-red);color:#fff;font-size:18px;font-weight:950;padding:0;box-shadow:0 3px 8px #df1d3228}
 .customer-featured-empty{padding:22px 14px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:5px}
 .customer-featured-empty b{font-size:12px}
 .customer-featured-empty span{font-size:10px;color:#748078;line-height:1.7}
@@ -1735,7 +1735,7 @@ main{width:min(100% - 24px,1120px);margin:15px auto 36px}
   .customer-featured-copy b{font-size:9px;min-height:28px}
   .customer-featured-copy small{font-size:8px}
   .customer-featured-copy strong{font-size:14px}
-  .customer-featured-add{min-height:31px;font-size:8px}
+  .customer-featured-add{width:33px;height:33px;min-height:33px;font-size:16px}
   .customer-payment-strip{margin:9px 0 13px;padding:7px 4px;border-radius:14px}
   .customer-payment-strip>div{gap:5px;padding:3px 4px}
   .payment-icon{font-size:22px}
