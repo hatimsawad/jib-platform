@@ -1,4 +1,5 @@
-:root{font-family:'Tajawal',Tahoma,Arial,sans-serif;color:#17231f;background:#fff;font-synthesis:none;text-rendering:optimizeLegibility;--red:#df2535;--red-dark:#b91f30;--green:#13834d;--green-dark:#0e6239;--ink:#17231f;--muted:#7c8a82;--line:#e5ece7;--soft:#f6f9f7;--gold:#c7a45b;--gold-soft:#fbf7ed}
+@import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&display=swap');
+:root{font-family:'Cairo',Tahoma,Arial,sans-serif;color:#202923;background:#FFF6E8;font-synthesis:none;text-rendering:optimizeLegibility;--red:#D9141C;--red-dark:#A90F16;--green:#0A7B33;--green-dark:#075B26;--ink:#202923;--muted:#77746E;--line:#E8E0D4;--soft:#FFF6E8;--gold:#F0B23C;--gold-soft:#FFF0CF;--cream:#FFF6E8}
 *{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;min-width:320px;background:#f5f8f6}button,input,select,textarea{font:inherit}button{cursor:pointer;border:0}button:disabled{opacity:.55;cursor:not-allowed}input,select,textarea{color:var(--ink)}img{max-width:100%;display:block}
 .app-shell{min-height:100vh;display:flex;flex-direction:column}.topbar{height:76px;background:#fff;display:flex;align-items:center;justify-content:space-between;padding:0 max(20px,calc((100% - 1160px)/2));border-bottom:1px solid var(--line);position:sticky;top:0;z-index:8}
 .brand{display:flex;align-items:center;gap:10px;background:transparent;color:var(--ink);padding:0}.brand-mark{width:44px;height:44px;border-radius:15px;background:var(--red);color:#fff;display:grid;place-items:center;font-size:27px;font-weight:900;box-shadow:inset -5px -5px 0 #b51b2a}.brand-name b{display:block;font-size:20px;line-height:1;letter-spacing:1.3px}.brand-name small{display:block;color:var(--green);font-size:11px;font-weight:900}.top-slogan{text-align:center;display:flex;flex-direction:column;gap:1px}.top-slogan strong{font-size:13px}.top-slogan span{font-size:11px;color:var(--muted)}.top-actions{display:flex;align-items:center;gap:8px}.avatar{min-width:42px;height:40px;padding:0 14px;border-radius:99px;background:#edf5ef;color:var(--green-dark);font-weight:800;font-size:12px}
@@ -2298,45 +2299,35 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 }
 
 
-/* JIB visual refinement: restrained, locally branded surfaces and no remote brand marks. */
-:root{
-  --red:#c92f3b;
-  --red-dark:#a92331;
-  --green:#176b45;
-  --green-dark:#124d35;
-  --ink:#202923;
-  --muted:#748078;
-  --line:#e8e9e3;
-  --soft:#f6f6f1;
-  --gold:#b89a5a;
-  --gold-soft:#f7f1e4;
-}
-body{background:#f5f5ef;color:var(--ink)}
-.topbar,.content,.store-card,.product-card,.catalog-brand-card{box-shadow:0 8px 26px rgba(29,43,33,.045)}
-.hero{background:linear-gradient(112deg,#b92735 0%,#c93440 54%,#8f2630 100%);box-shadow:0 16px 34px rgba(120,35,42,.12)}
-.hero-symbol{filter:saturate(.82)}
-.category-row .chip{background:#f2f3ed;border-color:#e8e9e2;color:#626d64}
-.category-row .chip.selected{background:#e7efe8;border-color:#cbdccf;color:#174e36}
-.customer-featured-card,.live-store-card,.catalog-brand-card{border-color:#e8e8e1;background:#fff}
-.customer-featured-image,.live-store-art,.catalog-store-art{background:#f0f0e9}
-.customer-featured-copy strong,.product-info strong,.catalog-product-price strong{color:#174e36}
-.customer-featured-add,.primary{background:#bd2d39}
-.secondary{background:#edf3ed;color:#174e36;border-color:#dce7dc}
-.catalog-brand-logo-local{background:linear-gradient(145deg,#f7f2e5,#e9eee7);border:1px solid #e3e5dc;box-shadow:none}
-.catalog-brand-logo-local .catalog-brand-monogram{color:#174e36;font-weight:900;letter-spacing:-.04em}
-.catalog-brand-card-head .catalog-count-pill{background:#f4f1e7;color:#806a3d}
-.product-image-fallback{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:14px;text-align:center;background:linear-gradient(145deg,#f4f3eb,#e9eee7);color:#315642}
-.product-image-fallback>span{width:48px;height:48px;display:grid;place-items:center;border-radius:15px;background:#fff;color:#315642;font-size:24px;box-shadow:0 4px 14px rgba(24,55,38,.07)}
-.product-image-fallback-name{font-size:11px;line-height:1.45;color:#34483b}
-.product-image-fallback small{font-size:9px;color:#7c8278}
-.product-image-fallback-brand{width:22px;height:22px;opacity:.75}
+/* JIB approved brand system */
+:root{--red:#D9141C;--red-dark:#A90F16;--green:#0A7B33;--green-dark:#075B26;--gold:#F0B23C;--gold-soft:#FFF0CF;--ink:#202923;--muted:#77746E;--line:#E8E0D4;--soft:#FFF6E8;--cream:#FFF6E8}
+body{font-family:'Cairo',Tahoma,Arial,sans-serif;background:var(--cream);color:var(--ink)}
+.topbar{background:#fffdf9;border-color:var(--line)}
+.brand-name small,.eyebrow{color:var(--green)}
+.hero{background:linear-gradient(112deg,#D9141C 0%,#C5121A 58%,#A90F16 100%);box-shadow:0 16px 34px rgba(169,15,22,.14)}
+.primary,.customer-featured-add{background:var(--red);color:#fff}
+.primary:hover,.customer-featured-add:hover{background:var(--red-dark)}
+.secondary{background:#EAF4EC;color:var(--green-dark);border-color:#CFE3D3}
+.category-row .chip{background:#fffaf0;border-color:var(--line);color:#655f54}
+.category-row .chip.selected{background:#EAF4EC;border-color:#A9D0B2;color:var(--green-dark)}
+.customer-featured-card,.live-store-card,.catalog-brand-card{border-color:var(--line);background:#fffdf9}
+.customer-featured-image,.live-store-art,.catalog-store-art{background:#F7EEDD}
+.customer-featured-copy strong,.product-info strong,.catalog-product-price strong{color:var(--green-dark)}
+.catalog-brand-logo-local{background:linear-gradient(145deg,#FFF6E8,#EAF4EC);border:1px solid var(--line);box-shadow:none}
+.catalog-brand-logo-local .catalog-brand-monogram{color:var(--green-dark);font-weight:900;letter-spacing:-.04em}
+.catalog-brand-card-head .catalog-count-pill{background:var(--gold-soft);color:#76500B}
+.product-image-fallback{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:14px;text-align:center;background:linear-gradient(145deg,#FFF6E8,#EAF4EC);color:var(--green-dark)}
+.product-image-fallback>span{width:48px;height:48px;display:grid;place-items:center;border-radius:15px;background:#fff;color:var(--red);box-shadow:0 4px 14px rgba(24,55,38,.07)}
+.product-image-fallback-name{font-size:11px;line-height:1.45;color:var(--ink)}
+.product-image-fallback small{font-size:9px;color:var(--muted)}
 .catalog-product-photo img:not(.jib-product-watermark){object-fit:cover}
-.customer-featured-image>.glovo-product-photo{width:100%;height:100%;min-height:130px}
-.customer-featured-image .catalog-product-photo{height:100%;min-height:130px}
-.customer-featured-image .product-image-fallback{height:100%;min-height:130px}
-.preview-readonly-banner{background:#f5f1e6;border-color:#e7dcc1;color:#715b2d}
-@media(max-width:560px){
-  .hero{border-radius:20px}
-  .customer-featured-grid{gap:10px}
-  .catalog-brand-logo-local{border-radius:15px}
-}
+.jib-icon{display:inline-block;flex:0 0 auto;vertical-align:middle;overflow:visible}
+.menu-button,.notification-bell,.customer-filter-button{display:inline-flex;align-items:center;justify-content:center}
+.customer-category-card>span,.app-bottom-nav button span,.manager-shortcut-grid button span,.courier-shortcut-grid button span{display:flex;align-items:center;justify-content:center}
+.customer-category-card>span{color:var(--red)}
+.app-bottom-nav button span{color:var(--green)}
+.manager-shortcut-grid button span,.courier-shortcut-grid button span{color:var(--green);background:#EAF4EC;border-radius:14px}
+.top-city{display:inline-flex;align-items:center;gap:5px;color:var(--green-dark)}
+.payment-icon{display:grid;place-items:center;color:var(--green)}
+.preview-readonly-banner{background:var(--gold-soft);border-color:#F0D28C;color:#76500B}
+@media(max-width:560px){.hero{border-radius:20px}.customer-featured-grid{gap:10px}.catalog-brand-logo-local{border-radius:15px}}
