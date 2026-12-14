@@ -1669,8 +1669,8 @@ function CustomerHome({
   const [allCategoriesVisible,setAllCategoriesVisible]=useState(false);
   const [activeSlide,setActiveSlide]=useState(0);
   const carouselSlides=[
-    {src:"/jib-customer-hero.svg",alt:"صورة توضيحية لعروض JIB والطعام",title:"عروض خاصة",subtitle:"على مطاعم مختارة",cta:"الطلب الآن"},
-    {src:"/jib-customer-banner-generated.webp",alt:"بانر عروض JIB",title:"كل شيء تحبه",subtitle:"في مكان واحد",cta:"اكتشف العروض"}
+    {src:"https://images.unsplash.com/photo-1550547660-d9450f859349?auto=format&fit=crop&w=1600&q=88",alt:"صورة فوتوغرافية توضيحية لبرغر وبطاطس — Unsplash",title:"عروض خاصة",subtitle:"على مطاعم مختارة",cta:"الطلب الآن"},
+    {src:"https://images.unsplash.com/photo-1513104890138-7c749659a591?auto=format&fit=crop&w=1600&q=88",alt:"صورة فوتوغرافية توضيحية لبيتزا — Unsplash",title:"كل شيء تحبه",subtitle:"في مكان واحد",cta:"اكتشف العروض"}
   ];
   const quickCategories=[
     ["restaurant","مطاعم","pizza"],["cafe","مشروبات","coffee"],["bakery","حلويات","cake"],["grocery","بقالة","shoppingBasket"],["more","المزيد","grid"]
@@ -1832,13 +1832,10 @@ function ImageWithFallback({product}){
   return <div className="glovo-product-photo catalog-product-photo">
     {safeImageUrl&&!failed
       ?<img src={safeImageUrl} alt={product.product_name} loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={()=>setFailed(true)}/>
-      :<div className="product-image-fallback">
-        <span><JibIcon name={getCatalogCategoryGlyph(product.category)} size={28}/></span>
-        <b className="product-image-fallback-name">{product.product_name}</b>
-        <small>{safeImageUrl&&failed?"تعذر تحميل الصورة":getProductImageFallback(product)}</small>
-        <img className="product-image-fallback-brand" src="/jib-mark.svg" alt="JIB" loading="lazy" decoding="async"/>
+      :<div className="product-image-fallback product-image-photo-fallback">
+        <img className="product-fallback-photo" src={(() => { const n=String(product.product_name||"").toLowerCase(); const c=String(product.category||"").toLowerCase(); if(/pizza|بيتزا/.test(n+" "+c)) return "https://images.unsplash.com/photo-1513104890138-7c749659a591?auto=format&fit=crop&w=900&q=82"; if(/burger|hamburger|برغر|برجر/.test(n+" "+c)) return "https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=900&q=82"; if(/fries|frites|بطاطس/.test(n+" "+c)) return "https://images.unsplash.com/photo-1573080496219-bb080dd4f877?auto=format&fit=crop&w=900&q=82"; if(/coffee|cafe|قهوة|مشروب|juice|عصير/.test(n+" "+c)) return "https://images.unsplash.com/photo-1509042239860-f550ce710b93?auto=format&fit=crop&w=900&q=82"; if(/cake|dessert|حلويات|كيك/.test(n+" "+c)) return "https://images.unsplash.com/photo-1578985545062-69928b1d9587?auto=format&fit=crop&w=900&q=82"; return "https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=900&q=82"; })()} alt="" loading="lazy" decoding="async"/>
+        <span className="photo-fallback-label">صورة توضيحية • Unsplash</span>
       </div>}
-    {safeImageUrl&&!failed&&<img className="jib-product-watermark" src="/jib-mark.svg" alt="" aria-hidden="true" loading="lazy" decoding="async"/>}
     {safeImageUrl&&!failed&&shouldLabelIllustrativeImage(product)&&<small className="jib-image-illustrative-label">صورة توضيحية</small>}
   </div>;
 }
