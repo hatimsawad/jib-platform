@@ -1514,8 +1514,8 @@ function App() {
       <button type="button" className="menu-button" aria-label="فتح قائمة مساحات JIB" aria-expanded={workspaceMenuOpen} onClick={()=>setWorkspaceMenuOpen(open=>!open)}>{role==="manager"?"🏬":"☰"}</button>
       <div className="brand" aria-label="JIB">
         <img className="brand-icon" src={role==="manager"?"/jib-manager-store.svg":"/jib-main-mark.svg"} alt=""/>
-        <span className="brand-name"><b>JIB</b><small>كل شيأ تحبه في مكان واحد</small></span>
-        {role!=="customer"&&<strong className="workspace-title">{workspaceLabel}</strong>}
+        <span className="brand-name"><b>JIB</b><small>{role==="manager"?"Manager":"كل شيأ تحبه في مكان واحد"}</small></span>
+        {role==="merchant"&&<strong className="workspace-title">{workspaceLabel}</strong>}
       </div>
       <div className="top-actions">
         {role==="customer"&&<span className="top-city">📍 الرباط⌄</span>}
@@ -2395,7 +2395,7 @@ function ManagerScreen({stores,products,branches,couriers,courierRoutes,loadCour
   return <>
     <div className="section-title manager-page-title" id="manager-home"><div><span className="eyebrow">لوحة المالك</span><h2>JIB Manager</h2><p>مركز قيادة JIB — الطلبات والفروع والمندوبون والمالية.</p></div></div>
     <div className="manager-store-card">
-      <div className="manager-store-logo"><BrandLogo name={stores[0]?.name||"JIB"} category={stores[0]?.category}/></div>
+      <div className="manager-store-logo"><img src="/jib-manager-store.svg" alt=""/></div>
       <div><b>{stores[0]?.name||"متاجر JIB المعتمدة"}</b><small>{stores.length} متجر معتمد · {branches.length} فرع في قائمة المراجعة</small></div>
       <span className="manager-store-status">{stores.length>0?"معتمد ✓":"بانتظار متجر تشغيلي"}</span>
     </div>
@@ -2406,7 +2406,7 @@ function ManagerScreen({stores,products,branches,couriers,courierRoutes,loadCour
       <div className="manager-latest-heading"><b>آخر الطلبات</b><button type="button" onClick={()=>scrollTo("manager-orders")}>عرض الكل ‹</button></div>
       {!orders.length?<p>لا توجد طلبات مسجلة حالياً.</p>:orders.slice(0,3).map(order=><div className="manager-latest-row" key={order.id}><span className={"status status-"+order.status}>{STATUS_LABEL[order.status]||order.status}</span><b>{money(order.total_mad)}</b><small>{order.store?.name||"متجر"} · {new Date(order.created_at).toLocaleTimeString("ar-MA",{hour:"2-digit",minute:"2-digit"})}</small></div>)}
     </div>
-    <div className="stats-grid bento-grid">
+    <div className="stats-grid bento-grid" id="manager-stats">
       <div className="stat-card"><span>الطلبات النشطة</span><strong>{metrics.activeOrders}</strong><small>جديدة أو قيد التنفيذ</small></div>
       <div className="stat-card"><span>تنتظر قبول المتجر</span><strong>{metrics.waitingMerchant}</strong><small>طلبات وصلت للمتجر</small></div>
       <div className="stat-card"><span>تنتظر مندوباً</span><strong>{metrics.waitingCourier}</strong><small>تم قبولها ولم تُسند</small></div>
@@ -2479,7 +2479,7 @@ function ManagerScreen({stores,products,branches,couriers,courierRoutes,loadCour
       <div className="row-actions">{!c.is_approved&&<><button className="secondary" disabled={busy||!c.identity_document_url} onClick={()=>review("admin_review_courier",c.user_id,"approved")}>اعتماد</button><button className="danger" disabled={busy} onClick={()=>review("admin_review_courier",c.user_id,"rejected")}>رفض</button></>}<button className="secondary" type="button" onClick={()=>loadCourierRoute(c.user_id)}>سجل المسار (90 يوماً)</button></div>
       {points.length>0&&<div className="courier-route-points"><b>{points.length} نقطة محفوظة — الأحدث أولاً</b>{points.slice(0,12).map(point=><a key={point.id} href={"https://www.google.com/maps?q="+point.latitude+","+point.longitude} target="_blank" rel="noopener noreferrer">{new Date(point.recorded_at).toLocaleString("ar-MA")} · فتح النقطة على الخريطة</a>)}</div>}
     </article>;})}</div>}
-    <div className="section-title"><div><h3>التسويات كل 15 يوماً</h3><p>أنشئ كشفاً لفترة 15 يوماً، ثم سجّل الدفع بعد تحويل المستحق فعلياً.</p></div></div>
+    <div className="section-title" id="manager-wallet"><div><h3>التسويات كل 15 يوماً</h3><p>أنشئ كشفاً لفترة 15 يوماً، ثم سجّل الدفع بعد تحويل المستحق فعلياً.</p></div></div>
     <div className="simple-list">{couriers.filter(c=>c.is_approved).map(c=><div className="list-row" key={c.user_id}><span>مندوب {c.user_id.slice(0,8)} · {c.city}</span><button className="secondary" disabled={busy} onClick={()=>createSettlement(c.user_id)}>إنشاء كشف آخر 15 يوماً</button></div>)}</div>
     <div className="simple-list settlement-list">{settlements.map(item=><div className="list-row" key={item.id}><div><b>مندوب {item.courier_id.slice(0,8)}</b><small>{item.period_start} — {item.period_end}</small></div><strong>{money(item.delivery_earnings_mad)}</strong><span className={"status "+(item.status==="paid"?"status-approved":"status-pending")}>{item.status==="paid"?"مدفوعة":"بانتظار الدفع"}</span>{item.status==="pending"&&<button className="primary" disabled={busy} onClick={()=>markSettlementPaid(item.id)}>سجّل الدفع</button>}</div>)}</div>
     <p className="muted-note">كشف التسوية يحتسب أجور التوصيل المسجلة في الفترة فقط. مبالغ COD تظهر في بند مستقل ولا تخصم من أجرة المندوب. زر «سجّل الدفع» يجب استخدامه بعد الدفع الفعلي فقط.</p>
