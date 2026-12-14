@@ -1721,7 +1721,7 @@ function CustomerHome({
 
     {session&&<section className="customer-account-entry customer-account-compact" aria-label="حساب الزبون">
       <div><span className="eyebrow">JIB ACCOUNT</span><h2>مرحباً بك في JIB</h2><p>تابع طلباتك وبيانات التوصيل من حسابك.</p></div>
-      <span className="customer-account-ready">✓ حسابك متصل</span>
+      <span className="customer-account-ready"><JibIcon name="check" size={13}/> حسابك متصل</span>
     </section>}
 
     <div className="customer-tools customer-search-bar">
@@ -1754,7 +1754,7 @@ function CustomerHome({
               <b>{displayProductName(product.name)}</b>
               <small>{parentStore?.name||"متجر معتمد"}</small>
               <strong>{money(product.price_mad)}</strong>
-              <button type="button" className="customer-featured-add" disabled={!parentStore} onClick={()=>parentStore&&openStore(parentStore)} aria-label={"افتح "+displayProductName(product.name)+" في المتجر لإضافته إلى السلة"}>🛒</button>
+              <button type="button" className="customer-featured-add" disabled={!parentStore} onClick={()=>parentStore&&openStore(parentStore)} aria-label={"افتح "+displayProductName(product.name)+" في المتجر لإضافته إلى السلة"}><JibIcon name="cart" size={18}/></button>
             </div>
           </article>;
         })}
@@ -1762,7 +1762,7 @@ function CustomerHome({
     </section>
 
     <div className="customer-payment-strip">
-      <div><span className="payment-icon"><JibIcon name="wallet"/></span><div><b>الدفع عند الاستلام</b><small>متاح ✓</small></div></div>
+      <div><span className="payment-icon"><JibIcon name="wallet"/></span><div><b>الدفع عند الاستلام</b><small>متاح</small></div></div>
       <div><span className="payment-icon"><JibIcon name="package"/></span><div><b>الدفع بالبطاقة</b><small>يفتح قريباً</small></div></div>
     </div>
 
@@ -1938,7 +1938,7 @@ function CatalogOrdersScreen({orders,back}){
       return <article className="order-card catalog-order-card" key={order.id}>
         <div className="row-between"><b>طلب #{order.id.slice(0,8).toUpperCase()}</b><span className={"status status-"+order.status}>{CATALOG_ORDER_STATUS[order.status]||"حالة الطلب: "+order.status}</span></div>
         <p>{order.delivery_city} · {order.delivery_address}</p>
-        {cancelled?<p className="catalog-order-cancelled">تم إلغاء هذا الطلب.</p>:currentStep>=0?<ol className="catalog-order-progress" aria-label="مراحل الطلب">{CATALOG_ORDER_STEPS.map(([status,label],index)=><li key={status} className={index<currentStep?"is-complete":index===currentStep?"is-current":"is-pending"}><span className="catalog-progress-dot">{index<currentStep?"✓":index+1}</span><span>{label}</span></li>)}</ol>:null}
+        {cancelled?<p className="catalog-order-cancelled">تم إلغاء هذا الطلب.</p>:currentStep>=0?<ol className="catalog-order-progress" aria-label="مراحل الطلب">{CATALOG_ORDER_STEPS.map(([status,label],index)=><li key={status} className={index<currentStep?"is-complete":index===currentStep?"is-current":"is-pending"}><span className="catalog-progress-dot">{index<currentStep?<JibIcon name="check" size={13}/>:index+1}</span><span>{label}</span></li>)}</ol>:null}
         {order.manager_note&&<div className="catalog-manager-update"><b>تحديث من JIB</b><p>{order.manager_note}</p></div>}
         <div className="item-snapshot">{(order.catalog_order_items||[]).map((item,index)=><span key={item.product_name_snapshot+"-"+index}>{item.store_name_snapshot} — {item.product_name_snapshot} × {item.quantity} · {money(item.line_total_mad)}</span>)}</div>
         <div className="row-between"><small>أُرسل: {createdAt&&!Number.isNaN(createdAt.getTime())?createdAt.toLocaleString("ar-MA"):"—"}</small><strong>{money(order.subtotal_mad)}</strong></div>
@@ -2156,7 +2156,7 @@ function StoreScreen({store,branches,products,cart,add,remove,clearCart,address,
         <div className="checkout-location"><div><b>موقع التسليم</b><small>{dropoff?("تم تحديد الموقع · دقة تقريبية "+Math.round(dropoff.accuracy||0)+" متر"):"حدد موقعك لتوجيه المندوب إلى نقطة التسليم."}</small></div><button type="button" className={dropoff?"secondary":"primary"} disabled={locating} onClick={captureDropoff}>{locating?"جارٍ تحديد الموقع…":dropoff?"تحديث موقعي":"تحديد موقعي"}</button></div>
         {locationError&&<p className="checkout-error" role="alert">{locationError}</p>}{deliveryQuoteError&&<p className="checkout-error" role="alert">{deliveryQuoteError}</p>}
         <CustomerLocationMap location={dropoff}/>
-        <div className="checkout-payment"><b>طريقة الدفع</b><div><span className="cash-icon">د.م</span><span><strong>نقداً عند الاستلام</strong><small>تدفع للمندوب عند استلام الطلب.</small></span><span className="payment-selected">✓</span></div></div>
+        <div className="checkout-payment"><b>طريقة الدفع</b><div><span className="cash-icon">د.م</span><span><strong>نقداً عند الاستلام</strong><small>تدفع للمندوب عند استلام الطلب.</small></span><span className="payment-selected"><JibIcon name="check" size={14}/></span></div></div>
         <div className="checkout-final-total"><span>المجموع النهائي عند الاستلام</span><strong>{deliveryQuote?money(total+Number(deliveryQuote.customer_delivery_fee_mad)):"حدد موقعك لحساب الإجمالي"}</strong></div>
         <button className="primary full checkout-submit" disabled={busy||!deliveryQuote||!cart.length||!minimumOrderMet||!activeBranch||!deliverySettings?.delivery_fee_enabled||address.trim().length<8||!isValidContactPhone(customerPhone)||!dropoff} onClick={()=>submit(activeBranch?.id,customerPhone,address,deliveryNote,dropoff,deliveryQuote)}>{busy?"جارٍ إرسال الطلب…":"تأكيد الطلب وإرساله إلى المتجر"}</button>
         <small className="checkout-terms">بالتأكيد، ترسل طلبك إلى المتجر وتوافق على استخدام موقعك لتوصيله.</small>
@@ -2171,7 +2171,7 @@ function OrderProgress({status}){
   return <div className="order-progress-wrap">
     <ol className="order-progress" aria-label="مراحل تجهيز وتوصيل الطلب">
       {ORDER_PROGRESS_STEPS.map((step,index)=><li key={step.status} className={"order-progress-step"+(index<=progress.currentIndex?" is-complete":"")+(index===progress.currentIndex?" is-current":"")} aria-current={index===progress.currentIndex?"step":undefined}>
-        <span className="order-progress-dot">{index<progress.currentIndex?"✓":index+1}</span><span className="order-progress-label">{step.label}</span>
+        <span className="order-progress-dot">{index<progress.currentIndex?<JibIcon name="check" size={13}/>:index+1}</span><span className="order-progress-label">{step.label}</span>
       </li>)}
     </ol>
     <p className="order-progress-message">{progress.currentStep.message}</p>
