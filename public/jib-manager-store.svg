@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Storefront">
+<rect x="8" y="43" width="112" height="75" rx="12" fill="#fff" stroke="#e4e8e4" stroke-width="3"/>
+<path d="M14 43L24 12H104L114 43Z" fill="#d91c32" stroke="#b51129" stroke-width="2"/>
+<path d="M14 43H114V58H14Z" fill="#fff"/>
+<path d="M15 43H33V58H15ZM49 43H67V58H49ZM83 43H101V58H83Z" fill="#d91c32"/>
+<path d="M28 71H57V118H28Z" fill="#f6f7f3" stroke="#0c8047" stroke-width="4"/>
+<path d="M70 74H106V99H70Z" fill="#e9f5ed" stroke="#0c8047" stroke-width="4"/>
+<path d="M78 86H98" stroke="#d91c32" stroke-width="4" stroke-linecap="round"/>
+<path d="M23 12H105" stroke="#d9b55d" stroke-width="4" stroke-linecap="round"/>
+</svg>
