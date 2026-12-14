@@ -2302,7 +2302,7 @@ function CourierScreen({courier,online,setOnline,warning,jobs,ledger,walletSumma
       </nav>}
     </div>
     <div className="courier-profile-card">
-      <img className="courier-profile-avatar" src="/jib-courier-avatar.svg" alt=""/>
+      <img className="courier-profile-avatar" src="/jib-courier-avatar-reference.webp" alt="صورة المندوب المرجعية"/>
       <div><b>{courier.legal_name||"ملف المندوب"}</b><small>مندوب معتمد ✓</small></div>
       <span className="courier-profile-arrow">›</span>
     </div>
@@ -2394,7 +2394,7 @@ function ManagerScreen({stores,products,branches,couriers,courierRoutes,loadCour
   return <>
     <div className="section-title manager-page-title" id="manager-home"><div><span className="eyebrow">لوحة المالك</span><h2>JIB Manager</h2><p>مركز قيادة JIB — الطلبات والفروع والمندوبون والمالية.</p></div></div>
     <div className="manager-store-card">
-      <div className="manager-store-logo"><img src="/jib-manager-store.svg" alt=""/></div>
+      <div className="manager-store-logo"><img src="/jib-manager-store-reference.webp" alt="صورة المتجر المرجعية"/></div>
       <div><b>{stores[0]?.name||"متاجر JIB المعتمدة"}</b><small>{stores.length} متجر معتمد · {branches.length} فرع في قائمة المراجعة</small></div>
       <span className="manager-store-status">{stores.length>0?"معتمد ✓":"بانتظار متجر تشغيلي"}</span>
     </div>
