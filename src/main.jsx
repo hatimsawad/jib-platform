@@ -1669,8 +1669,8 @@ function CustomerHome({
   const [allCategoriesVisible,setAllCategoriesVisible]=useState(false);
   const [activeSlide,setActiveSlide]=useState(0);
   const carouselSlides=[
-    {src:"/jib-customer-hero.svg",alt:"عروض JIB على المطاعم المختارة"},
-    {src:"/jib-customer-banner-generated.webp",alt:"اكتشف اختيارات JIB اليومية"}
+    {src:"/jib-customer-hero.svg",alt:"صورة توضيحية لعروض JIB والطعام",title:"عروض خاصة",subtitle:"على مطاعم مختارة",cta:"الطلب الآن"},
+    {src:"/jib-customer-banner-generated.webp",alt:"بانر عروض JIB",title:"كل شيء تحبه",subtitle:"في مكان واحد",cta:"اكتشف العروض"}
   ];
   const quickCategories=[
     ["restaurant","مطاعم","pizza"],["cafe","مشروبات","coffee"],["bakery","حلويات","cake"],["grocery","بقالة","shoppingBasket"],["more","المزيد","grid"]
@@ -1720,6 +1720,10 @@ function CustomerHome({
   return <>
     <section className="customer-hero-carousel" aria-label="عروض JIB الرئيسية">
       <img src={carouselSlides[activeSlide].src} alt={carouselSlides[activeSlide].alt} fetchPriority="high"/>
+      <div className="customer-hero-copy">
+        <div><b>{carouselSlides[activeSlide].title}</b><span>{carouselSlides[activeSlide].subtitle}</span></div>
+        <button type="button" onClick={()=>document.getElementById("customer-offers")?.scrollIntoView({behavior:"smooth"})}>{carouselSlides[activeSlide].cta}</button>
+      </div>
     </section>
     <div className="customer-carousel-dots" role="group" aria-label="اختيار عرض JIB">
       {carouselSlides.map((slide,index)=><button key={slide.src} type="button" className={activeSlide===index?"active":""} onClick={()=>setActiveSlide(index)} aria-label={"عرض الشريحة "+(index+1)} aria-pressed={activeSlide===index}/>)}
