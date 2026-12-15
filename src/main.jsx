@@ -63,6 +63,7 @@ function App() {
   const [profilePhone,setProfilePhone] = useState("");
   const [screen,setScreen] = useState("home");
   const [stores,setStores] = useState([]);
+  const [homeProducts,setHomeProducts] = useState([]);
   const [category,setCategory] = useState("all");
   const [search,setSearch] = useState("");
   const [selectedStore,setSelectedStore] = useState(null);
@@ -114,11 +115,15 @@ function App() {
 
   const loadStores = useCallback(async () => {
     if (!supabaseConfigured) return;
-    const {data,error} = await supabase.from("stores")
-      .select("id,name,category,description,city,logo_url,status")
-      .eq("status","approved").order("name").limit(100);
-    if (error) toast(errorText(error));
-    else setStores(data || []);
+    const [{data,error},{data:productRows,error:productError}] = await Promise.all([
+      supabase.from("stores").select("id,name,category,description,city,logo_url,status")
+        .eq("status","approved").order("name").limit(100),
+      supabase.from("products").select("id,store_id,name,description,price_mad,image_url")
+        .eq("status","approved").eq("is_available",true).not("image_url","is",null)
+        .order("name").limit(6)
+    ]);
+    if (error) toast(errorText(error)); else setStores(data || []);
+    if (productError) toast(errorText(productError)); else setHomeProducts(productRows || []);
   },[toast]);
 
   const loadBootstrap = useCallback(async (user) => {
@@ -650,7 +655,7 @@ function App() {
           <p>كل شيأ تحبه في مكان واحد</p>
           <div className="hero-pills"><span>الدفع نقداً عند الاستلام</span><span>متاجر موثقة ومعتمدة</span></div>
         </div>
-        <div className="hero-symbol" aria-hidden="true"><div className="hero-ring"></div><div className="hero-bag">J</div><span className="hero-star">✦</span></div>
+        <div className="hero-food-collage" aria-label="صور منتجات من الكتالوج"><img src="https://www.mcdonalds.ma/assets/products/jus-d-orange-1782756283.png?v=5" alt="Jus d'orange"/><img src="https://www.mcdonalds.ma/assets/products/donut-chocolat-1782756055.png?v=5" alt="Donut chocolat"/><img src="https://www.mcdonalds.ma/assets/products/cappuccino-1782756523.png?v=5" alt="Cappuccino"/></div>
       </section>
       </>}
 
@@ -667,7 +672,7 @@ function App() {
           screen==="store"&&selectedStore?<StoreScreen store={selectedStore} branches={branches} products={products} cart={cart} add={addToCart} remove={changeQuantity} clearCart={()=>setCart([])} address={deliveryAddress} setAddress={setDeliveryAddress} total={cartTotal} deliverySettings={customerDeliverySettings} submit={placeOrder} busy={busy} back={()=>setScreen("home")}/>:
           screen==="orders"&&session?<OrdersScreen orders={orders} cancel={async(id)=>{const {error}=await supabase.rpc("customer_cancel_order",{p_order_id:id});if(error)toast(errorText(error));else toast("تم إلغاء الطلب.");}}/>:
           screen==="orders"&&!session?<EmptyState title="سجّل الدخول أولاً" body="تحتاج إلى حساب لمتابعة طلباتك." action={<button className="primary" onClick={()=>setAuthOpen(true)}>تسجيل الدخول</button>}/>:
-          <>{session&&!isValidContactPhone(profile?.phone)&&<ProfilePhoneCard value={profilePhone} setValue={setProfilePhone} save={saveProfilePhone} busy={busy}/>}<CustomerHome stores={visibleStores} category={category} setCategory={setCategory} search={search} setSearch={setSearch} openStore={openStore} session={session} auth={()=>setAuthOpen(true)} requestStore={()=>window.location.assign("/merchant")} orders={()=>session?setScreen("orders"):setAuthOpen(true)} cartCount={cart.reduce((sum,item)=>sum+item.quantity,0)} cartOpen={()=>{if(selectedStore)setScreen("store");else toast("اختر متجراً أولاً لعرض السلة.");}} storeForm={newStore} setStoreForm={setNewStore} submitStore={requestStore} busy={busy}/></>
+          <>{session&&!isValidContactPhone(profile?.phone)&&<ProfilePhoneCard value={profilePhone} setValue={setProfilePhone} save={saveProfilePhone} busy={busy}/>}<CustomerHome stores={visibleStores} homeProducts={homeProducts} category={category} setCategory={setCategory} search={search} setSearch={setSearch} openStore={openStore} session={session} auth={()=>setAuthOpen(true)} requestStore={()=>window.location.assign("/merchant")} orders={()=>session?setScreen("orders"):setAuthOpen(true)} cartCount={cart.reduce((sum,item)=>sum+item.quantity,0)} cartOpen={()=>{if(selectedStore)setScreen("store");else toast("اختر متجراً أولاً لعرض السلة.");}} storeForm={newStore} setStoreForm={setNewStore} submitStore={requestStore} busy={busy}/></>
         }
       </section>
     </main>
@@ -712,11 +717,12 @@ function CustomerHome({stores,category,setCategory,search,setSearch,openStore,se
       <div className="quick-actions">{session&&<button className="secondary" onClick={orders}>طلباتي</button>}<button className="secondary" onClick={cartOpen}>السلة ({cartCount})</button></div>
     </div>
     <div className="category-row">{CATEGORIES.map(([id,label])=><button key={id} className={category===id?"chip selected":"chip"} onClick={()=>setCategory(id)}>{label}</button>)}</div>
-    <div className="promo-strip"><div><b>عروض ومتاجر JIB</b><span>لن يظهر هنا إلا المتجر الذي اجتاز موافقة الإدارة.</span></div><span className="promo-symbol">✦</span></div>
+    <div className="home-category-grid">{[["🍔","مطاعم"],["🥤","مشروبات"],["🍰","حلويات"],["🛒","بقالة"],["▦","المزيد"]].map(([icon,label],i)=><button className="home-category" key={label} onClick={()=>setCategory(i===0?"restaurant":i===1?"cafe":i===2?"bakery":i===3?"grocery":"all")}><span>{icon}</span><b>{label}</b><small>{i===4?"قريباً":"متاح تدريجياً"}</small></button>)}</div>
+    {homeProducts.length>0&&<section className="home-products"><div className="home-section-heading"><div><span>اختيارات من الكتالوج المعتمد</span><h2>اكتشف منتجات JIB</h2></div><i>✦</i></div><div className="home-product-grid">{homeProducts.slice(0,3).map(product=>{const store=stores.find(item=>item.id===product.store_id);return <button className="home-product-card" key={product.id} onClick={()=>store&&openStore(store)}><div className="home-product-image"><img src={product.image_url} alt={product.name} loading="lazy" onError={e=>{e.currentTarget.closest(".home-product-image").classList.add("image-missing");e.currentTarget.remove();}}/></div><span>{product.name}</span><b>{money(product.price_mad)}</b></button>;})}</div></section>}
     <div className="section-title"><div><h2>المتاجر المعتمدة</h2><p>{stores.length} متجر ظاهر وفق حالة الاعتماد في قاعدة البيانات</p></div></div>
     {stores.length===0?<EmptyState title="لا توجد متاجر معتمدة بعد" body="سيظهر هنا المتجر الحقيقي بعد إضافته واعتماده وإضافة فرع مفتوح ومنتجات معتمدة."/>:
       <div className="store-grid">{stores.map(store=><button className="store-card" key={store.id} onClick={()=>openStore(store)}>
-        <div className="store-art">{store.logo_url?<img src={store.logo_url} alt={store.name}/>:<span>{store.name.slice(0,1)}</span>}</div>
+        <div className="store-art">{store.logo_url?<img src={store.logo_url} alt={store.name}/>:<span className="store-monogram">{store.name.slice(0,1)}</span>}</div>
         <div className="store-meta"><strong>{store.name}</strong><small>{CATEGORY_LABEL[store.category]||store.category} · {store.city}</small><span>عرض المتجر ←</span></div>
       </button>)}</div>}
     {session&&<div className="merchant-cta"><div><b>هل تملك متجراً؟</b><p>بوابة التاجر مستقلة عن تطبيق الزبون.</p></div><button className="primary" onClick={requestStore}>بوابة التاجر</button></div>}
@@ -803,7 +809,7 @@ function OrdersScreen({orders,cancel}){
 function MerchantScreen({stores,selectedStoreId,setSelectedStoreId,orders,products,branches,setBranchOpen,setProductAvailable,addProduct,addBranch,product,setProduct,branch,setBranch,accept,busy}){
   const activeStore=stores.find(s=>s.id===selectedStoreId);
   return <>
-    <div className="section-title"><div><h2>مساحة التاجر</h2><p>تحديث الكتالوج وإدارة الطلبات للمتاجر المرتبطة بحسابك</p></div></div>
+    <div className="workspace-hero merchant-hero"><div><span>JIB PARTNER</span><h2>مساحة التاجر</h2><p>كل متجرك وطلباتك في مكان واحد</p></div><div className="workspace-hero-icon">▣</div></div><div className="section-title"><div><h2>إدارة المتجر</h2><p>تحديث الكتالوج وإدارة الطلبات للمتاجر المرتبطة بحسابك</p></div></div>
     {stores.length>1&&<select className="branch-select" value={selectedStoreId} onChange={e=>setSelectedStoreId(e.target.value)}>{stores.map(s=><option value={s.id} key={s.id}>{s.name} — {STATUS_LABEL[s.status]}</option>)}</select>}
     {activeStore&&<div className="status-banner"><b>{activeStore.name}</b><span className={"status status-"+activeStore.status}>{STATUS_LABEL[activeStore.status]}</span><p>{activeStore.status==="approved"?"المتجر معتمد. يمكنك إضافة الفروع والمنتجات لإرسالها للمراجعة.":"لن يظهر المتجر للزبائن قبل موافقة JIB Manager."}</p></div>}
     {canManageStoreCatalog(activeStore?.status)?<div className="merchant-columns">
@@ -855,7 +861,7 @@ function CourierScreen({courier,online,setOnline,warning,jobs,ledger,walletSumma
   const cod=Number(walletSummary?.cod_held_mad||0);
   if(!courier.is_approved)return <EmptyState title="طلبك قيد المراجعة" body="لم تعتمد الإدارة حساب المندوب بعد. لن يمكنك الاتصال أو استقبال الطلبات قبل الموافقة."/>
   return <>
-    <div className="section-title"><div><h2>مساحة المندوب</h2><p>الإسناد تلقائي؛ لا يوجد قبول أو رفض يدوي للطلبات المسندة.</p></div></div>
+    <div className="workspace-hero courier-hero"><div><span>JIB LIVREUR</span><h2>مرحباً بك في فريق JIB</h2><p>توصيل موثوق، وتتبع واضح، ومستحقات شفافة.</p></div><div className="courier-illustration">🛵<b>JIB</b></div></div><div className="section-title"><div><h2>لوحة المندوب</h2><p>الإسناد تلقائي؛ لا يوجد قبول أو رفض يدوي للطلبات المسندة.</p></div></div>
     <div className="courier-status"><div><b>{online?"أنت متصل":"أنت غير متصل"}</b><p>{online?"يتم إرسال موقعك أثناء الاتصال فقط.":"لن يتم إرسال موقعك حتى تفعّل الاتصال."}</p></div><button className={online?"danger":"primary"} disabled={busy} onClick={()=>setOnline(!online)}>{online?"إيقاف الاتصال":"بدء العمل"}</button></div>
     {warning&&<div className="warning-box">{warning}</div>}
     <div className="stats-grid"><div className="stat-card"><span>رصيد مستحقات التوصيل المتبقي</span><strong>{money(earned)}</strong></div><div className="stat-card"><span>COD المتبقي لتسليمه إلى JIB</span><strong>{money(cod)}</strong></div><div className="stat-card"><span>الطلبات النشطة</span><strong>{jobs.length}</strong></div></div>
