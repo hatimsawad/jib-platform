@@ -648,14 +648,15 @@ function App() {
     </header>
     <main>
       {role==="customer"&&<>
-      <section className="hero">
+      <section className="hero reference-customer-hero">
         <div className="hero-copy">
-          <span className="eyebrow">منصة التوصيل المغربية</span>
-          <h1>Jib وتكايس على jib</h1>
+          <span className="eyebrow">JIB DELIVERY · RABAT</span>
+          <h1><em>Jib</em> وتكايس على Jib</h1>
           <p>كل شيأ تحبه في مكان واحد</p>
-          <div className="hero-pills"><span>الدفع نقداً عند الاستلام</span><span>متاجر موثقة ومعتمدة</span></div>
+          <button className="hero-cta" onClick={()=>document.querySelector(".reference-offers")?.scrollIntoView({behavior:"smooth"})}>اكتشف العروض <span>‹</span></button>
         </div>
         <div className="hero-food-collage" aria-label="صور منتجات من الكتالوج">{homeProducts.slice(0,3).map(product=><img key={product.id} src={product.image_url} alt={product.name} loading="eager" onError={e=>{e.currentTarget.style.visibility="hidden";}}/>)}</div>
+        <div className="hero-green-swoosh" aria-hidden="true"></div>
       </section>
       </>}
 
@@ -823,7 +824,7 @@ function MerchantScreen({stores,selectedStoreId,setSelectedStoreId,orders,produc
   const jump=(id)=>document.getElementById(id)?.scrollIntoView({behavior:"smooth",block:"start"});
   return <>
     <div className="workspace-reference-header merchant-reference-header"><div className="workspace-brandline"><span className="workspace-symbol">▣</span><div><b>JIB</b><small>Manager</small></div><span className="workspace-bell">♧</span></div>
-      {activeStore?<div className="merchant-store-profile"><div className="merchant-store-photo">{activeStore.name.slice(0,1)}</div><div><h2>{activeStore.name} <span>✓</span></h2><b>{activeStore.status==="approved"?"متجر معتمد":"حالة المتجر: "+(STATUS_LABEL[activeStore.status]||activeStore.status)}</b><small>{activeStore.city} · إدارة المتجر</small></div><span className="profile-chevron">›</span></div>:<div className="workspace-intro"><h2>مرحباً بك في JIB Manager</h2><p>مساحة تشغيل وإدارة متجرك</p></div>}
+      {activeStore?<div className="merchant-store-profile"><div className="merchant-store-photo"><span aria-hidden="true">☕</span></div><div><h2>{activeStore.name} <span>✓</span></h2><b>{activeStore.status==="approved"?"متجر معتمد":"حالة المتجر: "+(STATUS_LABEL[activeStore.status]||activeStore.status)}</b><small>{activeStore.city} · إدارة المتجر</small></div><span className="profile-chevron">›</span></div>:<div className="workspace-intro"><h2>مرحباً بك في JIB Manager</h2><p>مساحة تشغيل وإدارة متجرك</p></div>}
     </div>
     {stores.length>1&&<select className="branch-select merchant-store-select" value={selectedStoreId} onChange={e=>setSelectedStoreId(e.target.value)}>{stores.map(s=><option value={s.id} key={s.id}>{s.name} — {STATUS_LABEL[s.status]}</option>)}</select>}
     <div className="reference-workspace-tiles">
@@ -869,7 +870,7 @@ function CourierScreen({courier,online,setOnline,warning,jobs,ledger,walletSumma
   const jump=(id)=>document.getElementById(id)?.scrollIntoView({behavior:"smooth",block:"start"});
   if(!courier.is_approved)return <EmptyState title="طلبك قيد المراجعة" body="لم تعتمد الإدارة حساب المندوب بعد. لن يمكنك الاتصال أو استقبال الطلبات قبل الموافقة."/>
   return <>
-    <div className="courier-reference-hero"><div className="courier-hero-copy"><span>JIB</span><b>Livreur</b><small>جيب · كلشي قريب ليك</small></div><div className="courier-hero-mark">✦</div></div>
+    <div className="courier-reference-hero"><div className="courier-hero-copy"><span className="courier-logo-word">JIB</span><b>Livreur</b><small>جيب · كلشي قريب ليك</small><strong>مندوب التوصيل المعتمد</strong></div><div className="courier-rider-art" aria-hidden="true"><span className="rider-sun"></span><span className="rider-city">▥　▥　▥</span><span className="rider-bike">🛵</span><span className="rider-box">JIB</span></div><span className="courier-hero-star">✦</span></div>
     <div className="courier-profile-card"><div className="courier-avatar">J</div><div><h2>{courier.legal_name||"مندوب JIB"} <span>✓</span></h2><b>مندوب معتمد</b><small>{courier.city||"الرباط"} · {courier.vehicle_type||"مندوب توصيل"}</small></div><span className="profile-chevron">›</span></div>
     <div className="reference-workspace-tiles courier-tiles">
       <button onClick={()=>jump("courier-wallet")}><span className="tile-red">▣</span><b>محفظتي وأرباحي</b><small>{money(earned)}</small></button>
