@@ -636,16 +636,18 @@ function App() {
 
   const visibleStores=stores.filter((store)=>(category==="all"||store.category===category)&&
     (store.name.toLocaleLowerCase("ar").includes(search.toLocaleLowerCase("ar"))||store.city.toLocaleLowerCase("ar").includes(search.toLocaleLowerCase("ar"))));
-  return <div className="app-shell">
-    <header className="topbar">
-      <div className="brand" aria-label="JIB">
-        <span className="brand-mark">J</span><span className="brand-name"><b>JIB</b><small>جيب</small></span>
-      </div>
-      {role==="customer"?<div className="top-slogan"><strong>Jib وتكايس على jib</strong><span>كل شيأ تحبه في مكان واحد</span></div>:<div className="top-slogan"><strong>{role==="manager"?"JIB Manager":role==="merchant"?"بوابة التاجر":"JIB Livreur"}</strong><span>مساحة عمل مستقلة</span></div>}
-      <div className="top-actions">
-        {session?<button className="avatar" onClick={signOut} title="تسجيل الخروج">خروج</button>:<button className="avatar" onClick={()=>setAuthOpen(true)}>دخول</button>}
-      </div>
-    </header>
+  return <div className={"app-shell app-role-"+role}>
+    {role!=="courier"&&<header className={"topbar topbar-"+role}>
+      {role==="customer"?<>
+        <button className="header-menu" onClick={()=>setCategory("all")} aria-label="إعادة عرض جميع الفئات">☰</button>
+        <div className="brand brand-centered" aria-label="JIB"><span className="brand-mark">J</span><span className="brand-name"><b>JIB</b><small>كل شيأ تحبه في مكان واحد</small></span></div>
+        <div className="customer-header-actions"><span className="location-chip"><b>📍</b><strong>الرباط</strong><small>⌄</small></span><button className="notification-button" onClick={()=>session?setScreen("orders"):setAuthOpen(true)} aria-label="الإشعارات">♧<i>2</i></button></div>
+      </>:<>
+        <span className="workspace-symbol">{role==="merchant"?"▣":"▤"}</span>
+        <div className="workspace-title"><b>JIB</b><strong>Manager</strong></div>
+        <button className="notification-button" onClick={()=>setAuthOpen(true)} aria-label="الإشعارات">♧<i>3</i></button>
+      </>}
+    </header>}
     <main>
       {role==="customer"&&<>
       <section className="hero reference-customer-hero">
