@@ -655,7 +655,7 @@ function App() {
           <p>كل شيأ تحبه في مكان واحد</p>
           <div className="hero-pills"><span>الدفع نقداً عند الاستلام</span><span>متاجر موثقة ومعتمدة</span></div>
         </div>
-        <div className="hero-food-collage" aria-label="صور منتجات من الكتالوج"><img src="https://www.mcdonalds.ma/assets/products/jus-d-orange-1782756283.png?v=5" alt="Jus d'orange"/><img src="https://www.mcdonalds.ma/assets/products/donut-chocolat-1782756055.png?v=5" alt="Donut chocolat"/><img src="https://www.mcdonalds.ma/assets/products/cappuccino-1782756523.png?v=5" alt="Cappuccino"/></div>
+        <div className="hero-food-collage" aria-label="صور منتجات من الكتالوج">{homeProducts.slice(0,3).map(product=><img key={product.id} src={product.image_url} alt={product.name} loading="eager" onError={e=>{e.currentTarget.style.visibility="hidden";}}/>)}</div>
       </section>
       </>}
 
@@ -710,7 +710,7 @@ function MerchantEntry({session,auth,storeForm,setStoreForm,submitStore,busy}){
     <button className="primary" disabled={busy}>{busy?"جارٍ الإرسال…":"إرسال طلب إدراج المتجر"}</button>
   </form>;
 }
-function CustomerHome({stores,category,setCategory,search,setSearch,openStore,session,auth,requestStore,orders,cartCount,cartOpen}){
+function CustomerHome({stores,homeProducts=[],category,setCategory,search,setSearch,openStore,session,auth,requestStore,orders,cartCount,cartOpen}){
   return <>
     <div className="customer-tools">
       <label className="searchbar"><span>⌕</span><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="ابحث عن متجر معتمد أو مدينة…" aria-label="البحث عن المتاجر"/></label>
