@@ -25,6 +25,7 @@ const errorText = (error) => {
     INVALID_STORE_CATEGORY:"اختر تصنيفاً صحيحاً.",
     BRANCH_NOT_AVAILABLE:"هذا الفرع غير متاح للطلب حالياً.",
     PRODUCT_NOT_AVAILABLE:"أحد المنتجات لم يعد متاحاً أو تغيّر اعتماده. حدّث السلة.",
+    PRODUCT_NOT_APPROVED:"هذا المنتج غير معتمد للطلب حالياً.",
     PRICE_CHANGED:"تغير سعر أحد المنتجات منذ فتح السلة. حدّث الصفحة وراجع الإجمالي الجديد.",
     DELIVERY_FEE_CHANGED:"تغيرت رسوم التوصيل. حدّث الصفحة لمراجعة المبلغ الجديد.",
     DELIVERY_PRICING_NOT_CONFIGURED:"لم يحدد المدير رسوم التوصيل بعد؛ لا يمكن تأكيد الطلب قبل ضبطها.",
