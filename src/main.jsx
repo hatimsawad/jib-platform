@@ -544,14 +544,26 @@ function App() {
 
   async function loadMerchant(){
     if(!merchantStoreId)return;
-    const [{data,error},{data:productsData,error:productsError},{data:branchesData,error:branchesError}]=await Promise.all([
-      supabase.from("orders").select("id,status,subtotal_mad,delivery_fee_mad,total_mad,created_at,delivery_address,branch_id,payment_status,customer_phone,order_items(product_name_snapshot,quantity,line_total_mad)").eq("store_id",merchantStoreId).order("created_at",{ascending:false}).limit(50),
+    const [ordersResult,productsResult,branchesResult]=await Promise.all([
+      (async()=>{
+        const current=await supabase.from("orders")
+          .select("id,status,subtotal_mad,delivery_fee_mad,total_mad,created_at,delivery_address,branch_id,payment_status,customer_phone,fulfillment_mode_snapshot,order_items(product_name_snapshot,quantity,line_total_mad)")
+          .eq("store_id",merchantStoreId).eq("fulfillment_mode_snapshot","merchant_accept")
+          .order("created_at",{ascending:false}).limit(50);
+        if(!current.error)return current;
+        return await supabase.from("orders")
+          .select("id,status,subtotal_mad,delivery_fee_mad,total_mad,created_at,delivery_address,branch_id,payment_status,customer_phone,order_items(product_name_snapshot,quantity,line_total_mad)")
+          .eq("store_id",merchantStoreId).order("created_at",{ascending:false}).limit(50);
+      })(),
       supabase.from("products").select("id,name,price_mad,status,is_available").eq("store_id",merchantStoreId).order("created_at",{ascending:false}).limit(100),
       supabase.from("store_branches").select("id,name,status,is_open").eq("store_id",merchantStoreId).order("created_at",{ascending:false}).limit(50)
     ]);
-    if(error)toast(errorText(error));else setMerchantOrders(data||[]);
-    if(productsError)toast(errorText(productsError));else setPendingProducts(productsData||[]);
-    if(branchesError)toast(errorText(branchesError));else setPendingBranches(branchesData||[]);
+    if(ordersResult.error)toast(errorText(ordersResult.error));
+    else setMerchantOrders((ordersResult.data||[]).filter(order=>
+      !("fulfillment_mode_snapshot" in order)||order.fulfillment_mode_snapshot==="merchant_accept"
+    ));
+    if(productsResult.error)toast(errorText(productsResult.error));else setPendingProducts(productsResult.data||[]);
+    if(branchesResult.error)toast(errorText(branchesResult.error));else setPendingBranches(branchesResult.data||[]);
   }
   useEffect(()=>{if(role==="merchant"&&merchantStores.length){if(!merchantStoreId||!merchantStores.some(s=>s.id===merchantStoreId))setMerchantStoreId(merchantStores[0].id);}},[role,merchantStores,merchantStoreId]);
   useEffect(()=>{
