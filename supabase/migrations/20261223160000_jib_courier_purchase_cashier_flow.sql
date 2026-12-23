@@ -472,6 +472,7 @@ declare
   v_item public.order_items%rowtype;
   v_replacement public.products%rowtype;
   v_remaining integer;
+  v_active_subtotal numeric(10,2);
 begin
   if (select auth.uid()) is null then raise exception 'AUTH_REQUIRED'; end if;
   if p_decision not in ('accept_difference','substitute','cancel_item') then
@@ -543,8 +544,16 @@ begin
   where oa.order_id = v_order.id
     and oa.customer_decision = 'pending';
 
+  select coalesce(sum(oi.unit_price_mad * oi.quantity),0)
+  into v_active_subtotal
+  from public.order_items oi
+  where oi.order_id = v_order.id
+    and oi.cancelled_at is null;
+
   update public.orders
-  set customer_decision_required = (v_remaining > 0),
+  set subtotal_mad = v_active_subtotal,
+      total_mad = greatest(0,v_active_subtotal + delivery_fee_mad + customer_surcharge_mad - customer_credit_mad),
+      customer_decision_required = (v_remaining > 0),
       status = case when v_remaining = 0 then 'shopping' else 'awaiting_customer_decision' end
   where id = v_order.id;
 
@@ -579,6 +588,7 @@ declare
   v_credit numeric(10,2);
   v_surcharge numeric(10,2);
   v_cashier_total numeric(10,2);
+  v_active_subtotal numeric(10,2);
 begin
   if (select auth.uid()) is null then raise exception 'AUTH_REQUIRED'; end if;
   if p_cashier_total_mad is null or p_cashier_total_mad < 0 then
@@ -627,6 +637,7 @@ begin
 
   select
     coalesce(sum(oi.cashier_unit_price_mad * oi.quantity),0),
+    coalesce(sum(oi.unit_price_mad * oi.quantity),0),
     coalesce(sum(case
       when oi.cashier_unit_price_mad < oi.unit_price_mad
        and (oi.unit_price_mad - oi.cashier_unit_price_mad) > 1
@@ -648,7 +659,7 @@ begin
        )
       then (oi.cashier_unit_price_mad - oi.unit_price_mad) * oi.quantity
       else 0 end),0)
-  into v_cashier_total,v_lower_large,v_lower_small,v_surcharge
+  into v_cashier_total,v_active_subtotal,v_lower_large,v_lower_small,v_surcharge
   from public.order_items oi
   where oi.order_id = p_order_id
     and oi.cancelled_at is null;
@@ -686,9 +697,10 @@ begin
   update public.orders
   set cashier_total_mad = p_cashier_total_mad,
       cashier_paid_at = now(),
+      subtotal_mad = v_active_subtotal,
       customer_credit_mad = v_credit,
       customer_surcharge_mad = v_surcharge,
-      total_mad = greatest(0,subtotal_mad + delivery_fee_mad + v_surcharge - v_credit),
+      total_mad = greatest(0,v_active_subtotal + delivery_fee_mad + v_surcharge - v_credit),
       customer_decision_required = false,
       status = 'paid_at_cashier'
   where id = p_order_id;
