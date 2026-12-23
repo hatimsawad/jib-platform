@@ -250,6 +250,8 @@ using (
 
 revoke all on public.price_snapshots, public.order_adjustments, public.order_purchase_receipts from anon, authenticated;
 grant select on public.price_snapshots to anon, authenticated;
+-- Insert/update are restricted by price_snapshots_admin_manage RLS to JIB admins only.
+grant insert, update on public.price_snapshots to authenticated;
 grant select, insert, update on public.order_adjustments to authenticated;
 grant select, insert on public.order_purchase_receipts to authenticated;
 
