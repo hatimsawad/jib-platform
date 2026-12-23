@@ -14,6 +14,14 @@ alter table public.orders
   add column if not exists customer_surcharge_mad numeric(10,2) not null default 0
     check (customer_surcharge_mad >= 0);
 
+-- Preserve the operating mode of historical in-flight merchant-accept orders.
+-- New orders still default to courier_purchase.
+update public.orders
+set fulfillment_mode_snapshot = 'merchant_accept'
+where status in ('accepted','assigned','picked_up')
+   or merchant_accepted_at is not null
+   or picked_up_at is not null;
+
 alter table public.order_items
   add column if not exists cashier_unit_price_mad numeric(10,2)
     check (cashier_unit_price_mad is null or cashier_unit_price_mad > 0),
@@ -43,7 +51,7 @@ declare
   v_count integer := 0;
 begin
   for v_order in
-    select o.id, o.branch_id, b.latitude, b.longitude, s.fulfillment_mode
+    select o.id, o.branch_id, b.latitude, b.longitude, s.fulfillment_mode, o.fulfillment_mode_snapshot
     from public.orders o
     join public.store_branches b on b.id = o.branch_id
     join public.stores s on s.id = o.store_id
@@ -52,7 +60,7 @@ begin
       and (
         (s.fulfillment_mode = 'courier_purchase' and o.status = 'placed')
         or
-        (s.fulfillment_mode = 'merchant_accept' and o.status = 'accepted')
+        (o.fulfillment_mode_snapshot = 'merchant_accept' and o.status = 'accepted')
       )
     order by o.created_at
     for update of o skip locked
@@ -89,7 +97,7 @@ begin
       update public.orders
       set courier_id = v_courier,
           status = case
-            when v_order.fulfillment_mode = 'courier_purchase' then 'shopping'
+            when v_order.fulfillment_mode_snapshot = 'courier_purchase' then 'shopping'
             else 'assigned'
           end,
           courier_assigned_at = now()
@@ -97,7 +105,7 @@ begin
         and courier_id is null
         and (
           (v_order.fulfillment_mode = 'courier_purchase' and status = 'placed')
-          or (v_order.fulfillment_mode = 'merchant_accept' and status = 'accepted')
+          or (v_order.fulfillment_mode_snapshot = 'merchant_accept' and status = 'accepted')
         );
       if found then
         v_count := v_count + 1;
