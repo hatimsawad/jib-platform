@@ -82,6 +82,7 @@ function App() {
   const [customerLocationLabel,setCustomerLocationLabel] = useState("تحديد الموقع");
   const [notifications,setNotifications] = useState([]);
   const [notificationOpen,setNotificationOpen] = useState(false);
+  const [menuOpen,setMenuOpen] = useState(false);
   const [notificationUnavailable,setNotificationUnavailable] = useState(false);
   const unreadNotifications=notifications.filter(item=>!item.read_at).length;
   const [screen,setScreen] = useState("home");
@@ -793,7 +794,7 @@ function App() {
   return <div className={"app-shell app-role-"+role}>
     {role!=="courier"&&<header className={"topbar topbar-"+role}>
       {role==="customer"?<>
-        <button className="header-menu" onClick={()=>setCategory("all")} aria-label="إعادة عرض جميع الفئات">☰</button>
+        <button className="header-menu" onClick={()=>setMenuOpen(value=>!value)} aria-label="فتح القائمة" aria-expanded={menuOpen}>☰</button>
         <div className="brand brand-centered" aria-label="JIB"><img className="brand-mark brand-logo-image" src="/jib-mark.svg" alt="شعار JIB"/><span className="brand-name"><b>JIB</b><small>كل شيأ تحبه في مكان واحد</small></span></div>
         <div className="customer-header-actions"><button type="button" className="location-chip" onClick={requestCustomerLocation} aria-label="تحديد موقعك"><b>📍</b><strong>{customerLocationLabel}</strong><small>⌄</small></button><button className="notification-button" onClick={()=>session?setNotificationOpen(value=>!value):setAuthOpen(true)} aria-label="الإشعارات" aria-expanded={notificationOpen}><Bell size={21}/>{unreadNotifications>0&&<i>{unreadNotifications>99?"99+":unreadNotifications}</i>}</button></div>
       </>:<>
@@ -802,6 +803,13 @@ function App() {
         <button className="notification-button" onClick={()=>setAuthOpen(true)} aria-label="الإشعارات">♧<i>3</i></button>
       </>}
     </header>}
+    {role==="customer"&&menuOpen&&<nav className="customer-menu-panel" aria-label="القائمة الرئيسية">
+      <button onClick={()=>{setScreen("home");setMenuOpen(false);}}>الرئيسية</button>
+      <button onClick={()=>{setCategory("all");setMenuOpen(false);document.querySelector(".reference-category-grid")?.scrollIntoView({behavior:"smooth"});}}>الفئات</button>
+      <button onClick={()=>{setMenuOpen(false);document.querySelector(".reference-offers")?.scrollIntoView({behavior:"smooth"});}}>العروض</button>
+      <button onClick={()=>{setMenuOpen(false);session?setScreen("orders"):setAuthOpen(true);}}>طلباتي وحسابي</button>
+      <button onClick={()=>{setMenuOpen(false);window.location.assign("/merchant");}}>بوابة التاجر</button>
+    </nav>}
     {role==="customer"&&notificationOpen&&<section className="customer-notification-panel" aria-label="مركز الإشعارات">
       <div className="notification-panel-heading"><b>الإشعارات</b><button onClick={()=>setNotificationOpen(false)} aria-label="إغلاق">×</button></div>
       {notificationUnavailable?<p className="muted-note">مركز الإشعارات غير متصل بقاعدة الاختبار حالياً.</p>:
