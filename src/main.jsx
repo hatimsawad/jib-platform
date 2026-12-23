@@ -744,7 +744,7 @@ function App() {
     {role!=="courier"&&<header className={"topbar topbar-"+role}>
       {role==="customer"?<>
         <button className="header-menu" onClick={()=>setCategory("all")} aria-label="إعادة عرض جميع الفئات">☰</button>
-        <div className="brand brand-centered" aria-label="JIB"><span className="brand-mark">J</span><span className="brand-name"><b>JIB</b><small>كل شيأ تحبه في مكان واحد</small></span></div>
+        <div className="brand brand-centered" aria-label="JIB"><img className="brand-mark brand-logo-image" src="/jib-mark.svg" alt="شعار JIB"/><span className="brand-name"><b>JIB</b><small>كل شيأ تحبه في مكان واحد</small></span></div>
         <div className="customer-header-actions"><button type="button" className="location-chip" onClick={requestCustomerLocation} aria-label="تحديد موقعك"><b>📍</b><strong>{customerLocationLabel}</strong><small>⌄</small></button><button className="notification-button" onClick={()=>session?setScreen("orders"):setAuthOpen(true)} aria-label="الإشعارات">♧<i>2</i></button></div>
       </>:<>
         <span className="workspace-symbol">{role==="merchant"?"▣":"▤"}</span>
