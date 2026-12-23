@@ -400,3 +400,30 @@ main{width:100%;max-width:100%;margin:0 auto;padding:0 9px 14px}
 .app-role-customer .glovo-quantity button{color:var(--jib-red);border-color:var(--jib-red)}
 @media(min-width:700px){.app-role-customer .reference-bottom-nav{border:1px solid var(--jib-border);border-bottom:0;border-radius:18px 18px 0 0}}
 @media(max-width:380px){.app-role-customer .reference-category{min-height:101px}.app-role-customer .reference-category>span{font-size:24px}.app-role-customer .reference-category small{font-size:8px;padding:3px 5px}.app-role-customer .brand-name small{font-size:9px}}
+
+
+/* Courier purchase workflow and customer price decisions */
+.nearest-branch-picker{display:flex;flex-direction:column;gap:6px;margin:10px 0;font-size:11px;font-weight:800;color:var(--ink)}
+.nearest-branch-picker select{width:100%;min-width:0;border:1px solid var(--line);border-radius:10px;background:#fff;padding:10px 12px;font:inherit;color:var(--ink)}
+.customer-adjustment-panel{margin:13px 0;padding:13px;border:1px solid #f0d58a;border-right:4px solid var(--red);border-radius:13px;background:#fffaf0}
+.customer-adjustment-panel>b{display:block;color:#7a4b0a;font-size:12px}
+.customer-adjustment-panel>p{font-size:11px;color:#665b47;line-height:1.8;margin:7px 0}
+.customer-adjustment-actions{display:flex;flex-wrap:wrap;gap:7px}
+.customer-adjustment-actions button,.customer-substitute-row button{flex:1 1 130px}
+.customer-substitute-row{display:flex;gap:8px;align-items:center;margin-top:9px}
+.customer-substitute-row select{min-width:0;flex:1;border:1px solid #e0e0e0;border-radius:9px;background:#fff;padding:9px;font-size:11px}
+.courier-item-price-row{display:grid;gap:6px;padding:8px 0;border-bottom:1px solid #eef0ee}
+.courier-item-price-row:last-child{border-bottom:0}
+.courier-price-entry{display:flex;gap:7px;align-items:center}
+.courier-price-entry input,.courier-receipt-form input[type="number"]{min-width:0;width:100%;flex:1;border:1px solid var(--line);border-radius:9px;background:#fff;padding:9px 10px;font-size:12px}
+.courier-receipt-form{display:grid;gap:9px;margin-top:12px;padding:13px;border:1px solid #d5e8d9;border-radius:13px;background:#f6fbf7}
+.courier-receipt-form>b{font-size:12px;color:#1b5e20}
+.courier-receipt-form label{display:grid;gap:5px;font-size:11px;font-weight:800;color:#45544a}
+.courier-receipt-form input[type="file"]{width:100%;min-width:0;border:1px dashed #b5ccb9;border-radius:9px;background:#fff;padding:9px;font-size:10px}
+.courier-receipt-form .primary{justify-self:start}
+.nearest-branch-picker select:focus,.customer-substitute-row select:focus,.courier-price-entry input:focus,.courier-receipt-form input:focus{outline:2px solid var(--green);outline-offset:1px}
+@media(max-width:480px){
+  .customer-adjustment-actions{display:grid;grid-template-columns:1fr}
+  .customer-substitute-row{display:grid;grid-template-columns:1fr}
+  .courier-price-entry{display:grid;grid-template-columns:1fr}
+}
