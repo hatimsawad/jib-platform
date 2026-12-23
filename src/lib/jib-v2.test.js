@@ -73,11 +73,22 @@ test("cashier price equal to JIB has no adjustment", () => {
   assert.equal(compareCashierPrice({ jibUnitPrice: 20, cashierUnitPrice: 20 }).action, "no_adjustment");
 });
 
-test("cashier higher: both 3 DH and 5 percent limits must pass", () => {
+test("cashier higher: +2 DH within both limits is absorbed, +4 DH needs a decision", () => {
+  assert.equal(compareCashierPrice({ jibUnitPrice: 50, cashierUnitPrice: 52 }).action, "jib_absorbs");
   assert.equal(compareCashierPrice({ jibUnitPrice: 72, cashierUnitPrice: 75 }).action, "jib_absorbs");
+  assert.equal(compareCashierPrice({ jibUnitPrice: 72, cashierUnitPrice: 76 }).action, "await_customer_decision");
   assert.equal(compareCashierPrice({ jibUnitPrice: 72, cashierUnitPrice: 75.01 }).action, "await_customer_decision");
   assert.equal(compareCashierPrice({ jibUnitPrice: 100, cashierUnitPrice: 103 }).action, "jib_absorbs");
   assert.equal(compareCashierPrice({ jibUnitPrice: 100, cashierUnitPrice: 105 }).action, "await_customer_decision");
+});
+
+test("cashier lower by 2 DH returns the amount and 0.50 DH stays with JIB", () => {
+  const larger = compareCashierPrice({ jibUnitPrice: 20, cashierUnitPrice: 18, quantity: 1 });
+  assert.equal(larger.action, "refund_or_credit");
+  assert.equal(larger.customerCreditOrRefund, 2);
+  const minor = compareCashierPrice({ jibUnitPrice: 20, cashierUnitPrice: 19.5, quantity: 1 });
+  assert.equal(minor.action, "retain_minor_difference");
+  assert.equal(minor.customerCreditOrRefund, 0);
 });
 
 test("customer decision states are separate from the purchase journey", () => {
