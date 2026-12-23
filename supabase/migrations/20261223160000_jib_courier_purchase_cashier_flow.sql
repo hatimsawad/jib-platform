@@ -574,6 +574,105 @@ revoke all on function public.customer_resolve_order_adjustment(uuid,text,uuid,t
 grant execute on function public.customer_resolve_order_adjustment(uuid,text,uuid,text)
   to authenticated;
 
+-- First-party in-app notifications; rows are created only by the trusted order trigger.
+create table if not exists public.notifications (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  order_id uuid references public.orders(id) on delete cascade,
+  notification_type text not null check (notification_type in (
+    'order_created','order_shopping','customer_decision_required',
+    'order_paid_at_cashier','order_en_route','order_delivered',
+    'order_cancelled','order_refunded','order_updated'
+  )),
+  title text not null check (length(trim(title)) between 2 and 120),
+  body text not null check (length(trim(body)) between 2 and 500),
+  read_at timestamptz,
+  created_at timestamptz not null default now()
+);
+create index if not exists notifications_user_created_idx
+  on public.notifications(user_id,created_at desc);
+create index if not exists notifications_unread_idx
+  on public.notifications(user_id,created_at desc) where read_at is null;
+
+alter table public.notifications enable row level security;
+
+drop policy if exists notifications_read_own on public.notifications;
+create policy notifications_read_own on public.notifications
+for select to authenticated
+using (user_id = (select auth.uid()));
+
+drop policy if exists notifications_mark_read_own on public.notifications;
+create policy notifications_mark_read_own on public.notifications
+for update to authenticated
+using (user_id = (select auth.uid()))
+with check (user_id = (select auth.uid()));
+
+revoke all on public.notifications from anon, authenticated;
+grant select on public.notifications to authenticated;
+grant update(read_at) on public.notifications to authenticated;
+
+create or replace function private.notify_order_customer()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_type text;
+  v_title text;
+  v_body text;
+begin
+  if TG_OP = 'INSERT' then
+    v_type := 'order_created';
+    v_title := 'تم استلام طلبك';
+    v_body := 'بدأنا معالجة طلبك. سنحدّثك عند إسناده للمندوب.';
+  elsif new.customer_decision_required is distinct from old.customer_decision_required
+        and new.customer_decision_required = true then
+    v_type := 'customer_decision_required';
+    v_title := 'نحتاج قرارك بشأن السعر';
+    v_body := 'تغيّر سعر أحد المنتجات عند الكاشير. افتح طلبك للموافقة أو الاستبدال أو الإلغاء.';
+  elsif new.status is distinct from old.status then
+    case new.status
+      when 'shopping' then
+        v_type := 'order_shopping'; v_title := 'المندوب يشتري طلبك';
+        v_body := 'تم إسناد الطلب ويجري المندوب الشراء مباشرة من المتجر.';
+      when 'paid_at_cashier' then
+        v_type := 'order_paid_at_cashier'; v_title := 'تم شراء المنتجات';
+        v_body := 'تم تسجيل فاتورة الكاشير. يجري تجهيز الطلب للتوصيل.';
+      when 'en_route' then
+        v_type := 'order_en_route'; v_title := 'طلبك في الطريق';
+        v_body := 'انطلق المندوب لتسليم طلبك.';
+      when 'delivered' then
+        v_type := 'order_delivered'; v_title := 'تم تسليم طلبك';
+        v_body := 'تم تسجيل التسليم والتحصيل النقدي.';
+      when 'cancelled' then
+        v_type := 'order_cancelled'; v_title := 'تم إلغاء الطلب';
+        v_body := 'تم تحديث حالة طلبك إلى ملغي.';
+      when 'refunded' then
+        v_type := 'order_refunded'; v_title := 'تم تحديث رصيد الطلب';
+        v_body := 'تم تحديث حالة التسوية الخاصة بطلبك.';
+      else
+        v_type := 'order_updated'; v_title := 'تم تحديث طلبك';
+        v_body := 'حالة طلبك الآن: ' || new.status || '.';
+    end case;
+  else
+    return new;
+  end if;
+
+  insert into public.notifications(user_id,order_id,notification_type,title,body)
+  values (new.customer_id,new.id,v_type,v_title,v_body);
+  return new;
+end;
+$$;
+
+revoke all on function private.notify_order_customer() from public, anon, authenticated;
+
+drop trigger if exists orders_notify_customer on public.orders;
+create trigger orders_notify_customer
+after insert or update of status, customer_decision_required
+on public.orders
+for each row execute function private.notify_order_customer();
+
 -- Receipt registration is possible only after all active item prices have been recorded
 -- and all customer decisions have been resolved.
 create or replace function public.register_order_purchase_receipt(
