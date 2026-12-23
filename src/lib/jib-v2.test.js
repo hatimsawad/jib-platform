@@ -10,7 +10,8 @@ import {
   canTransitionOrder,
   nextOrderStatuses,
   customerDecisionLabel,
-  isValidSourceReference
+  isValidSourceReference,
+  CASHIER_DELTA_POLICY
 } from "./jib-v2.js";
 
 test("v2.0 markup boundaries are strict and non-overlapping", () => {
@@ -85,4 +86,14 @@ test("source metadata must have source, date and branch or area", () => {
   assert.equal(isValidSourceReference("Source A", "2026-12-23", "Agdal"), true);
   assert.equal(isValidSourceReference("", "2026-12-23", "Agdal"), false);
   assert.equal(isValidSourceReference("Source A", "bad-date", "Agdal"), false);
+});
+
+test("cashier comparison assumptions are explicit and traceable", () => {
+  assert.deepEqual(CASHIER_DELTA_POLICY, {
+    comparisonBasis: "per_unit",
+    lowerPriceRefundThresholdDh: 1,
+    higherPriceMaxDifferenceDh: 3,
+    higherPriceMaxPercent: 5,
+    higherPriceRequiresBothLimits: true
+  });
 });
