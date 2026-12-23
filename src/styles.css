@@ -447,3 +447,4 @@ main{width:100%;max-width:100%;margin:0 auto;padding:0 9px 14px}
 .customer-menu-panel{position:fixed;top:74px;right:max(10px,calc((100% - 480px)/2));z-index:81;width:min(230px,calc(100% - 20px));display:grid;gap:3px;padding:9px;background:#fff;border:1px solid var(--jib-border);border-radius:16px;box-shadow:0 14px 38px rgba(0,0,0,.14)}
 .customer-menu-panel button{padding:11px 12px;border:0;border-radius:9px;background:#fff;color:var(--jib-text);font-size:12px;text-align:right}
 .customer-menu-panel button:hover,.customer-menu-panel button:focus-visible{background:var(--jib-green-light);color:var(--jib-green)}
+.minimum-order-note{margin:10px 0 6px;padding:8px 10px;border-radius:9px;background:#f9f3e3;color:#795d18;font-size:11px;font-weight:800;line-height:1.7}
