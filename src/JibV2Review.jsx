@@ -1,15 +1,14 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import {
-  BarChart3, Bell, CheckCircle2, ChevronLeft, Clock3, Eye, EyeOff,
+  BarChart3, Bell, CheckCircle2, ChevronLeft, Eye, EyeOff,
   FileText, KeyRound, LockKeyhole, LogOut, Mail, Phone, ReceiptText,
-  Search, ShieldCheck, ShoppingBag, Store, Users, Wallet, AlertTriangle
+  Search, ShieldCheck, ShoppingBag, Users, Wallet, AlertTriangle
 } from "lucide-react";
 import { supabase, supabaseConfigured } from "./lib/supabase.js";
 import {
   AVAILABILITY_COPY,
   ORDER_STATUS_LABELS,
-  PRICE_DISCLOSURE_COPY,
   SOURCE_LABEL,
   jibAddonForReference
 } from "./lib/jib-v2.js";
@@ -441,11 +440,14 @@ function RulesPanel({ compact = false }) {
 }
 
 function MarkupTable() {
+  const rows = [
+    { label: "أقل من 10.00 DH", addon: jibAddonForReference(9.99) },
+    { label: "10.00 إلى أقل من 25.00 DH", addon: jibAddonForReference(10) },
+    { label: "25.00 إلى أقل من 80.00 DH", addon: jibAddonForReference(25) },
+    { label: "80.00 DH فأكثر", addon: jibAddonForReference(80) }
+  ];
   return <div className="jibv2-markup-table">
-    <div><span>أقل من 10.00 DH</span><b>0.00 DH</b></div>
-    <div><span>10.00 إلى أقل من 25.00 DH</span><b>0.50 DH</b></div>
-    <div><span>25.00 إلى أقل من 80.00 DH</span><b>1.00 DH</b></div>
-    <div><span>80.00 DH فأكثر</span><b>2.00 DH</b></div>
+    {rows.map((row) => <div key={row.label}><span>{row.label}</span><b>{row.addon.toFixed(2)} DH</b></div>)}
     <small>يُحسب الهامش على سعر الوحدة المرجعي. حدّ 10 و25 و80 يدخل في الشريحة الأعلى مباشرةً.</small>
   </div>;
 }
