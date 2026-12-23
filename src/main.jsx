@@ -189,13 +189,14 @@ function App() {
         .eq("status","approved").order("name").limit(100),
       supabase.from("products").select("id,store_id,name,description,price_mad,image_url")
         .eq("status","approved").eq("is_available",true).not("image_url","is",null)
-        .order("name").limit(6),
+        .order("name").limit(60),
       supabase.from("store_branches").select("id,store_id,name,address,city,latitude,longitude,status,is_open")
         .eq("status","approved").eq("is_open",true).order("name").limit(300)
     ]);
     if (error) toast(errorText(error)); else setStores((data || []).map(store => ({
       ...store,
-      approvedOpenBranches: (branchRows || []).filter(branch => branch.store_id === store.id)
+      approvedOpenBranches: (branchRows || []).filter(branch => branch.store_id === store.id),
+      productPreviews: (productRows || []).filter(product => product.store_id === store.id).slice(0,3)
     })));
     if (productError) toast(errorText(productError)); else setHomeProducts(productRows || []);
     if (branchError) toast(errorText(branchError));
@@ -915,8 +916,11 @@ function CustomerHome({stores,homeProducts=[],category,setCategory,search,setSea
           <div className="section-title"><div><h2>المتاجر القريبة منك</h2><p>{stores.length} متجر معتمد وله فرع مفتوح قريب</p></div></div>
           {stores.length===0?<EmptyState title="لا توجد فروع مفتوحة قريبة حالياً" body="ستظهر هنا المتاجر الحقيقية بعد اعتماد فروعها وفتحها. لن نعرض فروعاً غير معتمدة أو مغلقة."/>:
             <div className="store-grid">{stores.map(store=><button className="store-card" key={store.id} onClick={()=>openStore(store)}>
-              <div className="store-art">{store.logo_url?<img src={store.logo_url} alt={store.name}/>:<span className="store-monogram">{store.name.slice(0,1)}</span>}</div>
-              <div className="store-meta"><strong>{store.name}</strong><small>{store.nearestBranch?.name||CATEGORY_LABEL[store.category]||store.category} · {store.nearestBranch?.address||store.city}</small><span>{Number(store.nearestBranch?.distanceKm||0).toFixed(1)} كم · الفرع الأقرب ←</span></div>
+              <div className="store-art store-product-art">
+                {store.productPreviews?.length>0?<><div className="store-art-products">{store.productPreviews.map(product=><img key={product.id} src={product.image_url} alt={product.name} loading="lazy" onError={event=>{event.currentTarget.style.display="none";}}/>)}</div><span className="store-art-name">{store.name}</span></>:
+                  store.logo_url?<img src={store.logo_url} alt={store.name}/>:<span className="store-monogram">{store.name.slice(0,1)}</span>}
+              </div>
+              <div className="store-meta"><small>{store.nearestBranch?.name||CATEGORY_LABEL[store.category]||store.category} · {store.nearestBranch?.address||store.city}</small><span>{Number(store.nearestBranch?.distanceKm||0).toFixed(1)} كم · الفرع الأقرب ←</span></div>
             </button>)}</div>}
         </section>
       </>
