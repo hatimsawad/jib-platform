@@ -4,13 +4,15 @@ export const PRICE_DISCLOSURE_COPY = (date) =>
   "أسعار جيب مبنية على مرجع سوق مرصود بتاريخ " + date + "، وقد تختلف حسب الفرع والعرض";
 export const SOURCE_LABEL = "مصدر المنتج";
 
-// Temporary assumptions pending explicit confirmation:
-// - threshold is evaluated per unit, then multiplied by quantity;
-// - differences <= 1 DH when cashier price is lower stay with JIB;
-// - JIB absorbs a higher price only when BOTH 3 DH and 5% limits pass.
+// Confirmed v2.1 cashier policy:
+// - higher prices are compared per unit; BOTH the 3 DH and 5% limits must pass.
+// - lower-price differences are aggregated across the order; JIB absorbs only an
+//   aggregate amount up to 1 DH, while an aggregate above 1 DH is credited/refunded.
 export const CASHIER_DELTA_POLICY = Object.freeze({
   comparisonBasis: "per_unit",
   lowerPriceRefundThresholdDh: 1,
+  lowerPriceRefundThresholdScope: "order_aggregate",
+  smallDeltaAbsorbedByJib: true,
   higherPriceMaxDifferenceDh: 3,
   higherPriceMaxPercent: 5,
   higherPriceRequiresBothLimits: true
@@ -56,9 +58,10 @@ export function resolveReferenceRange({ low, high }) {
 }
 
 /**
- * Compare one product's actual cashier unit price against the customer-facing
- * JIB unit price. The 3 DH and 5% limits are conjunctive by v2.0 decision.
- * Any refund/credit amount is calculated for the full item quantity.
+ * Compare one order line's actual cashier unit price against the JIB unit price.
+ * Lower-price lines expose their line difference; the order-level aggregate
+ * decides whether the sum above 1 DH is credited/refunded or retained by JIB.
+ * Higher-price limits are evaluated per unit and BOTH limits must pass.
  */
 export function compareCashierPrice({ jibUnitPrice, cashierUnitPrice, quantity = 1 }) {
   const jibCents = toCents(jibUnitPrice, "jibUnitPrice");
@@ -74,7 +77,8 @@ export function compareCashierPrice({ jibUnitPrice, cashierUnitPrice, quantity =
   const percentage = absolutePerUnit / jibCents;
 
   if (deltaCents <= 0) {
-    const refundCents = absolutePerUnit > Math.round(CASHIER_DELTA_POLICY.lowerPriceRefundThresholdDh * 100) ? absolutePerUnit * qty : 0;
+    const lineDifferenceCents = absolutePerUnit * qty;
+    const refundCents = lineDifferenceCents > Math.round(CASHIER_DELTA_POLICY.lowerPriceRefundThresholdDh * 100) ? lineDifferenceCents : 0;
     return {
       direction: deltaCents === 0 ? "equal" : "cashier_lower",
       differencePerUnit: fromCents(absolutePerUnit),
@@ -101,6 +105,22 @@ export function compareCashierPrice({ jibUnitPrice, cashierUnitPrice, quantity =
     customerCreditOrRefund: 0,
     jibAbsorbs: absorbed ? fromCents(absolutePerUnit * qty) : 0,
     requiresCustomerDecision: !absorbed
+  };
+}
+
+
+/** Aggregate small lower cashier differences across all non-cancelled order lines. */
+export function aggregateLowerCashierDifferences(lineDifferences) {
+  if (!Array.isArray(lineDifferences)) throw new TypeError("lineDifferences must be an array");
+  const totalCents = lineDifferences.reduce((sum, value, index) => {
+    return sum + toCents(value, "lineDifferences[" + index + "]");
+  }, 0);
+  const thresholdCents = Math.round(CASHIER_DELTA_POLICY.lowerPriceRefundThresholdDh * 100);
+  const creditCents = totalCents > thresholdCents ? totalCents : 0;
+  return {
+    totalDifference: fromCents(totalCents),
+    customerCreditOrRefund: fromCents(creditCents),
+    jibAbsorbs: fromCents(totalCents - creditCents)
   };
 }
 
