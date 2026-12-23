@@ -1,4 +1,4 @@
-export const JIB_V2_VERSION = "2.0";
+export const JIB_V2_VERSION = "2.1";
 export const AVAILABILITY_COPY = "التوفر: يُؤكَّد عند الشراء المباشر من المتجر";
 export const PRICE_DISCLOSURE_COPY = (date) =>
   "أسعار جيب مبنية على مرجع سوق مرصود بتاريخ " + date + "، وقد تختلف حسب الفرع والعرض";
