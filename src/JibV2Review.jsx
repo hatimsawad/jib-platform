@@ -41,6 +41,7 @@ export default function JibV2Review() {
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [legalDocument, setLegalDocument] = useState(null);
   const [otp, setOtp] = useState("");
   const [otpSent, setOtpSent] = useState(false);
   const [consent, setConsent] = useState(false);
@@ -301,10 +302,10 @@ export default function JibV2Review() {
             )}
             {!otpSent ? (
               <form className="jibv2-form" onSubmit={submitAuth}>
-                <label>البريد الإلكتروني أو الهاتف</label>
+                <label>البريد الإلكتروني</label>
                 <div className="jibv2-input-wrap">
                   {identifier.includes("@") ? <Mail size={17}/> : <Phone size={17}/>}
-                  <input type="text" autoComplete="username" value={identifier} onChange={(event) => setIdentifier(event.target.value)} placeholder="name@example.com أو +212..." required />
+                  <input type="text" autoComplete="username" value={identifier} onChange={(event) => setIdentifier(event.target.value)} placeholder="name@example.com" required />
                 </div>
                 {method === "password" || mode === "signup" ? (
                   <>
@@ -319,7 +320,7 @@ export default function JibV2Review() {
                 ) : null}
                 <label className="jibv2-consent">
                   <input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} />
-                  <span>أوافق صراحة على <a href="#terms">الشروط</a> و<a href="#privacy">الخصوصية</a> و<a href="#returns">سياسة الاسترجاع</a> (نسخة {CONSENT_VERSION}).</span>
+                  <span>أوافق صراحة على <button type="button" className="jibv2-inline-link" onClick={() => setLegalDocument("terms")}>الشروط</button> و<button type="button" className="jibv2-inline-link" onClick={() => setLegalDocument("privacy")}>الخصوصية</button> و<button type="button" className="jibv2-inline-link" onClick={() => setLegalDocument("returns")}>سياسة الاسترجاع</button> (نسخة {CONSENT_VERSION}).</span>
                 </label>
                 <button className="jibv2-submit" type="submit" disabled={busy}>
                   {busy ? (mode === "signup" ? "جارٍ إنشاء الحساب..." : "جارٍ تسجيل الدخول...") : mode === "signup" ? "إنشاء حساب" : method === "otp" ? "إرسال رمز OTP" : "تسجيل الدخول"}
@@ -341,6 +342,7 @@ export default function JibV2Review() {
             {!supabaseConfigured && <div className="jibv2-message warning">مفاتيح قاعدة البيانات غير مضبوطة في بيئة Vercel هذه.</div>}
           </motion.section>
         </main>
+        {legalDocument && <LegalDocumentModal type={legalDocument} onClose={() => setLegalDocument(null)} />}
         <footer className="jibv2-footer"><span>© JIB 2026</span><span>مسودات السياسات لا تعني اكتمال المراجعة القانونية.</span></footer>
       </div>
     );
@@ -414,7 +416,7 @@ export default function JibV2Review() {
             )}
           </>
         )}
-        <footer className="jibv2-dashboard-footer"><span>JIB v2.0</span><span>{PRICE_DISCLOSURE_COPY("تاريخ الرصد")}</span><span>{AVAILABILITY_COPY}</span></footer>
+        <footer className="jibv2-dashboard-footer"><span>JIB v2.0</span><span>لا تُعرض أسعار المنتجات في هذه المعاينة قبل ربط مصدر وتاريخ رصد موثق لكل سعر.</span><span>{AVAILABILITY_COPY}</span></footer>
       </main>
     </div>
   );
@@ -446,4 +448,47 @@ function MarkupTable() {
     <div><span>80.00 DH فأكثر</span><b>2.00 DH</b></div>
     <small>يُحسب الهامش على سعر الوحدة المرجعي. حدّ 10 و25 و80 يدخل في الشريحة الأعلى مباشرةً.</small>
   </div>;
+}
+
+
+function LegalDocumentModal({ type, onClose }) {
+  const documents = {
+    terms: {
+      title: "ملخص شروط الاستخدام — مسودة",
+      paragraphs: [
+        "يعرض JIB اسم المنتج ومصدره وسعر JIB وتاريخ رصد السعر المرجعي والرسوم والإجمالي قبل تأكيد الطلب.",
+        "يشتري المندوب مباشرة من نقطة البيع كمستهلك عادي. لا يتصل بالفرع هاتفياً أو عبر واتساب ولا يحجز مسبقاً.",
+        "لا يُدفع ثمن أي صنف يتجاوز حدود فرق السعر المسموح قبل الحصول على قرار الزبون: قبول الفرق أو الاستبدال أو إلغاء الصنف."
+      ]
+    },
+    privacy: {
+      title: "ملخص الخصوصية — مسودة",
+      paragraphs: [
+        "تُستخدم بيانات الحساب والتواصل وموقع التسليم والطلب لإدارة الحساب وتنفيذ الطلب وإسناد المندوب وتقديم الدعم ومنع الاحتيال.",
+        "يجب تحديد مزودي الاستضافة والخرائط والإشعارات وبلدان معالجة البيانات ومدد الاحتفاظ قبل الإطلاق.",
+        "لا تعني هذه المعاينة أن تصاريح CNDP أو مراجعة نقل البيانات خارج المغرب قد اكتملت."
+      ]
+    },
+    returns: {
+      title: "ملخص الاسترجاع والعدول — مسودة",
+      paragraphs: [
+        "تخضع حقوق العدول والاسترجاع للقانون المغربي 31-08 والاستثناءات القانونية المنطبقة على طبيعة السلعة أو الخدمة.",
+        "عند اختلاف سعر الكاشير، يوقف الصنف الذي يتجاوز حدود JIB إلى أن يختار الزبون الموافقة أو الاستبدال أو الإلغاء.",
+        "يجب استكمال قناة تقديم الشكوى ووسيلة تنفيذ الرد أو الرصيد والآجال القانونية قبل نشر السياسة."
+      ]
+    }
+  };
+  const document = documents[type] || documents.terms;
+  return (
+    <div className="jibv2-legal-backdrop" role="presentation" onMouseDown={(event) => {
+      if (event.target === event.currentTarget) onClose();
+    }}>
+      <section className="jibv2-legal-modal" role="dialog" aria-modal="true" aria-labelledby="jibv2-legal-title">
+        <h2 id="jibv2-legal-title">{document.title}</h2>
+        {document.paragraphs.map((paragraph, index) => <p key={index}>{paragraph}</p>)}
+        <p className="jibv2-legal-warning">هذه خلاصة توضيحية وليست الصفحة القانونية الكاملة. النصوص الكاملة ما زالت مسودات تحتاج بيانات الشركة ومراجعة محامٍ مغربي وإجراءات CNDP اللازمة.</p>
+        <div className="jibv2-legal-actions"><button type="button" onClick={onClose}>إغلاق</button></div>
+      </section>
+    </div>
+  );
 }
