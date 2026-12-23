@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import JibV2Review from "./JibV2Review.jsx";
+import LegalPages from "./LegalPages.jsx";
 import { createRoot } from "react-dom/client";
 import { supabase, supabaseConfigured } from "./lib/supabase.js";
 import { canManageStoreCatalog, getWorkspaceRecoveryPath, isValidContactPhone, resolveWorkspace } from "./lib/workspaces.js";
@@ -12,7 +13,7 @@ const CATEGORIES = [
 const CATEGORY_LABEL = Object.fromEntries(CATEGORIES);
 const STATUS_LABEL = {
   pending:"قيد المراجعة",approved:"معتمد",rejected:"مرفوض",suspended:"موقوف",
-  placed:"طلب جديد",accepted:"قبله المتجر",assigned:"أُسند للمندوب",picked_up:"في الطريق",delivered:"تم التسليم",cancelled:"ملغى"
+  placed:"تم الطلب — بانتظار الإسناد",accepted:"قبله المتجر",assigned:"أُسند للمندوب",shopping:"المندوب يشتري من المتجر",paid_at_cashier:"تم الدفع في الكاشير",en_route:"في الطريق",awaiting_customer_decision:"بانتظار قرارك",picked_up:"في الطريق",delivered:"تم التسليم",cancelled:"ملغى",refunded:"مسترجع"
 };
 const money = (value) => new Intl.NumberFormat("ar-MA",{style:"currency",currency:"MAD",maximumFractionDigits:2}).format(Number(value || 0));
 const errorText = (error) => {
@@ -62,6 +63,8 @@ function App() {
   const [fullName,setFullName] = useState("");
   const [phone,setPhone] = useState("");
   const [profilePhone,setProfilePhone] = useState("");
+  const [customerLocation,setCustomerLocation] = useState(null);
+  const [customerLocationLabel,setCustomerLocationLabel] = useState("تحديد الموقع");
   const [screen,setScreen] = useState("home");
   const [stores,setStores] = useState([]);
   const [homeProducts,setHomeProducts] = useState([]);
@@ -106,6 +109,27 @@ function App() {
     noticeTimer.current = setTimeout(()=>setNotice(""),5000);
   },[]);
 
+  async function requestCustomerLocation(){
+    if(!session){
+      setAuthOpen(true);
+      toast("سجّل الدخول أولاً، ثم حدّد موقعك لعرض المتاجر القريبة.");
+      return;
+    }
+    if(!navigator.geolocation){toast("هذا الجهاز لا يتيح تحديد الموقع.");return;}
+    setBusy(true);
+    try{
+      const position=await new Promise((resolve,reject)=>navigator.geolocation.getCurrentPosition(
+        resolve,reject,{enableHighAccuracy:true,timeout:20000,maximumAge:60000}
+      ));
+      setCustomerLocation({latitude:position.coords.latitude,longitude:position.coords.longitude});
+      setCustomerLocationLabel("موقعي");
+      await loadStores();
+      toast("تم تحديد الموقع. تظهر الآن الفروع المعتمدة الأقرب إليك.");
+    }catch(error){
+      toast(error.code===1?"اسمح بإذن الموقع لعرض المتاجر القريبة.":"تعذر تحديد الموقع؛ تحقق من GPS.");
+    }finally{setBusy(false);}
+  }
+
   const loadCustomerDeliverySettings = useCallback(async () => {
     if (!supabaseConfigured) return;
     const {data,error}=await supabase.from("delivery_settings")
@@ -116,15 +140,21 @@ function App() {
 
   const loadStores = useCallback(async () => {
     if (!supabaseConfigured) return;
-    const [{data,error},{data:productRows,error:productError}] = await Promise.all([
+    const [{data,error},{data:productRows,error:productError},{data:branchRows,error:branchError}] = await Promise.all([
       supabase.from("stores").select("id,name,category,description,city,logo_url,status")
         .eq("status","approved").order("name").limit(100),
       supabase.from("products").select("id,store_id,name,description,price_mad,image_url")
         .eq("status","approved").eq("is_available",true).not("image_url","is",null)
-        .order("name").limit(6)
+        .order("name").limit(6),
+      supabase.from("store_branches").select("id,store_id,name,address,city,latitude,longitude,status,is_open")
+        .eq("status","approved").eq("is_open",true).order("name").limit(300)
     ]);
-    if (error) toast(errorText(error)); else setStores(data || []);
+    if (error) toast(errorText(error)); else setStores((data || []).map(store => ({
+      ...store,
+      approvedOpenBranches: (branchRows || []).filter(branch => branch.store_id === store.id)
+    })));
     if (productError) toast(errorText(productError)); else setHomeProducts(productRows || []);
+    if (branchError) toast(errorText(branchError));
   },[toast]);
 
   const loadBootstrap = useCallback(async (user) => {
@@ -210,8 +240,8 @@ function App() {
     if (!selectedStore || !supabaseConfigured) { setBranches([]); setProducts([]); return; }
     let active = true;
     Promise.all([
-      supabase.from("store_branches").select("id,name,address,city,is_open,status").eq("store_id",selectedStore.id).eq("status","approved").order("name"),
-      supabase.from("products").select("id,name,description,category,price_mad,image_url,is_available").eq("store_id",selectedStore.id).eq("status","approved").eq("is_available",true).order("name")
+      supabase.from("store_branches").select("id,name,address,city,is_open,status,latitude,longitude").eq("store_id",selectedStore.id).eq("status","approved").order("name"),
+      supabase.from("products").select("id,name,description,category,price_mad,image_url,is_available").eq("store_id",selectedStore.id).eq("status","approved").order("name")
     ]).then(([b,p])=>{
       if (!active) return;
       if (b.error) toast(errorText(b.error)); else setBranches(b.data || []);
@@ -347,6 +377,7 @@ function App() {
 
   async function placeOrder(branchId){
     if(!session){setAuthOpen(true);toast("سجّل الدخول أولاً لإتمام الطلب.");return;}
+    if(!customerLocation){toast("حدّد موقعك من الشريط العلوي قبل إتمام الطلب.");return;}
     if(!selectedStore || cart.length===0){toast("السلة فارغة.");return;}
     if(deliveryAddress.trim().length<8){toast("أدخل عنوان التوصيل بالتفصيل.");return;}
     if(!branches.some((branch)=>branch.is_open)){toast("لا يوجد فرع مفتوح ومعتمد لهذا المتجر.");return;}
@@ -357,6 +388,7 @@ function App() {
     try{
       const position=await new Promise((resolve,reject)=>navigator.geolocation.getCurrentPosition(resolve,reject,{enableHighAccuracy:true,timeout:20000,maximumAge:30000}));
       const {latitude,longitude}=position.coords;
+      setCustomerLocation({latitude,longitude});
       const {data,error}=await supabase.rpc("create_order",{
         p_branch_id:branch.id,
         p_delivery_address:deliveryAddress.trim(),
@@ -635,14 +667,29 @@ function App() {
     finally{setBusy(false);}
   }
 
-  const visibleStores=stores.filter((store)=>(category==="all"||store.category===category)&&
-    (store.name.toLocaleLowerCase("ar").includes(search.toLocaleLowerCase("ar"))||store.city.toLocaleLowerCase("ar").includes(search.toLocaleLowerCase("ar"))));
+  const visibleStores=(!session||!customerLocation)?[]:stores.map(store=>{
+    const branches=(store.approvedOpenBranches||[]).map(branch=>{
+      const rad=value=>value*Math.PI/180;
+      const dLat=rad(Number(branch.latitude)-customerLocation.latitude);
+      const dLon=rad(Number(branch.longitude)-customerLocation.longitude);
+      const a=Math.sin(dLat/2)**2+Math.cos(rad(customerLocation.latitude))*Math.cos(rad(Number(branch.latitude)))*Math.sin(dLon/2)**2;
+      return {...branch,distanceKm:Number((6371*2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a))).toFixed(2))};
+    }).sort((a,b)=>a.distanceKm-b.distanceKm);
+    return {...store,approvedOpenBranches:branches,nearestBranch:branches[0]||null};
+  }).filter(store=>store.nearestBranch)
+    .filter(store=>(category==="all"||store.category===category)&&
+      (store.name.toLocaleLowerCase("ar").includes(search.toLocaleLowerCase("ar"))||
+       store.city.toLocaleLowerCase("ar").includes(search.toLocaleLowerCase("ar"))||
+       String(store.nearestBranch?.name||"").toLocaleLowerCase("ar").includes(search.toLocaleLowerCase("ar"))))
+    .sort((a,b)=>a.nearestBranch.distanceKm-b.nearestBranch.distanceKm);
+  if(window.location.pathname.startsWith("/legal/")) return <LegalPages/>;
+
   return <div className={"app-shell app-role-"+role}>
     {role!=="courier"&&<header className={"topbar topbar-"+role}>
       {role==="customer"?<>
         <button className="header-menu" onClick={()=>setCategory("all")} aria-label="إعادة عرض جميع الفئات">☰</button>
         <div className="brand brand-centered" aria-label="JIB"><span className="brand-mark">J</span><span className="brand-name"><b>JIB</b><small>كل شيأ تحبه في مكان واحد</small></span></div>
-        <div className="customer-header-actions"><span className="location-chip"><b>📍</b><strong>الرباط</strong><small>⌄</small></span><button className="notification-button" onClick={()=>session?setScreen("orders"):setAuthOpen(true)} aria-label="الإشعارات">♧<i>2</i></button></div>
+        <div className="customer-header-actions"><button type="button" className="location-chip" onClick={requestCustomerLocation} aria-label="تحديد موقعك"><b>📍</b><strong>{customerLocationLabel}</strong><small>⌄</small></button><button className="notification-button" onClick={()=>session?setScreen("orders"):setAuthOpen(true)} aria-label="الإشعارات">♧<i>2</i></button></div>
       </>:<>
         <span className="workspace-symbol">{role==="merchant"?"▣":"▤"}</span>
         <div className="workspace-title"><b>JIB</b><strong>Manager</strong></div>
@@ -658,7 +705,7 @@ function App() {
           <p>كل شيأ تحبه في مكان واحد</p>
           <button className="hero-cta" onClick={()=>document.querySelector(".reference-offers")?.scrollIntoView({behavior:"smooth"})}>اكتشف العروض <span>‹</span></button>
         </div>
-        <div className="hero-food-collage" aria-label="صور منتجات من الكتالوج">{homeProducts.slice(0,3).map(product=><img key={product.id} src={product.image_url} alt={product.name} loading="eager" onError={e=>{e.currentTarget.style.visibility="hidden";}}/>)}</div>
+        <div className="hero-food-collage" aria-label="صور منتجات معتمدة من الكتالوج">{session&&customerLocation&&homeProducts.slice(0,3).map(product=><img key={product.id} src={product.image_url} alt={product.name} loading="eager" onError={e=>{e.currentTarget.style.visibility="hidden";}}/>)}</div>
         <div className="hero-green-swoosh" aria-hidden="true"></div>
       </section>
       </>}
@@ -673,14 +720,14 @@ function App() {
           role==="courier"&&courier?<CourierScreen courier={courier} online={courierOnline} setOnline={setOnline} warning={locationWarning} jobs={courierJobs} ledger={ledger} walletSummary={walletSummary} step={courierStep} busy={busy}/>:
           role==="courier"&&!session?<EmptyState title="بوابة المندوب" body="سجّل الدخول أو أنشئ حساباً قبل تقديم طلب الانضمام كمندوب." action={<button className="primary" onClick={()=>setAuthOpen(true)}>تسجيل الدخول أو إنشاء حساب</button>}/>:
           role==="courier"&&!courier?<CourierApply form={courierForm} setForm={setCourierForm} kycFile={kycFile} setKycFile={setKycFile} submit={applyCourier} busy={busy}/>:
-          screen==="store"&&selectedStore?<StoreScreen store={selectedStore} branches={branches} products={products} cart={cart} add={addToCart} remove={changeQuantity} clearCart={()=>setCart([])} address={deliveryAddress} setAddress={setDeliveryAddress} total={cartTotal} deliverySettings={customerDeliverySettings} submit={placeOrder} busy={busy} back={()=>setScreen("home")}/>:
+          screen==="store"&&selectedStore?<StoreScreen store={selectedStore} preferredBranchId={selectedStore.nearestBranch?.id} branches={branches} products={products} cart={cart} add={addToCart} remove={changeQuantity} clearCart={()=>setCart([])} address={deliveryAddress} setAddress={setDeliveryAddress} total={cartTotal} deliverySettings={customerDeliverySettings} submit={placeOrder} busy={busy} back={()=>setScreen("home")}/>:
           screen==="orders"&&session?<OrdersScreen orders={orders} cancel={async(id)=>{const {error}=await supabase.rpc("customer_cancel_order",{p_order_id:id});if(error)toast(errorText(error));else toast("تم إلغاء الطلب.");}}/>:
           screen==="orders"&&!session?<EmptyState title="سجّل الدخول أولاً" body="تحتاج إلى حساب لمتابعة طلباتك." action={<button className="primary" onClick={()=>setAuthOpen(true)}>تسجيل الدخول</button>}/>:
-          <>{session&&!isValidContactPhone(profile?.phone)&&<ProfilePhoneCard value={profilePhone} setValue={setProfilePhone} save={saveProfilePhone} busy={busy}/>}<CustomerHome stores={visibleStores} homeProducts={homeProducts} category={category} setCategory={setCategory} search={search} setSearch={setSearch} openStore={openStore} session={session} auth={()=>setAuthOpen(true)} requestStore={()=>window.location.assign("/merchant")} orders={()=>session?setScreen("orders"):setAuthOpen(true)} cartCount={cart.reduce((sum,item)=>sum+item.quantity,0)} cartOpen={()=>{if(selectedStore)setScreen("store");else toast("اختر متجراً أولاً لعرض السلة.");}} storeForm={newStore} setStoreForm={setNewStore} submitStore={requestStore} busy={busy}/></>
+          <>{session&&!isValidContactPhone(profile?.phone)&&<ProfilePhoneCard value={profilePhone} setValue={setProfilePhone} save={saveProfilePhone} busy={busy}/>}<CustomerHome stores={visibleStores} homeProducts={session&&customerLocation?homeProducts:[]} category={category} setCategory={setCategory} search={search} setSearch={setSearch} openStore={openStore} session={session} auth={()=>setAuthOpen(true)} requestLocation={requestCustomerLocation} locationReady={Boolean(customerLocation)} locationLabel={customerLocationLabel} requestStore={()=>window.location.assign("/merchant")} orders={()=>session?setScreen("orders"):setAuthOpen(true)} cartCount={cart.reduce((sum,item)=>sum+item.quantity,0)} cartOpen={()=>{if(selectedStore)setScreen("store");else toast("اختر متجراً أولاً لعرض السلة.");}} storeForm={newStore} setStoreForm={setNewStore} submitStore={requestStore} busy={busy}/></>
         }
       </section>
     </main>
-    <footer><span>JIB © {new Date().getFullYear()}</span><span>Jib وتكايس على jib · منصة مغربية</span><span>نسخة تجريبية — لا تمثل بعد خدمة تجارية مكتملة</span></footer>
+    <footer><span>JIB © {new Date().getFullYear()}</span><span>Jib وتكايس على jib · منصة مغربية</span><span>نسخة تجريبية — لا تمثل بعد خدمة تجارية مكتملة</span><nav className="legal-footer-links"><a href="/legal/terms">شروط الاستخدام</a><a href="/legal/privacy">الخصوصية</a><a href="/legal/refund">الاسترجاع</a><a href="/legal/cookies">الكوكيز</a><a href="/legal/delete-data">حذف البيانات</a></nav></footer>
 
     {authOpen&&<div className="modal-backdrop" onMouseDown={(event)=>{if(event.target===event.currentTarget)setAuthOpen(false);}}>
       <form className="modal" onSubmit={submitAuth}>
@@ -714,39 +761,55 @@ function MerchantEntry({session,auth,storeForm,setStoreForm,submitStore,busy}){
     <button className="primary" disabled={busy}>{busy?"جارٍ الإرسال…":"إرسال طلب إدراج المتجر"}</button>
   </form>;
 }
-function CustomerHome({stores,homeProducts=[],category,setCategory,search,setSearch,openStore,session,auth,requestStore,orders,cartCount,cartOpen}){
+function CustomerHome({stores,homeProducts=[],category,setCategory,search,setSearch,openStore,session,auth,requestLocation,locationReady,locationLabel,requestStore,orders,cartCount,cartOpen}){
   const categories=[["🍕","مطاعم","restaurant"],["🥤","مشروبات","cafe"],["🍰","حلويات","bakery"],["🛒","بقالة","grocery"],["▦","المزيد","all"]];
   return <>
-    <div className="customer-tools reference-search-row">
-      <label className="searchbar"><span>⌕</span><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="ابحث عن وجبتك المفضلة..." aria-label="البحث عن المتاجر"/></label>
-      <button className="filter-round" onClick={()=>setCategory("all")} aria-label="إظهار كل التصنيفات">☷</button>
-    </div>
-    <div className="reference-category-grid">{categories.map(([icon,label,id],i)=><button key={label} className={"reference-category "+(category===id?"active":"")} onClick={()=>setCategory(id)}><span>{icon}</span><b>{label}</b><small>{i===4?"قريباً":"متاح تدريجياً"}</small></button>)}</div>
-    <section className="reference-offers">
-      <div className="reference-offers-head"><h2>أفضل عروض JIB <span>♨</span></h2><button onClick={()=>setCategory("all")}>عرض الكل ‹</button></div>
-      {homeProducts.length>0?<div className="reference-offer-grid">{homeProducts.slice(0,3).map((product,i)=>{const store=stores.find(item=>item.id===product.store_id);return <button className="reference-offer-card" key={product.id} onClick={()=>store&&openStore(store)}><div className="reference-offer-photo"><img src={product.image_url} alt={product.name} loading="lazy" onError={e=>{e.currentTarget.style.visibility="hidden";}}/></div><span className="offer-ribbon">عرض خاص</span><b>{product.name}</b><strong>{money(product.price_mad)}</strong></button>;})}</div>:
-        <div className="reference-offer-empty"><span>✦</span><b>عروض JIB قريباً</b><small>ستظهر العروض الحقيقية بعد اعتمادها من الإدارة.</small></div>}
-    </section>
-    <div className="reference-payment-strip"><div><span className="payment-icon">▣</span><div><b>الدفع بالبطاقة</b><small>يفتح قريباً</small></div></div><i></i><div><span className="payment-icon">♧</span><div><b>الدفع عند الاستلام</b><small>متاح عند تهيئة الطلبات</small></div></div></div>
-    <section className="reference-stores-section">
-      <div className="section-title"><div><h2>المتاجر القريبة منك</h2><p>{stores.length} متجر معتمد في قاعدة البيانات</p></div></div>
-      {stores.length===0?<EmptyState title="لا توجد متاجر معتمدة بعد" body="ستظهر هنا المتاجر الحقيقية بعد اعتمادها وإضافة فروع ومنتجات قابلة للطلب."/>:
-        <div className="store-grid">{stores.map(store=><button className="store-card" key={store.id} onClick={()=>openStore(store)}><div className="store-art">{store.logo_url?<img src={store.logo_url} alt={store.name}/>:<span className="store-monogram">{store.name.slice(0,1)}</span>}</div><div className="store-meta"><strong>{store.name}</strong><small>{CATEGORY_LABEL[store.category]||store.category} · {store.city}</small><span>عرض المتجر ←</span></div></button>)}</div>}
-    </section>
+    {!session||!locationReady?
+      <section className="customer-location-gate">
+        <span className="customer-gate-icon">⌖</span>
+        <h2>{!session?"ابدأ مع JIB":"حدد موقعك لعرض المتاجر القريبة"}</h2>
+        <p>{!session?"أنشئ حساباً أو سجّل الدخول، ثم حدّد موقع التوصيل لعرض الفروع المعتمدة حولك.":"لا نعرض المتاجر قبل تحديد موقعك. نستخدم إحداثيات موقعك لترتيب الفروع الأقرب فقط."}</p>
+        <button className="primary" onClick={!session?auth:requestLocation}>{!session?"تسجيل الدخول أو إنشاء حساب":locationLabel}</button>
+      </section>
+      :
+      <>
+        <div className="customer-tools reference-search-row">
+          <label className="searchbar"><span>⌕</span><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="ابحث عن وجبتك المفضلة..." aria-label="البحث عن المتاجر"/></label>
+          <button className="filter-round" onClick={()=>setCategory("all")} aria-label="تصفية الفئات">☷</button>
+        </div>
+        <div className="reference-category-grid">{categories.map(([icon,label,id],i)=><button key={label} className={"reference-category "+(category===id?"active":"")} onClick={()=>setCategory(id)}><span>{icon}</span><b>{label}</b><small>{i===4?"قريباً":"متاح تدريجياً"}</small></button>)}</div>
+        <section className="reference-offers">
+          <div className="reference-offers-head"><h2>أفضل عروض JIB <span>♨</span></h2><button onClick={()=>document.querySelector(".reference-stores-section")?.scrollIntoView({behavior:"smooth"})}>عرض الكل ‹</button></div>
+          <div className="reference-offer-empty"><span>✦</span><b>لا توجد عروض موثقة حالياً</b><small>ستظهر التخفيضات بعد تسجيل السعر الأصلي وسعر العرض واعتمادهما من الإدارة.</small></div>
+        </section>
+        <div className="reference-payment-strip">
+          <div><span className="payment-icon">▣</span><div><b>الدفع بالبطاقة</b><small>يفتح قريباً</small></div></div>
+          <i></i>
+          <div className="payment-cod-active"><span className="payment-icon">♧</span><div><b>الدفع عند الاستلام</b><small>متاح عند تهيئة رسوم التوصيل</small></div></div>
+        </div>
+        <section className="reference-stores-section">
+          <div className="section-title"><div><h2>المتاجر القريبة منك</h2><p>{stores.length} متجر معتمد وله فرع مفتوح قريب</p></div></div>
+          {stores.length===0?<EmptyState title="لا توجد فروع مفتوحة قريبة حالياً" body="ستظهر هنا المتاجر الحقيقية بعد اعتماد فروعها وفتحها. لن نعرض فروعاً غير معتمدة أو مغلقة."/>:
+            <div className="store-grid">{stores.map(store=><button className="store-card" key={store.id} onClick={()=>openStore(store)}>
+              <div className="store-art">{store.logo_url?<img src={store.logo_url} alt={store.name}/>:<span className="store-monogram">{store.name.slice(0,1)}</span>}</div>
+              <div className="store-meta"><strong>{store.name}</strong><small>{store.nearestBranch?.name||CATEGORY_LABEL[store.category]||store.category} · {store.nearestBranch?.address||store.city}</small><span>{Number(store.nearestBranch?.distanceKm||0).toFixed(1)} كم · الفرع الأقرب ←</span></div>
+            </button>)}</div>}
+        </section>
+      </>
+    }
     {session&&<div className="merchant-cta"><div><b>هل تملك متجراً؟</b><p>انضم إلى شبكة JIB للتجار.</p></div><button className="primary" onClick={requestStore}>بوابة التاجر</button></div>}
-    {!session&&<button className="primary centered" onClick={auth}>إنشاء حساب / تسجيل الدخول</button>}
     <nav className="reference-bottom-nav" aria-label="التنقل الرئيسي">
-      <button className="active" onClick={()=>setCategory("all")}><span>⌂</span><b>الرئيسية</b></button>
-      <button onClick={()=>setCategory("all")}><span>％</span><b>العروض</b></button>
-      <button onClick={()=>setCategory("all")}><span>▦</span><b>الفئات</b></button>
+      <button className="active" onClick={()=>{setCategory("all");window.scrollTo({top:0,behavior:"smooth"});}}><span>⌂</span><b>الرئيسية</b></button>
+      <button onClick={()=>document.querySelector(".reference-offers")?.scrollIntoView({behavior:"smooth"})}><span>％</span><b>العروض</b></button>
+      <button onClick={()=>document.querySelector(".reference-category-grid")?.scrollIntoView({behavior:"smooth"})}><span>▦</span><b>الفئات</b></button>
       <button onClick={cartOpen}><span>🛒</span><b>السلة {cartCount>0&&<i>{cartCount}</i>}</b></button>
       <button onClick={session?orders:auth}><span>♙</span><b>حسابي</b></button>
     </nav>
   </>;
 }
-
-function StoreScreen({store,branches,products,cart,add,remove,clearCart,address,setAddress,total,deliverySettings,submit,busy,back}){
-  const [branchId,setBranchId]=useState("");
+function StoreScreen({store,preferredBranchId,branches,products,cart,add,remove,clearCart,address,setAddress,total,deliverySettings,submit,busy,back}){
+  const [branchId,setBranchId]=useState(preferredBranchId||"");
+  useEffect(()=>{if(preferredBranchId)setBranchId(preferredBranchId);},[preferredBranchId]);
   const [activeCategory,setActiveCategory]=useState("الكل");
   const [productSearch,setProductSearch]=useState("");
   const openBranches=branches.filter(b=>b.is_open);
@@ -766,7 +829,7 @@ function StoreScreen({store,branches,products,cart,add,remove,clearCart,address,
     <button className="back-button" onClick={back}>→ العودة للمتاجر</button>
     <div className="glovo-store-hero">
       <div className="glovo-store-logo" aria-hidden="true">M</div>
-      <div className="glovo-store-title"><h2>{store.name}</h2><p>ماكدونالدز · {store.city} · الطلب من كتالوغ موحّد</p><span className="approved-tag">متجر معتمد</span></div>
+      <div className="glovo-store-title"><h2>{store.name}</h2><p>{CATEGORY_LABEL[store.category]||"متجر"} · {store.city} · الطلب المباشر عبر JIB</p><span className="approved-tag">متجر معتمد</span></div>
     </div>
     <div className="store-purchase-tools">
       <label className="searchbar"><span>⌕</span><input value={productSearch} onChange={e=>setProductSearch(e.target.value)} placeholder="ابحث عن منتج داخل ماكدونالدز…" aria-label="البحث عن منتج"/></label>
@@ -781,7 +844,7 @@ function StoreScreen({store,branches,products,cart,add,remove,clearCart,address,
         const quantity=quantityFor(product.id);
         return <article className="glovo-product-card" key={product.id}>
           <div className="glovo-product-photo">{product.image_url?<img src={product.image_url} alt={product.name} loading="lazy" onError={event=>{event.currentTarget.style.display="none";}}/>:<span>{product.name.slice(0,1)}</span>}</div>
-          <div className="glovo-product-copy"><b>{product.name}</b>{product.description&&<small>{product.description}</small>}
+          <div className="glovo-product-copy"><b>{product.name}</b>{product.description&&<small>{product.description}</small>}<small className={product.is_available?"availability-live":"availability-confirm"}>{product.is_available?"متاح حسب بيانات الكتالوج":"التوفر: يُؤكَّد عند الشراء المباشر من المتجر"}</small>
             <div className="glovo-product-buy"><strong>{money(product.price_mad)}</strong>
               {quantity===0?<button className="glovo-add" onClick={()=>add(product)} aria-label={"إضافة "+product.name+" إلى السلة"}>+</button>:
                 <div className="glovo-quantity"><button onClick={()=>remove(product.id,-1)} aria-label="نقص الكمية">−</button><b>{quantity}</b><button onClick={()=>remove(product.id,1)} aria-label="زيادة الكمية">+</button></div>}
@@ -790,7 +853,7 @@ function StoreScreen({store,branches,products,cart,add,remove,clearCart,address,
         </article>;
       })}</div>}
     <section className="glovo-cart-panel">
-      <div className="glovo-cart-heading"><div><h3>سلة الطلب</h3><p>{cart.reduce((sum,item)=>sum+item.quantity,0)} عنصر · ماكدونالدز</p></div><span className="cart-bag-icon">▣</span></div>
+      <div className="glovo-cart-heading"><div><h3>سلة الطلب</h3><p>{cart.reduce((sum,item)=>sum+item.quantity,0)} عنصر · {store.name}</p></div><span className="cart-bag-icon">▣</span></div>
       {cart.length===0?<p className="muted-note">أضف المنتجات التي تريدها، وستظهر هنا مع إمكانية تعديل الكمية.</p>:<>
         <div className="cart-actions"><button className="danger" onClick={clearCart}>إفراغ السلة</button></div>
         {cart.map(item=><div className="glovo-cart-line" key={item.id}>
