@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import JibV2Review from "./JibV2Review.jsx";
 import LegalPages from "./LegalPages.jsx";
 import { createRoot } from "react-dom/client";
+import { Bell } from "lucide-react";
 import { supabase, supabaseConfigured } from "./lib/supabase.js";
 import { canManageStoreCatalog, getWorkspaceRecoveryPath, isValidContactPhone, resolveWorkspace } from "./lib/workspaces.js";
 import "./styles.css";
@@ -781,7 +782,7 @@ function App() {
       {role==="customer"?<>
         <button className="header-menu" onClick={()=>setCategory("all")} aria-label="إعادة عرض جميع الفئات">☰</button>
         <div className="brand brand-centered" aria-label="JIB"><img className="brand-mark brand-logo-image" src="/jib-mark.svg" alt="شعار JIB"/><span className="brand-name"><b>JIB</b><small>كل شيأ تحبه في مكان واحد</small></span></div>
-        <div className="customer-header-actions"><button type="button" className="location-chip" onClick={requestCustomerLocation} aria-label="تحديد موقعك"><b>📍</b><strong>{customerLocationLabel}</strong><small>⌄</small></button><button className="notification-button" onClick={()=>session?setNotificationOpen(value=>!value):setAuthOpen(true)} aria-label="الإشعارات" aria-expanded={notificationOpen}>♧{unreadNotifications>0&&<i>{unreadNotifications>99?"99+":unreadNotifications}</i>}</button></div>
+        <div className="customer-header-actions"><button type="button" className="location-chip" onClick={requestCustomerLocation} aria-label="تحديد موقعك"><b>📍</b><strong>{customerLocationLabel}</strong><small>⌄</small></button><button className="notification-button" onClick={()=>session?setNotificationOpen(value=>!value):setAuthOpen(true)} aria-label="الإشعارات" aria-expanded={notificationOpen}><Bell size={21}/>{unreadNotifications>0&&<i>{unreadNotifications>99?"99+":unreadNotifications}</i>}</button></div>
       </>:<>
         <span className="workspace-symbol">{role==="merchant"?"▣":"▤"}</span>
         <div className="workspace-title"><b>JIB</b><strong>Manager</strong></div>
