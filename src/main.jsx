@@ -136,7 +136,7 @@ function App() {
   }
 
   const loadNotifications = useCallback(async () => {
-    if(!session||notificationUnavailable||!supabaseConfigured)return;
+    if(role!=="customer"||!session||notificationUnavailable||!supabaseConfigured)return;
     const {data,error}=await supabase.from("notifications")
       .select("id,order_id,notification_type,title,body,read_at,created_at")
       .order("created_at",{ascending:false}).limit(25);
@@ -146,7 +146,7 @@ function App() {
       return;
     }
     setNotifications(data||[]);
-  },[session,notificationUnavailable]);
+  },[role,session,notificationUnavailable]);
 
   async function openNotification(item){
     setNotificationOpen(false);
@@ -261,12 +261,12 @@ function App() {
   },[loadBootstrap,toast]);
 
   useEffect(()=>{
-    if(!session){setNotifications([]);setNotificationOpen(false);return undefined;}
+    if(!session||role!=="customer"){setNotifications([]);setNotificationOpen(false);return undefined;}
     loadNotifications();
     if(notificationUnavailable)return undefined;
     const timer=setInterval(loadNotifications,20000);
     return ()=>clearInterval(timer);
-  },[session,loadNotifications,notificationUnavailable]);
+  },[role,session,loadNotifications,notificationUnavailable]);
 
   useEffect(() => {
     if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(()=>{});
@@ -790,7 +790,7 @@ function App() {
     </header>}
     {role==="customer"&&notificationOpen&&<section className="customer-notification-panel" aria-label="مركز الإشعارات">
       <div className="notification-panel-heading"><b>الإشعارات</b><button onClick={()=>setNotificationOpen(false)} aria-label="إغلاق">×</button></div>
-      {notificationUnavailable?<p className="muted-note">مركز الإشعارات ينتظر تفعيل ترحيل قاعدة الاختبار.</p>:
+      {notificationUnavailable?<p className="muted-note">مركز الإشعارات غير متصل بقاعدة الاختبار حالياً.</p>:
         notifications.length===0?<p className="muted-note">لا توجد إشعارات حالياً.</p>:
         <div className="notification-panel-list">{notifications.map(item=><button key={item.id} className={item.read_at?"notification-row":"notification-row unread"} onClick={()=>openNotification(item)}>
           <span className="notification-dot"></span><span><b>{item.title}</b><small>{item.body}</small><time>{new Date(item.created_at).toLocaleString("ar-MA")}</time></span>
