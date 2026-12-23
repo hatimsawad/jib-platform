@@ -255,10 +255,10 @@ function App() {
     if (screen !== "orders" || !session || !supabaseConfigured) return;
     let active=true;
     const load=async()=>{
-      let result=await supabase.from("orders").select("id,status,subtotal_mad,delivery_fee_mad,total_mad,created_at,delivery_address,store_id,branch_id,courier_fee_mad,payment_status,order_items(id,product_name_snapshot,quantity,line_total_mad),order_adjustments(id,order_item_id,reason,jib_unit_price_mad,cashier_unit_price_mad,difference_per_unit_mad,quantity,line_difference_mad,customer_decision)")
+      let result=await supabase.from("orders").select("id,status,subtotal_mad,delivery_fee_mad,total_mad,created_at,delivery_address,store_id,branch_id,courier_fee_mad,payment_status,order_items(id,product_id,product_name_snapshot,quantity,line_total_mad),order_adjustments(id,order_item_id,reason,jib_unit_price_mad,cashier_unit_price_mad,difference_per_unit_mad,quantity,line_difference_mad,customer_decision)")
         .eq("customer_id",session.user.id).order("created_at",{ascending:false}).limit(50);
       if(result.error){
-        result=await supabase.from("orders").select("id,status,subtotal_mad,delivery_fee_mad,total_mad,created_at,delivery_address,store_id,branch_id,courier_fee_mad,payment_status,order_items(id,product_name_snapshot,quantity,line_total_mad)")
+        result=await supabase.from("orders").select("id,status,subtotal_mad,delivery_fee_mad,total_mad,created_at,delivery_address,store_id,branch_id,courier_fee_mad,payment_status,order_items(id,product_id,product_name_snapshot,quantity,line_total_mad)")
           .eq("customer_id",session.user.id).order("created_at",{ascending:false}).limit(50);
       }
       if (!active) return;
@@ -652,12 +652,15 @@ function App() {
   }
   async function loadCourierWork(){
     if(!session)return;
-    const [jobs,wallet,summary]=await Promise.all([
-      supabase.from("orders").select("id,status,total_mad,courier_fee_mad,delivery_address,customer_phone,created_at,store_id,store:stores(name,phone),branch:store_branches!orders_branch_store_match(name,address,city),order_items(id,product_name_snapshot,quantity,line_total_mad,cashier_unit_price_mad)").eq("courier_id",session.user.id).in("status",["assigned","picked_up","shopping","paid_at_cashier","en_route","awaiting_customer_decision"]).order("created_at"),
+    let jobsQuery=await supabase.from("orders").select("id,status,total_mad,courier_fee_mad,delivery_address,customer_phone,created_at,store_id,store:stores(name,phone),branch:store_branches!orders_branch_store_match(name,address,city),order_items(id,product_name_snapshot,quantity,line_total_mad,cashier_unit_price_mad)").eq("courier_id",session.user.id).in("status",["assigned","picked_up","shopping","paid_at_cashier","en_route","awaiting_customer_decision"]).order("created_at");
+    if(jobsQuery.error){
+      jobsQuery=await supabase.from("orders").select("id,status,total_mad,courier_fee_mad,delivery_address,customer_phone,created_at,store_id,store:stores(name,phone),branch:store_branches!orders_branch_store_match(name,address,city),order_items(id,product_name_snapshot,quantity,line_total_mad)").eq("courier_id",session.user.id).in("status",["assigned","picked_up"]).order("created_at");
+    }
+    const [wallet,summary]=await Promise.all([
       supabase.from("courier_wallet_ledger").select("id,order_id,entry_type,amount_mad,note,created_at").eq("courier_id",session.user.id).order("created_at",{ascending:false}).limit(100),
       supabase.rpc("courier_wallet_summary")
     ]);
-    if(jobs.error)toast(errorText(jobs.error));else setCourierJobs(jobs.data||[]);
+    if(jobsQuery.error)toast(errorText(jobsQuery.error));else setCourierJobs(jobsQuery.data||[]);
     if(wallet.error)toast(errorText(wallet.error));else setLedger(wallet.data||[]);
     if(summary.error)toast(errorText(summary.error));else setWalletSummary(summary.data?.[0]||{delivery_balance_mad:0,cod_held_mad:0});
   }
@@ -881,17 +884,17 @@ function StoreScreen({store,preferredBranchId,branches,products,cart,add,remove,
   return <>
     <button className="back-button" onClick={back}>→ العودة للمتاجر</button>
     <div className="glovo-store-hero">
-      <div className="glovo-store-logo" aria-hidden="true">M</div>
+      <div className="glovo-store-logo" aria-hidden="true">{String(store.name||"J").trim().slice(0,1).toUpperCase()}</div>
       <div className="glovo-store-title"><h2>{store.name}</h2><p>{CATEGORY_LABEL[store.category]||"متجر"} · {store.city} · الطلب المباشر عبر JIB</p><span className="approved-tag">متجر معتمد</span></div>
     </div>
     <div className="store-purchase-tools">
-      <label className="searchbar"><span>⌕</span><input value={productSearch} onChange={e=>setProductSearch(e.target.value)} placeholder="ابحث عن منتج داخل ماكدونالدز…" aria-label="البحث عن منتج"/></label>
+      <label className="searchbar"><span>⌕</span><input value={productSearch} onChange={e=>setProductSearch(e.target.value)} placeholder="ابحث عن منتج داخل المتجر…" aria-label="البحث عن منتج"/></label>
       <span className="store-product-count">{products.length} منتج</span>
     </div>
     <nav className="glovo-category-nav" aria-label="تصنيفات المنتجات">
       {["الكل",...availableCategories].map(name=><button key={name} className={activeCategory===name?"glovo-category active":"glovo-category"} onClick={()=>setActiveCategory(name)}>{name}</button>)}
     </nav>
-    {activeCategory==="الكل"&&products.length>0&&<div className="section-title"><div><h3>الأكثر طلباً</h3><p>اختيارات من قائمة ماكدونالدز المتاحة</p></div></div>}
+    {activeCategory==="الكل"&&products.length>0&&<div className="section-title"><div><h3>الأكثر طلباً</h3><p>منتجات من كتالوج المتجر</p></div></div>}
     {visibleProducts.length===0?<EmptyState title="لا توجد منتجات في هذا القسم" body="جرّب تصنيفاً آخر أو غيّر كلمات البحث."/>:
       <div className="glovo-product-grid">{visibleProducts.map(product=>{
         const quantity=quantityFor(product.id);
@@ -921,8 +924,7 @@ function StoreScreen({store,preferredBranchId,branches,products,cart,add,remove,
       <label className="address-label">عنوان التوصيل<textarea value={address} onChange={e=>setAddress(e.target.value)} placeholder="الحي، الشارع، رقم المنزل، أقرب معلم…" rows="2"/></label>
       <div className="checkout-branch">
         <b>التوصيل داخل الرباط</b>
-        {openBranches.length===0?<p className="muted-note">الطلب غير متاح حالياً لعدم وجود فرع مفتوح ومعتمد. سيظهر خيار التأكيد بعد ربط فرع تشغيلي حقيقي.</p>:
-          <p>سيعالج JIB الطلب داخلياً عبر الفرع التشغيلي المتاح، دون عرض قائمة الفروع للزبون.</p>}
+        {openBranches.length===0?<p className="muted-note">الطلب غير متاح حالياً لعدم وجود فرع مفتوح ومعتمد.</p>:<><label className="nearest-branch-picker">فرع الشراء<select value={activeBranch?.id||""} onChange={event=>setBranchId(event.target.value)}>{openBranches.map(branch=><option key={branch.id} value={branch.id}>{branch.name} · {branch.address||branch.city}</option>)}</select></label><p>الفرع القريب المختار: <strong>{activeBranch?.name||"—"}</strong>. يشتري المندوب منه مباشرة.</p></>}
       </div>
       <p className="muted-note">الدفع نقداً عند الاستلام. سيُطلب إذن الموقع عند التأكيد لتحديد عنوان التوصيل.</p>
       <button className="primary full" disabled={busy||!cart.length||!activeBranch||!deliverySettings?.delivery_fee_enabled||address.trim().length<8} onClick={()=>submit(activeBranch?.id)}>{busy?"جارٍ إرسال الطلب…":"تأكيد الطلب — الدفع نقداً عند الاستلام"}</button>
