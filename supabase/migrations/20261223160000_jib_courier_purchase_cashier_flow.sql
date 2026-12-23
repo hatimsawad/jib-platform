@@ -689,7 +689,6 @@ as $$
 declare
   v_order public.orders%rowtype;
   v_receipt_id uuid;
-  v_items_total numeric(10,2);
   v_lower_large numeric(10,2);
   v_lower_small numeric(10,2);
   v_credit numeric(10,2);
@@ -770,6 +769,10 @@ begin
   from public.order_items oi
   where oi.order_id = p_order_id
     and oi.cancelled_at is null;
+
+  if abs(v_cashier_total - p_cashier_total_mad) > 0.05 then
+    raise exception 'RECEIPT_TOTAL_DOES_NOT_MATCH_ITEMS';
+  end if;
 
   v_credit := v_lower_large + case when v_lower_small > 1 then v_lower_small else 0 end;
 
