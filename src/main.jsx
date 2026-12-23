@@ -255,10 +255,14 @@ function App() {
     if (screen !== "orders" || !session || !supabaseConfigured) return;
     let active=true;
     const load=async()=>{
-      const {data,error}=await supabase.from("orders").select("id,status,subtotal_mad,delivery_fee_mad,total_mad,created_at,delivery_address,store_id,branch_id,courier_fee_mad,payment_status,order_items(product_name_snapshot,quantity,line_total_mad)")
+      let result=await supabase.from("orders").select("id,status,subtotal_mad,delivery_fee_mad,total_mad,created_at,delivery_address,store_id,branch_id,courier_fee_mad,payment_status,order_items(id,product_name_snapshot,quantity,line_total_mad),order_adjustments(id,order_item_id,reason,jib_unit_price_mad,cashier_unit_price_mad,difference_per_unit_mad,quantity,line_difference_mad,customer_decision)")
         .eq("customer_id",session.user.id).order("created_at",{ascending:false}).limit(50);
+      if(result.error){
+        result=await supabase.from("orders").select("id,status,subtotal_mad,delivery_fee_mad,total_mad,created_at,delivery_address,store_id,branch_id,courier_fee_mad,payment_status,order_items(id,product_name_snapshot,quantity,line_total_mad)")
+          .eq("customer_id",session.user.id).order("created_at",{ascending:false}).limit(50);
+      }
       if (!active) return;
-      if(error) toast(errorText(error)); else setOrders(data||[]);
+      if(result.error) toast(errorText(result.error)); else setOrders(result.data||[]);
     };
     load();
     const timer=setInterval(load,15000);
@@ -649,7 +653,7 @@ function App() {
   async function loadCourierWork(){
     if(!session)return;
     const [jobs,wallet,summary]=await Promise.all([
-      supabase.from("orders").select("id,status,total_mad,courier_fee_mad,delivery_address,customer_phone,created_at,store_id,store:stores(name,phone),branch:store_branches!orders_branch_store_match(name,address,city),order_items(product_name_snapshot,quantity,line_total_mad)").eq("courier_id",session.user.id).in("status",["assigned","picked_up"]).order("created_at"),
+      supabase.from("orders").select("id,status,total_mad,courier_fee_mad,delivery_address,customer_phone,created_at,store_id,store:stores(name,phone),branch:store_branches!orders_branch_store_match(name,address,city),order_items(id,product_name_snapshot,quantity,line_total_mad,cashier_unit_price_mad)").eq("courier_id",session.user.id).in("status",["assigned","picked_up","shopping","paid_at_cashier","en_route","awaiting_customer_decision"]).order("created_at"),
       supabase.from("courier_wallet_ledger").select("id,order_id,entry_type,amount_mad,note,created_at").eq("courier_id",session.user.id).order("created_at",{ascending:false}).limit(100),
       supabase.rpc("courier_wallet_summary")
     ]);
@@ -662,7 +666,56 @@ function App() {
   async function courierStep(orderId,nextStatus){
     setBusy(true);
     try{const {error}=await supabase.rpc("courier_update_order_status",{p_order_id:orderId,p_next_status:nextStatus});if(error)throw error;
-      await loadCourierWork();toast(nextStatus==="picked_up"?"تم تسجيل استلام الطلب.":"تم تسجيل التسليم وإضافة مستحق المندوب وسجل COD بشكل منفصل.");
+      await loadCourierWork();toast(nextStatus==="picked_up"?"تم تسجيل استلام الطلب.":nextStatus==="en_route"?"تم تأكيد دفع الكاشير. يمكنك التوجه إلى الزبون.":"تم تسجيل التسليم والتحصيل النقدي وإضافة المستحقات.");
+    }catch(error){toast(errorText(error));}
+    finally{setBusy(false);}
+  }
+
+  async function recordCashierPrice(orderId,itemId,price){
+    if(!Number.isFinite(Number(price))||Number(price)<=0){toast("أدخل سعراً صحيحاً من فاتورة الكاشير.");return;}
+    setBusy(true);
+    try{
+      const {data,error}=await supabase.rpc("handle_cashier_delta",{
+        p_order_id:orderId,p_item_id:itemId,p_cashier_price:Number(price)
+      });
+      if(error)throw error;
+      await loadCourierWork();
+      toast(data==="pending_customer"?"تم إيقاف الشراء مؤقتاً وإرسال فرق السعر لقرار الزبون.":data==="auto_refunded"?"تم تسجيل رصيد مستحق للزبون حسب فرق السعر.":data==="auto_absorbed"?"تم تسجيل الفرق ضمن سياسة JIB.":"تم حفظ سعر الكاشير.");
+    }catch(error){toast(errorText(error));}
+    finally{setBusy(false);}
+  }
+
+  async function uploadPurchaseReceipt(orderId,file,cashierTotal){
+    if(!file){toast("اختر صورة الفاتورة أو ملف PDF.");return;}
+    if(!Number.isFinite(Number(cashierTotal))||Number(cashierTotal)<0){toast("أدخل المبلغ الإجمالي المدفوع في الكاشير.");return;}
+    if(!["image/jpeg","image/png","application/pdf"].includes(file.type)){toast("نوع الملف غير مدعوم. استخدم JPG أو PNG أو PDF.");return;}
+    setBusy(true);
+    let storagePath=null;
+    try{
+      const safeName=file.name.replace(/[^a-zA-Z0-9._-]/g,"_").slice(-90)||"receipt";
+      storagePath=orderId+"/"+Date.now()+"-"+safeName;
+      const {error:uploadError}=await supabase.storage.from("jib-order-purchase-receipts").upload(storagePath,file,{upsert:false,contentType:file.type});
+      if(uploadError)throw uploadError;
+      const {error}=await supabase.rpc("register_order_purchase_receipt",{
+        p_order_id:orderId,p_storage_path:storagePath,p_cashier_total_mad:Number(cashierTotal),p_receipt_note:null
+      });
+      if(error)throw error;
+      await loadCourierWork();
+      toast("تم ربط فاتورة الكاشير بالطلب. يمكنك الآن بدء التوصيل.");
+    }catch(error){
+      toast(errorText(error));
+    }finally{setBusy(false);}
+  }
+
+  async function decideOrderAdjustment(adjustmentId,decision,replacementProductId=null){
+    setBusy(true);
+    try{
+      const {error}=await supabase.rpc("customer_resolve_order_adjustment",{
+        p_adjustment_id:adjustmentId,p_decision:decision,
+        p_replacement_product_id:replacementProductId,p_note:null
+      });
+      if(error)throw error;
+      toast(decision==="accept_difference"?"تمت الموافقة على فرق السعر.":decision==="substitute"?"تم تسجيل اختيار البديل.":"تم إلغاء الصنف.");
     }catch(error){toast(errorText(error));}
     finally{setBusy(false);}
   }
@@ -717,11 +770,11 @@ function App() {
           role==="merchant"&&!merchantStores.length?<MerchantEntry session={session} auth={()=>setAuthOpen(true)} storeForm={newStore} setStoreForm={setNewStore} submitStore={requestStore} busy={busy}/>:
           role==="merchant"&&merchantStores.length?<MerchantScreen stores={merchantStores} selectedStoreId={merchantStoreId} setSelectedStoreId={setMerchantStoreId} orders={merchantOrders} products={pendingProducts} branches={pendingBranches.filter((b)=>b.store_id===merchantStoreId)} setBranchOpen={setMerchantBranchOpen} setProductAvailable={setMerchantProductAvailable} addProduct={addProduct} addBranch={addBranch} product={newProduct} setProduct={setNewProduct} branch={newBranch} setBranch={setNewBranch} accept={acceptMerchantOrder} busy={busy}/>:
           role==="courier"&&courier&&!courier.is_approved&&courier.kyc_status==="rejected"?<CourierApply courier={courier} form={courierForm} setForm={setCourierForm} kycFile={kycFile} setKycFile={setKycFile} submit={applyCourier} busy={busy}/>:
-          role==="courier"&&courier?<CourierScreen courier={courier} online={courierOnline} setOnline={setOnline} warning={locationWarning} jobs={courierJobs} ledger={ledger} walletSummary={walletSummary} step={courierStep} busy={busy}/>:
+          role==="courier"&&courier?<CourierScreen courier={courier} online={courierOnline} setOnline={setOnline} warning={locationWarning} jobs={courierJobs} ledger={ledger} walletSummary={walletSummary} step={courierStep} recordCashierPrice={recordCashierPrice} uploadPurchaseReceipt={uploadPurchaseReceipt} busy={busy}/>:
           role==="courier"&&!session?<EmptyState title="بوابة المندوب" body="سجّل الدخول أو أنشئ حساباً قبل تقديم طلب الانضمام كمندوب." action={<button className="primary" onClick={()=>setAuthOpen(true)}>تسجيل الدخول أو إنشاء حساب</button>}/>:
           role==="courier"&&!courier?<CourierApply form={courierForm} setForm={setCourierForm} kycFile={kycFile} setKycFile={setKycFile} submit={applyCourier} busy={busy}/>:
           screen==="store"&&selectedStore?<StoreScreen store={selectedStore} preferredBranchId={selectedStore.nearestBranch?.id} branches={branches} products={products} cart={cart} add={addToCart} remove={changeQuantity} clearCart={()=>setCart([])} address={deliveryAddress} setAddress={setDeliveryAddress} total={cartTotal} deliverySettings={customerDeliverySettings} submit={placeOrder} busy={busy} back={()=>setScreen("home")}/>:
-          screen==="orders"&&session?<OrdersScreen orders={orders} cancel={async(id)=>{const {error}=await supabase.rpc("customer_cancel_order",{p_order_id:id});if(error)toast(errorText(error));else toast("تم إلغاء الطلب.");}}/>:
+          screen==="orders"&&session?<OrdersScreen orders={orders} decide={decideOrderAdjustment} cancel={async(id)=>{const {error}=await supabase.rpc("customer_cancel_order",{p_order_id:id});if(error)toast(errorText(error));else toast("تم إلغاء الطلب.");}}/>:
           screen==="orders"&&!session?<EmptyState title="سجّل الدخول أولاً" body="تحتاج إلى حساب لمتابعة طلباتك." action={<button className="primary" onClick={()=>setAuthOpen(true)}>تسجيل الدخول</button>}/>:
           <>{session&&!isValidContactPhone(profile?.phone)&&<ProfilePhoneCard value={profilePhone} setValue={setProfilePhone} save={saveProfilePhone} busy={busy}/>}<CustomerHome stores={visibleStores} homeProducts={session&&customerLocation?homeProducts:[]} category={category} setCategory={setCategory} search={search} setSearch={setSearch} openStore={openStore} session={session} auth={()=>setAuthOpen(true)} requestLocation={requestCustomerLocation} locationReady={Boolean(customerLocation)} locationLabel={customerLocationLabel} requestStore={()=>window.location.assign("/merchant")} orders={()=>session?setScreen("orders"):setAuthOpen(true)} cartCount={cart.reduce((sum,item)=>sum+item.quantity,0)} cartOpen={()=>{if(selectedStore)setScreen("store");else toast("اختر متجراً أولاً لعرض السلة.");}} storeForm={newStore} setStoreForm={setNewStore} submitStore={requestStore} busy={busy}/></>
         }
@@ -876,12 +929,46 @@ function StoreScreen({store,preferredBranchId,branches,products,cart,add,remove,
     </section>
   </>;
 }
-function OrdersScreen({orders,cancel}){
-  if(!orders.length)return <EmptyState title="لا توجد طلبات بعد" body="ستظهر هنا الطلبات التي أرسلتها من حسابك."/>
+function OrdersScreen({orders,cancel,decide}){
+  const [replacementLists,setReplacementLists]=useState({});
+  const [replacementSelection,setReplacementSelection]=useState({});
+  useEffect(()=>{
+    let active=true;
+    const pending=(orders||[]).filter(order=>(order.order_adjustments||[]).some(a=>a.customer_decision==="pending"));
+    Promise.all(pending.map(async order=>{
+      const {data,error}=await supabase.from("products").select("id,name,price_mad")
+        .eq("store_id",order.store_id).eq("status","approved").eq("is_available",true)
+        .order("name").limit(40);
+      return [order.id,error?[]:(data||[])];
+    })).then(rows=>{if(active)setReplacementLists(Object.fromEntries(rows));});
+    return ()=>{active=false;};
+  },[orders]);
+  if(!orders.length)return <EmptyState title="لا توجد طلبات بعد" body="ستظهر هنا الطلبات التي أرسلتها من حسابك."/>;
   return <><div className="section-title"><div><h2>طلباتي</h2><p>تُحدّث الحالة تلقائياً كل 15 ثانية</p></div></div><div className="order-list">{orders.map(order=><article className="order-card" key={order.id}>
     <div className="row-between"><b>طلب #{order.id.slice(0,8).toUpperCase()}</b><span className={"status status-"+order.status}>{STATUS_LABEL[order.status]||order.status}</span></div>
     <div className="order-details"><span>{new Date(order.created_at).toLocaleString("ar-MA")} · المنتجات {money(order.subtotal_mad)} · التوصيل {money(order.delivery_fee_mad)}</span><strong>المجموع {money(order.total_mad)}</strong></div>
-    <p>{order.delivery_address}</p><div className="item-snapshot">{(order.order_items||[]).map((item,i)=><span key={i}>{item.product_name_snapshot} × {item.quantity} — {money(item.line_total_mad)}</span>)}</div><small>الدفع نقداً عند الاستلام · {order.payment_status==="reconciled"?"تم تسليم COD إلى إدارة JIB":order.payment_status==="collected"?"تم التحصيل من الزبون":"لم يتم التحصيل بعد"}</small>
+    <p>{order.delivery_address}</p>
+    <div className="item-snapshot">{(order.order_items||[]).map((item,i)=><span key={i}>{item.product_name_snapshot} × {item.quantity} — {money(item.line_total_mad)}</span>)}</div>
+    {(order.order_adjustments||[]).filter(a=>a.customer_decision==="pending").map(adjustment=>{
+      const alternatives=replacementLists[order.id]||[];
+      const selected=replacementSelection[adjustment.id]||"";
+      return <section className="customer-adjustment-panel" key={adjustment.id}>
+        <b>نحتاج قرارك قبل إتمام الشراء</b>
+        <p>السعر المرجعي: {money(adjustment.jib_unit_price_mad)} · سعر الكاشير: {money(adjustment.cashier_unit_price_mad)} · الفرق للصنف: {money(adjustment.line_difference_mad)}</p>
+        <div className="customer-adjustment-actions">
+          <button className="primary small-button" onClick={()=>decide(adjustment.id,"accept_difference")}>أوافق على فرق السعر</button>
+          <button className="danger small-button" onClick={()=>decide(adjustment.id,"cancel_item")}>إلغاء هذا الصنف</button>
+        </div>
+        {alternatives.length>0&&<div className="customer-substitute-row">
+          <select value={selected} onChange={e=>setReplacementSelection(current=>({...current,[adjustment.id]:e.target.value}))}>
+            <option value="">اختر بديلاً معتمداً</option>
+            {alternatives.filter(product=>product.id!==order.order_items?.find(item=>item.id===adjustment.order_item_id)?.product_id).map(product=><option key={product.id} value={product.id}>{product.name} — {money(product.price_mad)}</option>)}
+          </select>
+          <button className="secondary small-button" disabled={!selected} onClick={()=>decide(adjustment.id,"substitute",selected)}>استبدال الصنف</button>
+        </div>}
+      </section>;
+    })}
+    <small>الدفع نقداً عند الاستلام · {order.payment_status==="reconciled"?"تم تسليم COD إلى إدارة JIB":order.payment_status==="collected"?"تم التحصيل من الزبون":"لم يتم التحصيل بعد"}</small>
     {order.status==="placed"&&<button className="danger small-button" onClick={()=>cancel(order.id)}>إلغاء الطلب</button>}
   </article>)}</div></>;
 }
@@ -931,7 +1018,10 @@ function CourierApply({courier,form,setForm,kycFile,setKycFile,submit,busy}){
     <p className="muted-note">الوثيقة داخل مخزن خاص غير عام، بحد أقصى 5MB. يستطيع صاحب الحساب والمدير المعتمد فقط الوصول إليها. لن يبدأ تتبع الموقع أو توزيع الطلبات قبل الاعتماد.</p>
   </form>;
 }
-function CourierScreen({courier,online,setOnline,warning,jobs,ledger,walletSummary,step,busy}){
+function CourierScreen({courier,online,setOnline,warning,jobs,ledger,walletSummary,step,recordCashierPrice,uploadPurchaseReceipt,busy}){
+  const [cashierPrices,setCashierPrices]=useState({});
+  const [receiptFiles,setReceiptFiles]=useState({});
+  const [receiptTotals,setReceiptTotals]=useState({});
   const earned=Number(walletSummary?.delivery_balance_mad||0),cod=Number(walletSummary?.cod_held_mad||0);
   const jump=(id)=>document.getElementById(id)?.scrollIntoView({behavior:"smooth",block:"start"});
   if(!courier.is_approved)return <EmptyState title="طلبك قيد المراجعة" body="لم تعتمد الإدارة حساب المندوب بعد. لن يمكنك الاتصال أو استقبال الطلبات قبل الموافقة."/>
@@ -951,7 +1041,25 @@ function CourierScreen({courier,online,setOnline,warning,jobs,ledger,walletSumma
     <section className="courier-earnings-panel" id="courier-wallet"><div className="earnings-heading">أرباحك ومستحقاتك</div><div className="earnings-values"><div><strong>{money(earned)}</strong><b>أجرة التوصيل المستحقة</b></div><i></i><div><strong>{jobs.length}</strong><b>الطلبات النشطة</b></div></div><div className="cod-note">COD المحصل بانتظار التسليم إلى JIB: {money(cod)}</div></section>
     <div className="courier-action-row"><button onClick={()=>jump("courier-jobs")}>⌖　خريطة الطلبات</button><button onClick={()=>jump("courier-jobs")}>◷　سجل الطلبات</button></div>
     <section className="reference-panel" id="courier-jobs"><div className="reference-panel-heading"><h3>الطلبات المسندة إليك</h3><small>الإسناد تلقائي</small></div>
-      {!jobs.length?<EmptyState title="لا توجد طلبات مسندة" body="عندما يتوفر طلب مناسب أثناء اتصالك سيُسند إليك تلقائياً."/>:<div className="order-list">{jobs.map(job=><article className="order-card" key={job.id}><div className="row-between"><b>طلب #{job.id.slice(0,8).toUpperCase()}</b><span className={"status status-"+job.status}>{STATUS_LABEL[job.status]}</span></div><div className="pickup-details"><b>الاستلام من: {job.store?.name||"المتجر"}</b><span>{job.branch?.name||""} · {job.branch?.address||"عنوان الفرع غير متوفر"}</span></div><div className="order-details"><span>التوصيل إلى: {job.delivery_address}</span><strong>مستحقك: {money(job.courier_fee_mad)}</strong></div><p>هاتف الزبون: <a href={job.customer_phone?"tel:"+job.customer_phone:undefined}>{job.customer_phone||"غير متوفر"}</a></p><div className="item-snapshot">{(job.order_items||[]).map((item,i)=><span key={i}>{item.product_name_snapshot} × {item.quantity}</span>)}</div>{job.status==="assigned"&&<button className="primary small-button" disabled={busy} onClick={()=>step(job.id,"picked_up")}>تأكيد استلام الطلب</button>}{job.status==="picked_up"&&<button className="primary small-button" disabled={busy} onClick={()=>step(job.id,"delivered")}>تأكيد التسليم والتحصيل النقدي</button>}</article>)}</div>}
+      {!jobs.length?<EmptyState title="لا توجد طلبات مسندة" body="عندما يتوفر طلب مناسب أثناء اتصالك سيُسند إليك تلقائياً."/>:<div className="order-list">{jobs.map(job=><article className="order-card" key={job.id}><div className="row-between"><b>طلب #{job.id.slice(0,8).toUpperCase()}</b><span className={"status status-"+job.status}>{STATUS_LABEL[job.status]}</span></div><div className="pickup-details"><b>الاستلام من: {job.store?.name||"المتجر"}</b><span>{job.branch?.name||""} · {job.branch?.address||"عنوان الفرع غير متوفر"}</span></div><div className="order-details"><span>التوصيل إلى: {job.delivery_address}</span><strong>مستحقك: {money(job.courier_fee_mad)}</strong></div><p>هاتف الزبون: <a href={job.customer_phone?"tel:"+job.customer_phone:undefined}>{job.customer_phone||"غير متوفر"}</a></p><div className="item-snapshot">{(job.order_items||[]).map((item,i)=><div className="courier-item-price-row" key={item.id||i}>
+          <span>{item.product_name_snapshot} × {item.quantity}</span>
+          {["shopping","awaiting_customer_decision"].includes(job.status)&&<div className="courier-price-entry">
+            <input type="number" min="0.01" step="0.01" inputMode="decimal" placeholder="سعر الوحدة بالكاشير" value={cashierPrices[item.id]??item.cashier_unit_price_mad??""} onChange={e=>setCashierPrices(current=>({...current,[item.id]:e.target.value}))}/>
+            <button className="secondary small-button" disabled={busy||job.status==="awaiting_customer_decision"||!cashierPrices[item.id]} onClick={()=>recordCashierPrice(job.id,item.id,Number(cashierPrices[item.id]))}>حفظ السعر</button>
+          </div>}
+          {item.cashier_unit_price_mad!=null&&<small>سعر الكاشير المسجل: {money(item.cashier_unit_price_mad)}</small>}
+        </div>)}</div>
+        {job.status==="awaiting_customer_decision"&&<div className="warning-box">الشراء متوقف. انتظر قرار الزبون داخل التطبيق قبل دفع ثمن المنتجات.</div>}
+        {job.status==="shopping"&&<div className="courier-receipt-form">
+          <b>إرفاق فاتورة الكاشير</b>
+          <label>إجمالي المبلغ المدفوع<input type="number" min="0" step="0.01" inputMode="decimal" value={receiptTotals[job.id]??""} onChange={e=>setReceiptTotals(current=>({...current,[job.id]:e.target.value}))}/></label>
+          <label>صورة الفاتورة أو PDF<input type="file" accept="image/jpeg,image/png,application/pdf" onChange={e=>setReceiptFiles(current=>({...current,[job.id]:e.target.files?.[0]||null}))}/></label>
+          <button className="primary small-button" disabled={busy||!(job.order_items||[]).every(item=>item.cashier_unit_price_mad!=null)||!receiptFiles[job.id]||receiptTotals[job.id]==null} onClick={()=>uploadPurchaseReceipt(job.id,receiptFiles[job.id],receiptTotals[job.id])}>رفع الفاتورة وتأكيد الدفع</button>
+        </div>}
+        {job.status==="paid_at_cashier"&&<button className="primary small-button" disabled={busy} onClick={()=>step(job.id,"en_route")}>بدء التوصيل إلى الزبون</button>}
+        {job.status==="en_route"&&<button className="primary small-button" disabled={busy} onClick={()=>step(job.id,"delivered")}>تأكيد التسليم والتحصيل النقدي</button>}
+        {job.status==="assigned"&&<button className="primary small-button" disabled={busy} onClick={()=>step(job.id,"picked_up")}>تأكيد استلام الطلب</button>}
+        {job.status==="picked_up"&&<button className="primary small-button" disabled={busy} onClick={()=>step(job.id,"delivered")}>تأكيد التسليم والتحصيل النقدي</button>}</article>)}</div>}
     </section>
     <section className="reference-panel" id="courier-support"><h3>الدعم والمساعدة</h3><p className="muted-note">للمساعدة في الطلبات أو الحساب، تواصل مع إدارة JIB.</p></section>
     <nav className="reference-bottom-nav workspace-bottom-nav"><button className="active" onClick={()=>window.scrollTo({top:0,behavior:"smooth"})}><span>⌂</span><b>الرئيسية</b></button><button onClick={()=>jump("courier-wallet")}><span>▥</span><b>الأرباح</b></button><button onClick={()=>jump("courier-jobs")}><span>♧</span><b>الإشعارات</b></button><button onClick={()=>jump("courier-support")}><span>♙</span><b>حسابي</b></button></nav>
