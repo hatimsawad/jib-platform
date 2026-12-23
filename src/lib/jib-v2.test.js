@@ -7,6 +7,7 @@ import {
   priceFromReference,
   resolveReferenceRange,
   compareCashierPrice,
+  aggregateLowerCashierDifferences,
   canTransitionOrder,
   nextOrderStatuses,
   customerDecisionLabel,
@@ -48,10 +49,24 @@ test("cashier lower by more than 1 DH creates a quantity-aware credit/refund", (
   assert.equal(result.requiresCustomerDecision, false);
 });
 
-test("cashier lower by exactly 1 DH is retained by JIB", () => {
+test("cashier lower line amount above 1 DH creates a quantity-aware credit", () => {
   const result = compareCashierPrice({ jibUnitPrice: 20, cashierUnitPrice: 19, quantity: 2 });
-  assert.equal(result.action, "retain_minor_difference");
-  assert.equal(result.customerCreditOrRefund, 0);
+  assert.equal(result.action, "refund_or_credit");
+  assert.equal(result.customerCreditOrRefund, 2);
+  assert.equal(result.lineDifference, 2);
+});
+
+test("cashier lower differences are aggregated across the full order", () => {
+  assert.deepEqual(aggregateLowerCashierDifferences([0.4, 0.35, 0.25]), {
+    totalDifference: 1,
+    customerCreditOrRefund: 0,
+    jibAbsorbs: 1
+  });
+  assert.deepEqual(aggregateLowerCashierDifferences([0.5, 0.75]), {
+    totalDifference: 1.25,
+    customerCreditOrRefund: 1.25,
+    jibAbsorbs: 0
+  });
 });
 
 test("cashier price equal to JIB has no adjustment", () => {
@@ -92,6 +107,8 @@ test("cashier comparison assumptions are explicit and traceable", () => {
   assert.deepEqual(CASHIER_DELTA_POLICY, {
     comparisonBasis: "per_unit",
     lowerPriceRefundThresholdDh: 1,
+    lowerPriceRefundThresholdScope: "order_aggregate",
+    smallDeltaAbsorbedByJib: true,
     higherPriceMaxDifferenceDh: 3,
     higherPriceMaxPercent: 5,
     higherPriceRequiresBothLimits: true
