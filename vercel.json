@@ -33,5 +33,6 @@
       "source": "/courier/:path*",
       "destination": "/index.html"
     }
-  ]
+  ],
+  "buildCommand": "npm run check"
 }
