@@ -4,6 +4,18 @@ export const PRICE_DISCLOSURE_COPY = (date) =>
   "أسعار جيب مبنية على مرجع سوق مرصود بتاريخ " + date + "، وقد تختلف حسب الفرع والعرض";
 export const SOURCE_LABEL = "مصدر المنتج";
 
+// Temporary assumptions pending explicit confirmation:
+// - threshold is evaluated per unit, then multiplied by quantity;
+// - differences <= 1 DH when cashier price is lower stay with JIB;
+// - JIB absorbs a higher price only when BOTH 3 DH and 5% limits pass.
+export const CASHIER_DELTA_POLICY = Object.freeze({
+  comparisonBasis: "per_unit",
+  lowerPriceRefundThresholdDh: 1,
+  higherPriceMaxDifferenceDh: 3,
+  higherPriceMaxPercent: 5,
+  higherPriceRequiresBothLimits: true
+});
+
 const toCents = (value, field = "price") => {
   const number = Number(value);
   if (!Number.isFinite(number) || number < 0) {
@@ -62,7 +74,7 @@ export function compareCashierPrice({ jibUnitPrice, cashierUnitPrice, quantity =
   const percentage = absolutePerUnit / jibCents;
 
   if (deltaCents <= 0) {
-    const refundCents = absolutePerUnit > 100 ? absolutePerUnit * qty : 0;
+    const refundCents = absolutePerUnit > Math.round(CASHIER_DELTA_POLICY.lowerPriceRefundThresholdDh * 100) ? absolutePerUnit * qty : 0;
     return {
       direction: deltaCents === 0 ? "equal" : "cashier_lower",
       differencePerUnit: fromCents(absolutePerUnit),
@@ -75,7 +87,11 @@ export function compareCashierPrice({ jibUnitPrice, cashierUnitPrice, quantity =
     };
   }
 
-  const absorbed = absolutePerUnit <= 300 && absolutePerUnit * 100 <= jibCents * 5;
+  const withinAbsoluteLimit = absolutePerUnit <= Math.round(CASHIER_DELTA_POLICY.higherPriceMaxDifferenceDh * 100);
+  const withinPercentageLimit = absolutePerUnit * 100 <= jibCents * CASHIER_DELTA_POLICY.higherPriceMaxPercent;
+  const absorbed = CASHIER_DELTA_POLICY.higherPriceRequiresBothLimits
+    ? withinAbsoluteLimit && withinPercentageLimit
+    : withinAbsoluteLimit || withinPercentageLimit;
   return {
     direction: "cashier_higher",
     differencePerUnit: fromCents(absolutePerUnit),
