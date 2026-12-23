@@ -169,7 +169,7 @@ export default function JibV2Review() {
     }
     const value = identifier.trim();
     if (!value) {
-      showMessage("أدخل البريد الإلكتروني أو رقم الهاتف.", "error");
+      showMessage("أدخل البريد الإلكتروني.", "error");
       return;
     }
     setBusy(true);
