@@ -269,6 +269,8 @@ begin
     v_subtotal := v_subtotal + (v_product.price_mad * v_qty);
   end loop;
 
+  if v_subtotal < 69 then raise exception 'MINIMUM_ORDER_NOT_MET'; end if;
+
   v_total := v_subtotal + v_delivery_fee;
 
   update public.orders
