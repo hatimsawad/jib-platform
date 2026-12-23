@@ -41,7 +41,20 @@ const errorText = (error) => {
     COURIER_NOT_ONLINE:"فعّل حالة الاتصال قبل إرسال الموقع.",
     ORDER_NOT_AVAILABLE_TO_MERCHANT:"الطلب غير متاح أو سبق أن عالجه المتجر.",
     ORDER_NOT_ASSIGNED_TO_YOU:"هذا الطلب غير مسند إلى حسابك.",
-    INVALID_ORDER_STATE_TRANSITION:"حالة الطلب لا تسمح بهذه الخطوة."
+    INVALID_ORDER_STATE_TRANSITION:"حالة الطلب لا تسمح بهذه الخطوة.",
+    INVALID_CASHIER_PRICE:"أدخل سعراً صحيحاً من فاتورة الكاشير.",
+    ORDER_ITEM_NOT_FOUND:"الصنف غير موجود داخل هذا الطلب.",
+    CASHIER_PRICES_INCOMPLETE:"أكمل تسجيل أسعار الكاشير لكل الأصناف قبل تأكيد الفاتورة.",
+    CUSTOMER_DECISION_PENDING:"ينتظر الطلب قرار الزبون قبل تأكيد الشراء.",
+    RECEIPT_FILE_NOT_UPLOADED:"لم يتم العثور على ملف الفاتورة المرفوع.",
+    INVALID_RECEIPT_PATH:"مسار الفاتورة غير صالح.",
+    INVALID_CASHIER_TOTAL:"أدخل إجمالي فاتورة صحيحاً.",
+    RECEIPT_TOTAL_DOES_NOT_MATCH_ITEMS:"إجمالي الفاتورة لا يطابق مجموع أسعار الأصناف المسجلة. راجع الأسعار أو سجّل الأكياس كأصناف في الطلب.",
+    INVALID_CUSTOMER_DECISION:"اختر قراراً صحيحاً بشأن فرق السعر.",
+    ADJUSTMENT_NOT_PENDING:"تمت معالجة قرار فرق السعر بالفعل.",
+    ORDER_NOT_OWNED_BY_CUSTOMER:"هذا الطلب لا يتبع حسابك.",
+    REPLACEMENT_PRODUCT_REQUIRED:"اختر المنتج البديل أولاً.",
+    REPLACEMENT_PRODUCT_NOT_AVAILABLE:"المنتج البديل غير متاح أو غير معتمد."
   };
   const key = Object.keys(known).find((candidate) => message.includes(candidate));
   return key ? known[key] : message.replace(/^.*?ERROR:\s*/,"");
