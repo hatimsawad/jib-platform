@@ -66,6 +66,10 @@ function App() {
   const [profilePhone,setProfilePhone] = useState("");
   const [customerLocation,setCustomerLocation] = useState(null);
   const [customerLocationLabel,setCustomerLocationLabel] = useState("تحديد الموقع");
+  const [notifications,setNotifications] = useState([]);
+  const [notificationOpen,setNotificationOpen] = useState(false);
+  const [notificationUnavailable,setNotificationUnavailable] = useState(false);
+  const unreadNotifications=notifications.filter(item=>!item.read_at).length;
   const [screen,setScreen] = useState("home");
   const [stores,setStores] = useState([]);
   const [homeProducts,setHomeProducts] = useState([]);
@@ -129,6 +133,29 @@ function App() {
     }catch(error){
       toast(error.code===1?"اسمح بإذن الموقع لعرض المتاجر القريبة.":"تعذر تحديد الموقع؛ تحقق من GPS.");
     }finally{setBusy(false);}
+  }
+
+  const loadNotifications = useCallback(async () => {
+    if(!session||notificationUnavailable||!supabaseConfigured)return;
+    const {data,error}=await supabase.from("notifications")
+      .select("id,order_id,notification_type,title,body,read_at,created_at")
+      .order("created_at",{ascending:false}).limit(25);
+    if(error){
+      setNotificationUnavailable(true);
+      setNotifications([]);
+      return;
+    }
+    setNotifications(data||[]);
+  },[session,notificationUnavailable]);
+
+  async function openNotification(item){
+    setNotificationOpen(false);
+    if(!item.read_at){
+      const readAt=new Date().toISOString();
+      const {error}=await supabase.from("notifications").update({read_at:readAt}).eq("id",item.id);
+      if(!error)setNotifications(current=>current.map(row=>row.id===item.id?{...row,read_at:readAt}:row));
+    }
+    if(item.order_id)setScreen("orders");
   }
 
   const loadCustomerDeliverySettings = useCallback(async () => {
@@ -232,6 +259,14 @@ function App() {
     });
     return () => { active=false; subscription.unsubscribe(); if(noticeTimer.current) clearTimeout(noticeTimer.current); };
   },[loadBootstrap,toast]);
+
+  useEffect(()=>{
+    if(!session){setNotifications([]);setNotificationOpen(false);return undefined;}
+    loadNotifications();
+    if(notificationUnavailable)return undefined;
+    const timer=setInterval(loadNotifications,20000);
+    return ()=>clearInterval(timer);
+  },[session,loadNotifications,notificationUnavailable]);
 
   useEffect(() => {
     if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(()=>{});
@@ -746,13 +781,21 @@ function App() {
       {role==="customer"?<>
         <button className="header-menu" onClick={()=>setCategory("all")} aria-label="إعادة عرض جميع الفئات">☰</button>
         <div className="brand brand-centered" aria-label="JIB"><img className="brand-mark brand-logo-image" src="/jib-mark.svg" alt="شعار JIB"/><span className="brand-name"><b>JIB</b><small>كل شيأ تحبه في مكان واحد</small></span></div>
-        <div className="customer-header-actions"><button type="button" className="location-chip" onClick={requestCustomerLocation} aria-label="تحديد موقعك"><b>📍</b><strong>{customerLocationLabel}</strong><small>⌄</small></button><button className="notification-button" onClick={()=>session?setScreen("orders"):setAuthOpen(true)} aria-label="الإشعارات">♧<i>2</i></button></div>
+        <div className="customer-header-actions"><button type="button" className="location-chip" onClick={requestCustomerLocation} aria-label="تحديد موقعك"><b>📍</b><strong>{customerLocationLabel}</strong><small>⌄</small></button><button className="notification-button" onClick={()=>session?setNotificationOpen(value=>!value):setAuthOpen(true)} aria-label="الإشعارات" aria-expanded={notificationOpen}>♧{unreadNotifications>0&&<i>{unreadNotifications>99?"99+":unreadNotifications}</i>}</button></div>
       </>:<>
         <span className="workspace-symbol">{role==="merchant"?"▣":"▤"}</span>
         <div className="workspace-title"><b>JIB</b><strong>Manager</strong></div>
         <button className="notification-button" onClick={()=>setAuthOpen(true)} aria-label="الإشعارات">♧<i>3</i></button>
       </>}
     </header>}
+    {role==="customer"&&notificationOpen&&<section className="customer-notification-panel" aria-label="مركز الإشعارات">
+      <div className="notification-panel-heading"><b>الإشعارات</b><button onClick={()=>setNotificationOpen(false)} aria-label="إغلاق">×</button></div>
+      {notificationUnavailable?<p className="muted-note">مركز الإشعارات ينتظر تفعيل ترحيل قاعدة الاختبار.</p>:
+        notifications.length===0?<p className="muted-note">لا توجد إشعارات حالياً.</p>:
+        <div className="notification-panel-list">{notifications.map(item=><button key={item.id} className={item.read_at?"notification-row":"notification-row unread"} onClick={()=>openNotification(item)}>
+          <span className="notification-dot"></span><span><b>{item.title}</b><small>{item.body}</small><time>{new Date(item.created_at).toLocaleString("ar-MA")}</time></span>
+        </button>)}</div>}
+    </section>}
     <main>
       {role==="customer"&&<>
       <section className="hero reference-customer-hero">
