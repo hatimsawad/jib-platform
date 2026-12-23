@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import JibV2Review from "./JibV2Review.jsx";
 import { createRoot } from "react-dom/client";
 import { supabase, supabaseConfigured } from "./lib/supabase.js";
 import { canManageStoreCatalog, getWorkspaceRecoveryPath, isValidContactPhone, resolveWorkspace } from "./lib/workspaces.js";
@@ -929,4 +930,5 @@ function ReviewList({title,rows,getName,getExtra,review,busy}){
   </div>;
 }
 
-createRoot(document.getElementById("root")).render(<App/>);
+const isJibV2ReviewPath = window.location.pathname === "/v2" || window.location.pathname.startsWith("/v2/");
+createRoot(document.getElementById("root")).render(isJibV2ReviewPath ? <JibV2Review/> : <App/>);
