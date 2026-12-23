@@ -427,3 +427,4 @@ main{width:100%;max-width:100%;margin:0 auto;padding:0 9px 14px}
   .customer-substitute-row{display:grid;grid-template-columns:1fr}
   .courier-price-entry{display:grid;grid-template-columns:1fr}
 }
+.app-role-customer .brand-centered .brand-logo-image{display:block;object-fit:contain;background:transparent;box-shadow:none;border:0;padding:0;border-radius:0;flex:none}
