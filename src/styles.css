@@ -448,3 +448,11 @@ main{width:100%;max-width:100%;margin:0 auto;padding:0 9px 14px}
 .customer-menu-panel button{padding:11px 12px;border:0;border-radius:9px;background:#fff;color:var(--jib-text);font-size:12px;text-align:right}
 .customer-menu-panel button:hover,.customer-menu-panel button:focus-visible{background:var(--jib-green-light);color:var(--jib-green)}
 .minimum-order-note{margin:10px 0 6px;padding:8px 10px;border-radius:9px;background:#f9f3e3;color:#795d18;font-size:11px;font-weight:800;line-height:1.7}
+.app-role-customer .store-product-art{position:relative;overflow:hidden;isolation:isolate;background:#eef4ee;height:125px}
+.app-role-customer .store-art-products{position:absolute;inset:0;display:grid;grid-template-columns:repeat(3,1fr);gap:2px}
+.app-role-customer .store-art-products img{width:100%;height:100%;min-width:0;object-fit:cover;filter:saturate(1.02)}
+.app-role-customer .store-product-art:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.08),rgba(0,0,0,.66));z-index:1;pointer-events:none}
+.app-role-customer .store-art-name{position:absolute;right:10px;left:8px;bottom:9px;z-index:2;color:#fff;text-align:right;font-size:16px;font-weight:900;text-shadow:0 2px 8px rgba(0,0,0,.45);line-height:1.35}
+.app-role-customer .store-product-art>img{width:100%;height:100%;object-fit:contain;position:relative;z-index:2}
+.app-role-customer .store-product-art>.store-monogram{position:relative;z-index:2}
+.app-role-customer .store-meta{min-height:58px}
