@@ -11,7 +11,7 @@ create table if not exists public.price_snapshots (
   reference_price_mad numeric(10,2) not null check (reference_price_mad > 0),
   range_low_mad numeric(10,2),
   range_high_mad numeric(10,2),
-  jib_addon_mad numeric(10,2) not null check (jib_addon_mad in (0,0.50,1,2)),
+  jib_addon_mad numeric(10,2) not null check (jib_addon_mad in (0,0.50,1,2,5)),
   price_kind text not null default 'exact'
     check (price_kind in ('exact','upper_safe','estimated')),
   source text not null check (length(trim(source)) between 2 and 500),
@@ -35,7 +35,7 @@ create index if not exists price_snapshots_branch_observed_idx
 alter table public.order_items
   add column if not exists price_snapshot_id uuid references public.price_snapshots(id) on delete restrict,
   add column if not exists reference_unit_price_mad numeric(10,2) check (reference_unit_price_mad > 0),
-  add column if not exists jib_addon_mad numeric(10,2) check (jib_addon_mad in (0,0.50,1,2)),
+  add column if not exists jib_addon_mad numeric(10,2) check (jib_addon_mad in (0,0.50,1,2,5)),
   add column if not exists cashier_unit_price_mad numeric(10,2) check (cashier_unit_price_mad > 0);
 
 alter table public.orders
