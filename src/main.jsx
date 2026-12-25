@@ -320,15 +320,18 @@ function App() {
   useEffect(() => {
     if (!selectedStore || !supabaseConfigured) { setBranches([]); setProducts([]); return; }
     let active = true;
-    Promise.all([
-      supabase.from("store_branches").select("id,name,address,city,is_open,status,latitude,longitude").eq("store_id",selectedStore.id).eq("status","approved").order("name"),
-      supabase.from("products").select("id,name,description,category,price_mad,image_url,is_available").eq("store_id",selectedStore.id).eq("status","approved").order("name")
-    ]).then(([b,p])=>{
-      if (!active) return;
-      if (b.error) toast(errorText(b.error)); else setBranches(b.data || []);
-      if (p.error) toast(errorText(p.error)); else setProducts(p.data || []);
-      setCart((current)=>current.filter((item)=>item.store_id===selectedStore.id));
-    });
+    setBranches(selectedStore.approvedOpenBranches||[]);
+    supabase.from("products")
+      .select("id,name,description,category,price_mad,image_url,is_available,price_snapshots(id,branch_id,reference_price_mad,jib_addon_mad,price_kind,verification_status,observed_at),product_option_groups(id,title,selection_type,is_required,min_select,max_select,display_order,product_options(id,name,price_delta_mad,is_active,display_order))")
+      .eq("store_id",selectedStore.id)
+      .eq("status","approved")
+      .eq("is_available",true)
+      .order("name")
+      .then(({data,error})=>{
+        if (!active) return;
+        if (error) toast(errorText(error)); else setProducts(data || []);
+        setCart((current)=>current.filter((item)=>item.store_id===selectedStore.id));
+      });
     return ()=>{active=false;};
   },[selectedStore,toast]);
 
