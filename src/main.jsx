@@ -1094,6 +1094,66 @@ function StoreScreen({store,preferredBranchId,branches,products,cart,add,remove,
     </section>
   </>;
 }
+function ProductOptionsModal({product,onClose,onAdd}){
+  const groups=(product.product_option_groups||[])
+    .filter(group=>group.is_active)
+    .sort((a,b)=>Number(a.display_order||0)-Number(b.display_order||0));
+  const [selected,setSelected]=useState({});
+  const selectedIds=groups.flatMap(group=>selected[group.id]||[]);
+  const selectedOptions=groups.flatMap(group=>(group.product_options||[])
+    .filter(option=>selected[group.id]?.includes(option.id))
+    .map(option=>({group,option})));
+  const customizationTotal=selectedOptions.reduce((sum,item)=>sum+Number(item.option.price_delta_mad||0),0);
+  const valid=groups.every(group=>{
+    const count=(selected[group.id]||[]).length;
+    const min=Math.max(Number(group.min_select||0),group.is_required?1:0);
+    const max=Math.max(1,Number(group.max_select||1));
+    const activeCount=(group.product_options||[]).filter(option=>option.is_active).length;
+    return count>=min&&count<=Math.min(max,activeCount);
+  });
+  function toggle(group,option){
+    setSelected(current=>{
+      const values=current[group.id]||[];
+      const single=group.selection_type==="single"||Number(group.max_select||1)===1;
+      if(single){
+        return {...current,[group.id]:values.includes(option.id)?[]:[option.id]};
+      }
+      if(values.includes(option.id)){
+        return {...current,[group.id]:values.filter(id=>id!==option.id)};
+      }
+      if(values.length>=Number(group.max_select||1))return current;
+      return {...current,[group.id]:[...values,option.id]};
+    });
+  }
+  return <div className="modal-backdrop" onMouseDown={event=>{if(event.target===event.currentTarget)onClose();}}>
+    <section className="modal product-options-modal" role="dialog" aria-modal="true" aria-label={"تخصيص "+product.name}>
+      <div className="row-between"><div><h2>تخصيص المنتج</h2><p>{product.name}</p></div><button type="button" className="icon-button" onClick={onClose} aria-label="إغلاق">×</button></div>
+      {groups.length===0?<p className="muted-note">لا توجد اختيارات لهذا المنتج.</p>:groups.map(group=>{
+        const options=(group.product_options||[]).filter(option=>option.is_active)
+          .sort((a,b)=>Number(a.display_order||0)-Number(b.display_order||0));
+        const min=Math.max(Number(group.min_select||0),group.is_required?1:0);
+        const max=Math.max(1,Number(group.max_select||1));
+        return <fieldset className="product-option-group" key={group.id}>
+          <legend>{group.title} {group.is_required&&<span className="required-label">إجباري</span>}</legend>
+          <small>اختر {min===max?(min===1?"خياراً واحداً":min+" خيارات"):"من "+min+" إلى "+max+" خيارات"}</small>
+          {options.length===0?<p className="muted-note">لا توجد خيارات نشطة.</p>:options.map(option=>{
+            const checked=(selected[group.id]||[]).includes(option.id);
+            const single=group.selection_type==="single"||max===1;
+            const atLimit=(selected[group.id]||[]).length>=max;
+            return <label className="product-option-row" key={option.id}>
+              <input type={single?"radio":"checkbox"} name={"option-"+group.id} checked={checked} disabled={!checked&&!single&&atLimit} onChange={()=>toggle(group,option)}/>
+              <span>{option.name}</span>
+              <strong>{Number(option.price_delta_mad)>0?"+"+money(option.price_delta_mad):"بدون زيادة"}</strong>
+            </label>;
+          })}
+        </fieldset>;
+      })}
+      <div className="product-options-total"><span>السعر بعد الاختيارات</span><strong>{money(Number(product.price_mad)+customizationTotal)}</strong></div>
+      <div className="modal-actions"><button type="button" className="secondary" onClick={onClose}>إلغاء</button><button type="button" className="primary" disabled={!valid} onClick={()=>onAdd(selectedIds,selectedOptions.map(item=>item.option.name),customizationTotal)}>إضافة إلى السلة</button></div>
+    </section>
+  </div>;
+}
+
 function OrdersScreen({orders,cancel,decide}){
   const [replacementLists,setReplacementLists]=useState({});
   const [replacementSelection,setReplacementSelection]=useState({});
