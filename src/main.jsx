@@ -210,7 +210,15 @@ function App() {
         p_customer_longitude:location.longitude,
         p_limit:300
       });
-      branchRows=nearby.data||[];
+      branchRows=(nearby.data||[]).map(branch=>({
+        ...branch,
+        id:branch.branch_id,
+        name:branch.branch_name,
+        city:branch.branch_city,
+        address:branch.branch_address,
+        distanceKm:Number(branch.distance_km),
+        is_open:branch.is_open_now
+      }));
       branchError=nearby.error;
     }
     if (error) toast(errorText(error)); else setStores((data || []).map(store => ({
@@ -843,7 +851,7 @@ function App() {
     .filter(store=>(category==="all"||store.category===category)&&
       (store.name.toLocaleLowerCase("ar").includes(search.toLocaleLowerCase("ar"))||
        String(store.city||"").toLocaleLowerCase("ar").includes(search.toLocaleLowerCase("ar"))||
-       String(store.nearestBranch?.branch_name||"").toLocaleLowerCase("ar").includes(search.toLocaleLowerCase("ar"))))
+       String(store.nearestBranch?.name||"").toLocaleLowerCase("ar").includes(search.toLocaleLowerCase("ar"))))
     .sort((a,b)=>Number(a.nearestBranch.distance_km)-Number(b.nearestBranch.distance_km));
   if(window.location.pathname.startsWith("/legal/")) return <LegalPages/>;
 
