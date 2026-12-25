@@ -152,9 +152,10 @@ function App() {
       const position=await new Promise((resolve,reject)=>navigator.geolocation.getCurrentPosition(
         resolve,reject,{enableHighAccuracy:true,timeout:20000,maximumAge:60000}
       ));
-      setCustomerLocation({latitude:position.coords.latitude,longitude:position.coords.longitude});
+      const location={latitude:position.coords.latitude,longitude:position.coords.longitude};
+      setCustomerLocation(location);
       setCustomerLocationLabel("موقعي");
-      await loadStores();
+      await loadStores(location);
       toast("تم تحديد الموقع. تظهر الآن الفروع المعتمدة الأقرب إليك.");
     }catch(error){
       toast(error.code===1?"اسمح بإذن الموقع لعرض المتاجر القريبة.":"تعذر تحديد الموقع؛ تحقق من GPS.");
@@ -192,20 +193,29 @@ function App() {
     else setCustomerDeliverySettings(data||null);
   },[toast]);
 
-  const loadStores = useCallback(async () => {
+  const loadStores = useCallback(async (location=null) => {
     if (!supabaseConfigured) return;
-    const [{data,error},{data:productRows,error:productError},{data:branchRows,error:branchError}] = await Promise.all([
+    const [{data,error},{data:productRows,error:productError}] = await Promise.all([
       supabase.from("stores").select("id,name,category,description,city,logo_url,status")
         .eq("status","approved").order("name").limit(100),
       supabase.from("products").select("id,store_id,name,description,price_mad,image_url")
         .eq("status","approved").eq("is_available",true)
-        .order("name").limit(60),
-      supabase.from("store_branches").select("id,store_id,name,address,city,latitude,longitude,status,is_open")
-        .eq("status","approved").eq("is_open",true).order("name").limit(300)
+        .order("name").limit(60)
     ]);
+    let branchRows=[];
+    let branchError=null;
+    if(location?.latitude!=null && location?.longitude!=null){
+      const nearby=await supabase.rpc("get_nearby_branches",{
+        p_customer_latitude:location.latitude,
+        p_customer_longitude:location.longitude,
+        p_limit:300
+      });
+      branchRows=nearby.data||[];
+      branchError=nearby.error;
+    }
     if (error) toast(errorText(error)); else setStores((data || []).map(store => ({
       ...store,
-      approvedOpenBranches: (branchRows || []).filter(branch => branch.store_id === store.id),
+      approvedOpenBranches: branchRows.filter(branch => branch.store_id === store.id),
       productPreviews: (productRows || []).filter(product => product.store_id === store.id).slice(0,3)
     })));
     if (productError) toast(errorText(productError)); else setHomeProducts(productRows || []);
@@ -215,7 +225,7 @@ function App() {
   const loadBootstrap = useCallback(async (user) => {
     if (!supabaseConfigured || !user) {
       setProfile(null); setProfilePhone(""); setIsAdmin(false); setMerchantStores([]); setCourier(null);
-      setCourierOnline(false); await Promise.all([loadStores(),loadCustomerDeliverySettings()]); return;
+      setCourierOnline(false); await Promise.all([loadStores(customerLocation),loadCustomerDeliverySettings()]); return;
     }
     const [p,a,m,c] = await Promise.all([
       supabase.from("profiles").select("id,full_name,phone,avatar_url").eq("id",user.id).maybeSingle(),
@@ -241,8 +251,8 @@ function App() {
       vehicle_type:c.data.vehicle_type || current.vehicle_type
     }));
     setCourierOnline(Boolean(c.data?.is_online));
-    await Promise.all([loadStores(),loadCustomerDeliverySettings()]);
-  },[loadStores,loadCustomerDeliverySettings,toast]);
+    await Promise.all([loadStores(customerLocation),loadCustomerDeliverySettings()]);
+  },[loadStores,loadCustomerDeliverySettings,toast,customerLocation]);
 
   async function refreshWorkspaceStatus(){
     if(!session||!supabaseConfigured)return;
@@ -641,7 +651,7 @@ function App() {
     if(guardWrite())return;
     setBusy(true);
     try{const {error}=await supabase.rpc(rpc,{[rpc==="admin_review_store"?"p_store_id":rpc==="admin_review_branch"?"p_branch_id":rpc==="admin_review_product"?"p_product_id":"p_courier_id"]:id,...(rpc==="admin_review_courier"?{p_approved:status==="approved",p_review_note:status==="rejected"?"لم تستوفِ وثائق الهوية شروط المراجعة.":null}:{p_status:status})});if(error)throw error;
-      await loadManager();await loadStores();toast("تم تحديث القرار الإداري.");
+      await loadManager();await loadStores(customerLocation);toast("تم تحديث القرار الإداري.");
     }catch(error){toast(errorText(error));}
     finally{setBusy(false);}
   }
@@ -826,20 +836,15 @@ function App() {
   }
 
   const visibleStores=(!customerLocation)?[]:stores.map(store=>{
-    const branches=(store.approvedOpenBranches||[]).map(branch=>{
-      const rad=value=>value*Math.PI/180;
-      const dLat=rad(Number(branch.latitude)-customerLocation.latitude);
-      const dLon=rad(Number(branch.longitude)-customerLocation.longitude);
-      const a=Math.sin(dLat/2)**2+Math.cos(rad(customerLocation.latitude))*Math.cos(rad(Number(branch.latitude)))*Math.sin(dLon/2)**2;
-      return {...branch,distanceKm:Number((6371*2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a))).toFixed(2))};
-    }).sort((a,b)=>a.distanceKm-b.distanceKm);
-    return {...store,approvedOpenBranches:branches,nearestBranch:branches[0]||null};
+    const branches=(store.approvedOpenBranches||[]).filter(branch=>branch.is_open_now);
+    const nearest=branches.slice().sort((a,b)=>Number(a.distance_km)-Number(b.distance_km))[0]||null;
+    return {...store,approvedOpenBranches:branches,nearestBranch:nearest};
   }).filter(store=>store.nearestBranch)
     .filter(store=>(category==="all"||store.category===category)&&
       (store.name.toLocaleLowerCase("ar").includes(search.toLocaleLowerCase("ar"))||
-       store.city.toLocaleLowerCase("ar").includes(search.toLocaleLowerCase("ar"))||
-       String(store.nearestBranch?.name||"").toLocaleLowerCase("ar").includes(search.toLocaleLowerCase("ar"))))
-    .sort((a,b)=>a.nearestBranch.distanceKm-b.nearestBranch.distanceKm);
+       String(store.city||"").toLocaleLowerCase("ar").includes(search.toLocaleLowerCase("ar"))||
+       String(store.nearestBranch?.branch_name||"").toLocaleLowerCase("ar").includes(search.toLocaleLowerCase("ar"))))
+    .sort((a,b)=>Number(a.nearestBranch.distance_km)-Number(b.nearestBranch.distance_km));
   if(window.location.pathname.startsWith("/legal/")) return <LegalPages/>;
 
   return <div className={"app-shell app-role-"+role}>
