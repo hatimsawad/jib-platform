@@ -938,12 +938,12 @@ function MerchantEntry({session,auth,storeForm,setStoreForm,submitStore,busy}){
 function CustomerHome({stores,homeProducts=[],category,setCategory,search,setSearch,openStore,session,auth,requestLocation,locationReady,locationLabel,requestStore,orders,cartCount,cartOpen}){
   const categories=[["🍕","مطاعم","restaurant"],["🥤","مشروبات","cafe"],["🍰","حلويات","bakery"],["🛒","بقالة","grocery"],["▦","المزيد","all"]];
   return <>
-    {!session||!locationReady?
+    {!locationReady?
       <section className="customer-location-gate">
         <span className="customer-gate-icon">⌖</span>
-        <h2>{!session?"ابدأ مع JIB":"حدد موقعك لعرض المتاجر القريبة"}</h2>
-        <p>{!session?"أنشئ حساباً أو سجّل الدخول، ثم حدّد موقع التوصيل لعرض الفروع المعتمدة حولك.":"لا نعرض المتاجر قبل تحديد موقعك. نستخدم إحداثيات موقعك لترتيب الفروع الأقرب فقط."}</p>
-        <button className="primary" onClick={!session?auth:requestLocation}>{!session?"تسجيل الدخول أو إنشاء حساب":locationLabel}</button>
+        <h2>حدد موقعك لعرض المتاجر القريبة</h2>
+        <p>تستطيع تصفح المتاجر المعتمدة قبل تسجيل الدخول. سنطلب تسجيل الدخول عند تأكيد الطلب فقط.</p>
+        <button className="primary" onClick={requestLocation}>{locationLabel}</button>
       </section>
       :
       <>
