@@ -118,6 +118,39 @@ $$;
 
 revoke all on function private.auto_dispatch_city(text) from public, anon, authenticated;
 
+-- Retry automatic dispatch when an approved courier comes online and has a GPS fix.
+create or replace function private.dispatch_pending_orders_after_courier_online()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $
+begin
+  if new.is_online = true
+     and new.is_approved = true
+     and new.current_latitude is not null
+     and new.current_longitude is not null
+     and (old.is_online is distinct from true
+          or old.current_latitude is null
+          or old.current_longitude is null) then
+    perform private.auto_dispatch_city(new.city);
+  end if;
+  return new;
+end;
+$;
+
+revoke all on function private.dispatch_pending_orders_after_courier_online()
+  from public, anon, authenticated;
+
+drop trigger if exists courier_profiles_dispatch_after_online on public.courier_profiles;
+create trigger courier_profiles_dispatch_after_online
+after update of is_online, current_latitude, current_longitude
+on public.courier_profiles
+for each row
+when (new.is_online = true)
+execute function private.dispatch_pending_orders_after_courier_online();
+
+
 -- Rebuild create_order against the real JIB schema.
 -- Product approval and price integrity remain mandatory; temporary availability is not a blocker.
 create or replace function public.create_order(
@@ -388,18 +421,16 @@ begin
   if v_difference < 0 then
     if abs(v_difference) > 1 then
       v_reason := 'cashier_lower_gt_1';
-      v_decision := 'refund_or_credit';
     else
       v_reason := 'cashier_lower_le_1';
-      v_decision := 'keep_minor_difference';
     end if;
+    -- Any lower cashier price is credited in full; no arbitrary minimum threshold.
+    v_decision := 'refund_or_credit';
   elsif v_difference = 0 then
     v_reason := 'cashier_higher_within_limits';
     v_decision := 'not_required';
-  elsif v_difference <= 3 and v_percent <= 5 then
-    v_reason := 'cashier_higher_within_limits';
-    v_decision := 'jib_absorbs';
   else
+    -- Any increase requires the customer's explicit approval before purchase.
     v_reason := 'cashier_higher_over_limit';
     v_decision := 'pending';
   end if;
@@ -776,7 +807,7 @@ begin
     raise exception 'RECEIPT_TOTAL_DOES_NOT_MATCH_ITEMS';
   end if;
 
-  v_credit := v_lower_large + case when v_lower_small > 1 then v_lower_small else 0 end;
+  v_credit := v_lower_large + v_lower_small;
 
   insert into public.order_purchase_receipts(
     order_id,uploaded_by,storage_path,cashier_total_mad,purchased_at,receipt_note
@@ -796,12 +827,9 @@ begin
     and customer_decision = 'not_required';
 
   update public.order_adjustments
-  set customer_decision = case
-      when v_lower_small > 1 then 'refund_or_credit'
-      else 'keep_minor_difference'
-    end,
-    decided_at = coalesce(decided_at,now()),
-    updated_at = now()
+  set customer_decision = 'refund_or_credit',
+      decided_at = coalesce(decided_at,now()),
+      updated_at = now()
   where order_id = p_order_id
     and reason = 'cashier_lower_le_1'
     and customer_decision = 'not_required';
