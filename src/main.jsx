@@ -198,7 +198,7 @@ function App() {
       supabase.from("stores").select("id,name,category,description,city,logo_url,status")
         .eq("status","approved").order("name").limit(100),
       supabase.from("products").select("id,store_id,name,description,price_mad,image_url")
-        .eq("status","approved").eq("is_available",true).not("image_url","is",null)
+        .eq("status","approved").eq("is_available",true)
         .order("name").limit(60),
       supabase.from("store_branches").select("id,store_id,name,address,city,latitude,longitude,status,is_open")
         .eq("status","approved").eq("is_open",true).order("name").limit(300)
@@ -574,14 +574,10 @@ function App() {
     if(!merchantStoreId)return;
     const [ordersResult,productsResult,branchesResult]=await Promise.all([
       (async()=>{
-        const current=await supabase.from("orders")
+        return await supabase.from("orders")
           .select("id,status,subtotal_mad,delivery_fee_mad,total_mad,created_at,delivery_address,branch_id,payment_status,customer_phone,fulfillment_mode_snapshot,order_items(product_name_snapshot,quantity,line_total_mad)")
           .eq("store_id",merchantStoreId).eq("fulfillment_mode_snapshot","merchant_accept")
           .order("created_at",{ascending:false}).limit(50);
-        if(!current.error)return current;
-        return await supabase.from("orders")
-          .select("id,status,subtotal_mad,delivery_fee_mad,total_mad,created_at,delivery_address,branch_id,payment_status,customer_phone,order_items(product_name_snapshot,quantity,line_total_mad)")
-          .eq("store_id",merchantStoreId).order("created_at",{ascending:false}).limit(50);
       })(),
       supabase.from("products").select("id,name,price_mad,status,is_available").eq("store_id",merchantStoreId).order("created_at",{ascending:false}).limit(100),
       supabase.from("store_branches").select("id,name,status,is_open").eq("store_id",merchantStoreId).order("created_at",{ascending:false}).limit(50)
