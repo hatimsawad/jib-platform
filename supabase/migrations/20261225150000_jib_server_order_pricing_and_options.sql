@@ -136,6 +136,7 @@ declare
   v_group record;
   v_selected_count integer;
   v_min_select integer;
+  v_max_select integer;
   v_reference_price numeric(10,2);
   v_jib_addon numeric(10,2);
   v_customization_total numeric(10,2);
@@ -294,7 +295,7 @@ begin
     end if;
 
     for v_group in
-      select g.id,g.title,g.is_required,g.min_select,g.max_select
+      select g.id,g.title,g.is_required,g.min_select,g.max_select,g.selection_type
       from public.product_option_groups g
       where g.product_id = v_product.id and g.is_active = true
       order by g.display_order,g.created_at
@@ -306,7 +307,8 @@ begin
         and o.is_active = true;
 
       v_min_select := greatest(v_group.min_select,case when v_group.is_required then 1 else 0 end);
-      if v_selected_count < v_min_select or v_selected_count > v_group.max_select then
+      v_max_select := case when v_group.selection_type = 'single' then 1 else v_group.max_select end;
+      if v_selected_count < v_min_select or v_selected_count > v_max_select then
         raise exception 'INVALID_PRODUCT_OPTION_SELECTION';
       end if;
     end loop;
