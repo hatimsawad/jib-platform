@@ -248,11 +248,7 @@ begin
     )))
   )::numeric,2);
 
-  v_courier_fee := case
-    when v_distance <= 5 then 10
-    when v_distance <= 13 then 20
-    else 25
-  end;
+  v_courier_fee := private.courier_fee_for_distance(v_distance);
 
   insert into public.orders(
     customer_id,customer_phone,store_id,branch_id,status,payment_method,payment_status,
@@ -285,10 +281,6 @@ begin
 
     if not found then raise exception 'PRODUCT_NOT_APPROVED'; end if;
 
-    if v_item->>'expected_price_mad' is null
-       or (v_item->>'expected_price_mad')::numeric <> v_product.price_mad then
-      raise exception 'PRICE_CHANGED';
-    end if;
 
     insert into public.order_items(
       order_id,product_id,product_name_snapshot,unit_price_mad,
