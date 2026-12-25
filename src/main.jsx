@@ -1067,7 +1067,7 @@ function StoreScreen({store,preferredBranchId,branches,products,cart,add,remove,
       <label className="address-label">عنوان التوصيل<textarea value={address} onChange={e=>setAddress(e.target.value)} placeholder="الحي، الشارع، رقم المنزل، أقرب معلم…" rows="2"/></label>
       <div className="checkout-branch">
         <b>التوصيل داخل الرباط</b>
-        {openBranches.length===0?<p className="muted-note">الطلب غير متاح حالياً لعدم وجود فرع مفتوح ومعتمد.</p>:<><label className="nearest-branch-picker">فرع الشراء<select value={activeBranch?.id||""} onChange={event=>setBranchId(event.target.value)}>{openBranches.map(branch=><option key={branch.id} value={branch.id}>{branch.name} · {branch.address||branch.city}</option>)}</select></label><p>الفرع القريب المختار: <strong>{activeBranch?.name||"—"}</strong>. يشتري المندوب منه مباشرة.</p></>}
+        {openBranches.length===0?<p className="muted-note">الطلب غير متاح حالياً لعدم وجود فرع مفتوح ومعتمد.</p>:<><label className="nearest-branch-picker">فرع الشراء<select value={activeBranch?.id||""} onChange={event=>{const next=event.target.value;if(next!==branchId&&cart.length)clearCart();setBranchId(next);}}>{openBranches.map(branch=><option key={branch.id} value={branch.id}>{branch.name} · {branch.address||branch.city}</option>)}</select></label><p>الفرع القريب المختار: <strong>{activeBranch?.name||"—"}</strong>. يشتري المندوب منه مباشرة.</p><small className="muted-note">عند تغيير الفرع تُفرغ السلة لتحديث الأسعار المؤكدة.</small></>}
       </div>
       <p className="muted-note">الدفع نقداً عند الاستلام. سيُطلب إذن الموقع عند التأكيد لتحديد عنوان التوصيل.</p>
       <p className="minimum-order-note">{total<69?`باقي ${money(69-total)} للوصول إلى الحد الأدنى 69 DH.`:"تم بلوغ الحد الأدنى للطلب (69 DH)."}</p>
