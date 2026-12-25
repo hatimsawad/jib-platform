@@ -61,6 +61,7 @@ const errorText = (error) => {
   return key ? known[key] : message.replace(/^.*?ERROR:\s*/,"");
 };
 const ROUTE_ROLE = resolveWorkspace(window.location.pathname);
+const PREVIEW_READ_ONLY = import.meta.env.VITE_JIB_PREVIEW_READ_ONLY === "true";
 
 function App() {
   const [session,setSession] = useState(null);
@@ -129,6 +130,11 @@ function App() {
     if (noticeTimer.current) clearTimeout(noticeTimer.current);
     noticeTimer.current = setTimeout(()=>setNotice(""),5000);
   },[]);
+  const guardWrite = () => {
+    if (!PREVIEW_READ_ONLY) return false;
+    toast("هذه معاينة JIB للقراءة فقط؛ لم يتم إرسال أي تغيير إلى قاعدة الاختبار.");
+    return true;
+  };
 
   async function requestCustomerLocation(){
     if(!session){
@@ -166,7 +172,7 @@ function App() {
 
   async function openNotification(item){
     setNotificationOpen(false);
-    if(!item.read_at){
+    if(!item.read_at && !PREVIEW_READ_ONLY){
       const readAt=new Date().toISOString();
       const {error}=await supabase.from("notifications").update({read_at:readAt}).eq("id",item.id);
       if(!error)setNotifications(current=>current.map(row=>row.id===item.id?{...row,read_at:readAt}:row));
@@ -323,7 +329,7 @@ function App() {
   },[screen,session,toast]);
 
   useEffect(() => {
-    if (!courierOnline || !session || !supabaseConfigured) return;
+    if (PREVIEW_READ_ONLY || !courierOnline || !session || !supabaseConfigured) return;
     if (!("geolocation" in navigator)) { setLocationWarning("هذا الجهاز لا يتيح تحديد الموقع."); return; }
     setLocationWarning("");
     const reportLocation = async (position) => {
@@ -357,6 +363,7 @@ function App() {
 
   async function submitAuth(event) {
     event.preventDefault(); if(!supabaseConfigured)return;
+    if(PREVIEW_READ_ONLY && authMode!=="signin"){guardWrite();return;}
     setBusy(true);
     try {
       if(authMode==="reset"){
@@ -388,6 +395,7 @@ function App() {
   }
 
   async function saveProfilePhone(event){
+    if(guardWrite())return;
     event.preventDefault();
     if(!session)return;
     const value=profilePhone.trim();
@@ -433,6 +441,7 @@ function App() {
   const cartTotal=cart.reduce((sum,item)=>sum+Number(item.price_mad)*item.quantity,0);
 
   async function placeOrder(branchId){
+    if(guardWrite())return;
     if(!session){setAuthOpen(true);toast("سجّل الدخول أولاً لإتمام الطلب.");return;}
     if(!customerLocation){toast("حدّد موقعك من الشريط العلوي قبل إتمام الطلب.");return;}
     if(!selectedStore || cart.length===0){toast("السلة فارغة.");return;}
@@ -463,6 +472,7 @@ function App() {
   }
 
   async function requestStore(event){
+    if(guardWrite())return;
     event.preventDefault();setBusy(true);
     try{
       const {error}=await supabase.rpc("request_store",{
@@ -476,6 +486,7 @@ function App() {
   }
 
   async function addProduct(event){
+    if(guardWrite())return;
     event.preventDefault();if(!merchantStoreId)return;
     if(!canManageStoreCatalog(merchantStores.find(store=>store.id===merchantStoreId)?.status)){toast("لا يمكن إضافة منتجات قبل اعتماد المتجر.");return;}
     const name=newProduct.name.trim(),price=Number(newProduct.price);
@@ -495,6 +506,7 @@ function App() {
   }
 
   async function setMerchantProductAvailable(productId,isAvailable){
+    if(guardWrite())return;
     if(!canManageStoreCatalog(merchantStores.find(store=>store.id===merchantStoreId)?.status)){
       toast("لا يمكن تعديل المنتجات قبل اعتماد المتجر.");
       return;
@@ -511,6 +523,7 @@ function App() {
   }
 
   async function setMerchantBranchOpen(branchId,isOpen){
+    if(guardWrite())return;
     if(!canManageStoreCatalog(merchantStores.find(store=>store.id===merchantStoreId)?.status)){toast("لا يمكن تعديل الفروع قبل اعتماد المتجر.");return;}
     setBusy(true);
     try{
@@ -522,6 +535,7 @@ function App() {
   }
 
   async function addBranch(event){
+    if(guardWrite())return;
     event.preventDefault();if(!merchantStoreId)return;
     if(!canManageStoreCatalog(merchantStores.find(store=>store.id===merchantStoreId)?.status)){toast("لا يمكن إضافة فروع قبل اعتماد المتجر.");return;}
     const name=newBranch.name.trim(),address=newBranch.address.trim(),city=newBranch.city.trim();
@@ -574,6 +588,7 @@ function App() {
   },[role,merchantStoreId]);
 
   async function acceptMerchantOrder(orderId){
+    if(guardWrite())return;
     setBusy(true);
     try{
       const {data,error}=await supabase.rpc("merchant_accept_order",{p_order_id:orderId});
@@ -613,6 +628,7 @@ function App() {
   },[role,isAdmin]);
 
   async function reviewEntity(rpc,id,status){
+    if(guardWrite())return;
     setBusy(true);
     try{const {error}=await supabase.rpc(rpc,{[rpc==="admin_review_store"?"p_store_id":rpc==="admin_review_branch"?"p_branch_id":rpc==="admin_review_product"?"p_product_id":"p_courier_id"]:id,...(rpc==="admin_review_courier"?{p_approved:status==="approved",p_review_note:status==="rejected"?"لم تستوفِ وثائق الهوية شروط المراجعة.":null}:{p_status:status})});if(error)throw error;
       await loadManager();await loadStores();toast("تم تحديث القرار الإداري.");
@@ -623,6 +639,7 @@ function App() {
     return [date.getFullYear(),String(date.getMonth()+1).padStart(2,"0"),String(date.getDate()).padStart(2,"0")].join("-");
   }
   async function createCourierSettlement(courierId){
+    if(guardWrite())return;
     const end=new Date(); const start=new Date(end); start.setDate(end.getDate()-14);
     setBusy(true);
     try{
@@ -636,6 +653,7 @@ function App() {
     finally{setBusy(false);}
   }
   async function markCourierSettlementPaid(settlementId){
+    if(guardWrite())return;
     setBusy(true);
     try{
       const {error}=await supabase.rpc("admin_mark_courier_settlement_paid",{p_settlement_id:settlementId,p_note:"تم تأكيد الدفع اليدوي من الإدارة"});
@@ -646,6 +664,7 @@ function App() {
   }
 
   async function reconcileCOD(orderId){
+    if(guardWrite())return;
     setBusy(true);
     try{
       const {error}=await supabase.rpc("admin_reconcile_cod",{p_order_id:orderId,p_note:"أكد JIB Manager استلام مبلغ COD نقداً من المندوب"});
@@ -656,6 +675,7 @@ function App() {
   }
 
   async function saveDeliverySettings(event){
+    if(guardWrite())return;
     event.preventDefault();setBusy(true);
     try{
       const {error}=await supabase.from("delivery_settings").update({customer_delivery_fee_mad:Number(deliveryFee),delivery_fee_enabled:true}).eq("singleton",true);
@@ -666,6 +686,7 @@ function App() {
   }
 
   async function applyCourier(event){
+    if(guardWrite())return;
     event.preventDefault();if(!session)return;
     if(!courierForm.legal_name.trim()){toast("أدخل اسمك القانوني كما في وثيقة الهوية.");return;}
     if(!kycFile){toast("أرفق صورة أو PDF لوثيقة الهوية.");return;}
@@ -698,6 +719,7 @@ function App() {
     }finally{setBusy(false);}
   }
   async function setOnline(next){
+    if(next && guardWrite())return;
     if(!courier?.is_approved){toast("حساب المندوب غير معتمد بعد.");return;}
     setBusy(true);
     try{
@@ -733,6 +755,7 @@ function App() {
   useEffect(()=>{if(role==="courier"&&session){loadCourierWork();const timer=setInterval(loadCourierWork,15000);return()=>clearInterval(timer);}},[role,session]);
 
   async function courierStep(orderId,nextStatus){
+    if(guardWrite())return;
     setBusy(true);
     try{const {error}=await supabase.rpc("courier_update_order_status",{p_order_id:orderId,p_next_status:nextStatus});if(error)throw error;
       await loadCourierWork();toast(nextStatus==="picked_up"?"تم تسجيل استلام الطلب.":nextStatus==="en_route"?"تم تأكيد دفع الكاشير. يمكنك التوجه إلى الزبون.":"تم تسجيل التسليم والتحصيل النقدي وإضافة المستحقات.");
@@ -741,6 +764,7 @@ function App() {
   }
 
   async function recordCashierPrice(orderId,itemId,price){
+    if(guardWrite())return;
     if(!Number.isFinite(Number(price))||Number(price)<=0){toast("أدخل سعراً صحيحاً من فاتورة الكاشير.");return;}
     setBusy(true);
     try{
@@ -755,6 +779,7 @@ function App() {
   }
 
   async function uploadPurchaseReceipt(orderId,file,cashierTotal){
+    if(guardWrite())return;
     if(!file){toast("اختر صورة الفاتورة أو ملف PDF.");return;}
     if(!Number.isFinite(Number(cashierTotal))||Number(cashierTotal)<0){toast("أدخل المبلغ الإجمالي المدفوع في الكاشير.");return;}
     if(!["image/jpeg","image/png","application/pdf"].includes(file.type)){toast("نوع الملف غير مدعوم. استخدم JPG أو PNG أو PDF.");return;}
@@ -777,6 +802,7 @@ function App() {
   }
 
   async function decideOrderAdjustment(adjustmentId,decision,replacementProductId=null){
+    if(guardWrite())return;
     setBusy(true);
     try{
       const {error}=await supabase.rpc("customer_resolve_order_adjustment",{
@@ -807,6 +833,7 @@ function App() {
   if(window.location.pathname.startsWith("/legal/")) return <LegalPages/>;
 
   return <div className={"app-shell app-role-"+role}>
+    {PREVIEW_READ_ONLY&&<div className="preview-readonly-banner" role="status">معاينة JIB للقراءة فقط — تسجيل الدخول مسموح، أما إنشاء الطلبات وتعديل البيانات فموقوف مؤقتاً.</div>}
     {role!=="courier"&&<header className={"topbar topbar-"+role}>
       {role==="customer"?<>
         <button className="header-menu" onClick={()=>setMenuOpen(value=>!value)} aria-label="فتح القائمة" aria-expanded={menuOpen}>☰</button>
@@ -858,7 +885,7 @@ function App() {
           role==="courier"&&!session?<EmptyState title="بوابة المندوب" body="سجّل الدخول أو أنشئ حساباً قبل تقديم طلب الانضمام كمندوب." action={<button className="primary" onClick={()=>setAuthOpen(true)}>تسجيل الدخول أو إنشاء حساب</button>}/>:
           role==="courier"&&!courier?<CourierApply form={courierForm} setForm={setCourierForm} kycFile={kycFile} setKycFile={setKycFile} submit={applyCourier} busy={busy}/>:
           screen==="store"&&selectedStore?<StoreScreen store={selectedStore} preferredBranchId={selectedStore.nearestBranch?.id} branches={branches} products={products} cart={cart} add={addToCart} remove={changeQuantity} clearCart={()=>setCart([])} address={deliveryAddress} setAddress={setDeliveryAddress} total={cartTotal} deliverySettings={customerDeliverySettings} submit={placeOrder} busy={busy} back={()=>setScreen("home")}/>:
-          screen==="orders"&&session?<OrdersScreen orders={orders} decide={decideOrderAdjustment} cancel={async(id)=>{const {error}=await supabase.rpc("customer_cancel_order",{p_order_id:id});if(error)toast(errorText(error));else toast("تم إلغاء الطلب.");}}/>:
+          screen==="orders"&&session?<OrdersScreen orders={orders} decide={decideOrderAdjustment} cancel={async(id)=>{if(guardWrite())return;const {error}=await supabase.rpc("customer_cancel_order",{p_order_id:id});if(error)toast(errorText(error));else toast("تم إلغاء الطلب.");}}/>:
           screen==="orders"&&!session?<EmptyState title="سجّل الدخول أولاً" body="تحتاج إلى حساب لمتابعة طلباتك." action={<button className="primary" onClick={()=>setAuthOpen(true)}>تسجيل الدخول</button>}/>:
           <>{session&&!isValidContactPhone(profile?.phone)&&<ProfilePhoneCard value={profilePhone} setValue={setProfilePhone} save={saveProfilePhone} busy={busy}/>}<CustomerHome stores={visibleStores} homeProducts={session&&customerLocation?homeProducts:[]} category={category} setCategory={setCategory} search={search} setSearch={setSearch} openStore={openStore} session={session} auth={()=>setAuthOpen(true)} requestLocation={requestCustomerLocation} locationReady={Boolean(customerLocation)} locationLabel={customerLocationLabel} requestStore={()=>window.location.assign("/merchant")} orders={()=>session?setScreen("orders"):setAuthOpen(true)} cartCount={cart.reduce((sum,item)=>sum+item.quantity,0)} cartOpen={()=>{if(selectedStore)setScreen("store");else toast("اختر متجراً أولاً لعرض السلة.");}} storeForm={newStore} setStoreForm={setNewStore} submitStore={requestStore} busy={busy}/></>
         }
