@@ -101,6 +101,7 @@ function App() {
   const [branches,setBranches] = useState([]);
   const [products,setProducts] = useState([]);
   const [cart,setCart] = useState([]);
+  const [customizingProduct,setCustomizingProduct] = useState(null);
   const [deliveryAddress,setDeliveryAddress] = useState("");
   const [customerDeliverySettings,setCustomerDeliverySettings] = useState(null);
   const [orders,setOrders] = useState([]);
@@ -451,14 +452,31 @@ function App() {
     setSelectedStore(store);setScreen("store");
   }
 
-  function addToCart(product){
+  function addConfiguredProduct(product,optionIds=[],optionNames=[],customizationTotal=0){
     setCart((current)=>{
       const sameStore=current.length===0 || current[0].store_id===selectedStore?.id;
       if(!sameStore){toast("السلة مخصصة لمتجر واحد. أفرغ السلة قبل اختيار متجر آخر.");return current;}
       const existing=current.find((item)=>item.id===product.id);
-      return existing?current.map((item)=>item.id===product.id?{...item,quantity:Math.min(50,item.quantity+1)}:item):[...current,{...product,store_id:selectedStore.id,quantity:1}];
+      const nextPrice=Number(product.price_mad)+Number(customizationTotal||0);
+      if(existing){
+        const sameOptions=JSON.stringify([...(existing.option_ids||[])].sort())===JSON.stringify([...optionIds].sort());
+        return current.map((item)=>item.id===product.id?{
+          ...item,
+          option_ids:optionIds,
+          option_names:optionNames,
+          customization_total_mad:Number(customizationTotal||0),
+          price_mad:nextPrice,
+          quantity:sameOptions?Math.min(50,item.quantity+1):item.quantity
+        }:item);
+      }
+      return [...current,{...product,store_id:selectedStore.id,option_ids:optionIds,option_names:optionNames,customization_total_mad:Number(customizationTotal||0),price_mad:nextPrice,quantity:1}];
     });
-    toast("أُضيف المنتج إلى السلة.");
+    toast("تم تحديث المنتج واختياراته في السلة.");
+  }
+  function addToCart(product){
+    const groups=(product.product_option_groups||[]).filter(group=>group.is_active);
+    if(groups.length){setCustomizingProduct(product);return;}
+    addConfiguredProduct(product,[],[],0);
   }
   function changeQuantity(productId,delta){
     setCart((current)=>current.map((item)=>item.id===productId?{...item,quantity:item.quantity+delta}:item).filter((item)=>item.quantity>0));
@@ -919,6 +937,7 @@ function App() {
     </main>
     <footer><span>JIB © {new Date().getFullYear()}</span><span>Jib وتكايس على jib · منصة مغربية</span><span>نسخة تجريبية — لا تمثل بعد خدمة تجارية مكتملة</span><nav className="legal-footer-links"><a href="/legal/terms">شروط الاستخدام</a><a href="/legal/privacy">الخصوصية</a><a href="/legal/refund">الاسترجاع</a><a href="/legal/cookies">الكوكيز</a><a href="/legal/delete-data">حذف البيانات</a></nav></footer>
 
+    {customizingProduct&&<ProductOptionsModal product={customizingProduct} onClose={()=>setCustomizingProduct(null)} onAdd={(ids,names,total)=>{addConfiguredProduct(customizingProduct,ids,names,total);setCustomizingProduct(null);}}/>}
     {authOpen&&<div className="modal-backdrop" onMouseDown={(event)=>{if(event.target===event.currentTarget)setAuthOpen(false);}}>
       <form className="modal" onSubmit={submitAuth}>
         <button type="button" className="modal-close" onClick={()=>setAuthOpen(false)} aria-label="إغلاق">×</button>
@@ -1044,10 +1063,10 @@ function StoreScreen({store,preferredBranchId,branches,products,cart,add,remove,
           <div className="glovo-product-photo">{product.image_url?<img src={product.image_url} alt={product.name} loading="lazy" onError={event=>{event.currentTarget.style.display="none";}}/>:<span>{product.name.slice(0,1)}</span>}</div>
           <div className="glovo-product-copy"><b>{product.name}</b>{product.description&&<small>{product.description}</small>}<small className={verifiedPrice!==null?"availability-live":"availability-confirm"}>{verifiedPrice!==null?"سعر مؤكد لهذا الفرع": "السعر غير مؤكد لهذا الفرع"}</small>
             <div className="glovo-product-buy"><strong>{verifiedPrice===null?"—":money(verifiedPrice)}</strong>
-              {quantity===0?<button className="glovo-add" disabled={verifiedPrice===null||hasRequiredOptions} onClick={()=>add({...product,price_mad:verifiedPrice,option_ids:[]})} aria-label={"إضافة "+product.name+" إلى السلة"}>+</button>:
+              {quantity===0?<button className="glovo-add" disabled={verifiedPrice===null} onClick={()=>add({...product,price_mad:verifiedPrice,option_ids:[]})} aria-label={"إضافة "+product.name+" إلى السلة"}>+</button>:
                 <div className="glovo-quantity"><button onClick={()=>remove(product.id,-1)} aria-label="نقص الكمية">−</button><b>{quantity}</b><button onClick={()=>remove(product.id,1)} aria-label="زيادة الكمية">+</button></div>}
             </div>
-            {hasRequiredOptions&&<small className="availability-confirm">يتطلب تخصيصاً؛ خيارات المنتج لم تُجهّز بعد.</small>}
+            {(product.product_option_groups||[]).some(group=>group.is_active)&&<small className="availability-confirm">يتوفر تخصيص قبل الإضافة إلى السلة.</small>}
           </div>
         </article>;
       })}</div>}
@@ -1056,7 +1075,7 @@ function StoreScreen({store,preferredBranchId,branches,products,cart,add,remove,
       {cart.length===0?<p className="muted-note">أضف المنتجات التي تريدها، وستظهر هنا مع إمكانية تعديل الكمية.</p>:<>
         <div className="cart-actions"><button className="danger" onClick={clearCart}>إفراغ السلة</button></div>
         {cart.map(item=><div className="glovo-cart-line" key={item.id}>
-          <div className="glovo-cart-item"><b>{item.name}</b><small>{money(item.price_mad)} للوحدة</small></div>
+          <div className="glovo-cart-item"><b>{item.name}</b><small>{money(item.price_mad)} للوحدة</small>{(item.option_names||[]).length>0&&<small>الاختيارات: {item.option_names.join("، ")}</small>}</div>
           <div className="glovo-quantity"><button onClick={()=>remove(item.id,-1)} aria-label="نقص الكمية">−</button><b>{item.quantity}</b><button onClick={()=>remove(item.id,1)} aria-label="زيادة الكمية">+</button></div>
           <strong>{money(item.price_mad*item.quantity)}</strong>
         </div>)}
