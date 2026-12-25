@@ -1,7 +1,7 @@
 -- Preserve source workbook details without promoting unverified rows.
 alter table public.catalog_import_products
   add column if not exists jib_addon_mad numeric(10,2) not null default 0
-    check (jib_addon_mad in (0,0.50,1,2,5)),
+    check (jib_addon_mad in (0,1,2,5)),
   add column if not exists observed_price_text text,
   add column if not exists jib_price_text text,
   add column if not exists import_note text;
