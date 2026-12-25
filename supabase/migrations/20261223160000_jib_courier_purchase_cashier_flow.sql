@@ -124,7 +124,7 @@ returns trigger
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $dispatch$
 begin
   if new.is_online = true
      and new.is_approved = true
@@ -137,7 +137,7 @@ begin
   end if;
   return new;
 end;
-$;
+$dispatch$;
 
 revoke all on function private.dispatch_pending_orders_after_courier_online()
   from public, anon, authenticated;
