@@ -137,11 +137,6 @@ function App() {
   };
 
   async function requestCustomerLocation(){
-    if(!session){
-      setAuthOpen(true);
-      toast("سجّل الدخول أولاً، ثم حدّد موقعك لعرض المتاجر القريبة.");
-      return;
-    }
     if(!navigator.geolocation){toast("هذا الجهاز لا يتيح تحديد الموقع.");return;}
     setBusy(true);
     try{
@@ -815,7 +810,7 @@ function App() {
     finally{setBusy(false);}
   }
 
-  const visibleStores=(!session||!customerLocation)?[]:stores.map(store=>{
+  const visibleStores=(!customerLocation)?[]:stores.map(store=>{
     const branches=(store.approvedOpenBranches||[]).map(branch=>{
       const rad=value=>value*Math.PI/180;
       const dLat=rad(Number(branch.latitude)-customerLocation.latitude);
@@ -869,7 +864,7 @@ function App() {
           <p>كل شيأ تحبه في مكان واحد</p>
           <button className="hero-cta" onClick={()=>document.querySelector(".reference-offers")?.scrollIntoView({behavior:"smooth"})}>اكتشف العروض <span>‹</span></button>
         </div>
-        <div className="hero-food-collage" aria-label="صور منتجات معتمدة من الكتالوج">{session&&customerLocation&&homeProducts.slice(0,3).map(product=><img key={product.id} src={product.image_url} alt={product.name} loading="eager" onError={e=>{e.currentTarget.style.visibility="hidden";}}/>)}</div>
+        <div className="hero-food-collage" aria-label="صور منتجات معتمدة من الكتالوج">{customerLocation&&homeProducts.slice(0,3).map(product=><img key={product.id} src={product.image_url} alt={product.name} loading="eager" onError={e=>{e.currentTarget.style.visibility="hidden";}}/>)}</div>
         <div className="hero-green-swoosh" aria-hidden="true"></div>
       </section>
       </>}
@@ -887,7 +882,7 @@ function App() {
           screen==="store"&&selectedStore?<StoreScreen store={selectedStore} preferredBranchId={selectedStore.nearestBranch?.id} branches={branches} products={products} cart={cart} add={addToCart} remove={changeQuantity} clearCart={()=>setCart([])} address={deliveryAddress} setAddress={setDeliveryAddress} total={cartTotal} deliverySettings={customerDeliverySettings} submit={placeOrder} busy={busy} back={()=>setScreen("home")}/>:
           screen==="orders"&&session?<OrdersScreen orders={orders} decide={decideOrderAdjustment} cancel={async(id)=>{if(guardWrite())return;const {error}=await supabase.rpc("customer_cancel_order",{p_order_id:id});if(error)toast(errorText(error));else toast("تم إلغاء الطلب.");}}/>:
           screen==="orders"&&!session?<EmptyState title="سجّل الدخول أولاً" body="تحتاج إلى حساب لمتابعة طلباتك." action={<button className="primary" onClick={()=>setAuthOpen(true)}>تسجيل الدخول</button>}/>:
-          <>{session&&!isValidContactPhone(profile?.phone)&&<ProfilePhoneCard value={profilePhone} setValue={setProfilePhone} save={saveProfilePhone} busy={busy}/>}<CustomerHome stores={visibleStores} homeProducts={session&&customerLocation?homeProducts:[]} category={category} setCategory={setCategory} search={search} setSearch={setSearch} openStore={openStore} session={session} auth={()=>setAuthOpen(true)} requestLocation={requestCustomerLocation} locationReady={Boolean(customerLocation)} locationLabel={customerLocationLabel} requestStore={()=>window.location.assign("/merchant")} orders={()=>session?setScreen("orders"):setAuthOpen(true)} cartCount={cart.reduce((sum,item)=>sum+item.quantity,0)} cartOpen={()=>{if(selectedStore)setScreen("store");else toast("اختر متجراً أولاً لعرض السلة.");}} storeForm={newStore} setStoreForm={setNewStore} submitStore={requestStore} busy={busy}/></>
+          <>{session&&!isValidContactPhone(profile?.phone)&&<ProfilePhoneCard value={profilePhone} setValue={setProfilePhone} save={saveProfilePhone} busy={busy}/>}<CustomerHome stores={visibleStores} homeProducts={customerLocation?homeProducts:[]} category={category} setCategory={setCategory} search={search} setSearch={setSearch} openStore={openStore} session={session} auth={()=>setAuthOpen(true)} requestLocation={requestCustomerLocation} locationReady={Boolean(customerLocation)} locationLabel={customerLocationLabel} requestStore={()=>window.location.assign("/merchant")} orders={()=>session?setScreen("orders"):setAuthOpen(true)} cartCount={cart.reduce((sum,item)=>sum+item.quantity,0)} cartOpen={()=>{if(selectedStore)setScreen("store");else toast("اختر متجراً أولاً لعرض السلة.");}} storeForm={newStore} setStoreForm={setNewStore} submitStore={requestStore} busy={busy}/></>
         }
       </section>
     </main>
