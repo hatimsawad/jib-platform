@@ -13,7 +13,7 @@ create index if not exists profiles_legal_consent_version_idx
   on public.profiles(legal_consent_version, legal_consent_at);
 
 comment on column public.profiles.legal_consent_at is
-  $Timestamp of the user's explicit acceptance of the displayed legal documents.$;
+  $consent$Timestamp of the user's explicit acceptance of the displayed legal documents.$consent$;
 comment on column public.profiles.legal_consent_version is
   'Immutable version identifier shown next to the legal consent checkbox.';
 
