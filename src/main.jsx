@@ -30,6 +30,11 @@ const errorText = (error) => {
     PRICE_CHANGED:"تغير سعر أحد المنتجات منذ فتح السلة. حدّث الصفحة وراجع الإجمالي الجديد.",
     DELIVERY_FEE_CHANGED:"تغيرت رسوم التوصيل. حدّث الصفحة لمراجعة المبلغ الجديد.",
     DELIVERY_PRICING_NOT_CONFIGURED:"لم يحدد المدير رسوم التوصيل بعد؛ لا يمكن تأكيد الطلب قبل ضبطها.",
+    COURIER_COMPENSATION_NOT_CONFIGURED:"لم يعتمد JIB أجرة المندوب بعد؛ تأكيد الطلبات متوقف حتى اعتمادها.",
+    PRICE_NOT_VERIFIED:"سعر هذا المنتج غير مؤكد لهذا الفرع؛ لا يمكن طلبه حالياً.",
+    INVALID_PRODUCT_OPTION_SELECTION:"راجع الاختيارات المطلوبة لهذا المنتج.",
+    INVALID_PRODUCT_OPTION:"أحد اختيارات المنتج غير صالح أو لم يعد متاحاً.",
+    DUPLICATE_OPTION_SELECTION:"تم اختيار الخيار نفسه أكثر من مرة؛ حدّث اختيارات المنتج.",
     VALID_DELIVERY_LOCATION_REQUIRED:"نحتاج إلى موقع توصيل صالح لإرسال الطلب.",
     CUSTOMER_PHONE_REQUIRED:"أدخل رقم هاتف صالحاً في حسابك قبل الطلب.",
     MINIMUM_ORDER_NOT_MET:"الحد الأدنى للطلب هو 69 درهماً قبل رسوم التوصيل.",
@@ -121,6 +126,7 @@ function App() {
   const [kycFile,setKycFile] = useState(null);
   const [merchantStoreId,setMerchantStoreId] = useState("");
   const lastSentAt = useRef(0);
+  const orderRequestRef = useRef(null);
   const lastLocationAtRef = useRef(null);
   const watchRef = useRef(null);
   const noticeTimer = useRef(null);
@@ -135,6 +141,9 @@ function App() {
     toast("هذه معاينة JIB للقراءة فقط؛ لم يتم إرسال أي تغيير إلى قاعدة الاختبار.");
     return true;
   };
+  useEffect(() => {
+    orderRequestRef.current = null;
+  },[cart,deliveryAddress]);
 
   async function requestCustomerLocation(){
     if(!navigator.geolocation){toast("هذا الجهاز لا يتيح تحديد الموقع.");return;}
@@ -451,15 +460,25 @@ function App() {
       const position=await new Promise((resolve,reject)=>navigator.geolocation.getCurrentPosition(resolve,reject,{enableHighAccuracy:true,timeout:20000,maximumAge:30000}));
       const {latitude,longitude}=position.coords;
       setCustomerLocation({latitude,longitude});
-      const {data,error}=await supabase.rpc("create_order",{
+      const requestSignature=JSON.stringify({
+        branch_id:branch.id,
+        address:deliveryAddress.trim(),
+        items:cart.map((item)=>({product_id:item.id,quantity:item.quantity,option_ids:item.option_ids||[]}))
+      });
+      if(!orderRequestRef.current||orderRequestRef.current.signature!==requestSignature){
+        orderRequestRef.current={signature:requestSignature,id:crypto.randomUUID()};
+      }
+      const {data,error}=await supabase.rpc("create_order_idempotent",{
+        p_request_id:orderRequestRef.current.id,
         p_branch_id:branch.id,
         p_delivery_address:deliveryAddress.trim(),
         p_customer_latitude:latitude,
         p_customer_longitude:longitude,
         p_expected_delivery_fee:Number(customerDeliverySettings.customer_delivery_fee_mad),
-        p_items:cart.map((item)=>({product_id:item.id,quantity:item.quantity,expected_price_mad:Number(item.price_mad)}))
+        p_items:cart.map((item)=>({product_id:item.id,quantity:item.quantity,option_ids:item.option_ids||[]}))
       });
       if(error) throw error;
+      orderRequestRef.current=null;
       setCart([]);setDeliveryAddress("");setScreen("orders");
       toast("تم إرسال طلبك. ستظهر حالته في طلباتي.");
     }catch(error){toast(error.code===1?"اسمح بالوصول إلى الموقع لإتمام الطلب.":errorText(error));}
