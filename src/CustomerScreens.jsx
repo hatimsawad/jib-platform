@@ -93,6 +93,52 @@ function CustomerHome({stores,homeProducts=[],category,setCategory,search,setSea
   </>;
 }
 function AccountScreen({profile,phone,setPhone,savePhone,signOut,busy,back}){
+  const [factors,setFactors]=useState([]);
+  const [factorId,setFactorId]=useState("");
+  const [qrCode,setQrCode]=useState("");
+  const [secret,setSecret]=useState("");
+  const [mfaCode,setMfaCode]=useState("");
+  const [mfaBusy,setMfaBusy]=useState(false);
+  const verified=factors.some(factor=>factor.status==="verified");
+  const unfinished=factors.find(factor=>factor.status!=="verified");
+  async function refreshFactors(){
+    const {data,error}=await supabase.auth.mfa.listFactors();
+    if(!error)setFactors(data?.totp||data?.all||[]);
+  }
+  useEffect(()=>{refreshFactors();},[]);
+  async function beginMfa(){
+    setMfaBusy(true);
+    try{
+      if(unfinished?.id){
+        const {error}=await supabase.auth.mfa.unenroll({factorId:unfinished.id});
+        if(error)throw error;
+      }
+      const {data,error}=await supabase.auth.mfa.enroll({factorType:"totp",friendlyName:"JIB Manager"});
+      if(error)throw error;
+      setFactorId(data.id);
+      setQrCode(data.totp.qr_code);
+      setSecret(data.totp.secret);
+      setMfaCode("");
+      await refreshFactors();
+    }catch(error){alert(error.message||"تعذر بدء إعداد المصادقة الثنائية.");}
+    finally{setMfaBusy(false);}
+  }
+  async function verifyMfa(event){
+    event.preventDefault();
+    if(!factorId||!/^[0-9]{6}$/.test(mfaCode.trim()))return;
+    setMfaBusy(true);
+    try{
+      const challenge=await supabase.auth.mfa.challenge({factorId});
+      if(challenge.error)throw challenge.error;
+      const verifiedResult=await supabase.auth.mfa.verify({factorId,challengeId:challenge.data.id,code:mfaCode.trim()});
+      if(verifiedResult.error)throw verifiedResult.error;
+      setQrCode("");setSecret("");setFactorId("");setMfaCode("");
+      await supabase.auth.refreshSession();
+      await refreshFactors();
+      alert("تم تفعيل المصادقة الثنائية. أصبح حساب المدير مؤهلاً للتحقق بمستوى AAL2.");
+    }catch(error){alert(error.message||"رمز التحقق غير صحيح أو انتهت صلاحيته.");}
+    finally{setMfaBusy(false);}
+  }
   return <section className="customer-account-screen">
     <button className="back-button" onClick={back}>→ العودة</button>
     <div className="account-avatar">♙</div>
@@ -103,7 +149,25 @@ function AccountScreen({profile,phone,setPhone,savePhone,signOut,busy,back}){
       <label>تحديث رقم الهاتف<input type="tel" value={phone} onChange={event=>setPhone(event.target.value)} placeholder="+212 6XX XXX XXX" required/></label>
       <button className="primary" disabled={busy}>حفظ رقم الهاتف</button>
     </form>
-    <button className="danger" onClick={signOut} disabled={busy}>تسجيل الخروج</button>
+    <section className="account-mfa-card">
+      <h3>المصادقة الثنائية لحساب المدير</h3>
+      {verified?<p className="mfa-verified">المصادقة الثنائية مفعّلة على هذا الحساب.</p>:
+        <>
+          <p>يلزم تطبيق Authenticator مجاني لتأمين صلاحية المدير. امسح رمز QR أو أدخل المفتاح اليدوي ثم أدخل الرمز المكوّن من 6 أرقام.</p>
+          {!qrCode?<button type="button" className="secondary" disabled={mfaBusy} onClick={beginMfa}>{unfinished?"إعادة بدء إعداد المصادقة":"إعداد المصادقة الثنائية"}</button>:
+            <>
+              <img className="mfa-qr" src={qrCode} alt="رمز إعداد المصادقة الثنائية"/>
+              <small>المفتاح اليدوي</small>
+              <code className="mfa-secret">{secret}</code>
+              <button type="button" className="secondary" onClick={()=>navigator.clipboard?.writeText(secret)}>نسخ المفتاح</button>
+              <form onSubmit={verifyMfa}>
+                <label>رمز التطبيق<input inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={mfaCode} onChange={event=>setMfaCode(event.target.value.replace(/\D/g,""))} placeholder="000000"/></label>
+                <button className="primary" disabled={mfaBusy||mfaCode.length!==6}>تحقق وفعّل MFA</button>
+              </form>
+            </>}
+        </>}
+    </section>
+    <button className="danger" onClick={signOut} disabled={busy||mfaBusy}>تسجيل الخروج</button>
   </section>;
 }
 
