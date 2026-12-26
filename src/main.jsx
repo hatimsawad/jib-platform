@@ -560,9 +560,7 @@ function App() {
     toast(editing?"تم تعديل خيارات المنتج في السلة.":"تم تحديث المنتج واختياراته في السلة.");
   }
   function addToCart(product){
-    const groups=(product.product_option_groups||[]).filter(group=>group.is_active);
-    if(groups.length){setCustomizingProduct({product,initialOptionIds:[],initialNote:"",editing:false});return;}
-    addConfiguredProduct(product,[],[],0,"",false);
+    setCustomizingProduct({product,initialOptionIds:[],initialNote:"",editing:false});
   }
   function editCartItem(item){
     const product=products.find(row=>row.id===item.id);
@@ -1310,15 +1308,16 @@ function StoreScreen({store,preferredBranchId,branches,products,cart,add,edit,re
           .filter(price=>price.branch_id===activeBranch?.id&&price.verification_status==="verified"&&price.price_kind==="exact")
           .sort((a,b)=>new Date(b.observed_at)-new Date(a.observed_at))[0];
         const verifiedPrice=snapshot?Number(snapshot.reference_price_mad)+Number(snapshot.jib_addon_mad):null;
-        const hasRequiredOptions=(product.product_option_groups||[]).some(group=>group.is_active&&group.is_required);
+        const activeOptionGroups=(product.product_option_groups||[]).filter(group=>group.is_active);
+        const changesStartingPrice=activeOptionGroups.some(group=>(group.product_options||[]).some(option=>option.is_active&&Number(option.price_delta_mad)>0));
         return <article className="glovo-product-card" key={product.id}>
           <div className="glovo-product-photo">{product.image_url?<img src={product.image_url} alt={product.name} loading="lazy" onError={event=>{event.currentTarget.style.display="none";}}/>:<span>{product.name.slice(0,1)}</span>}</div>
-          <div className="glovo-product-copy"><b>{product.name}</b>{product.description&&<small>{product.description}</small>}<small className={verifiedPrice!==null?"availability-live":"availability-confirm"}>{verifiedPrice!==null?"سعر مؤكد لهذا الفرع": "السعر غير مؤكد لهذا الفرع"}</small>
-            <div className="glovo-product-buy"><strong>{verifiedPrice===null?"—":money(verifiedPrice)}</strong>
-              {quantity===0?<button className="glovo-add" disabled={verifiedPrice===null} onClick={()=>add({...product,price_mad:verifiedPrice,option_ids:[]})} aria-label={"إضافة "+product.name+" إلى السلة"}>+</button>:
+          <div className="glovo-product-copy"><b>{product.name}</b>{product.description&&<small>{product.description}</small>}<span className="customizable-badge">قابل للتخصيص</span><small className={verifiedPrice!==null?"availability-live":"availability-confirm"}>{verifiedPrice!==null?"سعر مؤكد لهذا الفرع": "السعر غير مؤكد لهذا الفرع"}</small>
+            <div className="glovo-product-buy"><strong>{verifiedPrice===null?"—":(changesStartingPrice?"ابتداءً من ":"")+money(verifiedPrice)}</strong>
+              {quantity===0?<button className="glovo-add" disabled={verifiedPrice===null} onClick={()=>add({...product,price_mad:verifiedPrice,option_ids:[]})} aria-label={"تخصيص وإضافة "+product.name+" إلى السلة"}>+</button>:
                 <div className="glovo-quantity"><button onClick={()=>remove(product.id,-1)} aria-label="نقص الكمية">−</button><b>{quantity}</b><button onClick={()=>remove(product.id,1)} aria-label="زيادة الكمية">+</button></div>}
             </div>
-            {(product.product_option_groups||[]).some(group=>group.is_active)&&<small className="availability-confirm">يتوفر تخصيص قبل الإضافة إلى السلة.</small>}
+            <small className="availability-confirm">{activeOptionGroups.length?"اختر الخيارات قبل إضافة المنتج.":"يمكنك إضافة ملاحظة خاصة لهذا المنتج قبل إضافته."}</small>
           </div>
         </article>;
       })}</div>}
@@ -1386,7 +1385,7 @@ function ProductOptionsModal({product,initialOptionIds=[],initialNote="",onClose
       return {...current,[group.id]:[...values,option.id]};
     });
   }
-  return <div className="modal-backdrop" onMouseDown={event=>{if(event.target===event.currentTarget)onClose();}}>
+  return <div className="modal-backdrop product-options-backdrop" onMouseDown={event=>{if(event.target===event.currentTarget)onClose();}}>
     <section className="modal product-options-modal" role="dialog" aria-modal="true" aria-label={"تخصيص "+product.name}>
       <div className="row-between"><div><h2>تخصيص المنتج</h2><p>{product.name}</p></div><button type="button" className="icon-button" onClick={onClose} aria-label="إغلاق">×</button></div>
       {groups.length===0?<p className="muted-note">لا توجد اختيارات لهذا المنتج.</p>:groups.map(group=>{
