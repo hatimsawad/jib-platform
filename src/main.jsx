@@ -189,9 +189,9 @@ function App() {
   const [managerOptionDrafts,setManagerOptionDrafts] = useState([]);
   const [managerCatalogStaging,setManagerCatalogStaging] = useState([]);
   const [managerPendingImages,setManagerPendingImages] = useState([]);
-  const [deliveryFee,setDeliveryFee] = useState("0");
+  const [deliveryFee,setDeliveryFee] = useState("");
   const [deliveryFeeEnabled,setDeliveryFeeEnabled] = useState(false);
-  const [courierCompensationModel,setCourierCompensationModel] = useState("B");
+  const [courierCompensationModel,setCourierCompensationModel] = useState("unconfigured");
   const [courierAcceptanceDeadline,setCourierAcceptanceDeadline] = useState("60");
   const [courierOnline,setCourierOnline] = useState(false);
   const [courierJobs,setCourierJobs] = useState([]);
@@ -344,7 +344,7 @@ function App() {
     else{
       setCustomerDeliverySettings(data||null);
       if(data){
-        setDeliveryFee(String(data.customer_delivery_fee_mad??"0"));
+        setDeliveryFee(data.delivery_fee_enabled?String(data.customer_delivery_fee_mad??""):"");
         setDeliveryFeeEnabled(Boolean(data.delivery_fee_enabled));
         setCourierCompensationModel(data.courier_compensation_model==="A"?"A":data.courier_compensation_model==="B"?"B":"unconfigured");
         setCourierAcceptanceDeadline(String(data.courier_acceptance_deadline_seconds??60));
@@ -1844,19 +1844,19 @@ function ManagerScreen({stores,products,branches,couriers,settlements,orders,cre
     <form className="pricing-card fee-settings-card" onSubmit={saveDeliverySettings}>
       <div><b>رسوم التوصيل وأجرة المندوب</b><p>هذه الإعدادات محفوظة في قاعدة jib-test فقط. لا تغيّر إعدادات الإنتاج.</p></div>
       <label>رسوم التوصيل للزبون (DH)
-        <input type="number" min="0" step="0.5" required value={deliveryFee} onChange={e=>setDeliveryFee(e.target.value)}/>
+        <input type="number" min="0" step="0.5" required placeholder="أدخل القيمة المتفق عليها بالدرهم" value={deliveryFee} onChange={e=>setDeliveryFee(e.target.value)}/>
       </label>
       <label>نموذج أجرة المندوب
         <select value={courierCompensationModel} onChange={e=>setCourierCompensationModel(e.target.value)}>
           <option value="A">A — 10 حتى 5 كم، 20 حتى 13 كم، 25 فوق 13 كم</option>
           <option value="B">B — 10 حتى 6 كم، 20 حتى 11 كم، 25 حتى 15 كم، 30 فوق 15 كم</option>
-          <option value="unconfigured" disabled>غير مضبوط</option>
+          <option value="unconfigured">لم يتم الاختيار بعد</option>
         </select>
       </label>
       <label>مهلة تأكيد المندوب قبل إعادة الإسناد (ثانية)
         <input type="number" min="15" max="900" step="1" required value={courierAcceptanceDeadline} onChange={e=>setCourierAcceptanceDeadline(e.target.value)}/>
       </label>
-      <p className="muted-note">نموذج A يفسّر «الطلب العادي» على أنه المسافة فوق 5 وحتى 13 كم. النموذج الحالي B إعداد اختبار فقط؛ اختيارك النهائي غير مُسجّل للإنتاج.</p>
+      <p className="muted-note">لم يتم اختيار نموذج الأجرة أو مبلغ التوصيل بعد. لن يُفعّل تأكيد الطلب حتى يحدد المدير القيمتين صراحةً في لوحة الاختبار.</p>
       <button className="primary" disabled={busy}>{deliveryFeeEnabled?"حفظ إعدادات الرسوم والأجور":"تفعيل إعدادات الاختبار"}</button>
     </form>
     <div className="section-title"><div><h3>مراقبة الطلبات ودفتر COD</h3><p>تأكيد استلام COD بعد استلام النقدية فعلياً من المندوب.</p></div></div>
