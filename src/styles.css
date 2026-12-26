@@ -744,3 +744,41 @@ main{width:100%;max-width:100%;margin:0 auto;padding:0 9px 14px}
     grid-template-columns: minmax(0,1fr) minmax(0,1.25fr);
   }
 }
+
+
+.customizable-badge {
+  display: inline-flex;
+  align-self: flex-start;
+  align-items: center;
+  width: fit-content;
+  margin: 5px 0;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: #eef7ee;
+  color: #256b2b;
+  font-size: 11px;
+  font-weight: 800;
+}
+.product-options-backdrop {
+  align-items: flex-end;
+  padding: 8px;
+}
+.product-options-modal {
+  width: min(100%, 620px);
+  max-height: min(88dvh, 780px);
+  overflow-y: auto;
+  border-radius: 22px 22px 14px 14px;
+  padding-bottom: calc(18px + env(safe-area-inset-bottom));
+}
+.product-options-modal .modal-actions {
+  position: sticky;
+  bottom: -18px;
+  display: grid;
+  grid-template-columns: minmax(0,1fr) minmax(0,1.4fr);
+  gap: 9px;
+  padding: 12px 0 2px;
+  background: #fff;
+}
+.product-options-modal .modal-actions button {
+  min-height: 48px;
+}
