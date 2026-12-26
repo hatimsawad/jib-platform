@@ -1611,9 +1611,22 @@ function CourierScreen({courier,online,setOnline,warning,jobs,availableOrders,cl
 }
 
 function ManagerScreen({stores,products,branches,couriers,settlements,orders,createSettlement,markSettlementPaid,reconcileCOD,review,assignCourier,optionDrafts,reviewOptionDrafts,catalogStaging,reviewCatalogProducts,busy,deliveryFee,setDeliveryFee,saveDeliverySettings,deliveryFeeEnabled,courierCompensationModel,setCourierCompensationModel,courierAcceptanceDeadline,setCourierAcceptanceDeadline}){
+  const dayStart=new Date();dayStart.setHours(0,0,0,0);
+  const todayOrders=(orders||[]).filter(order=>new Date(order.created_at).getTime()>=dayStart.getTime());
+  const todaySales=todayOrders.filter(order=>order.status==="delivered").reduce((sum,order)=>sum+Number(order.total_mad||0),0);
+  const ongoingOrders=(orders||[]).filter(order=>!["delivered","cancelled","rejected"].includes(order.status));
+  const waitingCourier=(orders||[]).filter(order=>order.status==="placed"&&!order.courier_id);
+  const missingCount=(catalogStaging||[]).filter(row=>row.approval_status==="pending").length+
+    (optionDrafts||[]).filter(row=>["needs_price","needs_confirmation","draft"].includes(row.review_status)).length;
   return <>
-    <div className="section-title"><div><h2>JIB Manager</h2><p>لوحة المدير المعتمد — موافقة المتاجر والفروع والمنتجات والمندوبين.</p></div></div>
-    <div className="stats-grid"><div className="stat-card"><span>المتاجر</span><strong>{stores.length}</strong></div><div className="stat-card"><span>المنتجات</span><strong>{products.length}</strong></div><div className="stat-card"><span>المندوبون</span><strong>{couriers.length}</strong></div></div>
+    <div className="section-title"><div><h2>JIB Manager</h2><p>لوحة المدير المعتمد — مراقبة الطلبات، النواقص، الفروع والكتالوج.</p></div></div>
+    <div className="stats-grid manager-dashboard-stats">
+      <div className="stat-card"><span>طلبات اليوم</span><strong>{todayOrders.length}</strong></div>
+      <div className="stat-card"><span>الطلبات الجارية</span><strong>{ongoingOrders.length}</strong></div>
+      <div className="stat-card"><span>بانتظار مندوب</span><strong>{waitingCourier.length}</strong></div>
+      <div className="stat-card"><span>مبيعات اليوم (المسلّمة)</span><strong>{money(todaySales)}</strong></div>
+      <div className="stat-card"><span>نواقص المراجعة</span><strong>{missingCount}</strong></div>
+    </div>
     <form className="pricing-card fee-settings-card" onSubmit={saveDeliverySettings}>
       <div><b>رسوم التوصيل وأجرة المندوب</b><p>هذه الإعدادات محفوظة في قاعدة jib-test فقط. لا تغيّر إعدادات الإنتاج.</p></div>
       <label>رسوم التوصيل للزبون (DH)
