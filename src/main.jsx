@@ -834,8 +834,8 @@ function App() {
       supabase.from("courier_settlements").select("id,courier_id,period_start,period_end,delivery_earnings_mad,status,created_at,paid_at").order("created_at",{ascending:false}).limit(100),
       supabase.from("orders").select("id,status,total_mad,created_at,customer_phone,delivery_address,payment_status,courier_id,store:stores(name),branch:store_branches!orders_branch_store_match(name,address),order_items(product_name_snapshot,quantity,line_total_mad,customization_snapshot)").order("created_at",{ascending:false}).limit(200),
       supabase.rpc("admin_list_catalog_option_drafts",{p_limit:500}),
-      supabase.rpc("admin_list_catalog_import_staging",{p_limit:500,p_offset:0,p_search:null}),
-      supabase.rpc("admin_list_catalog_import_staging",{p_limit:500,p_offset:500,p_search:null}),
+      supabase.rpc("admin_list_catalog_import_staging",{p_limit:500,p_offset:0,p_search:null,p_batch_id:"472c0420-8074-4a13-ab0f-b13d77962e53"}),
+      supabase.rpc("admin_list_catalog_import_staging",{p_limit:500,p_offset:500,p_search:null,p_batch_id:"472c0420-8074-4a13-ab0f-b13d77962e53"}),
       supabase.rpc("admin_list_pending_catalog_images",{p_limit:200})
     ]);
     for(const e of [s.error,p.error,b.error,c.error,settings.error,settlements.error,allOrders.error,drafts.error,stagingPage1.error,stagingPage2.error,pendingImages.error])if(e)toast(errorText(e));
