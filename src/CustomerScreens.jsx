@@ -339,15 +339,21 @@ function StoreScreen({store,preferredBranchId,branches,products,cart,add,edit,re
     {visibleProducts.length===0?<EmptyState title="لا توجد منتجات في هذا القسم" body="جرّب تصنيفاً آخر أو غيّر كلمات البحث."/>:
       <div className="glovo-product-grid">{visibleProducts.map(product=>{
         const quantity=quantityFor(product.id);
+        const branchOverride=(product.branch_price_overrides||[]).find(price=>price.branch_id===activeBranch?.id&&price.verification_status==="verified");
+        const brandTemplate=(product.product_price_templates||[])
+          .filter(price=>price.verification_status==="verified")
+          .sort((a,b)=>new Date(b.updated_at||0)-new Date(a.updated_at||0))[0];
         const snapshot=(product.price_snapshots||[])
           .filter(price=>price.branch_id===activeBranch?.id&&price.verification_status==="verified"&&price.price_kind==="exact")
           .sort((a,b)=>new Date(b.observed_at)-new Date(a.observed_at))[0];
-        const verifiedPrice=snapshot?Number(snapshot.reference_price_mad)+Number(snapshot.jib_addon_mad):null;
+        const selectedPrice=branchOverride||brandTemplate||snapshot;
+        const verifiedPrice=selectedPrice?Number(selectedPrice.reference_price_mad)+Number(selectedPrice.jib_addon_mad):null;
+        const priceSourceLabel=branchOverride?"سعر خاص بهذا الفرع":brandTemplate?"سعر العلامة (يرثه الفرع)":"سعر الفرع المؤكد";
         const activeOptionGroups=(product.product_option_groups||[]).filter(group=>group.is_active);
         const changesStartingPrice=activeOptionGroups.some(group=>(group.product_options||[]).some(option=>option.is_active&&Number(option.price_delta_mad)>0));
         return <article className="glovo-product-card" key={product.id}>
           <div className="glovo-product-photo">{product.image_url?<img src={product.image_url} alt={product.name} loading="lazy" onError={event=>{event.currentTarget.style.display="none";}}/>:<span>{product.name.slice(0,1)}</span>}</div>
-          <div className="glovo-product-copy"><b>{product.name}</b>{product.description&&<small>{product.description}</small>}<span className={"customizable-badge "+(!activeOptionGroups.length?"customizable-badge-pending":"")}>{activeOptionGroups.length?"قابل للتخصيص":"التخصيصات قيد الإعداد"}</span><small className={verifiedPrice!==null?"availability-live":"availability-confirm"}>{verifiedPrice!==null?"سعر مؤكد لهذا الفرع": "السعر غير مؤكد لهذا الفرع"}</small>
+          <div className="glovo-product-copy"><b>{product.name}</b>{product.description&&<small>{product.description}</small>}<span className={"customizable-badge "+(!activeOptionGroups.length?"customizable-badge-pending":"")}>{activeOptionGroups.length?"قابل للتخصيص":"التخصيصات قيد الإعداد"}</span><small className={verifiedPrice!==null?"availability-live":"availability-confirm"}>{verifiedPrice!==null?priceSourceLabel:"السعر غير مؤكد لهذا الفرع"}</small>
             <div className="glovo-product-buy"><strong>{verifiedPrice===null?"—":(changesStartingPrice?"ابتداءً من ":"")+money(verifiedPrice)}</strong>
               {quantity===0?<button className="glovo-add" disabled={verifiedPrice===null||activeOptionGroups.length===0} onClick={()=>add({...product,price_mad:verifiedPrice,branch_id:activeBranch?.id,option_ids:[]})} aria-label={"تخصيص وإضافة "+product.name+" إلى السلة"}>+</button>:
                 <div className="glovo-quantity"><button onClick={()=>remove(product.id,-1)} aria-label="نقص الكمية">−</button><b>{quantity}</b><button onClick={()=>remove(product.id,1)} aria-label="زيادة الكمية">+</button></div>}
