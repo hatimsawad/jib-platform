@@ -68,6 +68,36 @@ const errorText = (error) => {
 const ROUTE_ROLE = resolveWorkspace(window.location.pathname);
 const PREVIEW_READ_ONLY = import.meta.env.VITE_JIB_PREVIEW_READ_ONLY === "true";
 
+function nextBranchOpeningLabel(branch){
+  if(!branch)return "ساعات العمل غير محددة";
+  if(branch.is_open_now)return "مفتوح الآن";
+  if(branch.availability_override==="closed")return "مغلق مؤقتاً";
+  const hours=branch.opening_hours||{};
+  const tz=branch.timezone||"Africa/Casablanca";
+  const dayMap={Mon:"mon",Tue:"tue",Wed:"wed",Thu:"thu",Fri:"fri",Sat:"sat",Sun:"sun"};
+  const now=new Date();
+  for(let offset=0;offset<8;offset++){
+    const probe=new Date(now.getTime()+offset*86400000);
+    const parts=Object.fromEntries(new Intl.DateTimeFormat("en-US",{
+      timeZone:tz,weekday:"short",hour:"2-digit",minute:"2-digit",hourCycle:"h23"
+    }).formatToParts(probe).map(part=>[part.type,part.value]));
+    const key=dayMap[parts.weekday];
+    const schedule=hours[key];
+    if(!schedule||schedule.closed)continue;
+    const [openH,openM]=String(schedule.open||"").split(":").map(Number);
+    const [closeH,closeM]=String(schedule.close||"").split(":").map(Number);
+    if(!Number.isFinite(openH)||!Number.isFinite(openM)||!Number.isFinite(closeH)||!Number.isFinite(closeM))continue;
+    const openMinutes=openH*60+openM;
+    const currentMinutes=Number(parts.hour)*60+Number(parts.minute);
+    if(offset===0&&currentMinutes<openMinutes)return "يفتح اليوم "+String(schedule.open);
+    if(offset>0){
+      const dayName=new Intl.DateTimeFormat("ar-MA",{timeZone:tz,weekday:"long"}).format(probe);
+      return "يفتح "+dayName+" "+String(schedule.open);
+    }
+  }
+  return "ساعات العمل غير محددة";
+}
+
 function extractGoogleMapsCoordinates(input){
   const value=String(input||"").trim();
   if(!value)return null;
@@ -346,7 +376,15 @@ function App() {
         city:branch.branch_city,
         address:branch.branch_address,
         distanceKm:Number(branch.distance_km),
-        is_open:branch.is_open_now
+        is_open:branch.is_open_now,
+        is_open_now:branch.is_open_now,
+        opening_hours:branch.opening_hours,
+        hours_mode:branch.hours_mode,
+        timezone:branch.timezone,
+        availability_override:branch.availability_override,
+        maps_url:branch.maps_url,
+        has_verified_products:branch.has_verified_products,
+        verified_product_count:branch.verified_product_count
       }));
       branchError=nearby.error;
     }
@@ -1213,15 +1251,21 @@ function App() {
   }
 
   const visibleStores=(!customerLocation)?[]:stores.map(store=>{
-    const branches=(store.approvedOpenBranches||[]).filter(branch=>branch.is_open_now);
-    const nearest=branches.slice().sort((a,b)=>Number(a.distance_km)-Number(b.distance_km))[0]||null;
-    return {...store,approvedOpenBranches:branches,nearestBranch:nearest};
+    const branches=(store.approvedOpenBranches||[]).filter(branch=>branch.has_verified_products);
+    const openBranches=branches.filter(branch=>branch.is_open_now)
+      .sort((a,b)=>a.distanceKm-b.distanceKm);
+    const allBranches=branches.slice().sort((a,b)=>a.distanceKm-b.distanceKm);
+    const nearest=openBranches[0]||allBranches[0]||null;
+    return {...store,approvedOpenBranches:branches,nearestBranch:nearest,hasOpenBranch:openBranches.length>0};
   }).filter(store=>store.nearestBranch)
     .filter(store=>(category==="all"||store.category===category)&&
-      (store.name.toLocaleLowerCase("ar").includes(search.toLocaleLowerCase("ar"))||
+      (String(store.name||"").toLocaleLowerCase("ar").includes(search.toLocaleLowerCase("ar"))||
        String(store.city||"").toLocaleLowerCase("ar").includes(search.toLocaleLowerCase("ar"))||
        String(store.nearestBranch?.name||"").toLocaleLowerCase("ar").includes(search.toLocaleLowerCase("ar"))))
-    .sort((a,b)=>Number(a.nearestBranch.distance_km)-Number(b.nearestBranch.distance_km));
+    .sort((a,b)=>{
+      if(a.hasOpenBranch!==b.hasOpenBranch)return a.hasOpenBranch?-1:1;
+      return a.nearestBranch.distanceKm-b.nearestBranch.distanceKm;
+    });
   if(window.location.pathname.startsWith("/legal/")) return <LegalPages/>;
 
   return <div className={"app-shell app-role-"+role}>
@@ -1346,14 +1390,14 @@ function CustomerHome({stores,homeProducts=[],category,setCategory,search,setSea
           <div className="payment-cod-active"><span className="payment-icon">♧</span><div><b>الدفع عند الاستلام</b><small>متاح عند تهيئة رسوم التوصيل</small></div></div>
         </div>
         <section className="reference-stores-section">
-          <div className="section-title"><div><h2>المتاجر القريبة منك</h2><p>{stores.length} متجر معتمد وله فرع مفتوح قريب</p></div></div>
+          <div className="section-title"><div><h2>المتاجر القريبة منك</h2><p>{stores.length} علامة لها فرع منشور وسعر مؤكد</p></div></div>
           {stores.length===0?<EmptyState title="لا توجد فروع مفتوحة قريبة حالياً" body="ستظهر هنا المتاجر الحقيقية بعد اعتماد فروعها وفتحها. لن نعرض فروعاً غير معتمدة أو مغلقة."/>:
             <div className="store-grid">{stores.map(store=><button className="store-card" key={store.id} onClick={()=>openStore(store)}>
               <div className="store-art store-product-art">
                 {store.productPreviews?.length>0?<><div className="store-art-products">{store.productPreviews.map(product=><img key={product.id} src={product.image_url} alt={product.name} loading="lazy" onError={event=>{event.currentTarget.style.display="none";}}/>)}</div><span className="store-art-name">{store.name}</span></>:
                   store.logo_url?<img src={store.logo_url} alt={store.name}/>:<span className="store-monogram">{store.name.slice(0,1)}</span>}
               </div>
-              <div className="store-meta"><small>{store.nearestBranch?.name||CATEGORY_LABEL[store.category]||store.category} · {store.nearestBranch?.address||store.city}</small><span>{Number(store.nearestBranch?.distanceKm||0).toFixed(1)} كم · الفرع الأقرب ←</span></div>
+              <div className="store-meta"><small>{store.nearestBranch?.name||CATEGORY_LABEL[store.category]||store.category} · {store.nearestBranch?.address||store.city}</small><span>{Number(store.nearestBranch?.distanceKm||0).toFixed(1)} كم · {store.nearestBranch?.is_open_now?"مفتوح الآن":nextBranchOpeningLabel(store.nearestBranch)} · الفرع الأقرب ←</span></div>
             </button>)}</div>}
         </section>
       </>
@@ -1473,8 +1517,9 @@ function StoreScreen({store,preferredBranchId,branches,products,cart,add,edit,re
   useEffect(()=>{if(preferredBranchId)setBranchId(preferredBranchId);},[preferredBranchId]);
   const [activeCategory,setActiveCategory]=useState("الكل");
   const [productSearch,setProductSearch]=useState("");
-  const openBranches=branches.filter(b=>b.is_open);
-  const activeBranch=openBranches.find(b=>b.id===branchId)||openBranches[0];
+  const openBranches=branches.filter(b=>b.is_open_now||b.is_open);
+  const nearestBranch=branches.find(b=>b.id===preferredBranchId)||store.nearestBranch||branches[0]||null;
+  const activeBranch=openBranches.find(b=>b.id===branchId)||openBranches[0]||nearestBranch;
   const categoryOrder=["الأكثر طلباً","Offres exclusives","Nouveautés","Menus","Burgers & Wraps","Happy Meal","P'tites Faims","À Partager","Glaces & Desserts","Frites","Boissons","Salades"];
   const availableCategories=categoryOrder.filter(name=>name==="الأكثر طلباً" ? products.length>0 : products.some(p=>p.category===name));
   const visibleProducts=products.filter(product=>{
@@ -1536,11 +1581,11 @@ function StoreScreen({store,preferredBranchId,branches,products,cart,add,edit,re
       <label className="address-label">عنوان التوصيل<textarea value={address} onChange={e=>setAddress(e.target.value)} placeholder="الحي، الشارع، رقم المنزل، أقرب معلم…" rows="2"/></label>
       <div className="checkout-branch">
         <b>التوصيل داخل الرباط</b>
-        {openBranches.length===0?<p className="muted-note">الطلب غير متاح حالياً لعدم وجود فرع مفتوح ومعتمد.</p>:<><label className="nearest-branch-picker">فرع الشراء<select value={activeBranch?.id||""} onChange={event=>{const next=event.target.value;if(next!==branchId&&cart.length)clearCart();setBranchId(next);}}>{openBranches.map(branch=><option key={branch.id} value={branch.id}>{branch.name} · {branch.address||branch.city}</option>)}</select></label><p>الفرع القريب المختار: <strong>{activeBranch?.name||"—"}</strong>. يشتري المندوب منه مباشرة.</p><small className="muted-note">عند تغيير الفرع تُفرغ السلة لتحديث الأسعار المؤكدة.</small></>}
+        {openBranches.length===0?<p className="muted-note">أقرب فرع منشور مغلق الآن ({nearestBranch?.name||"—"}). {nextBranchOpeningLabel(nearestBranch)}. يمكنك مراجعة المنتجات، لكن تأكيد الطلب يتاح عند فتح الفرع.</p>:<><label className="nearest-branch-picker">فرع الشراء<select value={activeBranch?.id||""} onChange={event=>{const next=event.target.value;if(next!==branchId&&cart.length)clearCart();setBranchId(next);}}>{openBranches.map(branch=><option key={branch.id} value={branch.id}>{branch.name} · {branch.address||branch.city}</option>)}</select></label><p>الفرع القريب المفتوح: <strong>{activeBranch?.name||"—"}</strong>. يشتري المندوب منه مباشرة.</p><small className="muted-note">عند تغيير الفرع تُفرغ السلة لتحديث الأسعار المؤكدة.</small></>}
       </div>
       <p className="muted-note">الدفع نقداً عند الاستلام. سيُطلب إذن الموقع عند التأكيد لتحديد عنوان التوصيل.</p>
       <p className="minimum-order-note">{total<69?`باقي ${money(69-total)} للوصول إلى الحد الأدنى 69 DH.`:"تم بلوغ الحد الأدنى للطلب (69 DH)."}</p>
-      <button className="primary full" disabled={busy||!cart.length||total<69||!activeBranch||!deliverySettings?.delivery_fee_enabled||address.trim().length<8} onClick={()=>submit(activeBranch?.id)}>{busy?"جارٍ إرسال الطلب…":"تأكيد الطلب — الدفع نقداً عند الاستلام"}</button>
+      <button className="primary full" disabled={busy||!cart.length||total<69||!activeBranch||!(activeBranch.is_open_now||activeBranch.is_open)||!deliverySettings?.delivery_fee_enabled||address.trim().length<8} onClick={()=>submit(activeBranch?.id)}>{busy?"جارٍ إرسال الطلب…":"تأكيد الطلب — الدفع نقداً عند الاستلام"}</button>
     </section>
   </>;
 }
