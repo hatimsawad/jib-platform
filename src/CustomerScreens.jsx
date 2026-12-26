@@ -176,9 +176,17 @@ function LocationPicker({initialLocation,initialLabel,getCurrentLocation,onClose
   </div>;
 }
 
-function StoreScreen({store,preferredBranchId,branches,products,cart,add,edit,remove,clearCart,address,setAddress,total,deliverySettings,submit,busy,back}){
+function StoreScreen({store,preferredBranchId,branches,products,cart,add,edit,remove,clearCart,address,setAddress,total,deliverySettings,submit,repriceCart,busy,back}){
   const [branchId,setBranchId]=useState(preferredBranchId||"");
-  useEffect(()=>{if(preferredBranchId)setBranchId(preferredBranchId);},[preferredBranchId]);
+  const lastPreferredBranchId=useRef(preferredBranchId||"");
+  useEffect(()=>{
+    if(preferredBranchId){
+      const previous=lastPreferredBranchId.current;
+      if(previous&&previous!==preferredBranchId)repriceCart?.(preferredBranchId,cart);
+      lastPreferredBranchId.current=preferredBranchId;
+      setBranchId(preferredBranchId);
+    }
+  },[preferredBranchId]);
   const [activeCategory,setActiveCategory]=useState("الكل");
   const [productSearch,setProductSearch]=useState("");
   const openBranches=branches.filter(b=>b.is_open_now||b.is_open);
@@ -222,7 +230,7 @@ function StoreScreen({store,preferredBranchId,branches,products,cart,add,edit,re
           <div className="glovo-product-photo">{product.image_url?<img src={product.image_url} alt={product.name} loading="lazy" onError={event=>{event.currentTarget.style.display="none";}}/>:<span>{product.name.slice(0,1)}</span>}</div>
           <div className="glovo-product-copy"><b>{product.name}</b>{product.description&&<small>{product.description}</small>}<span className={"customizable-badge "+(!activeOptionGroups.length?"customizable-badge-pending":"")}>{activeOptionGroups.length?"قابل للتخصيص":"التخصيصات قيد الإعداد"}</span><small className={verifiedPrice!==null?"availability-live":"availability-confirm"}>{verifiedPrice!==null?"سعر مؤكد لهذا الفرع": "السعر غير مؤكد لهذا الفرع"}</small>
             <div className="glovo-product-buy"><strong>{verifiedPrice===null?"—":(changesStartingPrice?"ابتداءً من ":"")+money(verifiedPrice)}</strong>
-              {quantity===0?<button className="glovo-add" disabled={verifiedPrice===null||activeOptionGroups.length===0} onClick={()=>add({...product,price_mad:verifiedPrice,option_ids:[]})} aria-label={"تخصيص وإضافة "+product.name+" إلى السلة"}>+</button>:
+              {quantity===0?<button className="glovo-add" disabled={verifiedPrice===null||activeOptionGroups.length===0} onClick={()=>add({...product,price_mad:verifiedPrice,branch_id:activeBranch?.id,option_ids:[]})} aria-label={"تخصيص وإضافة "+product.name+" إلى السلة"}>+</button>:
                 <div className="glovo-quantity"><button onClick={()=>remove(product.id,-1)} aria-label="نقص الكمية">−</button><b>{quantity}</b><button onClick={()=>remove(product.id,1)} aria-label="زيادة الكمية">+</button></div>}
             </div>
             <small className="availability-confirm">{activeOptionGroups.length?"اختر كل المجموعات قبل إضافة المنتج.":"التخصيصات قيد الإعداد؛ لا يمكن طلب المنتج حالياً."}</small>
@@ -245,7 +253,7 @@ function StoreScreen({store,preferredBranchId,branches,products,cart,add,edit,re
       <label className="address-label">عنوان التوصيل<textarea value={address} onChange={e=>setAddress(e.target.value)} placeholder="الحي، الشارع، رقم المنزل، أقرب معلم…" rows="2"/></label>
       <div className="checkout-branch">
         <b>التوصيل داخل الرباط</b>
-        {openBranches.length===0?<p className="muted-note">أقرب فرع منشور مغلق الآن ({nearestBranch?.name||"—"}). {nextBranchOpeningLabel(nearestBranch)}. يمكنك مراجعة المنتجات، لكن تأكيد الطلب يتاح عند فتح الفرع.</p>:<><label className="nearest-branch-picker">فرع الشراء<select value={activeBranch?.id||""} onChange={event=>{const next=event.target.value;if(next!==branchId&&cart.length)clearCart();setBranchId(next);}}>{openBranches.map(branch=><option key={branch.id} value={branch.id}>{branch.name} · {branch.address||branch.city}</option>)}</select></label><p>الفرع القريب المفتوح: <strong>{activeBranch?.name||"—"}</strong>. يشتري المندوب منه مباشرة.</p><small className="muted-note">عند تغيير الفرع تُفرغ السلة لتحديث الأسعار المؤكدة.</small></>}
+        {openBranches.length===0?<p className="muted-note">أقرب فرع منشور مغلق الآن ({nearestBranch?.name||"—"}). {nextBranchOpeningLabel(nearestBranch)}. يمكنك مراجعة المنتجات، لكن تأكيد الطلب يتاح عند فتح الفرع.</p>:<><label className="nearest-branch-picker">فرع الشراء<select value={activeBranch?.id||""} onChange={async event=>{const next=event.target.value;if(next===branchId)return;const ok=await repriceCart?.(next,cart);if(ok!==false){lastPreferredBranchId.current=next;setBranchId(next);}}}>{openBranches.map(branch=><option key={branch.id} value={branch.id}>{branch.name} · {branch.address||branch.city}</option>)}</select></label><p>الفرع القريب المفتوح: <strong>{activeBranch?.name||"—"}</strong>. يشتري المندوب منه مباشرة.</p><small className="muted-note">عند تغيير الفرع تُفرغ السلة لتحديث الأسعار المؤكدة.</small></>}
       </div>
       <p className="muted-note">الدفع نقداً عند الاستلام. سيُطلب إذن الموقع عند التأكيد لتحديد عنوان التوصيل.</p>
       <p className="minimum-order-note">{total<69?`باقي ${money(69-total)} للوصول إلى الحد الأدنى 69 DH.`:"تم بلوغ الحد الأدنى للطلب (69 DH)."}</p>
