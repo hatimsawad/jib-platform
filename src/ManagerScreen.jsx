@@ -43,7 +43,7 @@ function downloadCsv(filename,headers,rows){
   link.href=url;link.download=filename;document.body.appendChild(link);link.click();link.remove();
   setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
-function ManagerScreen({stores,products,branches,couriers,settlements,orders,auditEvents,customers,updateOrderStatus,uploadBranchConsentEvidence,openBranchConsentEvidence,priceTemplates,branchPriceOverrides,savePriceTemplate,saveBranchPriceOverride,clearBranchPriceOverride,optionTemplates,saveOptionTemplate,applyOptionTemplate,createSettlement,markSettlementPaid,reconcileCOD,review,assignCourier,optionDrafts,reviewOptionDrafts,catalogStaging,reviewCatalogProducts,pendingImages,uploadCatalogImage,approveCatalogImage,saveBranchProfile,setBranchVisibility,busy,deliveryFee,setDeliveryFee,saveDeliverySettings,deliveryFeeEnabled,courierCompensationModel,setCourierCompensationModel,courierAcceptanceDeadline,setCourierAcceptanceDeadline}){
+function ManagerScreen({stores,products,branches,couriers,settlements,orders,auditEvents,customers,importBranches,updateOrderStatus,uploadBranchConsentEvidence,openBranchConsentEvidence,priceTemplates,branchPriceOverrides,savePriceTemplate,saveBranchPriceOverride,clearBranchPriceOverride,optionTemplates,saveOptionTemplate,applyOptionTemplate,createSettlement,markSettlementPaid,reconcileCOD,review,assignCourier,optionDrafts,reviewOptionDrafts,catalogStaging,reviewCatalogProducts,pendingImages,uploadCatalogImage,approveCatalogImage,saveBranchProfile,setBranchVisibility,busy,deliveryFee,setDeliveryFee,saveDeliverySettings,deliveryFeeEnabled,courierCompensationModel,setCourierCompensationModel,courierAcceptanceDeadline,setCourierAcceptanceDeadline}){
   const dayStart=new Date();dayStart.setHours(0,0,0,0);
   const todayOrders=(orders||[]).filter(order=>new Date(order.created_at).getTime()>=dayStart.getTime());
   const todaySales=todayOrders.filter(order=>order.status==="delivered").reduce((sum,order)=>sum+Number(order.total_mad||0),0);
@@ -95,6 +95,7 @@ function ManagerScreen({stores,products,branches,couriers,settlements,orders,aud
     <BranchPublicationManager branches={branches} save={saveBranchProfile} setVisibility={setBranchVisibility} uploadConsentEvidence={uploadBranchConsentEvidence} openConsentEvidence={openBranchConsentEvidence} busy={busy}/>
     <CatalogImageReview rows={pendingImages} approve={approveCatalogImage} busy={busy}/>
     <CatalogImportReview rows={catalogStaging} review={reviewCatalogProducts} uploadImage={uploadCatalogImage} busy={busy}/>
+    <CatalogBranchReview rows={importBranches||[]}/>
     <OptionDraftReview rows={optionDrafts} review={reviewOptionDrafts} busy={busy}/>
     <ReviewList title="متاجر تنتظر المراجعة" rows={stores} getName={x=>x.name} getExtra={x=>(CATEGORY_LABEL[x.category]||x.category)+" · "+x.city+" · "+(x.phone||"بدون هاتف")+(x.description?" · "+x.description:"")} review={(id,status)=>review("admin_review_store",id,status)} busy={busy}/>
     <ReviewList title="فروع تنتظر المراجعة" rows={branches} getName={x=>x.name} getExtra={x=>(x.store?.name||"متجر")+" · "+x.city+" · "+x.address+" · "+STATUS_LABEL[x.status]} review={(id,status)=>review("admin_review_branch",id,status)} busy={busy}/>
@@ -493,6 +494,59 @@ function CatalogImageReview({rows,approve,busy}){
         </label>
         <button type="button" className="primary full" disabled={busy||!evidence[row.product_id]||String(notes[row.product_id]||"").trim().length<8} onClick={()=>approve(row,evidence[row.product_id],notes[row.product_id])}>اعتماد الصورة ونقلها إلى العام</button>
       </article>)}</div>}
+  </section>;
+}
+
+function CatalogBranchReview({rows}){
+  const [search,setSearch]=useState("");
+  const [filter,setFilter]=useState("all");
+  const [page,setPage]=useState(0);
+  const pageSize=15;
+  const filtered=(rows||[]).filter(row=>{
+    const haystack=[row.import_store?.store_name,row.branch_name,row.address,row.city].join(" ").toLocaleLowerCase("ar");
+    const matches=haystack.includes(search.trim().toLocaleLowerCase("ar"));
+    const status=filter==="all"||
+      (filter==="missing_coordinates"&&(!row.latitude||!row.longitude))||
+      (filter==="missing_hours"&&row.hours_status==="unknown")||
+      (filter==="missing_evidence"&&row.consent_status!=="documented")||
+      (filter==="ready"&&row.is_ready_for_order);
+    return matches&&status;
+  });
+  const ready=(rows||[]).filter(row=>row.is_ready_for_order).length;
+  const pages=Math.max(1,Math.ceil(filtered.length/pageSize));
+  const visible=filtered.slice(page*pageSize,(page+1)*pageSize);
+  return <section className="catalog-branch-review">
+    <div className="section-title"><div><h3>دليل الفروع المرشحة</h3><p>{rows.length} فرعاً من المصادر · {ready} جاهز فعلياً للطلب · بقية الفروع مسودات غير منشورة</p></div>
+      <button className="secondary" onClick={()=>downloadCsv("JIB-branch-directory.csv",["العلامة","الفرع","النوع","العنوان","المدينة","خط العرض","خط الطول","رابط خرائط","نوع رابط الخرائط","الساعات","حالة الساعات","الموقع","الموافقة","دليل الموافقة","المصدر"],filtered.map(row=>[row.import_store?.store_name,row.branch_name,row.branch_type,row.address,row.city,row.latitude,row.longitude,row.maps_url,row.maps_url_type,row.hours_text,row.hours_status,row.location_status,row.approval_status,row.consent_status,row.source_url]))}>تصدير الفروع إلى Excel (CSV)</button>
+    </div>
+    <div className="catalog-branch-toolbar">
+      <input value={search} onChange={event=>{setSearch(event.target.value);setPage(0);}} placeholder="ابحث بالعلامة أو الفرع أو العنوان…"/>
+      <select value={filter} onChange={event=>{setFilter(event.target.value);setPage(0);}}>
+        <option value="all">كل الفروع</option>
+        <option value="missing_coordinates">تحتاج GPS</option>
+        <option value="missing_hours">تحتاج ساعات عمل</option>
+        <option value="missing_evidence">تحتاج دليل موافقة موثق</option>
+        <option value="ready">جاهزة للطلب</option>
+      </select>
+    </div>
+    {!visible.length?<EmptyState title="لا توجد فروع مطابقة" body="غيّر البحث أو الفلتر."/>:
+      <div className="catalog-branch-cards">{visible.map(row=><article key={row.id}>
+        <div className="catalog-branch-heading"><div><b>{row.import_store?.store_name||"علامة غير محددة"} · {row.branch_name}</b><small>{row.city||"المدينة غير محددة"} · {row.branch_type==="online_only"?"متجر إلكتروني فقط":"فرع مادي"}</small></div>
+          <span className={row.is_ready_for_order?"status-pill approved":"status-pill pending"}>{row.is_ready_for_order?"جاهز للطلب":"غير منشور"}</span></div>
+        <p>{row.address||"لا يوجد عنوان مادي — قناة إلكترونية"}</p>
+        <div className="catalog-branch-statuses">
+          <span>الموقع: {row.location_status==="verified_coordinates"?"إحداثيات مسجلة": "يحتاج تثبيت GPS"}</span>
+          <span>الساعات: {row.hours_status==="official_weekly"?"أسبوعية من المصدر":row.hours_status==="official_today_only"?"ساعات اليوم فقط":row.hours_status==="third_party_weekly"?"من قائمة طرف ثالث":"غير موثقة"}</span>
+          <span>الموافقة: {row.consent_status==="documented"?"دليل محفوظ": "إقرار المالك فقط — الدليل مطلوب"}</span>
+        </div>
+        {row.hours_text&&<small>{row.hours_text}</small>}
+        <div className="catalog-branch-links">
+          {row.maps_url&&<a href={row.maps_url} target="_blank" rel="noreferrer">فتح بحث Google Maps</a>}
+          {row.source_url&&<a href={row.source_url} target="_blank" rel="noreferrer">فتح المصدر</a>}
+        </div>
+        {row.branch_type==="online_only"&&<small className="availability-confirm">لا يمكن تفعيل الشراء المباشر للمندوب قبل وجود نقطة استلام مادية.</small>}
+      </article>)}</div>}
+    <div className="option-draft-pagination"><button className="secondary" disabled={page===0} onClick={()=>setPage(value=>Math.max(0,value-1))}>السابق</button><span>صفحة {page+1} من {pages} · {filtered.length} فرع</span><button className="secondary" disabled={page+1>=pages} onClick={()=>setPage(value=>Math.min(pages-1,value+1))}>التالي</button></div>
   </section>;
 }
 
