@@ -180,12 +180,15 @@ function StoreScreen({store,preferredBranchId,branches,products,cart,add,edit,re
   const [branchId,setBranchId]=useState(preferredBranchId||"");
   const lastPreferredBranchId=useRef(preferredBranchId||"");
   useEffect(()=>{
-    if(preferredBranchId){
+    if(!preferredBranchId)return;
+    let active=true;
+    const refresh=async()=>{
       const previous=lastPreferredBranchId.current;
-      if(previous&&previous!==preferredBranchId)repriceCart?.(preferredBranchId,cart);
-      lastPreferredBranchId.current=preferredBranchId;
-      setBranchId(preferredBranchId);
-    }
+      const ok=previous&&previous!==preferredBranchId?await repriceCart?.(preferredBranchId,cart):true;
+      if(active&&ok!==false){lastPreferredBranchId.current=preferredBranchId;setBranchId(preferredBranchId);}
+    };
+    refresh();
+    return ()=>{active=false;};
   },[preferredBranchId]);
   const [activeCategory,setActiveCategory]=useState("الكل");
   const [productSearch,setProductSearch]=useState("");
