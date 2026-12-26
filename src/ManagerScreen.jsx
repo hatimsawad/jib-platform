@@ -115,7 +115,7 @@ function ProductPriceManager({products,branches,templates,overrides,saveTemplate
     setSource(template?.source||"ملف Excel المقدم من صاحب المشروع");
     setSourceUrl(template?.source_url||"");
     setNote(template?.verification_note||"");
-  },[productId,template?.updated_at]);
+  },[productId,template?.reference_price_mad,template?.jib_addon_mad,template?.verification_status]);
   const productBranches=branches.filter(branch=>branch.store_id===product?.store_id);
   async function submitTemplate(event){
     event.preventDefault();
@@ -167,7 +167,7 @@ function BranchPriceOverrideEditor({branch,productId,template,override,save,clea
     setSource(override?.source||"استثناء فرع");
     setSourceUrl(override?.source_url||"");
     setNote(override?.verification_note||"");
-  },[override?.id,override?.updated_at,template?.updated_at]);
+  },[override?.id,override?.reference_price_mad,override?.jib_addon_mad,override?.verification_status,override?.source,template?.jib_addon_mad]);
   async function submit(event){
     event.preventDefault();
     if(!reference||Number(reference)<=0||!source.trim())return;
