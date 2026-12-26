@@ -197,6 +197,7 @@ function App() {
   const [managerSettlements,setManagerSettlements] = useState([]);
   const [managerOrders,setManagerOrders] = useState([]);
   const [managerOptionDrafts,setManagerOptionDrafts] = useState([]);
+  const [managerOptionTemplates,setManagerOptionTemplates] = useState([]);
   const [managerCatalogStaging,setManagerCatalogStaging] = useState([]);
   const [managerPendingImages,setManagerPendingImages] = useState([]);
   const [managerPriceTemplates,setManagerPriceTemplates] = useState([]);
@@ -837,7 +838,7 @@ function App() {
   }
 
   async function loadManager(){
-    const [s,p,b,c,settings,settlements,allOrders,drafts,stagingPage1,stagingPage2,pendingImages,priceTemplates,priceOverrides]=await Promise.all([
+    const [s,p,b,c,settings,settlements,allOrders,drafts,stagingPage1,stagingPage2,pendingImages,priceTemplates,priceOverrides,optionTemplates]=await Promise.all([
       supabase.from("stores").select("id,name,category,city,phone,description,status,created_at").order("created_at",{ascending:false}).limit(200),
       supabase.from("products").select("id,name,store_id,status,price_mad,description,store:stores(name)").order("created_at",{ascending:false}).limit(200),
       supabase.from("store_branches").select("id,name,store_id,status,is_open,address,city,latitude,longitude,maps_url,location_source,hours_mode,opening_hours,timezone,availability_override,consent_status,consent_contact_name,consent_contact_role,consent_method,consent_recorded_at,consent_evidence_url,customer_visible,published_at,store:stores(name)").order("created_at",{ascending:false}).limit(200),
@@ -850,9 +851,10 @@ function App() {
       supabase.rpc("admin_list_catalog_import_staging",{p_limit:500,p_offset:500,p_search:null,p_batch_id:"472c0420-8074-4a13-ab0f-b13d77962e53"}),
       supabase.rpc("admin_list_pending_catalog_images",{p_limit:200}),
       supabase.rpc("admin_list_product_price_templates",{p_limit:1000}),
-      supabase.from("branch_price_overrides").select("id,product_id,branch_id,reference_price_mad,jib_addon_mad,verification_status,source,source_url,verification_note").order("updated_at",{ascending:false}).limit(1000)
+      supabase.from("branch_price_overrides").select("id,product_id,branch_id,reference_price_mad,jib_addon_mad,verification_status,source,source_url,verification_note").order("updated_at",{ascending:false}).limit(1000),
+      supabase.rpc("admin_list_product_option_templates",{p_limit:200})
     ]);
-    for(const e of [s.error,p.error,b.error,c.error,settings.error,settlements.error,allOrders.error,drafts.error,stagingPage1.error,stagingPage2.error,pendingImages.error,priceTemplates.error,priceOverrides.error])if(e)toast(errorText(e));
+    for(const e of [s.error,p.error,b.error,c.error,settings.error,settlements.error,allOrders.error,drafts.error,stagingPage1.error,stagingPage2.error,pendingImages.error,priceTemplates.error,priceOverrides.error,optionTemplates.error])if(e)toast(errorText(e));
     setManagerStores(s.data||[]);setManagerProducts(p.data||[]);
     const courierRows=await Promise.all((c.data||[]).map(async row=>{
       if(!row.identity_document_path)return row;
@@ -870,6 +872,7 @@ function App() {
     setManagerPendingImages(pendingImageRows);
     setManagerPriceTemplates(priceTemplates.data||[]);
     setManagerBranchPriceOverrides(priceOverrides.data||[]);
+    setManagerOptionTemplates(optionTemplates.data||[]);
     if(settings.data){
       setDeliveryFee(settings.data.delivery_fee_enabled?String(settings.data.customer_delivery_fee_mad??""):"");
       setDeliveryFeeEnabled(settings.data.delivery_fee_enabled);
@@ -883,6 +886,33 @@ function App() {
     const timer=setInterval(loadManager,15000);
     return ()=>clearInterval(timer);
   },[role,isAdmin]);
+
+  async function saveProductOptionTemplate(input){
+    if(guardWrite())return;
+    setBusy(true);
+    try{
+      const {error}=input.id
+        ? await supabase.rpc("admin_update_product_option_template",{p_template_id:input.id,p_name:input.name,p_description:input.description||null,p_group_definition:input.group_definition})
+        : await supabase.rpc("admin_create_product_option_template",{p_name:input.name,p_description:input.description||null,p_group_definition:input.group_definition});
+      if(error)throw error;
+      await loadManager();
+      toast("تم حفظ قالب التخصيص.");
+    }catch(error){toast(errorText(error));}
+    finally{setBusy(false);}
+  }
+
+  async function applyProductOptionTemplate(templateId,productIds){
+    if(guardWrite())return;
+    if(!productIds.length){toast("حدد منتجاً واحداً على الأقل.");return;}
+    setBusy(true);
+    try{
+      const {data,error}=await supabase.rpc("admin_apply_product_option_template",{p_template_id:templateId,p_product_ids:productIds});
+      if(error)throw error;
+      await loadManager();
+      toast("تم تطبيق القالب على "+Number(data||0)+" منتج دون تكرار المجموعات.");
+    }catch(error){toast(errorText(error));}
+    finally{setBusy(false);}
+  }
 
   async function saveProductPriceTemplate(input){
     if(guardWrite())return;
@@ -1387,7 +1417,7 @@ function App() {
       <section className="content">
         {!supabaseConfigured?<SetupState/>:loading?<EmptyState title="جارٍ الاتصال" body="نجهز حسابك ونحمّل المتاجر الحقيقية المعتمدة."/>:
           role==="manager"&&!isAdmin?<EmptyState title="مساحة JIB Manager خاصة" body={session?"هذا الحساب لا يملك صلاحية إدارة JIB.":"سجّل الدخول بحساب المدير المعتمد للوصول إلى لوحة الإدارة."} action={!session?<button className="primary" onClick={()=>setAuthOpen(true)}>تسجيل الدخول</button>:null}/>:
-          role==="manager"&&isAdmin?<ManagerScreen stores={managerStores} products={managerProducts} branches={pendingBranches} couriers={managerCouriers} settlements={managerSettlements} orders={managerOrders} priceTemplates={managerPriceTemplates} branchPriceOverrides={managerBranchPriceOverrides} savePriceTemplate={saveProductPriceTemplate} saveBranchPriceOverride={saveBranchPriceOverride} clearBranchPriceOverride={clearBranchPriceOverride} createSettlement={createCourierSettlement} markSettlementPaid={markCourierSettlementPaid} reconcileCOD={reconcileCOD} review={reviewEntity} assignCourier={assignCourierToOrder} optionDrafts={managerOptionDrafts} reviewOptionDrafts={reviewOptionDrafts} catalogStaging={managerCatalogStaging} reviewCatalogProducts={reviewCatalogProducts} pendingImages={managerPendingImages} uploadCatalogImage={uploadCatalogPendingImage} approveCatalogImage={approveCatalogPendingImage} saveBranchProfile={saveManagedBranchProfile} setBranchVisibility={setManagedBranchVisibility} busy={busy} deliveryFee={deliveryFee} setDeliveryFee={setDeliveryFee} saveDeliverySettings={saveDeliverySettings} deliveryFeeEnabled={deliveryFeeEnabled} courierCompensationModel={courierCompensationModel} setCourierCompensationModel={setCourierCompensationModel} courierAcceptanceDeadline={courierAcceptanceDeadline} setCourierAcceptanceDeadline={setCourierAcceptanceDeadline}/>:
+          role==="manager"&&isAdmin?<ManagerScreen stores={managerStores} products={managerProducts} branches={pendingBranches} couriers={managerCouriers} settlements={managerSettlements} orders={managerOrders} priceTemplates={managerPriceTemplates} branchPriceOverrides={managerBranchPriceOverrides} savePriceTemplate={saveProductPriceTemplate} optionTemplates={managerOptionTemplates} saveOptionTemplate={saveProductOptionTemplate} applyOptionTemplate={applyProductOptionTemplate} saveBranchPriceOverride={saveBranchPriceOverride} clearBranchPriceOverride={clearBranchPriceOverride} createSettlement={createCourierSettlement} markSettlementPaid={markCourierSettlementPaid} reconcileCOD={reconcileCOD} review={reviewEntity} assignCourier={assignCourierToOrder} optionDrafts={managerOptionDrafts} reviewOptionDrafts={reviewOptionDrafts} catalogStaging={managerCatalogStaging} reviewCatalogProducts={reviewCatalogProducts} pendingImages={managerPendingImages} uploadCatalogImage={uploadCatalogPendingImage} approveCatalogImage={approveCatalogPendingImage} saveBranchProfile={saveManagedBranchProfile} setBranchVisibility={setManagedBranchVisibility} busy={busy} deliveryFee={deliveryFee} setDeliveryFee={setDeliveryFee} saveDeliverySettings={saveDeliverySettings} deliveryFeeEnabled={deliveryFeeEnabled} courierCompensationModel={courierCompensationModel} setCourierCompensationModel={setCourierCompensationModel} courierAcceptanceDeadline={courierAcceptanceDeadline} setCourierAcceptanceDeadline={setCourierAcceptanceDeadline}/>:
           role==="merchant"&&!merchantStores.length?<MerchantEntry session={session} auth={()=>setAuthOpen(true)} storeForm={newStore} setStoreForm={setNewStore} submitStore={requestStore} busy={busy}/>:
           role==="merchant"&&merchantStores.length?<MerchantScreen stores={merchantStores} selectedStoreId={merchantStoreId} setSelectedStoreId={setMerchantStoreId} orders={merchantOrders} products={pendingProducts} branches={pendingBranches.filter((b)=>b.store_id===merchantStoreId)} setBranchOpen={setMerchantBranchOpen} setProductAvailable={setMerchantProductAvailable} addProduct={addProduct} addBranch={addBranch} product={newProduct} setProduct={setNewProduct} branch={newBranch} setBranch={setNewBranch} accept={acceptMerchantOrder} busy={busy}/>:
           role==="courier"&&courier&&!courier.is_approved&&courier.kyc_status==="rejected"?<CourierApply courier={courier} form={courierForm} setForm={setCourierForm} kycFile={kycFile} setKycFile={setKycFile} submit={applyCourier} busy={busy}/>:
