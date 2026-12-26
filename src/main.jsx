@@ -68,6 +68,26 @@ const errorText = (error) => {
 const ROUTE_ROLE = resolveWorkspace(window.location.pathname);
 const PREVIEW_READ_ONLY = import.meta.env.VITE_JIB_PREVIEW_READ_ONLY === "true";
 
+function extractGoogleMapsCoordinates(input){
+  const value=String(input||"").trim();
+  if(!value)return null;
+  const patterns=[
+    /@(-?\d{1,2}(?:\.\d+)?),\s*(-?\d{1,3}(?:\.\d+)?)/,
+    /!3d(-?\d{1,2}(?:\.\d+)?)!4d(-?\d{1,3}(?:\.\d+)?)/,
+    /[?&](?:q|query|ll|destination)=(-?\d{1,2}(?:\.\d+)?)[,%2C\s]+(-?\d{1,3}(?:\.\d+)?)/i
+  ];
+  for(const pattern of patterns){
+    const match=value.match(pattern);
+    if(match){
+      const latitude=Number(match[1]),longitude=Number(match[2]);
+      if(Number.isFinite(latitude)&&Number.isFinite(longitude)&&latitude>=-90&&latitude<=90&&longitude>=-180&&longitude<=180){
+        return {latitude,longitude};
+      }
+    }
+  }
+  return null;
+}
+
 async function compressCatalogImageToWebP(file){
   if(!file||!String(file.type||"").startsWith("image/"))throw new Error("اختر صورة صحيحة من الكاميرا أو المعرض.");
   let bitmap;
@@ -770,7 +790,7 @@ function App() {
     const [s,p,b,c,settings,settlements,allOrders,drafts,stagingPage1,stagingPage2,pendingImages]=await Promise.all([
       supabase.from("stores").select("id,name,category,city,phone,description,status,created_at").order("created_at",{ascending:false}).limit(200),
       supabase.from("products").select("id,name,store_id,status,price_mad,description,store:stores(name)").order("created_at",{ascending:false}).limit(200),
-      supabase.from("store_branches").select("id,name,store_id,status,is_open,address,city,store:stores(name)").order("created_at",{ascending:false}).limit(200),
+      supabase.from("store_branches").select("id,name,store_id,status,is_open,address,city,latitude,longitude,maps_url,location_source,hours_mode,opening_hours,timezone,availability_override,consent_status,consent_contact_name,consent_contact_role,consent_method,consent_recorded_at,consent_evidence_url,customer_visible,published_at,store:stores(name)").order("created_at",{ascending:false}).limit(200),
       supabase.from("courier_profiles").select("user_id,legal_name,identity_document_path,kyc_status,kyc_review_note,city,vehicle_type,is_approved,is_online,last_seen_at").order("created_at",{ascending:false}).limit(200),
       supabase.from("delivery_settings").select("customer_delivery_fee_mad,delivery_fee_enabled,courier_compensation_model,courier_compensation_bands,courier_acceptance_deadline_seconds").eq("singleton",true).maybeSingle(),
       supabase.from("courier_settlements").select("id,courier_id,period_start,period_end,delivery_earnings_mad,status,created_at,paid_at").order("created_at",{ascending:false}).limit(100),
@@ -930,6 +950,50 @@ function App() {
       if(publicPath)await supabase.storage.from("jib-catalog-approved").remove([publicPath]);
       toast(errorText(error));
     }finally{setBusy(false);}
+  }
+
+  async function saveManagedBranchProfile(branchId,form){
+    if(guardWrite())return;
+    setBusy(true);
+    try{
+      const {error}=await supabase.rpc("admin_update_branch_profile",{
+        p_branch_id:branchId,
+        p_address:form.address,
+        p_city:form.city,
+        p_latitude:Number(form.latitude),
+        p_longitude:Number(form.longitude),
+        p_maps_url:form.maps_url||null,
+        p_location_source:form.location_source,
+        p_hours_mode:form.hours_mode,
+        p_opening_hours:form.opening_hours,
+        p_timezone:form.timezone||"Africa/Casablanca",
+        p_consent_contact_name:form.consent_contact_name||null,
+        p_consent_contact_role:form.consent_contact_role||null,
+        p_consent_method:form.consent_method||null,
+        p_consent_recorded_at:form.consent_recorded_at||null,
+        p_consent_evidence_url:form.consent_evidence_url||null
+      });
+      if(error)throw error;
+      await loadManager();
+      toast("تم حفظ بيانات الفرع وسجل الموافقة. الفرع لم يُنشر تلقائياً.");
+    }catch(error){toast(errorText(error));}
+    finally{setBusy(false);}
+  }
+
+  async function setManagedBranchVisibility(branchId,visible){
+    if(guardWrite())return;
+    if(visible&&!window.confirm("إظهار هذا الفرع للزبائن؟ سيتحقق الخادم من العنوان والموقع والساعات والموافقة والسعر المؤكد."))return;
+    if(!visible&&!window.confirm("إخفاء الفرع عن الزبائن الآن؟"))return;
+    setBusy(true);
+    try{
+      const {error}=await supabase.rpc("admin_set_branch_customer_visibility",{
+        p_branch_id:branchId,p_visible:visible
+      });
+      if(error)throw error;
+      await loadManager();
+      toast(visible?"تم نشر الفرع بعد اجتياز قائمة التحقق.":"تم إخفاء الفرع عن الزبائن.");
+    }catch(error){toast(errorText(error));}
+    finally{setBusy(false);}
   }
 
   async function reviewCatalogProducts(ids,status){
@@ -1205,7 +1269,7 @@ function App() {
       <section className="content">
         {!supabaseConfigured?<SetupState/>:loading?<EmptyState title="جارٍ الاتصال" body="نجهز حسابك ونحمّل المتاجر الحقيقية المعتمدة."/>:
           role==="manager"&&!isAdmin?<EmptyState title="مساحة JIB Manager خاصة" body={session?"هذا الحساب لا يملك صلاحية إدارة JIB.":"سجّل الدخول بحساب المدير المعتمد للوصول إلى لوحة الإدارة."} action={!session?<button className="primary" onClick={()=>setAuthOpen(true)}>تسجيل الدخول</button>:null}/>:
-          role==="manager"&&isAdmin?<ManagerScreen stores={managerStores} products={managerProducts} branches={pendingBranches} couriers={managerCouriers} settlements={managerSettlements} orders={managerOrders} createSettlement={createCourierSettlement} markSettlementPaid={markCourierSettlementPaid} reconcileCOD={reconcileCOD} review={reviewEntity} assignCourier={assignCourierToOrder} optionDrafts={managerOptionDrafts} reviewOptionDrafts={reviewOptionDrafts} catalogStaging={managerCatalogStaging} reviewCatalogProducts={reviewCatalogProducts} pendingImages={managerPendingImages} uploadCatalogImage={uploadCatalogPendingImage} approveCatalogImage={approveCatalogPendingImage} busy={busy} deliveryFee={deliveryFee} setDeliveryFee={setDeliveryFee} saveDeliverySettings={saveDeliverySettings} deliveryFeeEnabled={deliveryFeeEnabled} courierCompensationModel={courierCompensationModel} setCourierCompensationModel={setCourierCompensationModel} courierAcceptanceDeadline={courierAcceptanceDeadline} setCourierAcceptanceDeadline={setCourierAcceptanceDeadline}/>:
+          role==="manager"&&isAdmin?<ManagerScreen stores={managerStores} products={managerProducts} branches={pendingBranches} couriers={managerCouriers} settlements={managerSettlements} orders={managerOrders} createSettlement={createCourierSettlement} markSettlementPaid={markCourierSettlementPaid} reconcileCOD={reconcileCOD} review={reviewEntity} assignCourier={assignCourierToOrder} optionDrafts={managerOptionDrafts} reviewOptionDrafts={reviewOptionDrafts} catalogStaging={managerCatalogStaging} reviewCatalogProducts={reviewCatalogProducts} pendingImages={managerPendingImages} uploadCatalogImage={uploadCatalogPendingImage} approveCatalogImage={approveCatalogPendingImage} saveBranchProfile={saveManagedBranchProfile} setBranchVisibility={setManagedBranchVisibility} busy={busy} deliveryFee={deliveryFee} setDeliveryFee={setDeliveryFee} saveDeliverySettings={saveDeliverySettings} deliveryFeeEnabled={deliveryFeeEnabled} courierCompensationModel={courierCompensationModel} setCourierCompensationModel={setCourierCompensationModel} courierAcceptanceDeadline={courierAcceptanceDeadline} setCourierAcceptanceDeadline={setCourierAcceptanceDeadline}/>:
           role==="merchant"&&!merchantStores.length?<MerchantEntry session={session} auth={()=>setAuthOpen(true)} storeForm={newStore} setStoreForm={setNewStore} submitStore={requestStore} busy={busy}/>:
           role==="merchant"&&merchantStores.length?<MerchantScreen stores={merchantStores} selectedStoreId={merchantStoreId} setSelectedStoreId={setMerchantStoreId} orders={merchantOrders} products={pendingProducts} branches={pendingBranches.filter((b)=>b.store_id===merchantStoreId)} setBranchOpen={setMerchantBranchOpen} setProductAvailable={setMerchantProductAvailable} addProduct={addProduct} addBranch={addBranch} product={newProduct} setProduct={setNewProduct} branch={newBranch} setBranch={setNewBranch} accept={acceptMerchantOrder} busy={busy}/>:
           role==="courier"&&courier&&!courier.is_approved&&courier.kyc_status==="rejected"?<CourierApply courier={courier} form={courierForm} setForm={setCourierForm} kycFile={kycFile} setKycFile={setKycFile} submit={applyCourier} busy={busy}/>:
@@ -1702,7 +1766,7 @@ function CourierScreen({courier,online,setOnline,warning,jobs,availableOrders,cl
   </>;
 }
 
-function ManagerScreen({stores,products,branches,couriers,settlements,orders,createSettlement,markSettlementPaid,reconcileCOD,review,assignCourier,optionDrafts,reviewOptionDrafts,catalogStaging,reviewCatalogProducts,pendingImages,uploadCatalogImage,approveCatalogImage,busy,deliveryFee,setDeliveryFee,saveDeliverySettings,deliveryFeeEnabled,courierCompensationModel,setCourierCompensationModel,courierAcceptanceDeadline,setCourierAcceptanceDeadline}){
+function ManagerScreen({stores,products,branches,couriers,settlements,orders,createSettlement,markSettlementPaid,reconcileCOD,review,assignCourier,optionDrafts,reviewOptionDrafts,catalogStaging,reviewCatalogProducts,pendingImages,uploadCatalogImage,approveCatalogImage,saveBranchProfile,setBranchVisibility,busy,deliveryFee,setDeliveryFee,saveDeliverySettings,deliveryFeeEnabled,courierCompensationModel,setCourierCompensationModel,courierAcceptanceDeadline,setCourierAcceptanceDeadline}){
   const dayStart=new Date();dayStart.setHours(0,0,0,0);
   const todayOrders=(orders||[]).filter(order=>new Date(order.created_at).getTime()>=dayStart.getTime());
   const todaySales=todayOrders.filter(order=>order.status==="delivered").reduce((sum,order)=>sum+Number(order.total_mad||0),0);
@@ -1749,6 +1813,7 @@ function ManagerScreen({stores,products,branches,couriers,settlements,orders,cre
           {order.payment_status==="collected"&&<button className="primary small-button" disabled={busy} onClick={()=>reconcileCOD(order.id)}>تأكيد استلام COD من المندوب</button>}
         </div>
       </article>)}</div>}
+    <BranchPublicationManager branches={branches} save={saveBranchProfile} setVisibility={setBranchVisibility} busy={busy}/>
     <CatalogImageReview rows={pendingImages} approve={approveCatalogImage} busy={busy}/>
     <CatalogImportReview rows={catalogStaging} review={reviewCatalogProducts} uploadImage={uploadCatalogImage} busy={busy}/>
     <OptionDraftReview rows={optionDrafts} review={reviewOptionDrafts} busy={busy}/>
@@ -1764,6 +1829,152 @@ function ManagerScreen({stores,products,branches,couriers,settlements,orders,cre
     <div className="notice-box"><b>حساب المدير لا يُنشأ من شاشة التسجيل</b><p>إضافة أول مدير تتم يدوياً من SQL بعد التسجيل، ولا يستطيع المستخدم منح نفسه دور الإدارة أو التاجر أو المندوب.</p></div>
   </>;
 }
+function BranchPublicationManager({branches,save,setVisibility,busy}){
+  return <section className="branch-publication-manager">
+    <div className="section-title"><div><h3>الفروع والموافقة والنشر</h3><p>{branches.length} فرعاً · لا يظهر للزبائن إلا الفرع المنشور صراحة بعد استكمال التحقق.</p></div></div>
+    {!branches.length?<p className="muted-note">لا توجد فروع مسجلة.</p>:branches.map(branch=><BranchPublicationEditor key={branch.id} branch={branch} save={save} setVisibility={setVisibility} busy={busy}/>)}
+  </section>;
+}
+
+function BranchPublicationEditor({branch,save,setVisibility,busy}){
+  const week=[
+    ["mon","الاثنين"],["tue","الثلاثاء"],["wed","الأربعاء"],["thu","الخميس"],
+    ["fri","الجمعة"],["sat","السبت"],["sun","الأحد"]
+  ];
+  const [form,setForm]=useState(()=>({
+    address:branch.address||"",
+    city:branch.city||"Rabat",
+    latitude:branch.latitude==null?"":String(branch.latitude),
+    longitude:branch.longitude==null?"":String(branch.longitude),
+    maps_url:branch.maps_url||"",
+    location_source:branch.location_source||"manual",
+    hours_mode:branch.hours_mode||"manual",
+    opening_hours:branch.opening_hours||{},
+    timezone:branch.timezone||"Africa/Casablanca",
+    consent_contact_name:branch.consent_contact_name||"",
+    consent_contact_role:branch.consent_contact_role||"",
+    consent_method:branch.consent_method||"in_person",
+    consent_recorded_at:branch.consent_recorded_at?new Date(branch.consent_recorded_at).toISOString().slice(0,16):"",
+    consent_evidence_url:branch.consent_evidence_url||""
+  }));
+  const [note,setNote]=useState("");
+  function field(key,value){setForm(current=>({...current,[key]:value}));}
+  function setDay(day,key,value){
+    setForm(current=>({
+      ...current,
+      opening_hours:{
+        ...current.opening_hours,
+        [day]:{...(current.opening_hours?.[day]||{open:"08:00",close:"17:00",closed:false}),[key]:value}
+      }
+    }));
+  }
+  async function useCurrentLocation(){
+    if(!navigator.geolocation){setNote("هذا الجهاز لا يتيح GPS.");return;}
+    setNote("جارٍ تحديد موقع الفرع…");
+    navigator.geolocation.getCurrentPosition(position=>{
+      field("latitude",String(position.coords.latitude));
+      field("longitude",String(position.coords.longitude));
+      field("location_source","gps");
+      setNote("تم أخذ الموقع الحالي. احفظ التغييرات لتثبيته.");
+    },error=>setNote(error.code===1?"اسمح بإذن الموقع أو أدخل رابط الخرائط.":"تعذر تحديد الموقع؛ تحقق من GPS."));
+  }
+  function applyMapsLink(value){
+    field("maps_url",value);
+    const coords=extractGoogleMapsCoordinates(value);
+    if(coords){
+      field("latitude",String(coords.latitude));
+      field("longitude",String(coords.longitude));
+      field("location_source","google_maps");
+      setNote("استُخرجت الإحداثيات من رابط Google Maps. احفظ لتثبيتها.");
+    }else if(value.trim()){
+      setNote("احتفظنا بالرابط، لكن لم نستخرج إحداثياته. استخدم رابطاً كاملاً يظهر الإحداثيات أو زر «استعمل موقعي الحالي».");
+    }else setNote("");
+  }
+  function submit(){
+    if(!form.latitude||!form.longitude){setNote("أدخل الإحداثيات أو استعمل GPS/رابط خرائط واضح.");return;}
+    const hours=form.hours_mode==="always_open"?Object.fromEntries(week.map(([day])=>[day,{open:"00:00",close:"23:59",closed:false}])):form.opening_hours;
+    save(branch.id,{...form,opening_hours:hours});
+  }
+  const consentReady=branch.consent_status==="test_fixture"||
+    (form.consent_contact_name.trim()&&form.consent_contact_role.trim()&&form.consent_method&&form.consent_recorded_at&&/^https:\/\//i.test(form.consent_evidence_url));
+  return <article className="branch-publication-card">
+    <div className="row-between">
+      <div><b>{branch.store?.name||"علامة"} · {branch.name}</b><small>{branch.city} · {branch.status==="approved"?"معتمد داخلياً":"بانتظار الاعتماد"}</small></div>
+      <span className={"status "+(branch.customer_visible?"status-approved":"status-pending")}>{branch.customer_visible?"ظاهر للزبائن":"مخفي عن الزبائن"}</span>
+    </div>
+    {branch.consent_status==="test_fixture"&&<span className="test-fixture-label">TEST ONLY — لا يمثل موافقة شراكة حقيقية</span>}
+    <label>العنوان الكامل
+      <input value={form.address} onChange={event=>field("address",event.target.value)} placeholder="العنوان والحي والمدينة"/>
+    </label>
+    <div className="branch-location-grid">
+      <label>المدينة
+        <input value={form.city} onChange={event=>field("city",event.target.value)} placeholder="Rabat"/>
+      </label>
+      <label>خط العرض
+        <input inputMode="decimal" value={form.latitude} onChange={event=>{field("latitude",event.target.value);field("location_source","manual");}} placeholder="Latitude"/>
+      </label>
+      <label>خط الطول
+        <input inputMode="decimal" value={form.longitude} onChange={event=>{field("longitude",event.target.value);field("location_source","manual");}} placeholder="Longitude"/>
+      </label>
+    </div>
+    <button type="button" className="secondary" disabled={busy} onClick={useCurrentLocation}>استعمل موقعي الحالي وأنا في المحل</button>
+    <label>رابط Google Maps
+      <input value={form.maps_url} onChange={event=>applyMapsLink(event.target.value)} placeholder="الصق رابط Google Maps"/>
+    </label>
+    {form.maps_url&&<a href={form.maps_url} target="_blank" rel="noopener noreferrer">فتح الموقع على Google Maps</a>}
+    <small>مصدر الإحداثيات: {form.location_source==="gps"?"GPS":form.location_source==="google_maps"?"Google Maps":form.location_source==="test_fixture"?"TEST fixture":"إدخال يدوي"}</small>
+    <label>نظام ساعات العمل
+      <select value={form.hours_mode} onChange={event=>field("hours_mode",event.target.value)}>
+        <option value="manual">جدول أسبوعي</option>
+        <option value="automatic">حسب الجدول الآلي</option>
+        <option value="always_open">مفتوح دائماً — يتطلب تأكيداً</option>
+      </select>
+    </label>
+    {form.hours_mode!=="always_open"&&<div className="branch-hours-grid">{week.map(([day,label])=>{
+      const row=form.opening_hours?.[day]||{open:"08:00",close:"17:00",closed:false};
+      return <div className="branch-hours-day" key={day}>
+        <b>{label}</b>
+        <label><input type="checkbox" checked={Boolean(row.closed)} onChange={event=>setDay(day,"closed",event.target.checked)}/> مغلق</label>
+        <input type="time" value={row.open||"08:00"} disabled={row.closed} onChange={event=>setDay(day,"open",event.target.value)}/>
+        <input type="time" value={row.close||"17:00"} disabled={row.closed} onChange={event=>setDay(day,"close",event.target.value)}/>
+      </div>;
+    })}</div>}
+    <label>المنطقة الزمنية
+      <input value={form.timezone} onChange={event=>field("timezone",event.target.value)}/>
+    </label>
+    <div className="branch-consent-fields">
+      <b>بيانات موافقة المتجر/الفرع</b>
+      <label>اسم المسؤول
+        <input value={form.consent_contact_name} onChange={event=>field("consent_contact_name",event.target.value)} placeholder="الاسم الكامل"/>
+      </label>
+      <label>صفة المسؤول
+        <input value={form.consent_contact_role} onChange={event=>field("consent_contact_role",event.target.value)} placeholder="مدير الفرع / مالك / مفوض"/>
+      </label>
+      <label>طريقة الموافقة
+        <select value={form.consent_method} onChange={event=>field("consent_method",event.target.value)}>
+          <option value="in_person">مباشرة في المحل</option>
+          <option value="written">موافقة مكتوبة</option>
+          <option value="email">البريد الإلكتروني</option>
+          <option value="phone">اتصال موثق</option>
+        </select>
+      </label>
+      <label>تاريخ ووقت الموافقة
+        <input type="datetime-local" value={form.consent_recorded_at} onChange={event=>field("consent_recorded_at",event.target.value)}/>
+      </label>
+      <label>رابط دليل الموافقة (https)
+        <input value={form.consent_evidence_url} onChange={event=>field("consent_evidence_url",event.target.value)} placeholder="صورة/وثيقة/رسالة موافقة"/>
+      </label>
+      <small>{consentReady?"بيانات الموافقة مكتملة مبدئياً.":"النشر يتطلب اسم المسؤول وصفته والطريقة والتاريخ ورابط دليل https."}</small>
+    </div>
+    <div className="row-actions">
+      <button type="button" className="secondary" disabled={busy} onClick={submit}>حفظ بيانات الفرع</button>
+      <button type="button" className={branch.customer_visible?"danger":"primary"} disabled={busy||branch.status!=="approved"||!consentReady} onClick={()=>setVisibility(branch.id,!branch.customer_visible)}>{branch.customer_visible?"إخفاء لدى الزبائن":"إظهار لدى الزبائن"}</button>
+    </div>
+    {!consentReady&&<p className="muted-note">النواقص: أدخل بيانات الموافقة ودليلها. بعدها سيتحقق الخادم أيضاً من السعر المؤكد للفرع.</p>}
+    {note&&<p className="muted-note" role="status">{note}</p>}
+  </article>;
+}
+
 function CatalogImageReview({rows,approve,busy}){
   const [evidence,setEvidence]=useState({});
   const [notes,setNotes]=useState({});
