@@ -896,7 +896,7 @@ function App() {
       supabase.rpc("admin_list_product_option_templates",{p_limit:200}),
       supabase.rpc("admin_list_audit_events",{p_limit:100}),
       supabase.rpc("admin_list_customers",{p_limit:500,p_offset:0,p_search:null}),
-      supabase.from("catalog_import_branches").select("id,branch_name,branch_type,address,city,latitude,longitude,maps_url,maps_url_type,hours_text,hours_status,source_url,source_type,location_status,approval_status,consent_status,is_ready_for_order,notes,import_store:catalog_import_stores(store_name)").eq("batch_id","472c0420-8074-4a13-ab0f-b13d77962e53").order("branch_name").limit(500)
+      supabase.from("catalog_import_branches").select("id,branch_name,branch_type,address,city,latitude,longitude,maps_url,maps_url_type,opening_hours,hours_text,hours_status,source_url,source_type,location_status,approval_status,consent_status,consent_contact_name,consent_contact_role,consent_method,consent_recorded_at,consent_evidence_storage_path,is_ready_for_order,notes,import_store:catalog_import_stores(store_name)").eq("batch_id","472c0420-8074-4a13-ab0f-b13d77962e53").order("branch_name").limit(500)
     ]);
     for(const e of [s.error,p.error,b.error,c.error,settings.error,settlements.error,allOrders.error,drafts.error,stagingPage1.error,stagingPage2.error,pendingImages.error,priceTemplates.error,priceOverrides.error,optionTemplates.error,auditEvents.error,customers.error,importBranches.error])if(e)toast(errorText(e));
     setManagerStores(s.data||[]);setManagerProducts(p.data||[]);
