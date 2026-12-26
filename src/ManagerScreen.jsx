@@ -526,7 +526,7 @@ function CatalogBranchReview({rows,save,uploadConsentEvidence,openConsentEvidenc
       maps_url_type:row.maps_url_type||"none",
       latitude:row.latitude==null?"":String(row.latitude),
       longitude:row.longitude==null?"":String(row.longitude),
-      opening_hours:row.opening_hours||Object.fromEntries(days.map(([key])=>[key,{open:"09:00",close:"22:00",closed:false}])),
+      opening_hours:row.opening_hours||Object.fromEntries(days.map(([key])=>[key,{open:"",close:"",closed:false}])),
       hours_status:row.hours_status==="unknown"?"branch_confirmed":row.hours_status,
       hours_text:row.hours_text||"",
       consent_contact_name:row.consent_contact_name||"",
@@ -631,8 +631,8 @@ function CatalogBranchReview({rows,save,uploadConsentEvidence,openConsentEvidenc
           </label>
           <div className="branch-hours-editor"><b>جدول الأسبوع</b>{days.map(([key,label])=><div className="branch-hours-row" key={key}>
             <strong>{label}</strong>
-            <label>من<input type="time" value={form.opening_hours?.[key]?.open||"09:00"} disabled={form.opening_hours?.[key]?.closed} onChange={event=>setHour(key,"open",event.target.value)}/></label>
-            <label>إلى<input type="time" value={form.opening_hours?.[key]?.close||"22:00"} disabled={form.opening_hours?.[key]?.closed} onChange={event=>setHour(key,"close",event.target.value)}/></label>
+            <label>من<input type="time" value={form.opening_hours?.[key]?.open||""} disabled={form.opening_hours?.[key]?.closed} onChange={event=>setHour(key,"open",event.target.value)}/></label>
+            <label>إلى<input type="time" value={form.opening_hours?.[key]?.close||""} disabled={form.opening_hours?.[key]?.closed} onChange={event=>setHour(key,"close",event.target.value)}/></label>
             <label className="branch-closed-check"><input type="checkbox" checked={Boolean(form.opening_hours?.[key]?.closed)} onChange={event=>setHour(key,"closed",event.target.checked)}/> مغلق</label>
           </div>)}</div>
           <label>اسم المسؤول الذي أكد الموافقة<input value={form.consent_contact_name} onChange={event=>setForm(current=>({...current,consent_contact_name:event.target.value}))}/></label>
