@@ -20,9 +20,9 @@ function extractGoogleMapsCoordinates(input) {
   const value=String(input||"").trim();
   if(!value)return null;
   const patterns=[
-    /@(-?\\d{1,2}(?:\\.\\d+)?),\\s*(-?\\d{1,3}(?:\\.\\d+)?)/,
-    /!3d(-?\\d{1,2}(?:\\.\\d+)?)!4d(-?\\d{1,3}(?:\\.\\d+)?)/,
-    /[?&](?:q|query|ll|destination)=(-?\\d{1,2}(?:\\.\\d+)?)[,%2C\\s]+(-?\\d{1,3}(?:\\.\\d+)?)/i
+    /@(-?\d{1,2}(?:\.\d+)?),\s*(-?\d{1,3}(?:\.\d+)?)/,
+    /!3d(-?\d{1,2}(?:\.\d+)?)!4d(-?\d{1,3}(?:\.\d+)?)/,
+    /[?&](?:q|query|ll|destination)=(-?\d{1,2}(?:\.\d+)?)[,%2C\s]+(-?\d{1,3}(?:\.\d+)?)/i
   ];
   for(const pattern of patterns){
     const match=value.match(pattern);
