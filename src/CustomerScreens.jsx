@@ -27,15 +27,32 @@ function nextBranchOpeningLabel(branch){
   return "ساعات العمل غير محددة";
 }
 
-function CustomerHome({stores,homeProducts=[],category,setCategory,search,setSearch,openStore,session,auth,requestLocation,locationReady,locationLabel,requestStore,orders,account,cartCount,cartOpen}){
+function CustomerHome({stores,homeProducts=[],category,setCategory,search,setSearch,openStore,session,accountReady,phone,setPhone,savePhone,busy,auth,requestLocation,locationReady,locationLabel,requestStore,orders,account,cartCount,cartOpen}){
   const categories=[["🍕","مطاعم","restaurant"],["🥤","مشروبات","cafe"],["🍰","حلويات","bakery"],["🛒","بقالة","grocery"],["▦","المزيد","all"]];
   return <>
     {!locationReady?
       <section className="customer-location-gate">
         <span className="customer-gate-icon">⌖</span>
         <h2>حدد موقعك لعرض المتاجر القريبة</h2>
-        <p>تستطيع تصفح المتاجر المعتمدة قبل تسجيل الدخول. سنطلب تسجيل الدخول عند تأكيد الطلب فقط.</p>
+        <p>نستخدم موقعك لعرض أقرب فرع مفتوح وحساب مسافة التوصيل. يمكنك اختيار الحي أو وضع دبوس بنفسك، ولا نعرض موقعك الدقيق للمتجر.</p>
         <button className="primary" onClick={requestLocation}>{locationLabel}</button>
+      </section>
+      :!session?
+      <section className="customer-location-gate">
+        <span className="customer-gate-icon">♙</span>
+        <h2>أنشئ حساباً للمتابعة</h2>
+        <p>بعد تحديد موقعك، سجّل الدخول وأدخل رقم هاتفك حتى نتمكن من تأكيد الطلب والتواصل معك عند الحاجة.</p>
+        <button className="primary" onClick={auth}>تسجيل الدخول أو إنشاء حساب</button>
+      </section>
+      :!accountReady?
+      <section className="customer-location-gate">
+        <span className="customer-gate-icon">☎</span>
+        <h2>أضف رقم هاتفك</h2>
+        <p>نحتاج رقم هاتف صالحاً لتأكيد الطلب والتواصل أثناء التوصيل.</p>
+        <form className="account-phone-form" onSubmit={savePhone}>
+          <label>رقم الهاتف<input type="tel" value={phone} onChange={event=>setPhone(event.target.value)} placeholder="+212 6XX XXX XXX" required/></label>
+          <button className="primary" disabled={busy}>حفظ رقم الهاتف والمتابعة</button>
+        </form>
       </section>
       :
       <>
