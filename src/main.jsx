@@ -463,7 +463,7 @@ function App() {
     setSelectedStore(store);setScreen("store");
   }
 
-  function addConfiguredProduct(product,optionIds=[],optionNames=[],customizationTotal=0){
+  function addConfiguredProduct(product,optionIds=[],optionNames=[],customizationTotal=0,note="",editing=false){
     setCart((current)=>{
       const sameStore=current.length===0 || current[0].store_id===selectedStore?.id;
       if(!sameStore){toast("السلة مخصصة لمتجر واحد. أفرغ السلة قبل اختيار متجر آخر.");return current;}
@@ -476,18 +476,29 @@ function App() {
           option_ids:optionIds,
           option_names:optionNames,
           customization_total_mad:Number(customizationTotal||0),
+          note:String(note||"").trim(),
           price_mad:nextPrice,
-          quantity:sameOptions?Math.min(50,item.quantity+1):item.quantity
+          quantity:!editing&&sameOptions?Math.min(50,item.quantity+1):item.quantity
         }:item);
       }
-      return [...current,{...product,store_id:selectedStore.id,option_ids:optionIds,option_names:optionNames,customization_total_mad:Number(customizationTotal||0),price_mad:nextPrice,quantity:1}];
+      return [...current,{...product,store_id:selectedStore.id,option_ids:optionIds,option_names:optionNames,note:String(note||"").trim(),customization_total_mad:Number(customizationTotal||0),price_mad:nextPrice,quantity:1}];
     });
-    toast("تم تحديث المنتج واختياراته في السلة.");
+    toast(editing?"تم تعديل خيارات المنتج في السلة.":"تم تحديث المنتج واختياراته في السلة.");
   }
   function addToCart(product){
     const groups=(product.product_option_groups||[]).filter(group=>group.is_active);
-    if(groups.length){setCustomizingProduct(product);return;}
-    addConfiguredProduct(product,[],[],0);
+    if(groups.length){setCustomizingProduct({product,initialOptionIds:[],initialNote:"",editing:false});return;}
+    addConfiguredProduct(product,[],[],0,"",false);
+  }
+  function editCartItem(item){
+    const product=products.find(row=>row.id===item.id);
+    if(!product){toast("تعذر تحميل خيارات هذا المنتج للتعديل.");return;}
+    setCustomizingProduct({
+      product,
+      initialOptionIds:item.option_ids||[],
+      initialNote:item.note||"",
+      editing:true
+    });
   }
   function changeQuantity(productId,delta){
     setCart((current)=>current.map((item)=>item.id===productId?{...item,quantity:item.quantity+delta}:item).filter((item)=>item.quantity>0));
@@ -513,7 +524,7 @@ function App() {
       const requestSignature=JSON.stringify({
         branch_id:branch.id,
         address:deliveryAddress.trim(),
-        items:cart.map((item)=>({product_id:item.id,quantity:item.quantity,option_ids:item.option_ids||[]}))
+        items:cart.map((item)=>({product_id:item.id,quantity:item.quantity,option_ids:item.option_ids||[],note:item.note||""}))
       });
       if(!orderRequestRef.current||orderRequestRef.current.signature!==requestSignature){
         orderRequestRef.current={signature:requestSignature,id:crypto.randomUUID()};
@@ -525,7 +536,7 @@ function App() {
         p_customer_latitude:latitude,
         p_customer_longitude:longitude,
         p_expected_delivery_fee:Number(customerDeliverySettings.customer_delivery_fee_mad),
-        p_items:cart.map((item)=>({product_id:item.id,quantity:item.quantity,option_ids:item.option_ids||[]}))
+        p_items:cart.map((item)=>({product_id:item.id,quantity:item.quantity,option_ids:item.option_ids||[],note:item.note||null}))
       });
       if(error) throw error;
       orderRequestRef.current=null;
@@ -956,7 +967,7 @@ function App() {
           role==="courier"&&courier?<CourierScreen courier={courier} online={courierOnline} setOnline={setOnline} warning={locationWarning} jobs={courierJobs} ledger={ledger} walletSummary={walletSummary} step={courierStep} recordCashierPrice={recordCashierPrice} uploadPurchaseReceipt={uploadPurchaseReceipt} busy={busy}/>:
           role==="courier"&&!session?<EmptyState title="بوابة المندوب" body="سجّل الدخول أو أنشئ حساباً قبل تقديم طلب الانضمام كمندوب." action={<button className="primary" onClick={()=>setAuthOpen(true)}>تسجيل الدخول أو إنشاء حساب</button>}/>:
           role==="courier"&&!courier?<CourierApply form={courierForm} setForm={setCourierForm} kycFile={kycFile} setKycFile={setKycFile} submit={applyCourier} busy={busy}/>:
-          screen==="store"&&selectedStore?<StoreScreen store={selectedStore} preferredBranchId={selectedStore.nearestBranch?.id} branches={branches} products={products} cart={cart} add={addToCart} remove={changeQuantity} clearCart={()=>setCart([])} address={deliveryAddress} setAddress={setDeliveryAddress} total={cartTotal} deliverySettings={customerDeliverySettings} submit={placeOrder} busy={busy} back={()=>setScreen("home")}/>:
+          screen==="store"&&selectedStore?<StoreScreen store={selectedStore} preferredBranchId={selectedStore.nearestBranch?.id} branches={branches} products={products} cart={cart} add={addToCart} edit={editCartItem} remove={changeQuantity} clearCart={()=>setCart([])} address={deliveryAddress} setAddress={setDeliveryAddress} total={cartTotal} deliverySettings={customerDeliverySettings} submit={placeOrder} busy={busy} back={()=>setScreen("home")}/>:
           screen==="orders"&&session?<OrdersScreen orders={orders} decide={decideOrderAdjustment} cancel={async(id)=>{if(guardWrite())return;const {error}=await supabase.rpc("customer_cancel_order",{p_order_id:id});if(error)toast(errorText(error));else toast("تم إلغاء الطلب.");}}/>:
           screen==="orders"&&!session?<EmptyState title="سجّل الدخول أولاً" body="تحتاج إلى حساب لمتابعة طلباتك." action={<button className="primary" onClick={()=>setAuthOpen(true)}>تسجيل الدخول</button>}/>:
           <>{session&&!isValidContactPhone(profile?.phone)&&<ProfilePhoneCard value={profilePhone} setValue={setProfilePhone} save={saveProfilePhone} busy={busy}/>}<CustomerHome stores={visibleStores} homeProducts={customerLocation?homeProducts:[]} category={category} setCategory={setCategory} search={search} setSearch={setSearch} openStore={openStore} session={session} auth={()=>setAuthOpen(true)} requestLocation={requestCustomerLocation} locationReady={Boolean(customerLocation)} locationLabel={customerLocationLabel} requestStore={()=>window.location.assign("/merchant")} orders={()=>session?setScreen("orders"):setAuthOpen(true)} cartCount={cart.reduce((sum,item)=>sum+item.quantity,0)} cartOpen={()=>{if(selectedStore)setScreen("store");else toast("اختر متجراً أولاً لعرض السلة.");}} storeForm={newStore} setStoreForm={setNewStore} submitStore={requestStore} busy={busy}/></>
@@ -965,7 +976,7 @@ function App() {
     </main>
     <footer><span>JIB © {new Date().getFullYear()}</span><span>Jib وتكايس على jib · منصة مغربية</span><span>نسخة تجريبية — لا تمثل بعد خدمة تجارية مكتملة</span><nav className="legal-footer-links"><a href="/legal/terms">شروط الاستخدام</a><a href="/legal/privacy">الخصوصية</a><a href="/legal/refund">الاسترجاع</a><a href="/legal/cookies">الكوكيز</a><a href="/legal/delete-data">حذف البيانات</a></nav></footer>
 
-    {customizingProduct&&<ProductOptionsModal product={customizingProduct} onClose={()=>setCustomizingProduct(null)} onAdd={(ids,names,total)=>{addConfiguredProduct(customizingProduct,ids,names,total);setCustomizingProduct(null);}}/>}
+    {customizingProduct&&<ProductOptionsModal product={customizingProduct.product} initialOptionIds={customizingProduct.initialOptionIds} initialNote={customizingProduct.initialNote} onClose={()=>setCustomizingProduct(null)} onAdd={(ids,names,total,note)=>{addConfiguredProduct(customizingProduct.product,ids,names,total,note,customizingProduct.editing);setCustomizingProduct(null);}}/>}
     {authOpen&&<div className="modal-backdrop" onMouseDown={(event)=>{if(event.target===event.currentTarget)setAuthOpen(false);}}>
       <form className="modal" onSubmit={submitAuth}>
         <button type="button" className="modal-close" onClick={()=>setAuthOpen(false)} aria-label="إغلاق">×</button>
