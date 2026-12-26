@@ -74,8 +74,8 @@ function ManagerScreen({stores,products,branches,couriers,settlements,orders,aud
           <option value="unconfigured">لم يتم الاختيار بعد</option>
         </select>
       </label>
-      <label>مهلة تأكيد المندوب قبل إعادة الإسناد (ثانية)
-        <input type="number" min="15" max="900" step="1" required value={courierAcceptanceDeadline} onChange={e=>setCourierAcceptanceDeadline(e.target.value)}/>
+      <label>مهلة تأكيد المندوب قبل إعادة الإسناد (60–900 ثانية؛ الفحص كل دقيقة)
+        <input type="number" min="60" max="900" step="1" required value={courierAcceptanceDeadline} onChange={e=>setCourierAcceptanceDeadline(e.target.value)}/>
       </label>
       <p className="muted-note">لم يتم اختيار نموذج الأجرة أو مبلغ التوصيل بعد. لن يُفعّل تأكيد الطلب حتى يحدد المدير القيمتين صراحةً في لوحة الاختبار.</p>
       <button className="primary" disabled={busy}>{deliveryFeeEnabled?"حفظ إعدادات الرسوم والأجور":"تفعيل إعدادات الاختبار"}</button>

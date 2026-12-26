@@ -1270,7 +1270,7 @@ function App() {
         ?[{max_km:5,fee_mad:10},{max_km:13,fee_mad:20},{max_km:null,fee_mad:25}]
         :[{max_km:6,fee_mad:10},{max_km:11,fee_mad:20},{max_km:15,fee_mad:25},{max_km:null,fee_mad:30}];
       const deadline=Number(courierAcceptanceDeadline);
-      if(!Number.isInteger(deadline)||deadline<15||deadline>900){toast("مهلة تأكيد المندوب يجب أن تكون بين 15 و900 ثانية.");return;}
+      if(!Number.isInteger(deadline)||deadline<60||deadline>900){toast("مهلة تأكيد المندوب يجب أن تكون بين 60 و900 ثانية.");return;}
       const fee=Number(deliveryFee);
       if(!Number.isFinite(fee)||fee<0){toast("أدخل رسماً صالحاً للتوصيل.");return;}
       const {error}=await supabase.from("delivery_settings").update({
