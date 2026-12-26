@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 
 const CATEGORY_LABEL = {
   all:"الكل",restaurant:"مطاعم",cafe:"مقاهي",grocery:"بقالة",bakery:"مخبزة",
@@ -34,7 +34,7 @@ function extractGoogleMapsCoordinates(input) {
   return null;
 }
 
-function ManagerScreen({stores,products,branches,couriers,settlements,orders,createSettlement,markSettlementPaid,reconcileCOD,review,assignCourier,optionDrafts,reviewOptionDrafts,catalogStaging,reviewCatalogProducts,pendingImages,uploadCatalogImage,approveCatalogImage,saveBranchProfile,setBranchVisibility,busy,deliveryFee,setDeliveryFee,saveDeliverySettings,deliveryFeeEnabled,courierCompensationModel,setCourierCompensationModel,courierAcceptanceDeadline,setCourierAcceptanceDeadline}){
+function ManagerScreen({stores,products,branches,couriers,settlements,orders,priceTemplates,branchPriceOverrides,savePriceTemplate,saveBranchPriceOverride,clearBranchPriceOverride,createSettlement,markSettlementPaid,reconcileCOD,review,assignCourier,optionDrafts,reviewOptionDrafts,catalogStaging,reviewCatalogProducts,pendingImages,uploadCatalogImage,approveCatalogImage,saveBranchProfile,setBranchVisibility,busy,deliveryFee,setDeliveryFee,saveDeliverySettings,deliveryFeeEnabled,courierCompensationModel,setCourierCompensationModel,courierAcceptanceDeadline,setCourierAcceptanceDeadline}){
   const dayStart=new Date();dayStart.setHours(0,0,0,0);
   const todayOrders=(orders||[]).filter(order=>new Date(order.created_at).getTime()>=dayStart.getTime());
   const todaySales=todayOrders.filter(order=>order.status==="delivered").reduce((sum,order)=>sum+Number(order.total_mad||0),0);
@@ -51,6 +51,7 @@ function ManagerScreen({stores,products,branches,couriers,settlements,orders,cre
       <div className="stat-card"><span>مبيعات اليوم (المسلّمة)</span><strong>{money(todaySales)}</strong></div>
       <div className="stat-card"><span>نواقص المراجعة</span><strong>{missingCount}</strong></div>
     </div>
+    <ProductPriceManager products={products} branches={branches} templates={priceTemplates||[]} overrides={branchPriceOverrides||[]} saveTemplate={savePriceTemplate} saveOverride={saveBranchPriceOverride} clearOverride={clearBranchPriceOverride} busy={busy}/>
     <form className="pricing-card fee-settings-card" onSubmit={saveDeliverySettings}>
       <div><b>رسوم التوصيل وأجرة المندوب</b><p>هذه الإعدادات محفوظة في قاعدة jib-test فقط. لا تغيّر إعدادات الإنتاج.</p></div>
       <label>رسوم التوصيل للزبون (DH)
@@ -97,6 +98,99 @@ function ManagerScreen({stores,products,branches,couriers,settlements,orders,cre
     <div className="notice-box"><b>حساب المدير لا يُنشأ من شاشة التسجيل</b><p>إضافة أول مدير تتم يدوياً من SQL بعد التسجيل، ولا يستطيع المستخدم منح نفسه دور الإدارة أو التاجر أو المندوب.</p></div>
   </>;
 }
+function ProductPriceManager({products,branches,templates,overrides,saveTemplate,saveOverride,clearOverride,busy}){
+  const [productId,setProductId]=useState(products[0]?.id||"");
+  const product=products.find(item=>item.id===productId)||null;
+  const template=templates.find(item=>item.product_id===productId)||null;
+  const [reference,setReference]=useState("");
+  const [addon,setAddon]=useState("2");
+  const [status,setStatus]=useState("unverified");
+  const [source,setSource]=useState("ملف Excel المقدم من صاحب المشروع");
+  const [sourceUrl,setSourceUrl]=useState("");
+  const [note,setNote]=useState("");
+  useEffect(()=>{
+    setReference(template?String(template.reference_price_mad):"");
+    setAddon(template?String(template.jib_addon_mad):"2");
+    setStatus(template?.verification_status||"unverified");
+    setSource(template?.source||"ملف Excel المقدم من صاحب المشروع");
+    setSourceUrl(template?.source_url||"");
+    setNote(template?.verification_note||"");
+  },[productId,template?.updated_at]);
+  const productBranches=branches.filter(branch=>branch.store_id===product?.store_id);
+  async function submitTemplate(event){
+    event.preventDefault();
+    if(!productId||!reference||Number(reference)<=0||!source.trim()){return;}
+    if(status==="verified"&&(!sourceUrl.startsWith("https://")||note.trim().length<8))return;
+    await saveTemplate({product_id:productId,reference_price_mad:reference,jib_addon_mad:addon,verification_status:status,source:source.trim(),source_url:sourceUrl.trim(),verification_note:note.trim()});
+  }
+  return <section className="product-price-manager">
+    <div className="section-title"><div><h3>أسعار العلامة والفروع</h3><p>سعر أساسي واحد للمنتج يرثه كل فرع، مع استثناء مستقل لأي فرع عند الحاجة.</p></div></div>
+    {!products.length?<EmptyState title="لا توجد منتجات تشغيلية" body="اعتمد المنتجات واربطها بالعلامة أولاً؛ منتجات Excel المعلّقة لا تتحول تلقائياً إلى منتجات قابلة للبيع."/>:<>
+      <label>المنتج / العلامة
+        <select value={productId} onChange={event=>setProductId(event.target.value)}>
+          {products.map(item=><option key={item.id} value={item.id}>{item.store?.name||"علامة"} · {item.name}</option>)}
+        </select>
+      </label>
+      {product&&<form className="price-template-form" onSubmit={submitTemplate}>
+        <div className="row-between"><b>السعر الأساسي للعلامة</b><span className={"status "+(template?.verification_status==="verified"?"status-approved":"status-pending")}>{template?.verification_status||"لا يوجد قالب"}</span></div>
+        <div className="price-template-fields">
+          <label>السعر المرجعي (DH)<input type="number" min="0.01" step="0.01" required value={reference} onChange={event=>setReference(event.target.value)}/></label>
+          <label>إضافة JIB (DH)<select value={addon} onChange={event=>setAddon(event.target.value)}><option value="0">0</option><option value="1">1</option><option value="2">2</option><option value="5">5</option></select></label>
+          <label>حالة التحقق<select value={status} onChange={event=>setStatus(event.target.value)}><option value="unverified">غير متحقق</option><option value="cross_checked">تمت المقارنة</option><option value="verified">مؤكد بالدليل</option><option value="stale">قديم</option><option value="rejected">مرفوض</option></select></label>
+          <label>مصدر السعر<input required value={source} onChange={event=>setSource(event.target.value)} placeholder="مصدر السعر"/></label>
+          <label className="wide">رابط المصدر (مطلوب عند التأكيد)<input type="url" value={sourceUrl} onChange={event=>setSourceUrl(event.target.value)} placeholder="https://…"/></label>
+          <label className="wide">ملاحظة التحقق (مطلوبة عند التأكيد)<textarea rows={2} value={note} onChange={event=>setNote(event.target.value)} placeholder="تاريخ التحقق والفرع/المنيو الذي تمت مراجعته"/></label>
+        </div>
+        {status==="verified"&&(!sourceUrl.startsWith("https://")||note.trim().length<8)&&<p className="muted-note">لا يمكن اعتماد السعر دون رابط HTTPS وملاحظة تحقق موثقة.</p>}
+        <button className="primary" disabled={busy||!reference||Number(reference)<=0||!source.trim()||(status==="verified"&&(!sourceUrl.startsWith("https://")||note.trim().length<8))}>حفظ سعر العلامة وتطبيقه على الفروع</button>
+      </form>}
+      <div className="simple-list price-template-branches">
+        <b>استثناءات الفروع ({productBranches.length})</b>
+        {!productBranches.length?<p className="muted-note">لا توجد فروع مسجلة لهذه العلامة.</p>:productBranches.map(branch=><BranchPriceOverrideEditor key={branch.id} branch={branch} productId={productId} template={template} override={overrides.find(row=>row.product_id===productId&&row.branch_id===branch.id)} save={saveOverride} clear={clearOverride} busy={busy}/>)}
+      </div>
+    </>}
+  </section>;
+}
+
+function BranchPriceOverrideEditor({branch,productId,template,override,save,clear,busy}){
+  const [open,setOpen]=useState(false);
+  const [reference,setReference]=useState(override?String(override.reference_price_mad):"");
+  const [addon,setAddon]=useState(override?String(override.jib_addon_mad):String(template?.jib_addon_mad??"2"));
+  const [status,setStatus]=useState(override?.verification_status||"unverified");
+  const [source,setSource]=useState(override?.source||"استثناء فرع");
+  const [sourceUrl,setSourceUrl]=useState(override?.source_url||"");
+  const [note,setNote]=useState(override?.verification_note||"");
+  useEffect(()=>{
+    setReference(override?String(override.reference_price_mad):"");
+    setAddon(override?String(override.jib_addon_mad):String(template?.jib_addon_mad??"2"));
+    setStatus(override?.verification_status||"unverified");
+    setSource(override?.source||"استثناء فرع");
+    setSourceUrl(override?.source_url||"");
+    setNote(override?.verification_note||"");
+  },[override?.id,override?.updated_at,template?.updated_at]);
+  async function submit(event){
+    event.preventDefault();
+    if(!reference||Number(reference)<=0||!source.trim())return;
+    if(status==="verified"&&(!sourceUrl.startsWith("https://")||note.trim().length<8))return;
+    await save({product_id:productId,branch_id:branch.id,reference_price_mad:reference,jib_addon_mad:addon,verification_status:status,source:source.trim(),source_url:sourceUrl.trim(),verification_note:note.trim()});
+  }
+  return <article className="branch-price-override">
+    <div className="row-between"><div><b>{branch.name}</b><small>{branch.address||branch.city}</small></div><span className="status">{override?"استثناء فرع":"يرث سعر العلامة"}</span></div>
+    <button type="button" className="secondary small-button" onClick={()=>setOpen(value=>!value)}>{open?"إغلاق":"تعديل سعر هذا الفرع"}</button>
+    {open&&<form className="price-template-form" onSubmit={submit}>
+      <div className="price-template-fields">
+        <label>السعر المرجعي<input type="number" min="0.01" step="0.01" required value={reference} onChange={event=>setReference(event.target.value)}/></label>
+        <label>إضافة JIB<select value={addon} onChange={event=>setAddon(event.target.value)}><option value="0">0</option><option value="1">1</option><option value="2">2</option><option value="5">5</option></select></label>
+        <label>حالة التحقق<select value={status} onChange={event=>setStatus(event.target.value)}><option value="unverified">غير متحقق</option><option value="cross_checked">تمت المقارنة</option><option value="verified">مؤكد بالدليل</option><option value="stale">قديم</option><option value="rejected">مرفوض</option></select></label>
+        <label>المصدر<input required value={source} onChange={event=>setSource(event.target.value)}/></label>
+        <label className="wide">رابط المصدر<input type="url" value={sourceUrl} onChange={event=>setSourceUrl(event.target.value)}/></label>
+        <label className="wide">ملاحظة التحقق<textarea rows={2} value={note} onChange={event=>setNote(event.target.value)}/></label>
+      </div>
+      <div className="row-actions"><button className="primary" disabled={busy||!reference||Number(reference)<=0||!source.trim()||(status==="verified"&&(!sourceUrl.startsWith("https://")||note.trim().length<8))}>حفظ استثناء الفرع</button>{override&&<button type="button" className="danger" disabled={busy} onClick={()=>clear(productId,branch.id)}>العودة لسعر العلامة</button>}</div>
+    </form>}
+  </article>;
+}
+
 function BranchPublicationManager({branches,save,setVisibility,busy}){
   return <section className="branch-publication-manager">
     <div className="section-title"><div><h3>الفروع والموافقة والنشر</h3><p>{branches.length} فرعاً · لا يظهر للزبائن إلا الفرع المنشور صراحة بعد استكمال التحقق.</p></div></div>
