@@ -782,3 +782,103 @@ main{width:100%;max-width:100%;margin:0 auto;padding:0 9px 14px}
 .product-options-modal .modal-actions button {
   min-height: 48px;
 }
+
+
+.option-draft-review {
+  display: grid;
+  gap: 12px;
+  margin: 18px 0;
+}
+.option-draft-toolbar {
+  display: grid;
+  gap: 8px;
+}
+.option-draft-toolbar input,
+.option-draft-toolbar select {
+  width: 100%;
+  min-height: 46px;
+  border: 1px solid var(--line, #d6dbe1);
+  border-radius: 12px;
+  padding: 9px 11px;
+  background: #fff;
+  font: inherit;
+}
+.option-draft-bulk {
+  display: grid;
+  gap: 10px;
+  padding: 10px;
+  border: 1px solid var(--line, #d6dbe1);
+  border-radius: 12px;
+}
+.option-draft-bulk > label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 800;
+}
+.option-draft-bulk .row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.option-draft-row {
+  display: grid;
+  grid-template-columns: 24px minmax(0,1fr);
+  gap: 9px;
+  padding: 12px 4px;
+  border-bottom: 1px solid var(--line, #e5e7eb);
+}
+.option-draft-check {
+  padding-top: 3px;
+}
+.option-draft-copy {
+  min-width: 0;
+  display: grid;
+  gap: 6px;
+}
+.option-draft-copy .row-between {
+  align-items: flex-start;
+  gap: 8px;
+}
+.option-draft-copy .row-between b {
+  min-width: 0;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.option-draft-copy > strong {
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.option-draft-copy > small {
+  color: #64748b;
+  line-height: 1.6;
+}
+.option-draft-copy p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.65;
+  color: #596579;
+}
+.option-draft-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.option-draft-pagination span {
+  font-size: 12px;
+  color: #64748b;
+}
+.option-draft-pagination button {
+  min-height: 40px;
+}
+@media (min-width: 760px) {
+  .option-draft-toolbar {
+    grid-template-columns: 1.5fr 1fr;
+  }
+  .option-draft-bulk {
+    grid-template-columns: 1fr auto auto;
+    align-items: center;
+  }
+}
