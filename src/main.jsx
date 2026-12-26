@@ -189,6 +189,42 @@ function App() {
     if(item.order_id)setScreen("orders");
   }
 
+  useEffect(()=>{
+    if(!session||!supabaseConfigured)return;
+    const channel=supabase.channel("jib-user-notifications-"+session.user.id)
+      .on("postgres_changes",{
+        event:"INSERT",
+        schema:"public",
+        table:"notifications",
+        filter:"user_id=eq."+session.user.id
+      },payload=>{
+        const item=payload.new||{};
+        if(role==="customer"){
+          setNotifications(current=>[item,...current.filter(row=>row.id!==item.id)].slice(0,25));
+        }
+        setNotificationOpen(true);
+        toast(item.title||"لديك إشعار جديد من JIB");
+        try{
+          if(typeof navigator!=="undefined"&&navigator.vibrate)navigator.vibrate([120,60,120]);
+          const AudioContextClass=window.AudioContext||window.webkitAudioContext;
+          if(AudioContextClass){
+            const context=new AudioContextClass();
+            const oscillator=context.createOscillator();
+            const gain=context.createGain();
+            oscillator.type="sine";
+            oscillator.frequency.setValueAtTime(880,context.currentTime);
+            gain.gain.setValueAtTime(0.12,context.currentTime);
+            oscillator.connect(gain);gain.connect(context.destination);
+            oscillator.start();
+            oscillator.stop(context.currentTime+0.18);
+            oscillator.onended=()=>context.close();
+          }
+        }catch(_error){}
+      })
+      .subscribe();
+    return ()=>{supabase.removeChannel(channel);};
+  },[session,role,toast]);
+
   const loadCustomerDeliverySettings = useCallback(async () => {
     if (!supabaseConfigured) return;
     const {data,error}=await supabase.from("delivery_settings")
@@ -751,6 +787,19 @@ function App() {
     finally{setBusy(false);}
   }
 
+  async function assignCourierToOrder(orderId,courierId){
+    if(guardWrite())return;
+    if(!courierId){toast("اختر مندوباً متصلاً ومعتمداً أولاً.");return;}
+    setBusy(true);
+    try{
+      const {error}=await supabase.rpc("admin_assign_order",{p_order_id:orderId,p_courier_id:courierId});
+      if(error)throw error;
+      await loadManager();
+      toast("تم إسناد الطلب للمندوب. أرسلنا إليه إشعاراً ويجب أن يؤكد خلال المهلة.");
+    }catch(error){toast(errorText(error));}
+    finally{setBusy(false);}
+  }
+
   async function saveDeliverySettings(event){
     if(guardWrite())return;
     event.preventDefault();setBusy(true);
@@ -986,7 +1035,7 @@ function App() {
       <section className="content">
         {!supabaseConfigured?<SetupState/>:loading?<EmptyState title="جارٍ الاتصال" body="نجهز حسابك ونحمّل المتاجر الحقيقية المعتمدة."/>:
           role==="manager"&&!isAdmin?<EmptyState title="مساحة JIB Manager خاصة" body={session?"هذا الحساب لا يملك صلاحية إدارة JIB.":"سجّل الدخول بحساب المدير المعتمد للوصول إلى لوحة الإدارة."} action={!session?<button className="primary" onClick={()=>setAuthOpen(true)}>تسجيل الدخول</button>:null}/>:
-          role==="manager"&&isAdmin?<ManagerScreen stores={managerStores} products={managerProducts} branches={pendingBranches} couriers={managerCouriers} settlements={managerSettlements} orders={managerOrders} createSettlement={createCourierSettlement} markSettlementPaid={markCourierSettlementPaid} reconcileCOD={reconcileCOD} review={reviewEntity} busy={busy} deliveryFee={deliveryFee} setDeliveryFee={setDeliveryFee} saveDeliverySettings={saveDeliverySettings} deliveryFeeEnabled={deliveryFeeEnabled} courierCompensationModel={courierCompensationModel} setCourierCompensationModel={setCourierCompensationModel} courierAcceptanceDeadline={courierAcceptanceDeadline} setCourierAcceptanceDeadline={setCourierAcceptanceDeadline}/>:
+          role==="manager"&&isAdmin?<ManagerScreen stores={managerStores} products={managerProducts} branches={pendingBranches} couriers={managerCouriers} settlements={managerSettlements} orders={managerOrders} createSettlement={createCourierSettlement} markSettlementPaid={markCourierSettlementPaid} reconcileCOD={reconcileCOD} review={reviewEntity} assignCourier={assignCourierToOrder} busy={busy} deliveryFee={deliveryFee} setDeliveryFee={setDeliveryFee} saveDeliverySettings={saveDeliverySettings} deliveryFeeEnabled={deliveryFeeEnabled} courierCompensationModel={courierCompensationModel} setCourierCompensationModel={setCourierCompensationModel} courierAcceptanceDeadline={courierAcceptanceDeadline} setCourierAcceptanceDeadline={setCourierAcceptanceDeadline}/>:
           role==="merchant"&&!merchantStores.length?<MerchantEntry session={session} auth={()=>setAuthOpen(true)} storeForm={newStore} setStoreForm={setNewStore} submitStore={requestStore} busy={busy}/>:
           role==="merchant"&&merchantStores.length?<MerchantScreen stores={merchantStores} selectedStoreId={merchantStoreId} setSelectedStoreId={setMerchantStoreId} orders={merchantOrders} products={pendingProducts} branches={pendingBranches.filter((b)=>b.store_id===merchantStoreId)} setBranchOpen={setMerchantBranchOpen} setProductAvailable={setMerchantProductAvailable} addProduct={addProduct} addBranch={addBranch} product={newProduct} setProduct={setNewProduct} branch={newBranch} setBranch={setNewBranch} accept={acceptMerchantOrder} busy={busy}/>:
           role==="courier"&&courier&&!courier.is_approved&&courier.kyc_status==="rejected"?<CourierApply courier={courier} form={courierForm} setForm={setCourierForm} kycFile={kycFile} setKycFile={setKycFile} submit={applyCourier} busy={busy}/>:
@@ -1381,7 +1430,7 @@ function CourierScreen({courier,online,setOnline,warning,jobs,availableOrders,cl
   </>;
 }
 
-function ManagerScreen({stores,products,branches,couriers,settlements,orders,createSettlement,markSettlementPaid,reconcileCOD,review,busy,deliveryFee,setDeliveryFee,saveDeliverySettings,deliveryFeeEnabled,courierCompensationModel,setCourierCompensationModel,courierAcceptanceDeadline,setCourierAcceptanceDeadline}){
+function ManagerScreen({stores,products,branches,couriers,settlements,orders,createSettlement,markSettlementPaid,reconcileCOD,review,assignCourier,busy,deliveryFee,setDeliveryFee,saveDeliverySettings,deliveryFeeEnabled,courierCompensationModel,setCourierCompensationModel,courierAcceptanceDeadline,setCourierAcceptanceDeadline}){
   return <>
     <div className="section-title"><div><h2>JIB Manager</h2><p>لوحة المدير المعتمد — موافقة المتاجر والفروع والمنتجات والمندوبين.</p></div></div>
     <div className="stats-grid"><div className="stat-card"><span>المتاجر</span><strong>{stores.length}</strong></div><div className="stat-card"><span>المنتجات</span><strong>{products.length}</strong></div><div className="stat-card"><span>المندوبون</span><strong>{couriers.length}</strong></div></div>
@@ -1409,7 +1458,8 @@ function ManagerScreen({stores,products,branches,couriers,settlements,orders,cre
         <div className="row-between"><b>طلب #{order.id.slice(0,8).toUpperCase()} · {order.store?.name||"متجر"}</b><span className={"status status-"+order.status}>{STATUS_LABEL[order.status]||order.status}</span></div>
         <div className="order-details"><span>{order.customer_phone} · {order.branch?.address||""}</span><strong>{money(order.total_mad)}</strong></div>
         <p>{order.delivery_address}</p>
-        <div className="item-snapshot">{(order.order_items||[]).map((item,i)=><span key={i}>{item.product_name_snapshot} × {item.quantity}</span>)}</div>
+        <div className="item-snapshot">{(order.order_items||[]).map((item,i)=><div key={i}><span>{item.product_name_snapshot} × {item.quantity}</span>{(item.customization_snapshot||[]).filter(entry=>entry.option_name).map(entry=><small key={entry.option_id}>• {entry.group_title}: {entry.option_name}</small>)}{(item.customization_snapshot||[]).find(entry=>entry.customer_note)?.customer_note&&<small>ملاحظة: {(item.customization_snapshot||[]).find(entry=>entry.customer_note).customer_note}</small>}</div>)}</div>
+        {!order.courier_id&&["placed","accepted"].includes(order.status)&&<ManualCourierAssignment order={order} couriers={couriers} assign={assignCourier} busy={busy}/>}
         <div className="row-between"><small>COD: {order.payment_status==="reconciled"?"تم تسليمه إلى JIB":order.payment_status==="collected"?"محصل من الزبون — بانتظار تسليمه":"بانتظار التحصيل"}</small>
           {order.payment_status==="collected"&&<button className="primary small-button" disabled={busy} onClick={()=>reconcileCOD(order.id)}>تأكيد استلام COD من المندوب</button>}
         </div>
@@ -1426,6 +1476,20 @@ function ManagerScreen({stores,products,branches,couriers,settlements,orders,cre
     <div className="notice-box"><b>حساب المدير لا يُنشأ من شاشة التسجيل</b><p>إضافة أول مدير تتم يدوياً من SQL بعد التسجيل، ولا يستطيع المستخدم منح نفسه دور الإدارة أو التاجر أو المندوب.</p></div>
   </>;
 }
+function ManualCourierAssignment({order,couriers,assign,busy}){
+  const [selected,setSelected]=useState("");
+  const available=(couriers||[]).filter(c=>c.is_approved&&c.is_online);
+  return <div className="manual-courier-assignment">
+    <label>إسناد يدوي لمندوب متصل
+      <select value={selected} onChange={event=>setSelected(event.target.value)}>
+        <option value="">اختر المندوب</option>
+        {available.map(c=><option key={c.user_id} value={c.user_id}>{c.legal_name||c.user_id.slice(0,8)} · {c.city}</option>)}
+      </select>
+    </label>
+    <button type="button" className="secondary small-button" disabled={busy||!selected} onClick={()=>assign(order.id,selected)}>إسناد الطلب</button>
+  </div>;
+}
+
 function ReviewList({title,rows,getName,getExtra,review,busy}){
   const pending=rows.filter(row=>row.status==="pending");
   return <div className="review-section"><div className="section-title"><div><h3>{title}</h3><p>{pending.length} قيد المراجعة</p></div></div>
