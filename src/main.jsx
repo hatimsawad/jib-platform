@@ -7,6 +7,7 @@ const MerchantEntry = lazy(()=>import("./MerchantScreen.jsx").then(m=>({default:
 const CourierScreen = lazy(()=>import("./CourierScreen.jsx"));
 const CourierApply = lazy(()=>import("./CourierScreen.jsx").then(m=>({default:m.CourierApply})));
 const CustomerHome = lazy(()=>import("./CustomerScreens.jsx").then(m=>({default:m.CustomerHome})));
+const AccountScreen = lazy(()=>import("./CustomerScreens.jsx").then(m=>({default:m.AccountScreen})));
 const LocationPicker = lazy(()=>import("./CustomerScreens.jsx").then(m=>({default:m.LocationPicker})));
 const StoreScreen = lazy(()=>import("./CustomerScreens.jsx").then(m=>({default:m.StoreScreen})));
 const ProductOptionsModal = lazy(()=>import("./CustomerScreens.jsx").then(m=>({default:m.ProductOptionsModal})));
@@ -601,6 +602,18 @@ function App() {
       setPassword("");
     } catch(error) { toast(errorText(error)); }
     finally { setBusy(false); }
+  }
+
+  async function signOut(){
+    if(guardWrite())return;
+    setBusy(true);
+    try{
+      const {error}=await supabase.auth.signOut();
+      if(error)throw error;
+      setScreen("home");
+      toast("تم تسجيل الخروج.");
+    }catch(error){toast(errorText(error));}
+    finally{setBusy(false);}
   }
 
   async function saveProfilePhone(event){
@@ -1496,9 +1509,10 @@ function App() {
           role==="courier"&&!session?<EmptyState title="بوابة المندوب" body="سجّل الدخول أو أنشئ حساباً قبل تقديم طلب الانضمام كمندوب." action={<button className="primary" onClick={()=>setAuthOpen(true)}>تسجيل الدخول أو إنشاء حساب</button>}/>:
           role==="courier"&&!courier?<CourierApply form={courierForm} setForm={setCourierForm} kycFile={kycFile} setKycFile={setKycFile} submit={applyCourier} busy={busy}/>:
           screen==="store"&&selectedStore?<StoreScreen store={selectedStore} preferredBranchId={selectedStore.nearestBranch?.id} branches={branches} products={products} cart={cart} add={addToCart} edit={editCartItem} remove={changeQuantity} clearCart={()=>setCart([])} address={deliveryAddress} setAddress={setDeliveryAddress} total={cartTotal} deliverySettings={customerDeliverySettings} submit={placeOrder} repriceCart={repriceCartForBranch} busy={busy} back={()=>setScreen("home")}/>:
+          screen==="account"&&session?<AccountScreen profile={profile} phone={profilePhone} setPhone={setProfilePhone} savePhone={saveProfilePhone} signOut={signOut} busy={busy}/>:
           screen==="orders"&&session?<OrdersScreen orders={orders} decide={decideOrderAdjustment} cancel={async(id)=>{if(guardWrite())return;const {error}=await supabase.rpc("customer_cancel_order",{p_order_id:id});if(error)toast(errorText(error));else toast("تم إلغاء الطلب.");}}/>:
           screen==="orders"&&!session?<EmptyState title="سجّل الدخول أولاً" body="تحتاج إلى حساب لمتابعة طلباتك." action={<button className="primary" onClick={()=>setAuthOpen(true)}>تسجيل الدخول</button>}/>:
-          <>{session&&!isValidContactPhone(profile?.phone)&&<ProfilePhoneCard value={profilePhone} setValue={setProfilePhone} save={saveProfilePhone} busy={busy}/>}<CustomerHome stores={visibleStores} homeProducts={customerLocation?homeProducts:[]} category={category} setCategory={setCategory} search={search} setSearch={setSearch} openStore={openStore} session={session} auth={()=>setAuthOpen(true)} requestLocation={requestCustomerLocation} locationReady={Boolean(customerLocation)} locationLabel={customerLocationLabel} requestStore={()=>window.location.assign("/merchant")} orders={()=>session?setScreen("orders"):setAuthOpen(true)} cartCount={cart.reduce((sum,item)=>sum+item.quantity,0)} cartOpen={()=>{if(selectedStore)setScreen("store");else toast("اختر متجراً أولاً لعرض السلة.");}} storeForm={newStore} setStoreForm={setNewStore} submitStore={requestStore} busy={busy}/></>
+          <>{session&&!isValidContactPhone(profile?.phone)&&<ProfilePhoneCard value={profilePhone} setValue={setProfilePhone} save={saveProfilePhone} busy={busy}/>}<CustomerHome stores={visibleStores} homeProducts={customerLocation?homeProducts:[]} category={category} setCategory={setCategory} search={search} setSearch={setSearch} openStore={openStore} session={session} auth={()=>setAuthOpen(true)} requestLocation={requestCustomerLocation} locationReady={Boolean(customerLocation)} locationLabel={customerLocationLabel} requestStore={()=>window.location.assign("/merchant")} orders={()=>session?setScreen("orders"):setAuthOpen(true)} account={()=>session?setScreen("account"):setAuthOpen(true)} cartCount={cart.reduce((sum,item)=>sum+item.quantity,0)} cartOpen={()=>{if(selectedStore)setScreen("store");else toast("اختر متجراً أولاً لعرض السلة.");}} storeForm={newStore} setStoreForm={setNewStore} submitStore={requestStore} busy={busy}/></>
         }
       </section>
     </main>
