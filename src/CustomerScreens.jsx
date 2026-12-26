@@ -27,7 +27,7 @@ function nextBranchOpeningLabel(branch){
   return "ساعات العمل غير محددة";
 }
 
-function CustomerHome({stores,homeProducts=[],category,setCategory,search,setSearch,openStore,session,auth,requestLocation,locationReady,locationLabel,requestStore,orders,cartCount,cartOpen}){
+function CustomerHome({stores,homeProducts=[],category,setCategory,search,setSearch,openStore,session,auth,requestLocation,locationReady,locationLabel,requestStore,orders,account,cartCount,cartOpen}){
   const categories=[["🍕","مطاعم","restaurant"],["🥤","مشروبات","cafe"],["🍰","حلويات","bakery"],["🛒","بقالة","grocery"],["▦","المزيد","all"]];
   return <>
     {!locationReady?
@@ -69,13 +69,27 @@ function CustomerHome({stores,homeProducts=[],category,setCategory,search,setSea
     {session&&<div className="merchant-cta"><div><b>هل تملك متجراً؟</b><p>انضم إلى شبكة JIB للتجار.</p></div><button className="primary" onClick={requestStore}>بوابة التاجر</button></div>}
     <nav className="reference-bottom-nav" aria-label="التنقل الرئيسي">
       <button className="active" onClick={()=>{setCategory("all");window.scrollTo({top:0,behavior:"smooth"});}}><span>⌂</span><b>الرئيسية</b></button>
-      <button onClick={()=>document.querySelector(".reference-offers")?.scrollIntoView({behavior:"smooth"})}><span>％</span><b>العروض</b></button>
-      <button onClick={()=>document.querySelector(".reference-category-grid")?.scrollIntoView({behavior:"smooth"})}><span>▦</span><b>الفئات</b></button>
-      <button onClick={cartOpen}><span>🛒</span><b>السلة {cartCount>0&&<i>{cartCount}</i>}</b></button>
-      <button onClick={session?orders:auth}><span>♙</span><b>حسابي</b></button>
+      <button onClick={()=>document.querySelector(".searchbar input")?.focus()}><span>⌕</span><b>بحث</b></button>
+      <button onClick={orders}><span>▤</span><b>طلباتي</b></button>
+      <button onClick={account||auth}><span>♙</span><b>حسابي</b></button>
     </nav>
   </>;
 }
+function AccountScreen({profile,phone,setPhone,savePhone,signOut,busy}){
+  return <section className="customer-account-screen">
+    <button className="back-button" onClick={()=>window.history.back()}>→ العودة</button>
+    <div className="account-avatar">♙</div>
+    <h2>حسابي</h2>
+    <p>{profile?.full_name||"حساب JIB"}</p>
+    <div className="account-detail"><small>رقم الهاتف</small><b>{profile?.phone||"غير مسجل"}</b></div>
+    <form className="account-phone-form" onSubmit={savePhone}>
+      <label>تحديث رقم الهاتف<input type="tel" value={phone} onChange={event=>setPhone(event.target.value)} placeholder="+212 6XX XXX XXX" required/></label>
+      <button className="primary" disabled={busy}>حفظ رقم الهاتف</button>
+    </form>
+    <button className="danger" onClick={signOut} disabled={busy}>تسجيل الخروج</button>
+  </section>;
+}
+
 function LocationPicker({initialLocation,initialLabel,getCurrentLocation,onClose,onConfirm,busy}){
   const mapElementRef=useRef(null);
   const mapInstanceRef=useRef(null);
@@ -382,4 +396,4 @@ function OrdersScreen({orders,cancel,decide}){
     {order.status==="placed"&&<button className="danger small-button" onClick={()=>cancel(order.id)}>إلغاء الطلب</button>}
   </article>)}</div></>;
 }
-export { CustomerHome, LocationPicker, StoreScreen, ProductOptionsModal, OrdersScreen };
+export { CustomerHome, AccountScreen, LocationPicker, StoreScreen, ProductOptionsModal, OrdersScreen };
