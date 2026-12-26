@@ -1171,6 +1171,106 @@ function CustomerHome({stores,homeProducts=[],category,setCategory,search,setSea
     </nav>
   </>;
 }
+function LocationPicker({initialLocation,initialLabel,getCurrentLocation,onClose,onConfirm,busy}){
+  const mapElementRef=useRef(null);
+  const mapInstanceRef=useRef(null);
+  const markerRef=useRef(null);
+  const [pin,setPin]=useState(initialLocation||null);
+  const [label,setLabel]=useState(initialLabel||"");
+  const [hasPicked,setHasPicked]=useState(Boolean(initialLocation));
+  const [mapError,setMapError]=useState("");
+  const [locating,setLocating]=useState(false);
+
+  useEffect(()=>{
+    let cancelled=false;
+    let map=null;
+    let leaflet=null;
+    const start=async()=>{
+      try{
+        const [leafletModule]=await Promise.all([
+          import("leaflet"),
+          import("leaflet/dist/leaflet.css")
+        ]);
+        if(cancelled||!mapElementRef.current)return;
+        leaflet=leafletModule.default||leafletModule;
+        const startLat=Number(initialLocation?.latitude??34.0209);
+        const startLng=Number(initialLocation?.longitude??-6.8416);
+        map=leaflet.map(mapElementRef.current,{zoomControl:true,scrollWheelZoom:true})
+          .setView([startLat,startLng],initialLocation?15:12);
+        leaflet.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{
+          maxZoom:19,
+          attribution:'&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors'
+        }).addTo(map);
+        const icon=leaflet.divIcon({
+          className:"jib-location-pin",
+          html:'<span class="jib-location-pin-core"></span>',
+          iconSize:[30,38],
+          iconAnchor:[15,34]
+        });
+        markerRef.current=leaflet.marker([startLat,startLng],{icon,draggable:true}).addTo(map);
+        markerRef.current.on("dragend",()=>{
+          const point=markerRef.current.getLatLng();
+          setPin({latitude:point.lat,longitude:point.lng});
+          setHasPicked(true);
+        });
+        map.on("click",event=>{
+          markerRef.current.setLatLng(event.latlng);
+          setPin({latitude:event.latlng.lat,longitude:event.latlng.lng});
+          setHasPicked(true);
+        });
+        mapInstanceRef.current=map;
+        window.setTimeout(()=>map?.invalidateSize(),100);
+      }catch(_error){
+        if(!cancelled)setMapError("تعذر تحميل خريطة OpenStreetMap. تحقق من الاتصال ثم أعد فتح النافذة.");
+      }
+    };
+    start();
+    return ()=>{
+      cancelled=true;
+      if(map){map.off();map.remove();}
+      mapInstanceRef.current=null;
+      markerRef.current=null;
+    };
+  },[initialLocation?.latitude,initialLocation?.longitude]);
+
+  async function useCurrentLocation(){
+    setLocating(true);
+    try{
+      const current=await getCurrentLocation();
+      setPin(current);
+      setHasPicked(true);
+      if(markerRef.current)markerRef.current.setLatLng([current.latitude,current.longitude]);
+      mapInstanceRef.current?.flyTo([current.latitude,current.longitude],16);
+      if(!label.trim())setLabel("موقعي الحالي");
+      setMapError("");
+    }catch(error){
+      setMapError(error?.message||"تعذر تحديد موقعك. اسمح بإذن الموقع أو حرّك الدبوس يدوياً.");
+    }finally{setLocating(false);}
+  }
+
+  return <div className="location-picker-backdrop" onMouseDown={event=>{if(event.target===event.currentTarget&&!busy)onClose();}}>
+    <section className="location-picker-sheet" role="dialog" aria-modal="true" aria-label="اختيار موقع التوصيل">
+      <div className="location-picker-heading">
+        <div><span className="eyebrow">JIB · موقع التوصيل</span><h2>إلى أين نوصّل طلبك؟</h2></div>
+        <button type="button" className="icon-button" disabled={busy} onClick={onClose} aria-label="إغلاق">×</button>
+      </div>
+      <p className="location-picker-reason">نحتاج موقعك لنرتّب المتاجر حسب أقرب فرع مفتوح، ونحسب مسافة التوصيل وأجرة المندوب بدقة. لا نعرض متجراً قبل تحديد موقعك.</p>
+      <label className="location-label-field">الحي أو المنطقة
+        <input value={label} onChange={event=>setLabel(event.target.value)} placeholder="مثلاً: أكدال، حي الرياض، العرفان…" maxLength={100}/>
+      </label>
+      <div className="location-picker-map" ref={mapElementRef} aria-label="خريطة OpenStreetMap لاختيار دبوس موقع التوصيل"/>
+      <div className="location-picker-map-help">حرّك الدبوس الأحمر أو اضغط على الخريطة لتحديد مكانك. الخريطة من OpenStreetMap.</div>
+      {pin&&<div className="location-coordinates" dir="ltr">{Number(pin.latitude).toFixed(5)}, {Number(pin.longitude).toFixed(5)}</div>}
+      {mapError&&<p className="warning-box" role="status">{mapError}</p>}
+      <div className="location-picker-actions">
+        <button type="button" className="secondary" disabled={locating||busy} onClick={useCurrentLocation}>{locating?"جارٍ تحديد الموقع…":"استخدم موقعي الحالي"}</button>
+        <button type="button" className="primary" disabled={!hasPicked||label.trim().length<2||busy||locating} onClick={()=>onConfirm(pin,label.trim())}>{busy?"جارٍ تحديث الفروع…":"اعتماد موقع التوصيل"}</button>
+      </div>
+      <small className="location-picker-attribution">© OpenStreetMap contributors · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">حقوق واستخدام الخريطة</a></small>
+    </section>
+  </div>;
+}
+
 function StoreScreen({store,preferredBranchId,branches,products,cart,add,edit,remove,clearCart,address,setAddress,total,deliverySettings,submit,busy,back}){
   const [branchId,setBranchId]=useState(preferredBranchId||"");
   useEffect(()=>{if(preferredBranchId)setBranchId(preferredBranchId);},[preferredBranchId]);
