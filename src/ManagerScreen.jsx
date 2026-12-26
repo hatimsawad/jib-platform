@@ -34,7 +34,7 @@ function extractGoogleMapsCoordinates(input) {
   return null;
 }
 
-function ManagerScreen({stores,products,branches,couriers,settlements,orders,auditEvents,updateOrderStatus,uploadBranchConsentEvidence,openBranchConsentEvidence,priceTemplates,branchPriceOverrides,savePriceTemplate,saveBranchPriceOverride,clearBranchPriceOverride,optionTemplates,saveOptionTemplate,applyOptionTemplate,createSettlement,markSettlementPaid,reconcileCOD,review,assignCourier,optionDrafts,reviewOptionDrafts,catalogStaging,reviewCatalogProducts,pendingImages,uploadCatalogImage,approveCatalogImage,saveBranchProfile,setBranchVisibility,busy,deliveryFee,setDeliveryFee,saveDeliverySettings,deliveryFeeEnabled,courierCompensationModel,setCourierCompensationModel,courierAcceptanceDeadline,setCourierAcceptanceDeadline}){
+function ManagerScreen({stores,products,branches,couriers,settlements,orders,auditEvents,customers,updateOrderStatus,uploadBranchConsentEvidence,openBranchConsentEvidence,priceTemplates,branchPriceOverrides,savePriceTemplate,saveBranchPriceOverride,clearBranchPriceOverride,optionTemplates,saveOptionTemplate,applyOptionTemplate,createSettlement,markSettlementPaid,reconcileCOD,review,assignCourier,optionDrafts,reviewOptionDrafts,catalogStaging,reviewCatalogProducts,pendingImages,uploadCatalogImage,approveCatalogImage,saveBranchProfile,setBranchVisibility,busy,deliveryFee,setDeliveryFee,saveDeliverySettings,deliveryFeeEnabled,courierCompensationModel,setCourierCompensationModel,courierAcceptanceDeadline,setCourierAcceptanceDeadline}){
   const dayStart=new Date();dayStart.setHours(0,0,0,0);
   const todayOrders=(orders||[]).filter(order=>new Date(order.created_at).getTime()>=dayStart.getTime());
   const todaySales=todayOrders.filter(order=>order.status==="delivered").reduce((sum,order)=>sum+Number(order.total_mad||0),0);
@@ -96,6 +96,7 @@ function ManagerScreen({stores,products,branches,couriers,settlements,orders,aud
     <div className="simple-list">{couriers.filter(c=>c.is_approved).map(c=><div className="list-row" key={c.user_id}><span>مندوب {c.user_id.slice(0,8)} · {c.city}</span><button className="secondary" disabled={busy} onClick={()=>createSettlement(c.user_id)}>إنشاء كشف آخر 15 يوماً</button></div>)}</div>
     <div className="simple-list settlement-list">{settlements.map(item=><div className="list-row" key={item.id}><div><b>مندوب {item.courier_id.slice(0,8)}</b><small>{item.period_start} — {item.period_end}</small></div><strong>{money(item.delivery_earnings_mad)}</strong><span className={"status "+(item.status==="paid"?"status-approved":"status-pending")}>{item.status==="paid"?"مدفوعة":"بانتظار الدفع"}</span>{item.status==="pending"&&<button className="primary" disabled={busy} onClick={()=>markSettlementPaid(item.id)}>سجّل الدفع</button>}</div>)}</div>
     <p className="muted-note">كشف التسوية يحتسب أجور التوصيل المسجلة في الفترة فقط. مبالغ COD تظهر في بند مستقل ولا تخصم من أجرة المندوب. زر «سجّل الدفع» يجب استخدامه بعد الدفع الفعلي فقط.</p>
+    <CustomerManager customers={customers||[]}/>
     <section className="manager-audit-log">
       <div className="section-title"><div><h3>سجل التعديلات الإدارية</h3><p>آخر 100 عملية مسجلة في قاعدة الاختبار.</p></div></div>
       {!auditEvents?.length?<EmptyState title="لا توجد تعديلات مسجلة" body="ستظهر هنا عمليات الأسعار والتخصيصات والفروع والقرارات الإدارية."/>:
@@ -107,6 +108,28 @@ function ManagerScreen({stores,products,branches,couriers,settlements,orders,aud
     <div className="notice-box"><b>حساب المدير لا يُنشأ من شاشة التسجيل</b><p>إضافة أول مدير تتم يدوياً من SQL بعد التسجيل، ولا يستطيع المستخدم منح نفسه دور الإدارة أو التاجر أو المندوب.</p></div>
   </>;
 }
+function CustomerManager({customers}){
+  const [search,setSearch]=useState("");
+  const [page,setPage]=useState(0);
+  const pageSize=20;
+  const filtered=(customers||[]).filter(customer=>(customer.full_name+" "+(customer.phone||"")).toLocaleLowerCase("ar").includes(search.trim().toLocaleLowerCase("ar")));
+  const pages=Math.max(1,Math.ceil(filtered.length/pageSize));
+  const visible=filtered.slice(page*pageSize,(page+1)*pageSize);
+  const sales=filtered.reduce((sum,item)=>sum+Number(item.total_spent_mad||0),0);
+  return <section className="manager-customer-list">
+    <div className="section-title"><div><h3>الزبائن</h3><p>{customers.length} حساباً · المبيعات المسجلة للطلبات المسلّمة: {money(sales)}</p></div></div>
+    <input value={search} onChange={event=>{setSearch(event.target.value);setPage(0);}} placeholder="ابحث بالاسم أو رقم الهاتف"/>
+    {!filtered.length?<EmptyState title="لا يوجد زبائن مطابقون" body="جرّب اسماً أو رقم هاتف آخر."/>:
+      <div className="manager-customer-items">{visible.map(customer=><article key={customer.customer_id}>
+        <div><b>{customer.full_name}</b><small>{customer.phone||"لا يوجد هاتف مسجل"}</small></div>
+        <div><b>{customer.orders_count} طلب</b><small>{customer.delivered_orders} تم تسليمها</small></div>
+        <strong>{money(customer.total_spent_mad)}</strong>
+        <small>انضم: {new Date(customer.created_at).toLocaleDateString("ar-MA")} · آخر طلب: {customer.last_order_at?new Date(customer.last_order_at).toLocaleDateString("ar-MA"):"لا يوجد"}</small>
+      </article>)}</div>}
+    <div className="option-draft-pagination"><button className="secondary" disabled={page===0} onClick={()=>setPage(value=>Math.max(0,value-1))}>السابق</button><span>صفحة {page+1} من {pages} · {filtered.length} زبون</span><button className="secondary" disabled={page+1>=pages} onClick={()=>setPage(value=>Math.min(pages-1,value+1))}>التالي</button></div>
+  </section>;
+}
+
 function ProductOptionTemplateManager({products,templates,save,apply,busy}){
   const [templateId,setTemplateId]=useState("");
   const selectedTemplate=templates.find(item=>item.id===templateId)||null;
