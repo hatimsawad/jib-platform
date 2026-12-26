@@ -1008,13 +1008,14 @@ function App() {
         p_consent_contact_name:form.consent_contact_name||null,
         p_consent_contact_role:form.consent_contact_role||null,
         p_consent_method:form.consent_method||null,
-        p_consent_recorded_at:form.consent_recorded_at||null,
+        p_consent_recorded_at:form.consent_recorded_at?new Date(form.consent_recorded_at).toISOString():null,
         p_consent_evidence_url:form.consent_evidence_url||null
       });
       if(error)throw error;
       await loadManager();
       toast("تم حفظ بيانات الفرع وسجل الموافقة. الفرع لم يُنشر تلقائياً.");
-    }catch(error){toast(errorText(error));}
+      return true;
+    }catch(error){toast(errorText(error));return false;}
     finally{setBusy(false);}
   }
 
@@ -1903,8 +1904,10 @@ function BranchPublicationEditor({branch,save,setVisibility,busy}){
     consent_evidence_url:branch.consent_evidence_url||""
   }));
   const [note,setNote]=useState("");
-  function field(key,value){setForm(current=>({...current,[key]:value}));}
+  const [dirty,setDirty]=useState(false);
+  function field(key,value){setDirty(true);setForm(current=>({...current,[key]:value}));}
   function setDay(day,key,value){
+    setDirty(true);
     setForm(current=>({
       ...current,
       opening_hours:{
@@ -1935,10 +1938,19 @@ function BranchPublicationEditor({branch,save,setVisibility,busy}){
       setNote("احتفظنا بالرابط، لكن لم نستخرج إحداثياته. استخدم رابطاً كاملاً يظهر الإحداثيات أو زر «استعمل موقعي الحالي».");
     }else setNote("");
   }
-  function submit(){
-    if(!form.latitude||!form.longitude){setNote("أدخل الإحداثيات أو استعمل GPS/رابط خرائط واضح.");return;}
+  async function submit(){
+    if(!form.latitude||!form.longitude){setNote("أدخل الإحداثيات أو استعمل GPS/رابط خرائط واضح.");return false;}
     const hours=form.hours_mode==="always_open"?Object.fromEntries(week.map(([day])=>[day,{open:"00:00",close:"23:59",closed:false}])):form.opening_hours;
-    save(branch.id,{...form,opening_hours:hours});
+    const saved=await save(branch.id,{...form,opening_hours:hours});
+    if(saved){setDirty(false);setNote("تم حفظ بيانات الفرع.");}
+    return Boolean(saved);
+  }
+  async function toggleVisibility(){
+    if(!branch.customer_visible&&dirty){
+      const saved=await submit();
+      if(!saved)return;
+    }
+    setVisibility(branch.id,!branch.customer_visible);
   }
   const consentReady=branch.consent_status==="test_fixture"||
     (form.consent_contact_name.trim()&&form.consent_contact_role.trim()&&form.consent_method&&form.consent_recorded_at&&/^https:\/\//i.test(form.consent_evidence_url));
@@ -2009,11 +2021,11 @@ function BranchPublicationEditor({branch,save,setVisibility,busy}){
       <label>رابط دليل الموافقة (https)
         <input value={form.consent_evidence_url} onChange={event=>field("consent_evidence_url",event.target.value)} placeholder="صورة/وثيقة/رسالة موافقة"/>
       </label>
-      <small>{consentReady?"بيانات الموافقة مكتملة مبدئياً.":"النشر يتطلب اسم المسؤول وصفته والطريقة والتاريخ ورابط دليل https."}</small>
+      <small>{consentReady?"بيانات الموافقة مكتملة مبدئياً.":"النشر يتطلب اسم المسؤول وصفته والطريقة والتاريخ ورابط دليل https."} {dirty?"· توجد تغييرات غير محفوظة":""}</small>
     </div>
     <div className="row-actions">
       <button type="button" className="secondary" disabled={busy} onClick={submit}>حفظ بيانات الفرع</button>
-      <button type="button" className={branch.customer_visible?"danger":"primary"} disabled={busy||branch.status!=="approved"||!consentReady} onClick={()=>setVisibility(branch.id,!branch.customer_visible)}>{branch.customer_visible?"إخفاء لدى الزبائن":"إظهار لدى الزبائن"}</button>
+      <button type="button" className={branch.customer_visible?"danger":"primary"} disabled={busy||branch.status!=="approved"||!consentReady} onClick={toggleVisibility}>{branch.customer_visible?"إخفاء لدى الزبائن":"إظهار لدى الزبائن"}</button>
     </div>
     {!consentReady&&<p className="muted-note">النواقص: أدخل بيانات الموافقة ودليلها. بعدها سيتحقق الخادم أيضاً من السعر المؤكد للفرع.</p>}
     {note&&<p className="muted-note" role="status">{note}</p>}
