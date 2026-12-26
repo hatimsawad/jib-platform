@@ -98,7 +98,9 @@ function AccountScreen({profile,phone,setPhone,savePhone,signOut,busy,back}){
   const [qrCode,setQrCode]=useState("");
   const [secret,setSecret]=useState("");
   const [mfaCode,setMfaCode]=useState("");
+  const [adminToken,setAdminToken]=useState("");
   const [mfaBusy,setMfaBusy]=useState(false);
+  const [adminClaimBusy,setAdminClaimBusy]=useState(false);
   const verified=factors.some(factor=>factor.status==="verified");
   const unfinished=factors.find(factor=>factor.status!=="verified");
   async function refreshFactors(){
@@ -122,6 +124,18 @@ function AccountScreen({profile,phone,setPhone,savePhone,signOut,busy,back}){
       await refreshFactors();
     }catch(error){alert(error.message||"تعذر بدء إعداد المصادقة الثنائية.");}
     finally{setMfaBusy(false);}
+  }
+  async function claimAdminAccess(){
+    if(!/^[0-9a-f]{32}$/.test(adminToken.trim())){alert("أدخل رمز التفعيل المكوّن من 32 حرفاً/رقماً.");return;}
+    setAdminClaimBusy(true);
+    try{
+      const {error}=await supabase.rpc("claim_admin_bootstrap",{p_token:adminToken.trim()});
+      if(error)throw error;
+      setAdminToken("");
+      await supabase.auth.refreshSession();
+      alert("تم تفعيل حساب المدير في بيئة jib-test. أعد فتح لوحة /manager.");
+    }catch(error){alert(error.message||"تعذر تفعيل صلاحية المدير.");}
+    finally{setAdminClaimBusy(false);}
   }
   async function verifyMfa(event){
     event.preventDefault();
@@ -166,6 +180,13 @@ function AccountScreen({profile,phone,setPhone,savePhone,signOut,busy,back}){
               </form>
             </>}
         </>}
+    </section>
+    <section className="account-mfa-card">
+      <h3>تفعيل صلاحية مدير JIB للاختبار</h3>
+      <p>هذه الخطوة متاحة لأول حساب فقط، وتتطلب تفعيل MFA أولاً. رمز التفعيل لا يُستخدم إلا مرة واحدة وينتهي بعد 7 أيام.</p>
+      <label>رمز التفعيل<input type="password" autoComplete="off" value={adminToken} onChange={event=>setAdminToken(event.target.value.toLowerCase())} placeholder="32 حرفاً/رقماً"/></label>
+      <button type="button" className="primary" disabled={adminClaimBusy||!verified||adminToken.length!==32} onClick={claimAdminAccess}>تفعيل صلاحية المدير</button>
+      {!verified&&<small>فعّل المصادقة الثنائية أولاً، ثم أدخل رمز التفعيل.</small>}
     </section>
     <button className="danger" onClick={signOut} disabled={busy||mfaBusy}>تسجيل الخروج</button>
   </section>;
