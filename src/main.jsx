@@ -1156,9 +1156,9 @@ function App() {
   }
   async function loadCourierWork(){
     if(!session)return;
-    let jobsQuery=await supabase.from("orders").select("id,status,total_mad,courier_fee_mad,delivery_address,customer_phone,created_at,store_id,courier_accepted_at,courier_acceptance_deadline_at,fulfillment_mode_snapshot,store:stores(name,phone),branch:store_branches!orders_branch_store_match(name,address,city),order_items(id,product_name_snapshot,quantity,line_total_mad,cashier_unit_price_mad,customization_snapshot)").eq("courier_id",session.user.id).in("status",["assigned","arrived_at_store","picked_up","shopping","paid_at_cashier","en_route","awaiting_customer_decision"]).order("created_at");
+    let jobsQuery=await supabase.from("orders").select("id,status,total_mad,courier_fee_mad,delivery_address,customer_phone,customer_latitude,customer_longitude,created_at,store_id,courier_accepted_at,courier_acceptance_deadline_at,fulfillment_mode_snapshot,store:stores(name,phone),branch:store_branches!orders_branch_store_match(name,address,city,latitude,longitude,maps_url),order_items(id,product_name_snapshot,quantity,line_total_mad,cashier_unit_price_mad,customization_snapshot)").eq("courier_id",session.user.id).in("status",["assigned","arrived_at_store","picked_up","shopping","paid_at_cashier","en_route","awaiting_customer_decision"]).order("created_at");
     if(jobsQuery.error){
-      jobsQuery=await supabase.from("orders").select("id,status,total_mad,courier_fee_mad,delivery_address,customer_phone,created_at,store_id,courier_accepted_at,courier_acceptance_deadline_at,fulfillment_mode_snapshot,store:stores(name,phone),branch:store_branches!orders_branch_store_match(name,address,city),order_items(id,product_name_snapshot,quantity,line_total_mad,customization_snapshot)").eq("courier_id",session.user.id).in("status",["assigned","picked_up"]).order("created_at");
+      jobsQuery=await supabase.from("orders").select("id,status,total_mad,courier_fee_mad,delivery_address,customer_phone,customer_latitude,customer_longitude,created_at,store_id,courier_accepted_at,courier_acceptance_deadline_at,fulfillment_mode_snapshot,store:stores(name,phone),branch:store_branches!orders_branch_store_match(name,address,city,latitude,longitude,maps_url),order_items(id,product_name_snapshot,quantity,line_total_mad,customization_snapshot)").eq("courier_id",session.user.id).in("status",["assigned","picked_up"]).order("created_at");
     }
     const [wallet,summary,pool]=await Promise.all([
       supabase.from("courier_wallet_ledger").select("id,order_id,entry_type,amount_mad,note,created_at").eq("courier_id",session.user.id).order("created_at",{ascending:false}).limit(100),
@@ -1756,6 +1756,8 @@ function CourierScreen({courier,online,setOnline,warning,jobs,availableOrders,cl
   const [cashierPrices,setCashierPrices]=useState({});
   const [receiptFiles,setReceiptFiles]=useState({});
   const [receiptTotals,setReceiptTotals]=useState({});
+  const [cashierDisplayOrders,setCashierDisplayOrders]=useState({});
+  const [checkedPurchaseItems,setCheckedPurchaseItems]=useState({});
   const earned=Number(walletSummary?.delivery_balance_mad||0),cod=Number(walletSummary?.cod_held_mad||0);
   const jump=(id)=>document.getElementById(id)?.scrollIntoView({behavior:"smooth",block:"start"});
   if(!courier.is_approved)return <EmptyState title="طلبك قيد المراجعة" body="لم تعتمد الإدارة حساب المندوب بعد. لن يمكنك الاتصال أو استقبال الطلبات قبل الموافقة."/>
@@ -1784,8 +1786,15 @@ function CourierScreen({courier,online,setOnline,warning,jobs,availableOrders,cl
       </article>)}</div>}
     </section>
     <section className="reference-panel" id="courier-jobs"><div className="reference-panel-heading"><h3>الطلبات المسندة إليك</h3><small>الإسناد تلقائي</small></div>
-      {!jobs.length?<EmptyState title="لا توجد طلبات مسندة" body="عندما يتوفر طلب مناسب أثناء اتصالك سيُسند إليك تلقائياً."/>:<div className="order-list">{jobs.map(job=><article className="order-card" key={job.id}><div className="row-between"><b>طلب #{job.id.slice(0,8).toUpperCase()}</b><span className={"status status-"+job.status}>{STATUS_LABEL[job.status]}</span></div><div className="pickup-details"><b>الاستلام من: {job.store?.name||"المتجر"}</b><span>{job.branch?.name||""} · {job.branch?.address||"عنوان الفرع غير متوفر"}</span></div><div className="order-details"><span>التوصيل إلى: {job.delivery_address}</span><strong>مستحقك: {money(job.courier_fee_mad)}</strong></div><p>هاتف الزبون: <a href={job.customer_phone?"tel:"+job.customer_phone:undefined}>{job.customer_phone||"غير متوفر"}</a></p><div className="item-snapshot">{(job.order_items||[]).map((item,i)=><div className="courier-item-price-row" key={item.id||i}>
-          <span>{item.product_name_snapshot} × {item.quantity}</span>
+      {!jobs.length?<EmptyState title="لا توجد طلبات مسندة" body="عندما يتوفر طلب مناسب أثناء اتصالك سيُسند إليك تلقائياً."/>:<div className="order-list">{jobs.map(job=><article className="order-card" key={job.id}><div className="row-between"><b>طلب #{job.id.slice(0,8).toUpperCase()}</b><span className={"status status-"+job.status}>{STATUS_LABEL[job.status]}</span></div><div className="pickup-details"><b>الاستلام من: {job.store?.name||"المتجر"}</b><span>{job.branch?.name||""} · {job.branch?.address||"عنوان الفرع غير متوفر"}</span>
+          <div className="courier-map-links">
+            {job.branch?.latitude!=null&&job.branch?.longitude!=null&&<a href={"https://www.openstreetmap.org/?mlat="+job.branch.latitude+"&mlon="+job.branch.longitude+"#map=17/"+job.branch.latitude+"/"+job.branch.longitude} target="_blank" rel="noopener noreferrer">افتح موقع الفرع على OpenStreetMap</a>}
+            {job.branch?.latitude!=null&&job.customer_latitude!=null&&<a href={"https://www.openstreetmap.org/directions?engine=fossgis_osrm_car&route="+job.branch.latitude+"%2C"+job.branch.longitude+"%3B"+job.customer_latitude+"%2C"+job.customer_longitude} target="_blank" rel="noopener noreferrer">مسار الفرع ← الزبون على OpenStreetMap</a>}
+            {job.branch?.maps_url&&<a href={job.branch.maps_url} target="_blank" rel="noopener noreferrer">رابط خرائط الفرع</a>}
+          </div>
+        </div><div className="order-details"><span>التوصيل إلى: {job.delivery_address}</span><strong>مستحقك: {money(job.courier_fee_mad)}</strong></div><p>هاتف الزبون: <a href={job.customer_phone?"tel:"+job.customer_phone:undefined}>{job.customer_phone||"غير متوفر"}</a></p><button type="button" className="primary full cashier-display-button" disabled={busy} onClick={()=>setCashierDisplayOrders(current=>({...current,[job.id]:!current[job.id]}))}>{cashierDisplayOrders[job.id]?"إخفاء عرض الكاشير":"اعرض للكاشير · قائمة الشراء"}</button>
+        <div className={"item-snapshot courier-purchase-list "+(cashierDisplayOrders[job.id]?"cashier-mode":"")}>{(job.order_items||[]).map((item,i)=><div className="courier-item-price-row" key={item.id||i}>
+          <label className="courier-purchase-check"><input type="checkbox" checked={Boolean(checkedPurchaseItems[item.id])} onChange={event=>setCheckedPurchaseItems(current=>({...current,[item.id]:event.target.checked}))}/><b>{item.product_name_snapshot} × {item.quantity}</b></label>
           {(item.customization_snapshot||[]).filter(entry=>entry.option_name).map(entry=><small key={entry.option_id}>• {entry.group_title}: {entry.option_name}</small>)}
           {(item.customization_snapshot||[]).find(entry=>entry.customer_note)?.customer_note&&<small>ملاحظة الزبون: {(item.customization_snapshot||[]).find(entry=>entry.customer_note).customer_note}</small>}
           {["shopping","awaiting_customer_decision"].includes(job.status)&&<div className="courier-price-entry">
