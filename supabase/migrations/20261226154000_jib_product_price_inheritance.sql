@@ -77,7 +77,6 @@ as $template$
 declare
   v_store_id uuid;
   v_count integer:=0;
-  v_region text;
   v_snapshot_status text;
 begin
   if not private.is_admin() then raise exception 'ADMIN_REQUIRED'; end if;
@@ -117,32 +116,21 @@ begin
     updated_at=now();
 
   v_snapshot_status:=p_verification_status;
-  for v_region in
-    select b.city
-    from public.store_branches b
-    where b.store_id=v_store_id
-      and not exists(
-        select 1 from public.branch_price_overrides o
-        where o.product_id=p_product_id and o.branch_id=b.id
-      )
-  loop
-    insert into public.price_snapshots(
-      product_id,branch_id,region,reference_price_mad,jib_addon_mad,price_kind,
-      source,observed_at,verification_status,verification_note,created_by
-    )
-    select
-      p_product_id,b.id,v_region,p_reference_price_mad,p_jib_addon_mad,'exact',
-      left(trim(p_source)||case when p_source_url is not null then ' · '||p_source_url else '' end,500),
-      now(),v_snapshot_status,p_verification_note,(select auth.uid())
-    from public.store_branches b
-    where b.store_id=v_store_id
-      and b.city is not distinct from v_region
-      and not exists(
-        select 1 from public.branch_price_overrides o
-        where o.product_id=p_product_id and o.branch_id=b.id
-      );
-    get diagnostics v_count=v_count+row_count;
-  end loop;
+  insert into public.price_snapshots(
+    product_id,branch_id,region,reference_price_mad,jib_addon_mad,price_kind,
+    source,observed_at,verification_status,verification_note,created_by
+  )
+  select
+    p_product_id,b.id,b.city,p_reference_price_mad,p_jib_addon_mad,'exact',
+    left(trim(p_source)||case when p_source_url is not null then ' · '||p_source_url else '' end,500),
+    now(),v_snapshot_status,p_verification_note,(select auth.uid())
+  from public.store_branches b
+  where b.store_id=v_store_id
+    and not exists(
+      select 1 from public.branch_price_overrides o
+      where o.product_id=p_product_id and o.branch_id=b.id
+    );
+  get diagnostics v_count = row_count;
 
   return v_count;
 end;
@@ -299,3 +287,34 @@ $list$;
 
 revoke all on function public.admin_list_product_price_templates(integer) from public,anon;
 grant execute on function public.admin_list_product_price_templates(integer) to authenticated;
+
+-- Newly created branches inherit each product template unless a branch override exists.
+create or replace function private.sync_branch_product_price_templates()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $sync$
+begin
+  insert into public.price_snapshots(
+    product_id,branch_id,region,reference_price_mad,jib_addon_mad,price_kind,
+    source,observed_at,verification_status,verification_note,created_by
+  )
+  select t.product_id,new.id,new.city,t.reference_price_mad,t.jib_addon_mad,'exact',
+         left('Inherited template: '||t.source||coalesce(' · '||t.source_url,''),500),
+         now(),t.verification_status,t.verification_note,t.verified_by
+  from public.product_price_templates t
+  join public.products p on p.id=t.product_id and p.store_id=new.store_id
+  where not exists(
+    select 1 from public.branch_price_overrides o
+    where o.product_id=t.product_id and o.branch_id=new.id
+  );
+  return new;
+end;
+$sync$;
+
+revoke all on function private.sync_branch_product_price_templates() from public,anon,authenticated;
+drop trigger if exists sync_branch_product_price_templates_after_branch_insert on public.store_branches;
+create trigger sync_branch_product_price_templates_after_branch_insert
+after insert on public.store_branches
+for each row execute function private.sync_branch_product_price_templates();
