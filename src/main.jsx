@@ -14,7 +14,7 @@ const CATEGORIES = [
 const CATEGORY_LABEL = Object.fromEntries(CATEGORIES);
 const STATUS_LABEL = {
   pending:"قيد المراجعة",approved:"معتمد",rejected:"مرفوض",suspended:"موقوف",
-  placed:"تم الطلب — بانتظار الإسناد",accepted:"قبله المتجر",assigned:"أُسند للمندوب",shopping:"المندوب يشتري من المتجر",paid_at_cashier:"تم الدفع في الكاشير",en_route:"في الطريق",awaiting_customer_decision:"بانتظار قرارك",picked_up:"في الطريق",delivered:"تم التسليم",cancelled:"ملغى",refunded:"مسترجع"
+  placed:"تم الطلب — بانتظار الإسناد",accepted:"قبله المتجر",assigned:"أُسند للمندوب",arrived_at_store:"وصل المندوب للفرع",shopping:"المندوب يشتري من المتجر",paid_at_cashier:"تم الدفع في الكاشير",en_route:"في الطريق",awaiting_customer_decision:"بانتظار قرارك",picked_up:"في الطريق",delivered:"تم التسليم",cancelled:"ملغى",refunded:"مسترجع"
 };
 const money = (value) => new Intl.NumberFormat("ar-MA",{style:"currency",currency:"MAD",maximumFractionDigits:2}).format(Number(value || 0));
 const errorText = (error) => {
@@ -1156,7 +1156,7 @@ function App() {
   }
   async function loadCourierWork(){
     if(!session)return;
-    let jobsQuery=await supabase.from("orders").select("id,status,total_mad,courier_fee_mad,delivery_address,customer_phone,created_at,store_id,courier_accepted_at,courier_acceptance_deadline_at,fulfillment_mode_snapshot,store:stores(name,phone),branch:store_branches!orders_branch_store_match(name,address,city),order_items(id,product_name_snapshot,quantity,line_total_mad,cashier_unit_price_mad,customization_snapshot)").eq("courier_id",session.user.id).in("status",["assigned","picked_up","shopping","paid_at_cashier","en_route","awaiting_customer_decision"]).order("created_at");
+    let jobsQuery=await supabase.from("orders").select("id,status,total_mad,courier_fee_mad,delivery_address,customer_phone,created_at,store_id,courier_accepted_at,courier_acceptance_deadline_at,fulfillment_mode_snapshot,store:stores(name,phone),branch:store_branches!orders_branch_store_match(name,address,city),order_items(id,product_name_snapshot,quantity,line_total_mad,cashier_unit_price_mad,customization_snapshot)").eq("courier_id",session.user.id).in("status",["assigned","arrived_at_store","picked_up","shopping","paid_at_cashier","en_route","awaiting_customer_decision"]).order("created_at");
     if(jobsQuery.error){
       jobsQuery=await supabase.from("orders").select("id,status,total_mad,courier_fee_mad,delivery_address,customer_phone,created_at,store_id,courier_accepted_at,courier_acceptance_deadline_at,fulfillment_mode_snapshot,store:stores(name,phone),branch:store_branches!orders_branch_store_match(name,address,city),order_items(id,product_name_snapshot,quantity,line_total_mad,customization_snapshot)").eq("courier_id",session.user.id).in("status",["assigned","picked_up"]).order("created_at");
     }
@@ -1182,7 +1182,7 @@ function App() {
         :await supabase.rpc("courier_update_order_status",{p_order_id:orderId,p_next_status:nextStatus});
       if(result.error)throw result.error;
       await loadCourierWork();
-      toast(nextStatus==="accept"?"تم قبول الطلب. ابدأ قائمة الشراء وتأكد من الخيارات.":nextStatus==="picked_up"?"تم تسجيل استلام الطلب.":nextStatus==="en_route"?"تم تأكيد دفع الكاشير. يمكنك التوجه إلى الزبون.":"تم تسجيل التسليم والتحصيل النقدي وإضافة المستحقات.");
+      toast(nextStatus==="accept"?"تم قبول الطلب. اتجه إلى الفرع ثم أكّد وصولك.":nextStatus==="arrived_at_store"?"تم تسجيل وصولك للفرع. ابدأ الآن قائمة الشراء.":nextStatus==="shopping"?"بدأت مرحلة الشراء. سجّل سعر كل صنف كما يظهر في الكاشير.":nextStatus==="picked_up"?"تم تسجيل استلام الطلب.":nextStatus==="en_route"?"تم تأكيد دفع الكاشير. يمكنك التوجه إلى الزبون.":"تم تسجيل التسليم والتحصيل النقدي وإضافة المستحقات.");
     }catch(error){toast(errorText(error));}
     finally{setBusy(false);}
   }
@@ -1804,6 +1804,8 @@ function CourierScreen({courier,online,setOnline,warning,jobs,availableOrders,cl
         {job.status==="paid_at_cashier"&&<button className="primary small-button" disabled={busy} onClick={()=>step(job.id,"en_route")}>بدء التوصيل إلى الزبون</button>}
         {job.status==="en_route"&&<button className="primary small-button" disabled={busy} onClick={()=>step(job.id,"delivered")}>تأكيد التسليم والتحصيل النقدي</button>}
         {job.status==="assigned"&&!job.courier_accepted_at&&<div className="courier-accept-panel"><p>أكّد قبول المهمة قبل: {job.courier_acceptance_deadline_at?new Date(job.courier_acceptance_deadline_at).toLocaleTimeString("ar-MA"):"نهاية المهلة المحددة"}</p><button className="primary full" disabled={busy} onClick={()=>step(job.id,"accept")}>قبول الطلب والبدء بالشراء</button></div>}
+        {job.status==="assigned"&&job.courier_accepted_at&&job.fulfillment_mode_snapshot==="courier_purchase"&&<div className="courier-accept-panel"><p>بعد قبول الطلب، اتجه إلى الفرع الموضح أعلاه.</p><button className="primary full" disabled={busy} onClick={()=>step(job.id,"arrived_at_store")}>وصلت إلى المحل</button></div>}
+        {job.status==="arrived_at_store"&&<div className="courier-accept-panel"><p>وصلت إلى الفرع. راجع قائمة الأصناف والاختيارات والملاحظات قبل عرضها للكاشير.</p><button className="primary full" disabled={busy} onClick={()=>step(job.id,"shopping")}>ابدأ الشراء وقائمة الكاشير</button></div>}
         {job.status==="assigned"&&job.courier_accepted_at&&job.fulfillment_mode_snapshot==="merchant_accept"&&<button className="primary small-button" disabled={busy} onClick={()=>step(job.id,"picked_up")}>تأكيد استلام الطلب</button>}
         {job.status==="picked_up"&&<button className="primary small-button" disabled={busy} onClick={()=>step(job.id,"delivered")}>تأكيد التسليم والتحصيل النقدي</button>}</article>)}</div>}
     </section>
