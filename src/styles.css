@@ -553,3 +553,33 @@ main{width:100%;max-width:100%;margin:0 auto;padding:0 9px 14px}
 .fee-settings-card .muted-note {
   line-height: 1.7;
 }
+
+
+.product-note-field {
+  display: grid;
+  gap: 7px;
+  margin: 14px 0 8px;
+  font-weight: 700;
+}
+.product-note-field textarea {
+  width: 100%;
+  min-height: 76px;
+  resize: vertical;
+  border: 1px solid var(--line, #d6dbe1);
+  border-radius: 12px;
+  padding: 10px 12px;
+  font: inherit;
+  line-height: 1.6;
+}
+.text-action {
+  display: inline-flex;
+  min-height: 36px;
+  align-items: center;
+  border: 0;
+  background: transparent;
+  color: var(--green, #2e7d32);
+  padding: 2px 0;
+  font: inherit;
+  font-weight: 800;
+  text-decoration: underline;
+}
