@@ -34,6 +34,15 @@ function extractGoogleMapsCoordinates(input) {
   return null;
 }
 
+function downloadCsv(filename,headers,rows){
+  const quote=value=>'"'+String(value??"").replace(/"/g,'""').replace(/\r?\n/g," ")+'"';
+  const content=[headers.map(quote).join(","),...rows.map(row=>row.map(quote).join(","))].join("\r\n");
+  const blob=new Blob(["\ufeff",content],{type:"text/csv;charset=utf-8;"});
+  const url=URL.createObjectURL(blob);
+  const link=document.createElement("a");
+  link.href=url;link.download=filename;document.body.appendChild(link);link.click();link.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
 function ManagerScreen({stores,products,branches,couriers,settlements,orders,auditEvents,customers,updateOrderStatus,uploadBranchConsentEvidence,openBranchConsentEvidence,priceTemplates,branchPriceOverrides,savePriceTemplate,saveBranchPriceOverride,clearBranchPriceOverride,optionTemplates,saveOptionTemplate,applyOptionTemplate,createSettlement,markSettlementPaid,reconcileCOD,review,assignCourier,optionDrafts,reviewOptionDrafts,catalogStaging,reviewCatalogProducts,pendingImages,uploadCatalogImage,approveCatalogImage,saveBranchProfile,setBranchVisibility,busy,deliveryFee,setDeliveryFee,saveDeliverySettings,deliveryFeeEnabled,courierCompensationModel,setCourierCompensationModel,courierAcceptanceDeadline,setCourierAcceptanceDeadline}){
   const dayStart=new Date();dayStart.setHours(0,0,0,0);
   const todayOrders=(orders||[]).filter(order=>new Date(order.created_at).getTime()>=dayStart.getTime());
@@ -515,6 +524,7 @@ function CatalogImportReview({rows,review,uploadImage,busy}){
   return <section className="catalog-import-review">
     <div className="section-title"><div><h3>مراجعة كتالوج Excel</h3><p>{rows.length} منتجاً · {stores.length} علامة · {pending} ينتظر المراجعة · {approved} معتمد للاستيراد فقط · {(rows||[]).filter(row=>row.customization_status!=="approved").length} يحتاج استكمال تخصيصات</p></div></div>
     <div className="catalog-import-toolbar">
+      <button type="button" className="secondary" onClick={()=>downloadCsv("JIB-catalog-review.csv",["العلامة","المنتج","الفئة","السعر المرجعي","سعر JIB","إضافة JIB","نوع السعر","حالة الاستيراد","حالة التخصيص","عدد مسودات الخيارات","خيارات تحتاج سعراً","ملاحظات"],filtered.map(row=>[row.store_name,row.product_name,row.category,row.observed_price_text,row.jib_price_text,row.jib_addon_mad,row.price_kind,row.approval_status,row.customization_status,row.option_draft_count,row.needs_price_count,row.import_note]))}>تصدير CSV لفتحها في Excel</button>
       <input value={search} onChange={event=>{setSearch(event.target.value);setPage(0);}} placeholder="ابحث عن علامة أو منتج…"/>
       <select value={storeFilter} onChange={event=>{setStoreFilter(event.target.value);setPage(0);setSelected([]);}}>
         <option value="all">كل العلامات</option>
@@ -599,6 +609,7 @@ function OptionDraftReview({rows,review,busy}){
   return <section className="option-draft-review">
     <div className="section-title"><div><h3>مسودات تخصيصات المنتجات</h3><p>{rows.length} خياراً مقترحاً من ملف الأسعار والمنيو. لا يظهر أي منها للزبون قبل ربطه ومراجعته.</p></div></div>
     <div className="option-draft-toolbar">
+      <button type="button" className="secondary" onClick={()=>downloadCsv("JIB-option-drafts.csv",["العلامة","المنتج","المجموعة","الخيار","نوع الاختيار","إجباري","الحد الأدنى","الحد الأقصى","فرق السعر","الحالة","المصدر/الملاحظة"],filtered.map(row=>[row.store_name,row.product_name,row.group_title,row.option_name,row.selection_type,row.is_required,row.min_select,row.max_select,row.price_delta_mad,row.review_status,row.source_note]))}>تصدير مسودات CSV لفتحها في Excel</button>
       <input value={search} onChange={event=>{setSearch(event.target.value);setPage(0);}} placeholder="ابحث عن العلامة أو المنتج أو الخيار…"/>
       <select value={statusFilter} onChange={event=>setFilter(event.target.value)}>
         <option value="needs_price">ينتظر السعر</option>
