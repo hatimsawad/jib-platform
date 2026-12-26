@@ -1,6 +1,6 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
-import JibV2Review from "./JibV2Review.jsx";
-import LegalPages from "./LegalPages.jsx";
+import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
+const JibV2Review = lazy(()=>import("./JibV2Review.jsx"));
+const LegalPages = lazy(()=>import("./LegalPages.jsx"));
 import { createRoot } from "react-dom/client";
 import { Bell } from "lucide-react";
 import { supabase, supabaseConfigured } from "./lib/supabase.js";
@@ -1266,7 +1266,7 @@ function App() {
       if(a.hasOpenBranch!==b.hasOpenBranch)return a.hasOpenBranch?-1:1;
       return a.nearestBranch.distanceKm-b.nearestBranch.distanceKm;
     });
-  if(window.location.pathname.startsWith("/legal/")) return <LegalPages/>;
+  if(window.location.pathname.startsWith("/legal/")) return <Suspense fallback={<div className="page-loading" role="status">جارٍ تحميل صفحة المعلومات…</div>}><LegalPages/></Suspense>;
 
   return <div className={"app-shell app-role-"+role}>
     {PREVIEW_READ_ONLY&&<div className="preview-readonly-banner" role="status">معاينة JIB للقراءة فقط — تسجيل الدخول مسموح، أما إنشاء الطلبات وتعديل البيانات فموقوف مؤقتاً.</div>}
@@ -2202,4 +2202,8 @@ function ReviewList({title,rows,getName,getExtra,review,busy}){
 }
 
 const isJibV2ReviewPath = window.location.pathname === "/v2" || window.location.pathname.startsWith("/v2/");
-createRoot(document.getElementById("root")).render(isJibV2ReviewPath ? <JibV2Review/> : <App/>);
+createRoot(document.getElementById("root")).render(
+  <Suspense fallback={<div className="page-loading" role="status">جارٍ تحميل JIB…</div>}>
+    {isJibV2ReviewPath ? <JibV2Review/> : <App/>}
+  </Suspense>
+);
