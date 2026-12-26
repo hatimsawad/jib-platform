@@ -689,3 +689,5 @@ function ReviewList({title,rows,getName,getExtra,review,busy}){
     {!pending.length?<p className="muted-note">لا توجد عناصر قيد المراجعة.</p>:<div className="simple-list">{pending.map(row=><div className="list-row" key={row.id}><div><b>{getName(row)}</b><small>{getExtra(row)}</small></div><div className="row-actions"><button className="secondary" disabled={busy} onClick={()=>review(row.id,"approved")}>اعتماد</button><button className="danger" disabled={busy} onClick={()=>review(row.id,"rejected")}>رفض</button></div></div>)}</div>}
   </div>;
 }
+
+export default ManagerScreen;
