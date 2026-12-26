@@ -1559,10 +1559,10 @@ function StoreScreen({store,preferredBranchId,branches,products,cart,add,edit,re
           <div className="glovo-product-photo">{product.image_url?<img src={product.image_url} alt={product.name} loading="lazy" onError={event=>{event.currentTarget.style.display="none";}}/>:<span>{product.name.slice(0,1)}</span>}</div>
           <div className="glovo-product-copy"><b>{product.name}</b>{product.description&&<small>{product.description}</small>}<span className="customizable-badge">قابل للتخصيص</span><small className={verifiedPrice!==null?"availability-live":"availability-confirm"}>{verifiedPrice!==null?"سعر مؤكد لهذا الفرع": "السعر غير مؤكد لهذا الفرع"}</small>
             <div className="glovo-product-buy"><strong>{verifiedPrice===null?"—":(changesStartingPrice?"ابتداءً من ":"")+money(verifiedPrice)}</strong>
-              {quantity===0?<button className="glovo-add" disabled={verifiedPrice===null} onClick={()=>add({...product,price_mad:verifiedPrice,option_ids:[]})} aria-label={"تخصيص وإضافة "+product.name+" إلى السلة"}>+</button>:
+              {quantity===0?<button className="glovo-add" disabled={verifiedPrice===null||activeOptionGroups.length===0} onClick={()=>add({...product,price_mad:verifiedPrice,option_ids:[]})} aria-label={"تخصيص وإضافة "+product.name+" إلى السلة"}>+</button>:
                 <div className="glovo-quantity"><button onClick={()=>remove(product.id,-1)} aria-label="نقص الكمية">−</button><b>{quantity}</b><button onClick={()=>remove(product.id,1)} aria-label="زيادة الكمية">+</button></div>}
             </div>
-            <small className="availability-confirm">{activeOptionGroups.length?"اختر الخيارات قبل إضافة المنتج.":"يمكنك إضافة ملاحظة خاصة لهذا المنتج قبل إضافته."}</small>
+            <small className="availability-confirm">{activeOptionGroups.length?"اختر كل المجموعات قبل إضافة المنتج.":"التخصيصات قيد الإعداد؛ لا يمكن طلب المنتج حالياً."}</small>
           </div>
         </article>;
       })}</div>}
@@ -1609,10 +1609,10 @@ function ProductOptionsModal({product,initialOptionIds=[],initialNote="",onClose
     .filter(option=>selected[group.id]?.includes(option.id))
     .map(option=>({group,option})));
   const customizationTotal=selectedOptions.reduce((sum,item)=>sum+Number(item.option.price_delta_mad||0),0);
-  const valid=groups.every(group=>{
+  const valid=groups.length>0&&groups.every(group=>{
     const count=(selected[group.id]||[]).length;
     const min=Math.max(Number(group.min_select||0),group.is_required?1:0);
-    const max=Math.max(1,Number(group.max_select||1));
+    const max=group.selection_type==="single"?1:Math.max(1,Number(group.max_select||1));
     const activeCount=(group.product_options||[]).filter(option=>option.is_active).length;
     return count>=min&&count<=Math.min(max,activeCount);
   });
@@ -1633,11 +1633,11 @@ function ProductOptionsModal({product,initialOptionIds=[],initialNote="",onClose
   return <div className="modal-backdrop product-options-backdrop" onMouseDown={event=>{if(event.target===event.currentTarget)onClose();}}>
     <section className="modal product-options-modal" role="dialog" aria-modal="true" aria-label={"تخصيص "+product.name}>
       <div className="row-between"><div><h2>تخصيص المنتج</h2><p>{product.name}</p></div><button type="button" className="icon-button" onClick={onClose} aria-label="إغلاق">×</button></div>
-      {groups.length===0?<p className="muted-note">لا توجد اختيارات لهذا المنتج.</p>:groups.map(group=>{
+      {groups.length===0?<p className="muted-note">لم تُعتمد تخصيصات هذا المنتج بعد. يبقى غير قابل للطلب حتى تكتمل مجموعاته وخياراته.</p>:groups.map(group=>{
         const options=(group.product_options||[]).filter(option=>option.is_active)
           .sort((a,b)=>Number(a.display_order||0)-Number(b.display_order||0));
         const min=Math.max(Number(group.min_select||0),group.is_required?1:0);
-        const max=Math.max(1,Number(group.max_select||1));
+        const max=group.selection_type==="single"?1:Math.max(1,Number(group.max_select||1));
         return <fieldset className="product-option-group" key={group.id}>
           <legend>{group.title} {group.is_required&&<span className="required-label">إجباري</span>}</legend>
           <small>اختر {min===max?(min===1?"خياراً واحداً":min+" خيارات"):"من "+min+" إلى "+max+" خيارات"}</small>
