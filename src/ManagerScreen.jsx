@@ -183,6 +183,7 @@ function ProductOptionTemplateManager({products,templates,save,apply,busy}){
 
 function ProductPriceManager({products,branches,templates,overrides,saveTemplate,saveOverride,clearOverride,busy}){
   const [productId,setProductId]=useState(products[0]?.id||"");
+  useEffect(()=>{if(!productId&&products[0]?.id)setProductId(products[0].id);},[products,productId]);
   const product=products.find(item=>item.id===productId)||null;
   const template=templates.find(item=>item.product_id===productId)||null;
   const [reference,setReference]=useState("");
