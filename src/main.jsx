@@ -635,6 +635,31 @@ function App() {
     setSelectedStore(store);setScreen("store");
   }
 
+  async function repriceCartForBranch(nextBranchId,items=cart){
+    if(!items?.length)return true;
+    const productIds=[...new Set(items.map(item=>item.id))];
+    const {data,error}=await supabase.from("price_snapshots")
+      .select("product_id,reference_price_mad,jib_addon_mad,verification_status,price_kind")
+      .eq("branch_id",nextBranchId)
+      .eq("verification_status","verified")
+      .eq("price_kind","exact")
+      .in("product_id",productIds);
+    if(error){toast(errorText(error));return false;}
+    const prices=new Map((data||[]).map(row=>[row.product_id,row]));
+    let removed=0,changed=0;
+    const nextItems=[];
+    for(const item of items){
+      const snapshot=prices.get(item.id);
+      if(!snapshot){removed++;continue;}
+      const nextPrice=Number(snapshot.reference_price_mad)+Number(snapshot.jib_addon_mad)+Number(item.customization_total_mad||0);
+      if(Math.abs(nextPrice-Number(item.price_mad||0))>0.001)changed++;
+      nextItems.push({...item,branch_id:nextBranchId,price_mad:nextPrice});
+    }
+    setCart(nextItems);
+    if(removed||changed)toast("أُعيد تسعير السلة للفرع الجديد. تغيّر سعر "+changed+" منتج، وأُزيل "+removed+" منتج لغياب سعر مؤكد.");
+    return true;
+  }
+
   function addConfiguredProduct(product,optionIds=[],optionNames=[],customizationTotal=0,note="",editing=false){
     setCart((current)=>{
       const sameStore=current.length===0 || current[0].store_id===selectedStore?.id;
@@ -653,7 +678,7 @@ function App() {
           quantity:!editing&&sameOptions?Math.min(50,item.quantity+1):item.quantity
         }:item);
       }
-      return [...current,{...product,store_id:selectedStore.id,option_ids:optionIds,option_names:optionNames,note:String(note||"").trim(),customization_total_mad:Number(customizationTotal||0),price_mad:nextPrice,quantity:1}];
+      return [...current,{...product,store_id:selectedStore.id,branch_id:product.branch_id||null,option_ids:optionIds,option_names:optionNames,note:String(note||"").trim(),customization_total_mad:Number(customizationTotal||0),price_mad:nextPrice,quantity:1}];
     });
     toast(editing?"تم تعديل خيارات المنتج في السلة.":"تم تحديث المنتج واختياراته في السلة.");
   }
@@ -1470,7 +1495,7 @@ function App() {
           role==="courier"&&courier?<CourierScreen courier={courier} online={courierOnline} setOnline={setOnline} warning={locationWarning} jobs={courierJobs} availableOrders={availableCourierOrders} claim={claimCourierOrder} ledger={ledger} walletSummary={walletSummary} step={courierStep} recordCashierPrice={recordCashierPrice} uploadPurchaseReceipt={uploadPurchaseReceipt} busy={busy}/>:
           role==="courier"&&!session?<EmptyState title="بوابة المندوب" body="سجّل الدخول أو أنشئ حساباً قبل تقديم طلب الانضمام كمندوب." action={<button className="primary" onClick={()=>setAuthOpen(true)}>تسجيل الدخول أو إنشاء حساب</button>}/>:
           role==="courier"&&!courier?<CourierApply form={courierForm} setForm={setCourierForm} kycFile={kycFile} setKycFile={setKycFile} submit={applyCourier} busy={busy}/>:
-          screen==="store"&&selectedStore?<StoreScreen store={selectedStore} preferredBranchId={selectedStore.nearestBranch?.id} branches={branches} products={products} cart={cart} add={addToCart} edit={editCartItem} remove={changeQuantity} clearCart={()=>setCart([])} address={deliveryAddress} setAddress={setDeliveryAddress} total={cartTotal} deliverySettings={customerDeliverySettings} submit={placeOrder} busy={busy} back={()=>setScreen("home")}/>:
+          screen==="store"&&selectedStore?<StoreScreen store={selectedStore} preferredBranchId={selectedStore.nearestBranch?.id} branches={branches} products={products} cart={cart} add={addToCart} edit={editCartItem} remove={changeQuantity} clearCart={()=>setCart([])} address={deliveryAddress} setAddress={setDeliveryAddress} total={cartTotal} deliverySettings={customerDeliverySettings} submit={placeOrder} repriceCart={repriceCartForBranch} busy={busy} back={()=>setScreen("home")}/>:
           screen==="orders"&&session?<OrdersScreen orders={orders} decide={decideOrderAdjustment} cancel={async(id)=>{if(guardWrite())return;const {error}=await supabase.rpc("customer_cancel_order",{p_order_id:id});if(error)toast(errorText(error));else toast("تم إلغاء الطلب.");}}/>:
           screen==="orders"&&!session?<EmptyState title="سجّل الدخول أولاً" body="تحتاج إلى حساب لمتابعة طلباتك." action={<button className="primary" onClick={()=>setAuthOpen(true)}>تسجيل الدخول</button>}/>:
           <>{session&&!isValidContactPhone(profile?.phone)&&<ProfilePhoneCard value={profilePhone} setValue={setProfilePhone} save={saveProfilePhone} busy={busy}/>}<CustomerHome stores={visibleStores} homeProducts={customerLocation?homeProducts:[]} category={category} setCategory={setCategory} search={search} setSearch={setSearch} openStore={openStore} session={session} auth={()=>setAuthOpen(true)} requestLocation={requestCustomerLocation} locationReady={Boolean(customerLocation)} locationLabel={customerLocationLabel} requestStore={()=>window.location.assign("/merchant")} orders={()=>session?setScreen("orders"):setAuthOpen(true)} cartCount={cart.reduce((sum,item)=>sum+item.quantity,0)} cartOpen={()=>{if(selectedStore)setScreen("store");else toast("اختر متجراً أولاً لعرض السلة.");}} storeForm={newStore} setStoreForm={setNewStore} submitStore={requestStore} busy={busy}/></>
