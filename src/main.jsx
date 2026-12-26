@@ -1021,15 +1021,30 @@ function App() {
     finally{setBusy(false);}
   }
 
-  async function assignCourierToOrder(orderId,courierId){
+  async function assignCourierToOrder(orderId,courierId,reason){
     if(guardWrite())return;
     if(!courierId){toast("اختر مندوباً متصلاً ومعتمداً أولاً.");return;}
+    if(String(reason||"").trim().length<5){toast("اكتب سبب الإسناد أو إعادة الإسناد.");return;}
     setBusy(true);
     try{
-      const {error}=await supabase.rpc("admin_assign_order",{p_order_id:orderId,p_courier_id:courierId});
+      const {error}=await supabase.rpc("admin_reassign_order",{p_order_id:orderId,p_courier_id:courierId,p_reason:reason.trim()});
       if(error)throw error;
       await loadManager();
-      toast("تم إسناد الطلب للمندوب. أرسلنا إليه إشعاراً ويجب أن يؤكد خلال المهلة.");
+      toast("تم إسناد الطلب/إعادة إسناده، وأُرسل إشعار فوري للمندوب الجديد.");
+    }catch(error){toast(errorText(error));}
+    finally{setBusy(false);}
+  }
+
+  async function updateOrderStatus(orderId,status,reason){
+    if(guardWrite())return;
+    if(String(reason||"").trim().length<5){toast("اكتب سبب تغيير الحالة.");return;}
+    if(status==="cancelled"&&!window.confirm("سيتم إلغاء الطلب مع حفظ حالته السابقة وسبب الإلغاء. هل تريد المتابعة؟"))return;
+    setBusy(true);
+    try{
+      const {error}=await supabase.rpc("admin_update_order_status",{p_order_id:orderId,p_status:status,p_reason:reason.trim()});
+      if(error)throw error;
+      await loadManager();
+      toast(status==="cancelled"?"تم إلغاء الطلب وحفظ السبب والحالة السابقة.":"تم تحديث حالة الطلب وتسجيل التعديل.");
     }catch(error){toast(errorText(error));}
     finally{setBusy(false);}
   }
@@ -1420,7 +1435,7 @@ function App() {
       <section className="content">
         {!supabaseConfigured?<SetupState/>:loading?<EmptyState title="جارٍ الاتصال" body="نجهز حسابك ونحمّل المتاجر الحقيقية المعتمدة."/>:
           role==="manager"&&!isAdmin?<EmptyState title="مساحة JIB Manager خاصة" body={session?"هذا الحساب لا يملك صلاحية إدارة JIB.":"سجّل الدخول بحساب المدير المعتمد للوصول إلى لوحة الإدارة."} action={!session?<button className="primary" onClick={()=>setAuthOpen(true)}>تسجيل الدخول</button>:null}/>:
-          role==="manager"&&isAdmin?<ManagerScreen stores={managerStores} products={managerProducts} branches={pendingBranches} couriers={managerCouriers} settlements={managerSettlements} orders={managerOrders} priceTemplates={managerPriceTemplates} branchPriceOverrides={managerBranchPriceOverrides} savePriceTemplate={saveProductPriceTemplate} auditEvents={managerAuditEvents} optionTemplates={managerOptionTemplates} saveOptionTemplate={saveProductOptionTemplate} applyOptionTemplate={applyProductOptionTemplate} saveBranchPriceOverride={saveBranchPriceOverride} clearBranchPriceOverride={clearBranchPriceOverride} createSettlement={createCourierSettlement} markSettlementPaid={markCourierSettlementPaid} reconcileCOD={reconcileCOD} review={reviewEntity} assignCourier={assignCourierToOrder} optionDrafts={managerOptionDrafts} reviewOptionDrafts={reviewOptionDrafts} catalogStaging={managerCatalogStaging} reviewCatalogProducts={reviewCatalogProducts} pendingImages={managerPendingImages} uploadCatalogImage={uploadCatalogPendingImage} approveCatalogImage={approveCatalogPendingImage} saveBranchProfile={saveManagedBranchProfile} setBranchVisibility={setManagedBranchVisibility} busy={busy} deliveryFee={deliveryFee} setDeliveryFee={setDeliveryFee} saveDeliverySettings={saveDeliverySettings} deliveryFeeEnabled={deliveryFeeEnabled} courierCompensationModel={courierCompensationModel} setCourierCompensationModel={setCourierCompensationModel} courierAcceptanceDeadline={courierAcceptanceDeadline} setCourierAcceptanceDeadline={setCourierAcceptanceDeadline}/>:
+          role==="manager"&&isAdmin?<ManagerScreen stores={managerStores} products={managerProducts} branches={pendingBranches} couriers={managerCouriers} settlements={managerSettlements} orders={managerOrders} updateOrderStatus={updateOrderStatus} priceTemplates={managerPriceTemplates} branchPriceOverrides={managerBranchPriceOverrides} savePriceTemplate={saveProductPriceTemplate} auditEvents={managerAuditEvents} optionTemplates={managerOptionTemplates} saveOptionTemplate={saveProductOptionTemplate} applyOptionTemplate={applyProductOptionTemplate} saveBranchPriceOverride={saveBranchPriceOverride} clearBranchPriceOverride={clearBranchPriceOverride} createSettlement={createCourierSettlement} markSettlementPaid={markCourierSettlementPaid} reconcileCOD={reconcileCOD} review={reviewEntity} assignCourier={assignCourierToOrder} optionDrafts={managerOptionDrafts} reviewOptionDrafts={reviewOptionDrafts} catalogStaging={managerCatalogStaging} reviewCatalogProducts={reviewCatalogProducts} pendingImages={managerPendingImages} uploadCatalogImage={uploadCatalogPendingImage} approveCatalogImage={approveCatalogPendingImage} saveBranchProfile={saveManagedBranchProfile} setBranchVisibility={setManagedBranchVisibility} busy={busy} deliveryFee={deliveryFee} setDeliveryFee={setDeliveryFee} saveDeliverySettings={saveDeliverySettings} deliveryFeeEnabled={deliveryFeeEnabled} courierCompensationModel={courierCompensationModel} setCourierCompensationModel={setCourierCompensationModel} courierAcceptanceDeadline={courierAcceptanceDeadline} setCourierAcceptanceDeadline={setCourierAcceptanceDeadline}/>:
           role==="merchant"&&!merchantStores.length?<MerchantEntry session={session} auth={()=>setAuthOpen(true)} storeForm={newStore} setStoreForm={setNewStore} submitStore={requestStore} busy={busy}/>:
           role==="merchant"&&merchantStores.length?<MerchantScreen stores={merchantStores} selectedStoreId={merchantStoreId} setSelectedStoreId={setMerchantStoreId} orders={merchantOrders} products={pendingProducts} branches={pendingBranches.filter((b)=>b.store_id===merchantStoreId)} setBranchOpen={setMerchantBranchOpen} setProductAvailable={setMerchantProductAvailable} addProduct={addProduct} addBranch={addBranch} product={newProduct} setProduct={setNewProduct} branch={newBranch} setBranch={setNewBranch} accept={acceptMerchantOrder} busy={busy}/>:
           role==="courier"&&courier&&!courier.is_approved&&courier.kyc_status==="rejected"?<CourierApply courier={courier} form={courierForm} setForm={setCourierForm} kycFile={kycFile} setKycFile={setKycFile} submit={applyCourier} busy={busy}/>:
