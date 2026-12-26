@@ -43,7 +43,7 @@ function downloadCsv(filename,headers,rows){
   link.href=url;link.download=filename;document.body.appendChild(link);link.click();link.remove();
   setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
-function ManagerScreen({stores,products,branches,couriers,settlements,orders,auditEvents,customers,importBranches,updateOrderStatus,uploadBranchConsentEvidence,openBranchConsentEvidence,priceTemplates,branchPriceOverrides,savePriceTemplate,saveBranchPriceOverride,clearBranchPriceOverride,optionTemplates,saveOptionTemplate,applyOptionTemplate,createSettlement,markSettlementPaid,reconcileCOD,review,assignCourier,optionDrafts,reviewOptionDrafts,catalogStaging,reviewCatalogProducts,pendingImages,uploadCatalogImage,approveCatalogImage,saveBranchProfile,setBranchVisibility,busy,deliveryFee,setDeliveryFee,saveDeliverySettings,deliveryFeeEnabled,courierCompensationModel,setCourierCompensationModel,courierAcceptanceDeadline,setCourierAcceptanceDeadline}){
+function ManagerScreen({stores,products,branches,couriers,settlements,orders,auditEvents,customers,importBranches,saveImportBranch,updateOrderStatus,uploadBranchConsentEvidence,openBranchConsentEvidence,priceTemplates,branchPriceOverrides,savePriceTemplate,saveBranchPriceOverride,clearBranchPriceOverride,optionTemplates,saveOptionTemplate,applyOptionTemplate,createSettlement,markSettlementPaid,reconcileCOD,review,assignCourier,optionDrafts,reviewOptionDrafts,catalogStaging,reviewCatalogProducts,pendingImages,uploadCatalogImage,approveCatalogImage,saveBranchProfile,setBranchVisibility,busy,deliveryFee,setDeliveryFee,saveDeliverySettings,deliveryFeeEnabled,courierCompensationModel,setCourierCompensationModel,courierAcceptanceDeadline,setCourierAcceptanceDeadline}){
   const dayStart=new Date();dayStart.setHours(0,0,0,0);
   const todayOrders=(orders||[]).filter(order=>new Date(order.created_at).getTime()>=dayStart.getTime());
   const todaySales=todayOrders.filter(order=>order.status==="delivered").reduce((sum,order)=>sum+Number(order.total_mad||0),0);
@@ -95,7 +95,7 @@ function ManagerScreen({stores,products,branches,couriers,settlements,orders,aud
     <BranchPublicationManager branches={branches} save={saveBranchProfile} setVisibility={setBranchVisibility} uploadConsentEvidence={uploadBranchConsentEvidence} openConsentEvidence={openBranchConsentEvidence} busy={busy}/>
     <CatalogImageReview rows={pendingImages} approve={approveCatalogImage} busy={busy}/>
     <CatalogImportReview rows={catalogStaging} review={reviewCatalogProducts} uploadImage={uploadCatalogImage} busy={busy}/>
-    <CatalogBranchReview rows={importBranches||[]}/>
+    <CatalogBranchReview rows={importBranches||[]} save={saveImportBranch} uploadConsentEvidence={uploadBranchConsentEvidence} openConsentEvidence={openBranchConsentEvidence} busy={busy}/>
     <OptionDraftReview rows={optionDrafts} review={reviewOptionDrafts} busy={busy}/>
     <ReviewList title="متاجر تنتظر المراجعة" rows={stores} getName={x=>x.name} getExtra={x=>(CATEGORY_LABEL[x.category]||x.category)+" · "+x.city+" · "+(x.phone||"بدون هاتف")+(x.description?" · "+x.description:"")} review={(id,status)=>review("admin_review_store",id,status)} busy={busy}/>
     <ReviewList title="فروع تنتظر المراجعة" rows={branches} getName={x=>x.name} getExtra={x=>(x.store?.name||"متجر")+" · "+x.city+" · "+x.address+" · "+STATUS_LABEL[x.status]} review={(id,status)=>review("admin_review_branch",id,status)} busy={busy}/>
@@ -497,11 +497,15 @@ function CatalogImageReview({rows,approve,busy}){
   </section>;
 }
 
-function CatalogBranchReview({rows}){
+function CatalogBranchReview({rows,save,uploadConsentEvidence,openConsentEvidence,busy}){
   const [search,setSearch]=useState("");
   const [filter,setFilter]=useState("all");
   const [page,setPage]=useState(0);
-  const pageSize=15;
+  const [editingId,setEditingId]=useState(null);
+  const [form,setForm]=useState({});
+  const [locationBusy,setLocationBusy]=useState(false);
+  const pageSize=12;
+  const days=[["mon","الاثنين"],["tue","الثلاثاء"],["wed","الأربعاء"],["thu","الخميس"],["fri","الجمعة"],["sat","السبت"],["sun","الأحد"]];
   const filtered=(rows||[]).filter(row=>{
     const haystack=[row.import_store?.store_name,row.branch_name,row.address,row.city].join(" ").toLocaleLowerCase("ar");
     const matches=haystack.includes(search.trim().toLocaleLowerCase("ar"));
@@ -515,9 +519,68 @@ function CatalogBranchReview({rows}){
   const ready=(rows||[]).filter(row=>row.is_ready_for_order).length;
   const pages=Math.max(1,Math.ceil(filtered.length/pageSize));
   const visible=filtered.slice(page*pageSize,(page+1)*pageSize);
+  function startEdit(row){
+    setEditingId(row.id);
+    setForm({
+      maps_url:row.maps_url||"",
+      maps_url_type:row.maps_url_type||"none",
+      latitude:row.latitude==null?"":String(row.latitude),
+      longitude:row.longitude==null?"":String(row.longitude),
+      opening_hours:row.opening_hours||Object.fromEntries(days.map(([key])=>[key,{open:"09:00",close:"22:00",closed:false}])),
+      hours_status:row.hours_status==="unknown"?"branch_confirmed":row.hours_status,
+      hours_text:row.hours_text||"",
+      consent_contact_name:row.consent_contact_name||"",
+      consent_contact_role:row.consent_contact_role||"",
+      consent_method:row.consent_method||"",
+      consent_recorded_at:row.consent_recorded_at?new Date(row.consent_recorded_at).toISOString().slice(0,16):"",
+      consent_evidence_storage_path:row.consent_evidence_storage_path||""
+    });
+  }
+  function setHour(day,key,value){
+    setForm(current=>({...current,opening_hours:{...current.opening_hours,[day]:{...(current.opening_hours?.[day]||{}),[key]:value}}}));
+  }
+  function useCurrentLocation(){
+    if(!navigator.geolocation){alert("المتصفح لا يدعم تحديد الموقع.");return;}
+    setLocationBusy(true);
+    navigator.geolocation.getCurrentPosition(position=>{
+      const lat=Number(position.coords.latitude.toFixed(6));
+      const lng=Number(position.coords.longitude.toFixed(6));
+      setForm(current=>({...current,latitude:String(lat),longitude:String(lng),maps_url:"https://www.google.com/maps/search/?api=1&query="+lat+","+lng,maps_url_type:"place_pin"}));
+      setLocationBusy(false);
+    },error=>{alert(error.message||"تعذر تحديد الموقع. أدخل رابط خرائط Google.");setLocationBusy(false);},{enableHighAccuracy:true,timeout:15000,maximumAge:0});
+  }
+  function updateMapsUrl(value){
+    const coords=extractGoogleMapsCoordinates(value);
+    setForm(current=>({...current,maps_url:value,maps_url_type:coords?"place_pin":value.trim()?"search_query":"none",...(coords?{latitude:String(coords.lat),longitude:String(coords.lng)}:{})}));
+  }
+  async function saveBranch(row){
+    const lat=Number(form.latitude),lng=Number(form.longitude);
+    const hasCoords=form.latitude.trim()!==""&&form.longitude.trim()!==""&&Number.isFinite(lat)&&Number.isFinite(lng)&&lat>=-90&&lat<=90&&lng>=-180&&lng<=180;
+    const hasHours=days.every(([key])=>form.opening_hours?.[key]?.closed===true||(form.opening_hours?.[key]?.open&&form.opening_hours?.[key]?.close));
+    const hasConsent=Boolean(form.consent_contact_name.trim()&&form.consent_contact_role.trim()&&form.consent_method&&form.consent_recorded_at&&form.consent_evidence_storage_path.startsWith("storage://jib-branch-consents/"));
+    const patch={
+      maps_url:form.maps_url.trim()||null,
+      maps_url_type:form.maps_url_type,
+      latitude:hasCoords?lat:null,
+      longitude:hasCoords?lng:null,
+      location_status:hasCoords?"verified_coordinates":"address_only",
+      opening_hours:hasHours?form.opening_hours:null,
+      hours_status:hasHours?(form.hours_status||"branch_confirmed"):"unknown",
+      hours_text:form.hours_text.trim()||null,
+      consent_contact_name:form.consent_contact_name.trim()||null,
+      consent_contact_role:form.consent_contact_role.trim()||null,
+      consent_method:form.consent_method||null,
+      consent_recorded_at:form.consent_recorded_at?new Date(form.consent_recorded_at).toISOString():null,
+      consent_evidence_storage_path:form.consent_evidence_storage_path||null,
+      consent_status:hasConsent?"documented":"owner_attested"
+    };
+    const ok=await save?.(row.id,patch);
+    if(ok)setEditingId(null);
+  }
+  const csvRows=filtered.map(row=>[row.import_store?.store_name,row.branch_name,row.branch_type,row.address,row.city,row.latitude,row.longitude,row.maps_url,row.maps_url_type,row.hours_text,row.hours_status,row.location_status,row.approval_status,row.consent_status,row.source_url]);
   return <section className="catalog-branch-review">
     <div className="section-title"><div><h3>دليل الفروع المرشحة</h3><p>{rows.length} فرعاً من المصادر · {ready} جاهز فعلياً للطلب · بقية الفروع مسودات غير منشورة</p></div>
-      <button className="secondary" onClick={()=>downloadCsv("JIB-branch-directory.csv",["العلامة","الفرع","النوع","العنوان","المدينة","خط العرض","خط الطول","رابط خرائط","نوع رابط الخرائط","الساعات","حالة الساعات","الموقع","الموافقة","دليل الموافقة","المصدر"],filtered.map(row=>[row.import_store?.store_name,row.branch_name,row.branch_type,row.address,row.city,row.latitude,row.longitude,row.maps_url,row.maps_url_type,row.hours_text,row.hours_status,row.location_status,row.approval_status,row.consent_status,row.source_url]))}>تصدير الفروع إلى Excel (CSV)</button>
+      <button className="secondary" onClick={()=>downloadCsv("JIB-branch-directory.csv",["العلامة","الفرع","النوع","العنوان","المدينة","خط العرض","خط الطول","رابط خرائط","نوع رابط الخرائط","الساعات","حالة الساعات","الموقع","الموافقة","دليل الموافقة","المصدر"],csvRows)}>تصدير الفروع إلى Excel (CSV)</button>
     </div>
     <div className="catalog-branch-toolbar">
       <input value={search} onChange={event=>{setSearch(event.target.value);setPage(0);}} placeholder="ابحث بالعلامة أو الفرع أو العنوان…"/>
@@ -535,20 +598,57 @@ function CatalogBranchReview({rows}){
           <span className={row.is_ready_for_order?"status-pill approved":"status-pill pending"}>{row.is_ready_for_order?"جاهز للطلب":"غير منشور"}</span></div>
         <p>{row.address||"لا يوجد عنوان مادي — قناة إلكترونية"}</p>
         <div className="catalog-branch-statuses">
-          <span>الموقع: {row.location_status==="verified_coordinates"?"إحداثيات مسجلة": "يحتاج تثبيت GPS"}</span>
-          <span>الساعات: {row.hours_status==="official_weekly"?"أسبوعية من المصدر":row.hours_status==="official_today_only"?"ساعات اليوم فقط":row.hours_status==="third_party_weekly"?"من قائمة طرف ثالث":"غير موثقة"}</span>
-          <span>الموافقة: {row.consent_status==="documented"?"دليل محفوظ": "إقرار المالك فقط — الدليل مطلوب"}</span>
+          <span>الموقع: {row.location_status==="verified_coordinates"?"إحداثيات مسجلة":"يحتاج تثبيت GPS"}</span>
+          <span>الساعات: {row.hours_status==="official_weekly"?"أسبوعية من المصدر":row.hours_status==="branch_confirmed"?"مؤكدة عند الفرع":row.hours_status==="official_today_only"?"ساعات اليوم فقط":row.hours_status==="third_party_weekly"?"من قائمة طرف ثالث":"غير موثقة"}</span>
+          <span>الموافقة: {row.consent_status==="documented"?"دليل محفوظ":"إقرار المالك فقط — الدليل مطلوب"}</span>
         </div>
         {row.hours_text&&<small>{row.hours_text}</small>}
         <div className="catalog-branch-links">
           {row.maps_url&&<a href={row.maps_url} target="_blank" rel="noreferrer">فتح بحث Google Maps</a>}
           {row.source_url&&<a href={row.source_url} target="_blank" rel="noreferrer">فتح المصدر</a>}
+          {row.consent_evidence_storage_path&&<button type="button" className="secondary small-button" onClick={()=>openConsentEvidence?.(row.consent_evidence_storage_path)}>عرض دليل الموافقة</button>}
         </div>
         {row.branch_type==="online_only"&&<small className="availability-confirm">لا يمكن تفعيل الشراء المباشر للمندوب قبل وجود نقطة استلام مادية.</small>}
+        <button type="button" className="secondary" onClick={()=>editingId===row.id?setEditingId(null):startEdit(row)}>إكمال بيانات الفرع</button>
+        {editingId===row.id&&<div className="catalog-branch-editor">
+          <label>رابط Google Maps (رابط دبوس مباشر يملأ الإحداثيات إن أمكن)
+            <input value={form.maps_url} onChange={event=>updateMapsUrl(event.target.value)} placeholder="الصق رابط Google Maps"/>
+          </label>
+          <button type="button" className="secondary" disabled={locationBusy} onClick={useCurrentLocation}>استعمل موقعي الحالي (وأنا داخل الفرع)</button>
+          <div className="branch-coordinate-grid">
+            <label>خط العرض<input inputMode="decimal" value={form.latitude} onChange={event=>setForm(current=>({...current,latitude:event.target.value}))}/></label>
+            <label>خط الطول<input inputMode="decimal" value={form.longitude} onChange={event=>setForm(current=>({...current,longitude:event.target.value}))}/></label>
+          </div>
+          <label>ملخص ساعات العمل<input value={form.hours_text} onChange={event=>setForm(current=>({...current,hours_text:event.target.value}))} placeholder="مثال: يومياً 09:00–22:00"/></label>
+          <label>مصدر الساعات
+            <select value={form.hours_status} onChange={event=>setForm(current=>({...current,hours_status:event.target.value}))}>
+              <option value="branch_confirmed">أكدها الفرع مباشرة</option>
+              <option value="official_weekly">جدول أسبوعي رسمي</option>
+              <option value="third_party_weekly">جدول طرف ثالث</option>
+              <option value="official_today_only">ساعات اليوم فقط</option>
+              <option value="unknown">غير مؤكدة</option>
+            </select>
+          </label>
+          <div className="branch-hours-editor"><b>جدول الأسبوع</b>{days.map(([key,label])=><div className="branch-hours-row" key={key}>
+            <strong>{label}</strong>
+            <label>من<input type="time" value={form.opening_hours?.[key]?.open||"09:00"} disabled={form.opening_hours?.[key]?.closed} onChange={event=>setHour(key,"open",event.target.value)}/></label>
+            <label>إلى<input type="time" value={form.opening_hours?.[key]?.close||"22:00"} disabled={form.opening_hours?.[key]?.closed} onChange={event=>setHour(key,"close",event.target.value)}/></label>
+            <label className="branch-closed-check"><input type="checkbox" checked={Boolean(form.opening_hours?.[key]?.closed)} onChange={event=>setHour(key,"closed",event.target.checked)}/> مغلق</label>
+          </div>)}</div>
+          <label>اسم المسؤول الذي أكد الموافقة<input value={form.consent_contact_name} onChange={event=>setForm(current=>({...current,consent_contact_name:event.target.value}))}/></label>
+          <label>صفة المسؤول<input value={form.consent_contact_role} onChange={event=>setForm(current=>({...current,consent_contact_role:event.target.value}))}/></label>
+          <label>طريقة الموافقة<select value={form.consent_method} onChange={event=>setForm(current=>({...current,consent_method:event.target.value}))}><option value="">اختر الطريقة</option><option value="written">وثيقة مكتوبة</option><option value="email">بريد إلكتروني</option><option value="in_person">موافقة حضورية موثقة</option><option value="phone">مكالمة مع دليل مكتوب</option></select></label>
+          <label>تاريخ الموافقة<input type="datetime-local" value={form.consent_recorded_at} onChange={event=>setForm(current=>({...current,consent_recorded_at:event.target.value}))}/></label>
+          <label>رفع صورة/وثيقة الموافقة من الهاتف<input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" capture="environment" disabled={busy} onChange={async event=>{const path=await uploadConsentEvidence?.(row.id,event.target.files?.[0]);if(path)setForm(current=>({...current,consent_evidence_storage_path:path}));}}/></label>
+          {form.consent_evidence_storage_path&&<small>دليل خاص محفوظ: {form.consent_evidence_storage_path.split("/").slice(-1)[0]}</small>}
+          <div className="catalog-branch-editor-actions"><button className="primary" disabled={busy} onClick={()=>saveBranch(row)}>حفظ بيانات الفرع</button><button className="secondary" onClick={()=>setEditingId(null)}>إلغاء</button></div>
+          <small>لا يصبح الفرع جاهزاً للطلب إلا بعد تثبيت دبوس الموقع، إكمال جدول الأسبوع، وإرفاق دليل الموافقة.</small>
+        </div>}
       </article>)}</div>}
     <div className="option-draft-pagination"><button className="secondary" disabled={page===0} onClick={()=>setPage(value=>Math.max(0,value-1))}>السابق</button><span>صفحة {page+1} من {pages} · {filtered.length} فرع</span><button className="secondary" disabled={page+1>=pages} onClick={()=>setPage(value=>Math.min(pages-1,value+1))}>التالي</button></div>
   </section>;
 }
+
 
 function CatalogImportReview({rows,review,uploadImage,busy}){
   const [statusFilter,setStatusFilter]=useState("pending");
