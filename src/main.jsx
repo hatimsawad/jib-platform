@@ -351,10 +351,10 @@ function App() {
     if (screen !== "orders" || !session || !supabaseConfigured) return;
     let active=true;
     const load=async()=>{
-      let result=await supabase.from("orders").select("id,status,subtotal_mad,delivery_fee_mad,total_mad,created_at,delivery_address,store_id,branch_id,courier_fee_mad,payment_status,order_items(id,product_id,product_name_snapshot,quantity,line_total_mad),order_adjustments(id,order_item_id,reason,jib_unit_price_mad,cashier_unit_price_mad,difference_per_unit_mad,quantity,line_difference_mad,customer_decision)")
+      let result=await supabase.from("orders").select("id,status,subtotal_mad,delivery_fee_mad,total_mad,created_at,delivery_address,store_id,branch_id,courier_fee_mad,payment_status,order_items(id,product_id,product_name_snapshot,quantity,line_total_mad,customization_snapshot),order_adjustments(id,order_item_id,reason,jib_unit_price_mad,cashier_unit_price_mad,difference_per_unit_mad,quantity,line_difference_mad,customer_decision)")
         .eq("customer_id",session.user.id).order("created_at",{ascending:false}).limit(50);
       if(result.error){
-        result=await supabase.from("orders").select("id,status,subtotal_mad,delivery_fee_mad,total_mad,created_at,delivery_address,store_id,branch_id,courier_fee_mad,payment_status,order_items(id,product_id,product_name_snapshot,quantity,line_total_mad)")
+        result=await supabase.from("orders").select("id,status,subtotal_mad,delivery_fee_mad,total_mad,created_at,delivery_address,store_id,branch_id,courier_fee_mad,payment_status,order_items(id,product_id,product_name_snapshot,quantity,line_total_mad,customization_snapshot)")
           .eq("customer_id",session.user.id).order("created_at",{ascending:false}).limit(50);
       }
       if (!active) return;
@@ -675,9 +675,9 @@ function App() {
       supabase.from("products").select("id,name,store_id,status,price_mad,description,store:stores(name)").order("created_at",{ascending:false}).limit(200),
       supabase.from("store_branches").select("id,name,store_id,status,is_open,address,city,store:stores(name)").order("created_at",{ascending:false}).limit(200),
       supabase.from("courier_profiles").select("user_id,legal_name,identity_document_path,kyc_status,kyc_review_note,city,vehicle_type,is_approved,is_online,last_seen_at").order("created_at",{ascending:false}).limit(200),
-      supabase.from("delivery_settings").select("customer_delivery_fee_mad,delivery_fee_enabled").eq("singleton",true).maybeSingle(),
+      supabase.from("delivery_settings").select("customer_delivery_fee_mad,delivery_fee_enabled,courier_compensation_model,courier_compensation_bands,courier_acceptance_deadline_seconds").eq("singleton",true).maybeSingle(),
       supabase.from("courier_settlements").select("id,courier_id,period_start,period_end,delivery_earnings_mad,status,created_at,paid_at").order("created_at",{ascending:false}).limit(100),
-      supabase.from("orders").select("id,status,total_mad,created_at,customer_phone,delivery_address,payment_status,courier_id,store:stores(name),branch:store_branches!orders_branch_store_match(name,address),order_items(product_name_snapshot,quantity,line_total_mad)").order("created_at",{ascending:false}).limit(200)
+      supabase.from("orders").select("id,status,total_mad,created_at,customer_phone,delivery_address,payment_status,courier_id,store:stores(name),branch:store_branches!orders_branch_store_match(name,address),order_items(product_name_snapshot,quantity,line_total_mad,customization_snapshot)").order("created_at",{ascending:false}).limit(200)
     ]);
     for(const e of [s.error,p.error,b.error,c.error,settings.error,settlements.error,allOrders.error])if(e)toast(errorText(e));
     setManagerStores(s.data||[]);setManagerProducts(p.data||[]);
@@ -689,7 +689,12 @@ function App() {
     }));
     setManagerCouriers(courierRows);
     setPendingBranches(b.data||[]);setManagerSettlements(settlements.data||[]);setManagerOrders(allOrders.data||[]);
-    if(settings.data){setDeliveryFee(String(settings.data.customer_delivery_fee_mad));setDeliveryFeeEnabled(settings.data.delivery_fee_enabled);}
+    if(settings.data){
+      setDeliveryFee(String(settings.data.customer_delivery_fee_mad));
+      setDeliveryFeeEnabled(settings.data.delivery_fee_enabled);
+      setCourierCompensationModel(settings.data.courier_compensation_model==="A"?"A":settings.data.courier_compensation_model==="B"?"B":"unconfigured");
+      setCourierAcceptanceDeadline(String(settings.data.courier_acceptance_deadline_seconds??60));
+    }
   }
   useEffect(()=>{
     if(role!=="manager"||!isAdmin)return;
@@ -828,9 +833,9 @@ function App() {
   }
   async function loadCourierWork(){
     if(!session)return;
-    let jobsQuery=await supabase.from("orders").select("id,status,total_mad,courier_fee_mad,delivery_address,customer_phone,created_at,store_id,store:stores(name,phone),branch:store_branches!orders_branch_store_match(name,address,city),order_items(id,product_name_snapshot,quantity,line_total_mad,cashier_unit_price_mad)").eq("courier_id",session.user.id).in("status",["assigned","picked_up","shopping","paid_at_cashier","en_route","awaiting_customer_decision"]).order("created_at");
+    let jobsQuery=await supabase.from("orders").select("id,status,total_mad,courier_fee_mad,delivery_address,customer_phone,created_at,store_id,store:stores(name,phone),branch:store_branches!orders_branch_store_match(name,address,city),order_items(id,product_name_snapshot,quantity,line_total_mad,cashier_unit_price_mad,customization_snapshot)").eq("courier_id",session.user.id).in("status",["assigned","picked_up","shopping","paid_at_cashier","en_route","awaiting_customer_decision"]).order("created_at");
     if(jobsQuery.error){
-      jobsQuery=await supabase.from("orders").select("id,status,total_mad,courier_fee_mad,delivery_address,customer_phone,created_at,store_id,store:stores(name,phone),branch:store_branches!orders_branch_store_match(name,address,city),order_items(id,product_name_snapshot,quantity,line_total_mad)").eq("courier_id",session.user.id).in("status",["assigned","picked_up"]).order("created_at");
+      jobsQuery=await supabase.from("orders").select("id,status,total_mad,courier_fee_mad,delivery_address,customer_phone,created_at,store_id,store:stores(name,phone),branch:store_branches!orders_branch_store_match(name,address,city),order_items(id,product_name_snapshot,quantity,line_total_mad,customization_snapshot)").eq("courier_id",session.user.id).in("status",["assigned","picked_up"]).order("created_at");
     }
     const [wallet,summary]=await Promise.all([
       supabase.from("courier_wallet_ledger").select("id,order_id,entry_type,amount_mad,note,created_at").eq("courier_id",session.user.id).order("created_at",{ascending:false}).limit(100),
@@ -1225,7 +1230,7 @@ function OrdersScreen({orders,cancel,decide}){
     <div className="row-between"><b>طلب #{order.id.slice(0,8).toUpperCase()}</b><span className={"status status-"+order.status}>{STATUS_LABEL[order.status]||order.status}</span></div>
     <div className="order-details"><span>{new Date(order.created_at).toLocaleString("ar-MA")} · المنتجات {money(order.subtotal_mad)} · التوصيل {money(order.delivery_fee_mad)}</span><strong>المجموع {money(order.total_mad)}</strong></div>
     <p>{order.delivery_address}</p>
-    <div className="item-snapshot">{(order.order_items||[]).map((item,i)=><span key={i}>{item.product_name_snapshot} × {item.quantity} — {money(item.line_total_mad)}</span>)}</div>
+    <div className="item-snapshot">{(order.order_items||[]).map((item,i)=><div key={i}><span>{item.product_name_snapshot} × {item.quantity} — {money(item.line_total_mad)}</span>{(item.customization_snapshot||[]).filter(entry=>entry.option_name).map(entry=><small key={entry.option_id}>• {entry.group_title}: {entry.option_name}</small>)}{(item.customization_snapshot||[]).find(entry=>entry.customer_note)?.customer_note&&<small>ملاحظة الزبون: {(item.customization_snapshot||[]).find(entry=>entry.customer_note).customer_note}</small>}</div>)}</div>
     {(order.order_adjustments||[]).filter(a=>a.customer_decision==="pending").map(adjustment=>{
       const alternatives=replacementLists[order.id]||[];
       const selected=replacementSelection[adjustment.id]||"";
@@ -1320,6 +1325,8 @@ function CourierScreen({courier,online,setOnline,warning,jobs,ledger,walletSumma
     <section className="reference-panel" id="courier-jobs"><div className="reference-panel-heading"><h3>الطلبات المسندة إليك</h3><small>الإسناد تلقائي</small></div>
       {!jobs.length?<EmptyState title="لا توجد طلبات مسندة" body="عندما يتوفر طلب مناسب أثناء اتصالك سيُسند إليك تلقائياً."/>:<div className="order-list">{jobs.map(job=><article className="order-card" key={job.id}><div className="row-between"><b>طلب #{job.id.slice(0,8).toUpperCase()}</b><span className={"status status-"+job.status}>{STATUS_LABEL[job.status]}</span></div><div className="pickup-details"><b>الاستلام من: {job.store?.name||"المتجر"}</b><span>{job.branch?.name||""} · {job.branch?.address||"عنوان الفرع غير متوفر"}</span></div><div className="order-details"><span>التوصيل إلى: {job.delivery_address}</span><strong>مستحقك: {money(job.courier_fee_mad)}</strong></div><p>هاتف الزبون: <a href={job.customer_phone?"tel:"+job.customer_phone:undefined}>{job.customer_phone||"غير متوفر"}</a></p><div className="item-snapshot">{(job.order_items||[]).map((item,i)=><div className="courier-item-price-row" key={item.id||i}>
           <span>{item.product_name_snapshot} × {item.quantity}</span>
+          {(item.customization_snapshot||[]).filter(entry=>entry.option_name).map(entry=><small key={entry.option_id}>• {entry.group_title}: {entry.option_name}</small>)}
+          {(item.customization_snapshot||[]).find(entry=>entry.customer_note)?.customer_note&&<small>ملاحظة الزبون: {(item.customization_snapshot||[]).find(entry=>entry.customer_note).customer_note}</small>}
           {["shopping","awaiting_customer_decision"].includes(job.status)&&<div className="courier-price-entry">
             <input type="number" min="0.01" step="0.01" inputMode="decimal" placeholder="سعر الوحدة بالكاشير" value={cashierPrices[item.id]??item.cashier_unit_price_mad??""} onChange={e=>setCashierPrices(current=>({...current,[item.id]:e.target.value}))}/>
             <button className="secondary small-button" disabled={busy||job.status==="awaiting_customer_decision"||!cashierPrices[item.id]} onClick={()=>recordCashierPrice(job.id,item.id,Number(cashierPrices[item.id]))}>حفظ السعر</button>
