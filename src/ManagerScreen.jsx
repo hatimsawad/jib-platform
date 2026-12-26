@@ -34,7 +34,7 @@ function extractGoogleMapsCoordinates(input) {
   return null;
 }
 
-function ManagerScreen({stores,products,branches,couriers,settlements,orders,auditEvents,priceTemplates,branchPriceOverrides,savePriceTemplate,saveBranchPriceOverride,clearBranchPriceOverride,optionTemplates,saveOptionTemplate,applyOptionTemplate,createSettlement,markSettlementPaid,reconcileCOD,review,assignCourier,optionDrafts,reviewOptionDrafts,catalogStaging,reviewCatalogProducts,pendingImages,uploadCatalogImage,approveCatalogImage,saveBranchProfile,setBranchVisibility,busy,deliveryFee,setDeliveryFee,saveDeliverySettings,deliveryFeeEnabled,courierCompensationModel,setCourierCompensationModel,courierAcceptanceDeadline,setCourierAcceptanceDeadline}){
+function ManagerScreen({stores,products,branches,couriers,settlements,orders,auditEvents,updateOrderStatus,priceTemplates,branchPriceOverrides,savePriceTemplate,saveBranchPriceOverride,clearBranchPriceOverride,optionTemplates,saveOptionTemplate,applyOptionTemplate,createSettlement,markSettlementPaid,reconcileCOD,review,assignCourier,optionDrafts,reviewOptionDrafts,catalogStaging,reviewCatalogProducts,pendingImages,uploadCatalogImage,approveCatalogImage,saveBranchProfile,setBranchVisibility,busy,deliveryFee,setDeliveryFee,saveDeliverySettings,deliveryFeeEnabled,courierCompensationModel,setCourierCompensationModel,courierAcceptanceDeadline,setCourierAcceptanceDeadline}){
   const dayStart=new Date();dayStart.setHours(0,0,0,0);
   const todayOrders=(orders||[]).filter(order=>new Date(order.created_at).getTime()>=dayStart.getTime());
   const todaySales=todayOrders.filter(order=>order.status==="delivered").reduce((sum,order)=>sum+Number(order.total_mad||0),0);
@@ -78,7 +78,7 @@ function ManagerScreen({stores,products,branches,couriers,settlements,orders,aud
         <div className="order-details"><span>{order.customer_phone} · {order.branch?.address||""}</span><strong>{money(order.total_mad)}</strong></div>
         <p>{order.delivery_address}</p>
         <div className="item-snapshot">{(order.order_items||[]).map((item,i)=><div key={i}><span>{item.product_name_snapshot} × {item.quantity}</span>{(item.customization_snapshot||[]).filter(entry=>entry.option_name).map(entry=><small key={entry.option_id}>• {entry.group_title}: {entry.option_name}</small>)}{(item.customization_snapshot||[]).find(entry=>entry.customer_note)?.customer_note&&<small>ملاحظة: {(item.customization_snapshot||[]).find(entry=>entry.customer_note).customer_note}</small>}</div>)}</div>
-        {!order.courier_id&&["placed","accepted"].includes(order.status)&&<ManualCourierAssignment order={order} couriers={couriers} assign={assignCourier} busy={busy}/>}
+        {!["delivered","cancelled"].includes(order.status)&&<ManagerOrderActions order={order} couriers={couriers} assign={assignCourier} updateStatus={updateOrderStatus} busy={busy}/>}
         <div className="row-between"><small>COD: {order.payment_status==="reconciled"?"تم تسليمه إلى JIB":order.payment_status==="collected"?"محصل من الزبون — بانتظار تسليمه":"بانتظار التحصيل"}</small>
           {order.payment_status==="collected"&&<button className="primary small-button" disabled={busy} onClick={()=>reconcileCOD(order.id)}>تأكيد استلام COD من المندوب</button>}
         </div>
@@ -600,17 +600,39 @@ function OptionDraftReview({rows,review,busy}){
   </section>;
 }
 
-function ManualCourierAssignment({order,couriers,assign,busy}){
+function ManagerOrderActions({order,couriers,assign,updateStatus,busy}){
   const [selected,setSelected]=useState("");
+  const [reason,setReason]=useState("");
+  const [nextStatus,setNextStatus]=useState(order.status);
   const available=(couriers||[]).filter(c=>c.is_approved&&c.is_online);
-  return <div className="manual-courier-assignment">
-    <label>إسناد يدوي لمندوب متصل
-      <select value={selected} onChange={event=>setSelected(event.target.value)}>
-        <option value="">اختر المندوب</option>
-        {available.map(c=><option key={c.user_id} value={c.user_id}>{c.legal_name||c.user_id.slice(0,8)} · {c.city}</option>)}
+  const canReassign=["placed","accepted","assigned","arrived_at_store"].includes(order.status);
+  const statuses=[
+    ["placed","تم الطلب"],["accepted","مقبول"],["assigned","أُسند للمندوب"],
+    ["arrived_at_store","وصل للمحل"],["shopping","قيد الشراء"],
+    ["paid_at_cashier","تم الدفع"],["en_route","في الطريق"],
+    ["awaiting_customer_decision","بانتظار قرار الزبون"],["delivered","تم التسليم"],["cancelled","ملغى"]
+  ];
+  const deliveredBlocked=nextStatus==="delivered"&&!["collected","reconciled"].includes(order.payment_status);
+  return <div className="manager-order-actions">
+    {canReassign&&<div className="manual-courier-assignment">
+      <label>{order.courier_id?"إعادة إسناد لمندوب متصل":"إسناد يدوي لمندوب متصل"}
+        <select value={selected} onChange={event=>setSelected(event.target.value)}>
+          <option value="">اختر المندوب</option>
+          {available.map(c=><option key={c.user_id} value={c.user_id}>{c.legal_name||c.user_id.slice(0,8)} · {c.city}</option>)}
+        </select>
+      </label>
+      <button type="button" className="secondary small-button" disabled={busy||!selected||selected===order.courier_id||reason.trim().length<5} onClick={()=>assign(order.id,selected,reason)}>{order.courier_id?"إعادة إسناد":"إسناد الطلب"}</button>
+    </div>}
+    <label>تغيير الحالة
+      <select value={nextStatus} onChange={event=>setNextStatus(event.target.value)}>
+        {statuses.map(([value,label])=><option key={value} value={value}>{label}</option>)}
       </select>
     </label>
-    <button type="button" className="secondary small-button" disabled={busy||!selected} onClick={()=>assign(order.id,selected)}>إسناد الطلب</button>
+    <label>سبب التعديل / الإلغاء (إجباري)
+      <textarea rows={2} maxLength={300} value={reason} onChange={event=>setReason(event.target.value)} placeholder="اكتب السبب الذي سيُحفظ في سجل الطلب."/>
+    </label>
+    {deliveredBlocked&&<small className="muted-note">لا يمكن وضع «تم التسليم» قبل تسجيل تحصيل COD.</small>}
+    <button type="button" className={nextStatus==="cancelled"?"danger":"secondary"} disabled={busy||nextStatus===order.status||reason.trim().length<5||deliveredBlocked} onClick={()=>updateStatus(order.id,nextStatus,reason)}>حفظ الحالة</button>
   </div>;
 }
 
