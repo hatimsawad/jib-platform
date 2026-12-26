@@ -115,6 +115,8 @@ function App() {
   const [managerOrders,setManagerOrders] = useState([]);
   const [deliveryFee,setDeliveryFee] = useState("0");
   const [deliveryFeeEnabled,setDeliveryFeeEnabled] = useState(false);
+  const [courierCompensationModel,setCourierCompensationModel] = useState("B");
+  const [courierAcceptanceDeadline,setCourierAcceptanceDeadline] = useState("60");
   const [courierOnline,setCourierOnline] = useState(false);
   const [courierJobs,setCourierJobs] = useState([]);
   const [ledger,setLedger] = useState([]);
@@ -189,9 +191,18 @@ function App() {
   const loadCustomerDeliverySettings = useCallback(async () => {
     if (!supabaseConfigured) return;
     const {data,error}=await supabase.from("delivery_settings")
-      .select("customer_delivery_fee_mad,delivery_fee_enabled").eq("singleton",true).maybeSingle();
+      .select("customer_delivery_fee_mad,delivery_fee_enabled,courier_compensation_model,courier_compensation_bands,courier_acceptance_deadline_seconds")
+      .eq("singleton",true).maybeSingle();
     if(error){toast(errorText(error));setCustomerDeliverySettings(null);}
-    else setCustomerDeliverySettings(data||null);
+    else{
+      setCustomerDeliverySettings(data||null);
+      if(data){
+        setDeliveryFee(String(data.customer_delivery_fee_mad??"0"));
+        setDeliveryFeeEnabled(Boolean(data.delivery_fee_enabled));
+        setCourierCompensationModel(data.courier_compensation_model==="A"?"A":data.courier_compensation_model==="B"?"B":"unconfigured");
+        setCourierAcceptanceDeadline(String(data.courier_acceptance_deadline_seconds??60));
+      }
+    }
   },[toast]);
 
   const loadStores = useCallback(async (location=null) => {
@@ -727,9 +738,26 @@ function App() {
     if(guardWrite())return;
     event.preventDefault();setBusy(true);
     try{
-      const {error}=await supabase.from("delivery_settings").update({customer_delivery_fee_mad:Number(deliveryFee),delivery_fee_enabled:true}).eq("singleton",true);
+      const model=courierCompensationModel;
+      if(!["A","B"].includes(model)){toast("اختر نموذج أجرة المندوب A أو B.");return;}
+      const bands=model==="A"
+        ?[{max_km:5,fee_mad:10},{max_km:13,fee_mad:20},{max_km:null,fee_mad:25}]
+        :[{max_km:6,fee_mad:10},{max_km:11,fee_mad:20},{max_km:15,fee_mad:25},{max_km:null,fee_mad:30}];
+      const deadline=Number(courierAcceptanceDeadline);
+      if(!Number.isInteger(deadline)||deadline<15||deadline>900){toast("مهلة تأكيد المندوب يجب أن تكون بين 15 و900 ثانية.");return;}
+      const fee=Number(deliveryFee);
+      if(!Number.isFinite(fee)||fee<0){toast("أدخل رسماً صالحاً للتوصيل.");return;}
+      const {error}=await supabase.from("delivery_settings").update({
+        customer_delivery_fee_mad:fee,
+        delivery_fee_enabled:true,
+        courier_compensation_model:model,
+        courier_compensation_bands:bands,
+        courier_acceptance_deadline_seconds:deadline
+      }).eq("singleton",true);
       if(error)throw error;
-      setDeliveryFeeEnabled(true);toast("تم حفظ رسوم التوصيل. لا تُحتسب أجرة المندوب كخصم من مستحقه.");
+      setDeliveryFeeEnabled(true);
+      setCustomerDeliverySettings(current=>({...current,customer_delivery_fee_mad:fee,delivery_fee_enabled:true,courier_compensation_model:model,courier_compensation_bands:bands,courier_acceptance_deadline_seconds:deadline}));
+      toast("تم حفظ رسوم التوصيل وأجرة المندوب ومهلة إعادة الإسناد على قاعدة الاختبار فقط.");
     }catch(error){toast(errorText(error));}
     finally{setBusy(false);}
   }
@@ -921,7 +949,7 @@ function App() {
       <section className="content">
         {!supabaseConfigured?<SetupState/>:loading?<EmptyState title="جارٍ الاتصال" body="نجهز حسابك ونحمّل المتاجر الحقيقية المعتمدة."/>:
           role==="manager"&&!isAdmin?<EmptyState title="مساحة JIB Manager خاصة" body={session?"هذا الحساب لا يملك صلاحية إدارة JIB.":"سجّل الدخول بحساب المدير المعتمد للوصول إلى لوحة الإدارة."} action={!session?<button className="primary" onClick={()=>setAuthOpen(true)}>تسجيل الدخول</button>:null}/>:
-          role==="manager"&&isAdmin?<ManagerScreen stores={managerStores} products={managerProducts} branches={pendingBranches} couriers={managerCouriers} settlements={managerSettlements} orders={managerOrders} createSettlement={createCourierSettlement} markSettlementPaid={markCourierSettlementPaid} reconcileCOD={reconcileCOD} review={reviewEntity} busy={busy} deliveryFee={deliveryFee} setDeliveryFee={setDeliveryFee} saveDeliverySettings={saveDeliverySettings} deliveryFeeEnabled={deliveryFeeEnabled}/>:
+          role==="manager"&&isAdmin?<ManagerScreen stores={managerStores} products={managerProducts} branches={pendingBranches} couriers={managerCouriers} settlements={managerSettlements} orders={managerOrders} createSettlement={createCourierSettlement} markSettlementPaid={markCourierSettlementPaid} reconcileCOD={reconcileCOD} review={reviewEntity} busy={busy} deliveryFee={deliveryFee} setDeliveryFee={setDeliveryFee} saveDeliverySettings={saveDeliverySettings} deliveryFeeEnabled={deliveryFeeEnabled} courierCompensationModel={courierCompensationModel} setCourierCompensationModel={setCourierCompensationModel} courierAcceptanceDeadline={courierAcceptanceDeadline} setCourierAcceptanceDeadline={setCourierAcceptanceDeadline}/>:
           role==="merchant"&&!merchantStores.length?<MerchantEntry session={session} auth={()=>setAuthOpen(true)} storeForm={newStore} setStoreForm={setNewStore} submitStore={requestStore} busy={busy}/>:
           role==="merchant"&&merchantStores.length?<MerchantScreen stores={merchantStores} selectedStoreId={merchantStoreId} setSelectedStoreId={setMerchantStoreId} orders={merchantOrders} products={pendingProducts} branches={pendingBranches.filter((b)=>b.store_id===merchantStoreId)} setBranchOpen={setMerchantBranchOpen} setProductAvailable={setMerchantProductAvailable} addProduct={addProduct} addBranch={addBranch} product={newProduct} setProduct={setNewProduct} branch={newBranch} setBranch={setNewBranch} accept={acceptMerchantOrder} busy={busy}/>:
           role==="courier"&&courier&&!courier.is_approved&&courier.kyc_status==="rejected"?<CourierApply courier={courier} form={courierForm} setForm={setCourierForm} kycFile={kycFile} setKycFile={setKycFile} submit={applyCourier} busy={busy}/>:
@@ -1291,11 +1319,28 @@ function CourierScreen({courier,online,setOnline,warning,jobs,ledger,walletSumma
   </>;
 }
 
-function ManagerScreen({stores,products,branches,couriers,settlements,orders,createSettlement,markSettlementPaid,reconcileCOD,review,busy,deliveryFee,setDeliveryFee,saveDeliverySettings,deliveryFeeEnabled}){
+function ManagerScreen({stores,products,branches,couriers,settlements,orders,createSettlement,markSettlementPaid,reconcileCOD,review,busy,deliveryFee,setDeliveryFee,saveDeliverySettings,deliveryFeeEnabled,courierCompensationModel,setCourierCompensationModel,courierAcceptanceDeadline,setCourierAcceptanceDeadline}){
   return <>
     <div className="section-title"><div><h2>JIB Manager</h2><p>لوحة المدير المعتمد — موافقة المتاجر والفروع والمنتجات والمندوبين.</p></div></div>
     <div className="stats-grid"><div className="stat-card"><span>المتاجر</span><strong>{stores.length}</strong></div><div className="stat-card"><span>المنتجات</span><strong>{products.length}</strong></div><div className="stat-card"><span>المندوبون</span><strong>{couriers.length}</strong></div></div>
-    <form className="pricing-card" onSubmit={saveDeliverySettings}><div><b>رسوم التوصيل للزبون</b><p>لا يمكن تأكيد الطلب حتى يتم ضبط هذه القيمة.</p></div><label>الرسوم بالدرهم<input type="number" min="0" step="0.5" required value={deliveryFee} onChange={e=>setDeliveryFee(e.target.value)}/></label><button className="primary" disabled={busy}>{deliveryFeeEnabled?"تحديث الرسوم":"تفعيل الرسوم"}</button></form>
+    <form className="pricing-card fee-settings-card" onSubmit={saveDeliverySettings}>
+      <div><b>رسوم التوصيل وأجرة المندوب</b><p>هذه الإعدادات محفوظة في قاعدة jib-test فقط. لا تغيّر إعدادات الإنتاج.</p></div>
+      <label>رسوم التوصيل للزبون (DH)
+        <input type="number" min="0" step="0.5" required value={deliveryFee} onChange={e=>setDeliveryFee(e.target.value)}/>
+      </label>
+      <label>نموذج أجرة المندوب
+        <select value={courierCompensationModel} onChange={e=>setCourierCompensationModel(e.target.value)}>
+          <option value="A">A — 10 حتى 5 كم، 20 حتى 13 كم، 25 فوق 13 كم</option>
+          <option value="B">B — 10 حتى 6 كم، 20 حتى 11 كم، 25 حتى 15 كم، 30 فوق 15 كم</option>
+          <option value="unconfigured" disabled>غير مضبوط</option>
+        </select>
+      </label>
+      <label>مهلة تأكيد المندوب قبل إعادة الإسناد (ثانية)
+        <input type="number" min="15" max="900" step="1" required value={courierAcceptanceDeadline} onChange={e=>setCourierAcceptanceDeadline(e.target.value)}/>
+      </label>
+      <p className="muted-note">نموذج A يفسّر «الطلب العادي» على أنه المسافة فوق 5 وحتى 13 كم. النموذج الحالي B إعداد اختبار فقط؛ اختيارك النهائي غير مُسجّل للإنتاج.</p>
+      <button className="primary" disabled={busy}>{deliveryFeeEnabled?"حفظ إعدادات الرسوم والأجور":"تفعيل إعدادات الاختبار"}</button>
+    </form>
     <div className="section-title"><div><h3>مراقبة الطلبات ودفتر COD</h3><p>تأكيد استلام COD بعد استلام النقدية فعلياً من المندوب.</p></div></div>
     {!orders.length?<EmptyState title="لا توجد طلبات" body="ستظهر الطلبات الحقيقية هنا بعد بدء استقبال الطلبات."/>:
       <div className="order-list">{orders.map(order=><article className="order-card" key={order.id}>
