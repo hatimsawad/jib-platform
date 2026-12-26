@@ -87,6 +87,7 @@ function App() {
   const [profilePhone,setProfilePhone] = useState("");
   const [customerLocation,setCustomerLocation] = useState(null);
   const [customerLocationLabel,setCustomerLocationLabel] = useState("تحديد الموقع");
+  const [locationPickerOpen,setLocationPickerOpen] = useState(false);
   const [notifications,setNotifications] = useState([]);
   const [notificationOpen,setNotificationOpen] = useState(false);
   const [menuOpen,setMenuOpen] = useState(false);
@@ -149,20 +150,54 @@ function App() {
     orderRequestRef.current = null;
   },[cart,deliveryAddress]);
 
-  async function requestCustomerLocation(){
-    if(!navigator.geolocation){toast("هذا الجهاز لا يتيح تحديد الموقع.");return;}
+  function requestCustomerLocation(){
+    setLocationPickerOpen(true);
+  }
+
+  async function getCurrentCustomerLocation(){
+    if(!navigator.geolocation)throw new Error("هذا الجهاز لا يتيح تحديد الموقع.");
+    const position=await new Promise((resolve,reject)=>navigator.geolocation.getCurrentPosition(
+      resolve,reject,{enableHighAccuracy:true,timeout:20000,maximumAge:60000}
+    ));
+    return {latitude:position.coords.latitude,longitude:position.coords.longitude};
+  }
+
+  async function applyCustomerLocation(location,label){
+    if(!Number.isFinite(Number(location?.latitude))||!Number.isFinite(Number(location?.longitude))){
+      toast("اختر دبوساً صالحاً على الخريطة.");
+      return;
+    }
+    const cleanLabel=String(label||"").trim();
+    if(cleanLabel.length<2){toast("اكتب الحي أو المنطقة لتسمية موقع التوصيل.");return;}
     setBusy(true);
     try{
-      const position=await new Promise((resolve,reject)=>navigator.geolocation.getCurrentPosition(
-        resolve,reject,{enableHighAccuracy:true,timeout:20000,maximumAge:60000}
-      ));
-      const location={latitude:position.coords.latitude,longitude:position.coords.longitude};
-      setCustomerLocation(location);
-      setCustomerLocationLabel("موقعي");
-      await loadStores(location);
-      toast("تم تحديد الموقع. تظهر الآن الفروع المعتمدة الأقرب إليك.");
+      const nextStores=await loadStores({
+        latitude:Number(location.latitude),
+        longitude:Number(location.longitude)
+      });
+      setCustomerLocation({latitude:Number(location.latitude),longitude:Number(location.longitude)});
+      setCustomerLocationLabel(cleanLabel);
+      if(selectedStore){
+        const updated=nextStores?.find(store=>store.id===selectedStore.id);
+        const openBranches=(updated?.approvedOpenBranches||[]).filter(branch=>branch.is_open_now);
+        const nearest=openBranches.slice().sort((a,b)=>Number(a.distance_km)-Number(b.distance_km))[0]||null;
+        const previousBranchId=selectedStore.nearestBranch?.id;
+        if(nearest?.id!==previousBranchId){
+          if(cart.length)setCart([]);
+          toast(nearest
+            ?"تغيّر الفرع الأقرب. أفرغنا السلة القديمة حتى تُحمّل أسعار الفرع الجديد."
+            :"لا يوجد فرع مفتوح لهذا المتجر قرب موقعك الجديد. أُفرغت السلة.");
+        }else{
+          toast("تم تحديث موقع التوصيل. الفرع الأقرب لم يتغير.");
+        }
+        setSelectedStore(updated?{...updated,nearestBranch:nearest}:null);
+        if(!updated)setScreen("home");
+      }else{
+        toast("تم تحديد موقع التوصيل. رتبنا المتاجر حسب أقرب فرع مفتوح ومعتمد.");
+      }
+      setLocationPickerOpen(false);
     }catch(error){
-      toast(error.code===1?"اسمح بإذن الموقع لعرض المتاجر القريبة.":"تعذر تحديد الموقع؛ تحقق من GPS.");
+      toast(errorText(error));
     }finally{setBusy(false);}
   }
 
@@ -270,13 +305,15 @@ function App() {
       }));
       branchError=nearby.error;
     }
-    if (error) toast(errorText(error)); else setStores((data || []).map(store => ({
+    const mappedStores=(data || []).map(store => ({
       ...store,
       approvedOpenBranches: branchRows.filter(branch => branch.store_id === store.id),
       productPreviews: (productRows || []).filter(product => product.store_id === store.id).slice(0,3)
-    })));
+    }));
+    if (error) toast(errorText(error)); else setStores(mappedStores);
     if (productError) toast(errorText(productError)); else setHomeProducts(productRows || []);
     if (branchError) toast(errorText(branchError));
+    return mappedStores;
   },[toast]);
 
   const loadBootstrap = useCallback(async (user) => {
@@ -996,7 +1033,7 @@ function App() {
       {role==="customer"?<>
         <button className="header-menu" onClick={()=>setMenuOpen(value=>!value)} aria-label="فتح القائمة" aria-expanded={menuOpen}>☰</button>
         <div className="brand brand-centered" aria-label="JIB"><img className="brand-mark brand-logo-image" src="/jib-mark.svg" alt="شعار JIB"/><span className="brand-name"><b>JIB</b><small>كل شيأ تحبه في مكان واحد</small></span></div>
-        <div className="customer-header-actions"><button type="button" className="location-chip" onClick={requestCustomerLocation} aria-label="تحديد موقعك"><b>📍</b><strong>{customerLocationLabel}</strong><small>⌄</small></button><button className="notification-button" onClick={()=>session?setNotificationOpen(value=>!value):setAuthOpen(true)} aria-label="الإشعارات" aria-expanded={notificationOpen}><Bell size={21}/>{unreadNotifications>0&&<i>{unreadNotifications>99?"99+":unreadNotifications}</i>}</button></div>
+        <div className="customer-header-actions"><button type="button" className="location-chip" onClick={requestCustomerLocation} aria-label="تغيير موقع التوصيل"><b>📍</b><strong>{customerLocation?"التوصيل إلى: "+customerLocationLabel:"حدد موقع التوصيل"}</strong><small>تغيير</small></button><button className="notification-button" onClick={()=>session?setNotificationOpen(value=>!value):setAuthOpen(true)} aria-label="الإشعارات" aria-expanded={notificationOpen}><Bell size={21}/>{unreadNotifications>0&&<i>{unreadNotifications>99?"99+":unreadNotifications}</i>}</button></div>
       </>:<>
         <span className="workspace-symbol">{role==="merchant"?"▣":"▤"}</span>
         <div className="workspace-title"><b>JIB</b><strong>Manager</strong></div>
@@ -1051,6 +1088,7 @@ function App() {
     </main>
     <footer><span>JIB © {new Date().getFullYear()}</span><span>Jib وتكايس على jib · منصة مغربية</span><span>نسخة تجريبية — لا تمثل بعد خدمة تجارية مكتملة</span><nav className="legal-footer-links"><a href="/legal/terms">شروط الاستخدام</a><a href="/legal/privacy">الخصوصية</a><a href="/legal/refund">الاسترجاع</a><a href="/legal/cookies">الكوكيز</a><a href="/legal/delete-data">حذف البيانات</a></nav></footer>
 
+    {locationPickerOpen&&<LocationPicker initialLocation={customerLocation} initialLabel={customerLocationLabel==="تحديد الموقع"?"":customerLocationLabel} getCurrentLocation={getCurrentCustomerLocation} onClose={()=>setLocationPickerOpen(false)} onConfirm={applyCustomerLocation} busy={busy}/>}
     {customizingProduct&&<ProductOptionsModal product={customizingProduct.product} initialOptionIds={customizingProduct.initialOptionIds} initialNote={customizingProduct.initialNote} onClose={()=>setCustomizingProduct(null)} onAdd={(ids,names,total,note)=>{addConfiguredProduct(customizingProduct.product,ids,names,total,note,customizingProduct.editing);setCustomizingProduct(null);}}/>}
     {authOpen&&<div className="modal-backdrop" onMouseDown={(event)=>{if(event.target===event.currentTarget)setAuthOpen(false);}}>
       <form className="modal" onSubmit={submitAuth}>
