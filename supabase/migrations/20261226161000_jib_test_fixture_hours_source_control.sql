@@ -53,7 +53,7 @@ begin
   )
   select null,'store_branch_test_fixture',
     '020f5729-5ec9-44f2-8e97-98a2b92e0610',
-    'register_test_hours_override',
+    'update',
     v_before,v_after
   where not exists(
     select 1 from private.jib_admin_audit_events
