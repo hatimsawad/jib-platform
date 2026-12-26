@@ -1354,3 +1354,57 @@ main{width:100%;max-width:100%;margin:0 auto;padding:0 9px 14px}
   .option-template-manager { padding: 10px; }
   .option-template-form,.option-template-apply { padding: 9px; }
 }
+
+
+.manager-audit-log {
+  display: grid;
+  gap: 10px;
+  margin: 22px 0;
+}
+.manager-audit-list {
+  display: grid;
+  gap: 8px;
+}
+.manager-audit-event {
+  border: 1px solid var(--line, #d6dbe1);
+  border-radius: 12px;
+  background: #fff;
+  overflow: hidden;
+}
+.manager-audit-event summary {
+  display: grid;
+  gap: 4px;
+  padding: 11px 12px;
+  cursor: pointer;
+  list-style: none;
+}
+.manager-audit-event summary::-webkit-details-marker { display: none; }
+.manager-audit-event summary span,
+.manager-audit-event summary small {
+  color: var(--muted, #64748b);
+  font-size: 10px;
+}
+.manager-audit-event summary b {
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.manager-audit-state {
+  display: grid;
+  gap: 6px;
+  padding: 10px 12px;
+  border-top: 1px solid var(--line, #d6dbe1);
+  background: #f8faf8;
+}
+.manager-audit-state pre {
+  max-height: 180px;
+  overflow: auto;
+  margin: 0;
+  padding: 8px;
+  border-radius: 8px;
+  background: #fff;
+  direction: ltr;
+  text-align: left;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 10px;
+}
