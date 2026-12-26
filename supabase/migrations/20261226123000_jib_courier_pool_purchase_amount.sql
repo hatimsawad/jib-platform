@@ -1,4 +1,6 @@
-create or replace function public.get_available_courier_orders()
+drop function if exists public.get_available_courier_orders();
+
+create function public.get_available_courier_orders()
 returns table(
   order_id uuid,
   store_name text,
