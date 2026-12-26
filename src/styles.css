@@ -130,7 +130,7 @@ main{width:min(100% - 24px,760px);margin:12px auto 30px}
 .reference-payment-strip b{font-size:12px}.reference-payment-strip small{font-size:10px;color:#666}.reference-payment-strip i{height:42px;background:#e4ae35}
 .payment-icon{font-size:28px;color:#07833d}
 .reference-stores-section{padding-bottom:10px}
-.reference-bottom-nav{position:sticky;bottom:0;z-index:12;margin:20px -12px 0;padding:10px 5px calc(9px + env(safe-area-inset-bottom));background:#fff;border-top:1px solid #e5e5e5;box-shadow:0 -5px 20px #0000000a;display:grid;grid-template-columns:repeat(5,1fr);gap:2px}
+.reference-bottom-nav{position:sticky;bottom:0;z-index:12;margin:20px -12px 0;padding:10px 5px calc(9px + env(safe-area-inset-bottom));background:#fff;border-top:1px solid #e5e5e5;box-shadow:0 -5px 20px #0000000a;display:grid;grid-template-columns:repeat(4,1fr);gap:2px}
 .reference-bottom-nav button{background:transparent;color:#111;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:2px;min-height:57px;position:relative}
 .reference-bottom-nav button>span{font-size:25px;line-height:1.2}.reference-bottom-nav button>b{font-size:10px;font-weight:800}
 .reference-bottom-nav button.active{color:#e50919}.reference-bottom-nav button.active:after{content:"";position:absolute;bottom:-7px;width:65%;height:4px;border-radius:5px;background:#e50919}
@@ -1471,3 +1471,51 @@ main{width:100%;max-width:100%;margin:0 auto;padding:0 9px 14px}
 }
 button:not(.icon-button) { min-height: 48px; }
 .glovo-add { min-width: 48px; min-height: 48px; }
+
+
+.customer-account-screen {
+  max-width: 520px;
+  margin: 0 auto;
+  padding: 18px 14px 28px;
+  display: grid;
+  gap: 14px;
+  text-align: center;
+}
+.customer-account-screen .back-button { justify-self: start; }
+.account-avatar {
+  width: 76px;
+  height: 76px;
+  margin: 12px auto 0;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: #fce8e8;
+  color: #c62828;
+  font-size: 34px;
+}
+.account-detail {
+  display: grid;
+  gap: 5px;
+  padding: 14px;
+  border: 1px solid var(--line, #d6dbe1);
+  border-radius: 12px;
+  background: #fff;
+}
+.account-detail small { color: var(--muted, #64748b); }
+.account-phone-form {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--line, #d6dbe1);
+  border-radius: 12px;
+  text-align: start;
+  background: #fff;
+}
+.account-phone-form label { display: grid; gap: 6px; font-weight: 800; }
+.account-phone-form input {
+  min-height: 48px;
+  border: 1px solid var(--line, #d6dbe1);
+  border-radius: 10px;
+  padding: 10px;
+  font: inherit;
+}
