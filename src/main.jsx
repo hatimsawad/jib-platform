@@ -115,6 +115,7 @@ function App() {
   const [managerSettlements,setManagerSettlements] = useState([]);
   const [managerOrders,setManagerOrders] = useState([]);
   const [managerOptionDrafts,setManagerOptionDrafts] = useState([]);
+  const [managerCatalogStaging,setManagerCatalogStaging] = useState([]);
   const [deliveryFee,setDeliveryFee] = useState("0");
   const [deliveryFeeEnabled,setDeliveryFeeEnabled] = useState(false);
   const [courierCompensationModel,setCourierCompensationModel] = useState("B");
@@ -743,7 +744,7 @@ function App() {
   }
 
   async function loadManager(){
-    const [s,p,b,c,settings,settlements,allOrders,drafts]=await Promise.all([
+    const [s,p,b,c,settings,settlements,allOrders,drafts,stagingPage1,stagingPage2]=await Promise.all([
       supabase.from("stores").select("id,name,category,city,phone,description,status,created_at").order("created_at",{ascending:false}).limit(200),
       supabase.from("products").select("id,name,store_id,status,price_mad,description,store:stores(name)").order("created_at",{ascending:false}).limit(200),
       supabase.from("store_branches").select("id,name,store_id,status,is_open,address,city,store:stores(name)").order("created_at",{ascending:false}).limit(200),
@@ -751,9 +752,11 @@ function App() {
       supabase.from("delivery_settings").select("customer_delivery_fee_mad,delivery_fee_enabled,courier_compensation_model,courier_compensation_bands,courier_acceptance_deadline_seconds").eq("singleton",true).maybeSingle(),
       supabase.from("courier_settlements").select("id,courier_id,period_start,period_end,delivery_earnings_mad,status,created_at,paid_at").order("created_at",{ascending:false}).limit(100),
       supabase.from("orders").select("id,status,total_mad,created_at,customer_phone,delivery_address,payment_status,courier_id,store:stores(name),branch:store_branches!orders_branch_store_match(name,address),order_items(product_name_snapshot,quantity,line_total_mad,customization_snapshot)").order("created_at",{ascending:false}).limit(200),
-      supabase.rpc("admin_list_catalog_option_drafts",{p_limit:500})
+      supabase.rpc("admin_list_catalog_option_drafts",{p_limit:500}),
+      supabase.rpc("admin_list_catalog_import_staging",{p_limit:500,p_offset:0,p_search:null}),
+      supabase.rpc("admin_list_catalog_import_staging",{p_limit:500,p_offset:500,p_search:null})
     ]);
-    for(const e of [s.error,p.error,b.error,c.error,settings.error,settlements.error,allOrders.error,drafts.error])if(e)toast(errorText(e));
+    for(const e of [s.error,p.error,b.error,c.error,settings.error,settlements.error,allOrders.error,drafts.error,stagingPage1.error,stagingPage2.error])if(e)toast(errorText(e));
     setManagerStores(s.data||[]);setManagerProducts(p.data||[]);
     const courierRows=await Promise.all((c.data||[]).map(async row=>{
       if(!row.identity_document_path)return row;
@@ -762,7 +765,7 @@ function App() {
       return {...row,identity_document_url:data?.signedUrl||null};
     }));
     setManagerCouriers(courierRows);
-    setPendingBranches(b.data||[]);setManagerSettlements(settlements.data||[]);setManagerOrders(allOrders.data||[]);setManagerOptionDrafts(drafts.data||[]);
+    setPendingBranches(b.data||[]);setManagerSettlements(settlements.data||[]);setManagerOrders(allOrders.data||[]);setManagerOptionDrafts(drafts.data||[]);setManagerCatalogStaging([...(stagingPage1.data||[]),...(stagingPage2.data||[])]);
     if(settings.data){
       setDeliveryFee(String(settings.data.customer_delivery_fee_mad));
       setDeliveryFeeEnabled(settings.data.delivery_fee_enabled);
@@ -833,6 +836,23 @@ function App() {
       if(error)throw error;
       await loadManager();
       toast("تم إسناد الطلب للمندوب. أرسلنا إليه إشعاراً ويجب أن يؤكد خلال المهلة.");
+    }catch(error){toast(errorText(error));}
+    finally{setBusy(false);}
+  }
+
+  async function reviewCatalogProducts(ids,status){
+    if(guardWrite())return;
+    if(!ids?.length){toast("حدد المنتجات أولاً.");return;}
+    const actionLabel=status==="approved_for_import"?"اعتماد للاستيراد":status==="rejected"?"رفض":"إعادة إلى الانتظار";
+    if(!window.confirm(actionLabel+" "+ids.length+" منتجاً؟ هذا لا ينشر المنتجات للزبائن."))return;
+    setBusy(true);
+    try{
+      const {data,error}=await supabase.rpc("admin_review_catalog_import_products",{
+        p_product_ids:ids,p_approval_status:status
+      });
+      if(error)throw error;
+      await loadManager();
+      toast("تم تحديث حالة "+Number(data||0)+" منتجاً. النشر للزبائن يتطلب موافقة العلامة والفرع والسعر والصور.");
     }catch(error){toast(errorText(error));}
     finally{setBusy(false);}
   }
@@ -1093,7 +1113,7 @@ function App() {
       <section className="content">
         {!supabaseConfigured?<SetupState/>:loading?<EmptyState title="جارٍ الاتصال" body="نجهز حسابك ونحمّل المتاجر الحقيقية المعتمدة."/>:
           role==="manager"&&!isAdmin?<EmptyState title="مساحة JIB Manager خاصة" body={session?"هذا الحساب لا يملك صلاحية إدارة JIB.":"سجّل الدخول بحساب المدير المعتمد للوصول إلى لوحة الإدارة."} action={!session?<button className="primary" onClick={()=>setAuthOpen(true)}>تسجيل الدخول</button>:null}/>:
-          role==="manager"&&isAdmin?<ManagerScreen stores={managerStores} products={managerProducts} branches={pendingBranches} couriers={managerCouriers} settlements={managerSettlements} orders={managerOrders} createSettlement={createCourierSettlement} markSettlementPaid={markCourierSettlementPaid} reconcileCOD={reconcileCOD} review={reviewEntity} assignCourier={assignCourierToOrder} optionDrafts={managerOptionDrafts} reviewOptionDrafts={reviewOptionDrafts} busy={busy} deliveryFee={deliveryFee} setDeliveryFee={setDeliveryFee} saveDeliverySettings={saveDeliverySettings} deliveryFeeEnabled={deliveryFeeEnabled} courierCompensationModel={courierCompensationModel} setCourierCompensationModel={setCourierCompensationModel} courierAcceptanceDeadline={courierAcceptanceDeadline} setCourierAcceptanceDeadline={setCourierAcceptanceDeadline}/>:
+          role==="manager"&&isAdmin?<ManagerScreen stores={managerStores} products={managerProducts} branches={pendingBranches} couriers={managerCouriers} settlements={managerSettlements} orders={managerOrders} createSettlement={createCourierSettlement} markSettlementPaid={markCourierSettlementPaid} reconcileCOD={reconcileCOD} review={reviewEntity} assignCourier={assignCourierToOrder} optionDrafts={managerOptionDrafts} reviewOptionDrafts={reviewOptionDrafts} catalogStaging={managerCatalogStaging} reviewCatalogProducts={reviewCatalogProducts} busy={busy} deliveryFee={deliveryFee} setDeliveryFee={setDeliveryFee} saveDeliverySettings={saveDeliverySettings} deliveryFeeEnabled={deliveryFeeEnabled} courierCompensationModel={courierCompensationModel} setCourierCompensationModel={setCourierCompensationModel} courierAcceptanceDeadline={courierAcceptanceDeadline} setCourierAcceptanceDeadline={setCourierAcceptanceDeadline}/>:
           role==="merchant"&&!merchantStores.length?<MerchantEntry session={session} auth={()=>setAuthOpen(true)} storeForm={newStore} setStoreForm={setNewStore} submitStore={requestStore} busy={busy}/>:
           role==="merchant"&&merchantStores.length?<MerchantScreen stores={merchantStores} selectedStoreId={merchantStoreId} setSelectedStoreId={setMerchantStoreId} orders={merchantOrders} products={pendingProducts} branches={pendingBranches.filter((b)=>b.store_id===merchantStoreId)} setBranchOpen={setMerchantBranchOpen} setProductAvailable={setMerchantProductAvailable} addProduct={addProduct} addBranch={addBranch} product={newProduct} setProduct={setNewProduct} branch={newBranch} setBranch={setNewBranch} accept={acceptMerchantOrder} busy={busy}/>:
           role==="courier"&&courier&&!courier.is_approved&&courier.kyc_status==="rejected"?<CourierApply courier={courier} form={courierForm} setForm={setCourierForm} kycFile={kycFile} setKycFile={setKycFile} submit={applyCourier} busy={busy}/>:
@@ -1590,7 +1610,7 @@ function CourierScreen({courier,online,setOnline,warning,jobs,availableOrders,cl
   </>;
 }
 
-function ManagerScreen({stores,products,branches,couriers,settlements,orders,createSettlement,markSettlementPaid,reconcileCOD,review,assignCourier,optionDrafts,reviewOptionDrafts,busy,deliveryFee,setDeliveryFee,saveDeliverySettings,deliveryFeeEnabled,courierCompensationModel,setCourierCompensationModel,courierAcceptanceDeadline,setCourierAcceptanceDeadline}){
+function ManagerScreen({stores,products,branches,couriers,settlements,orders,createSettlement,markSettlementPaid,reconcileCOD,review,assignCourier,optionDrafts,reviewOptionDrafts,catalogStaging,reviewCatalogProducts,busy,deliveryFee,setDeliveryFee,saveDeliverySettings,deliveryFeeEnabled,courierCompensationModel,setCourierCompensationModel,courierAcceptanceDeadline,setCourierAcceptanceDeadline}){
   return <>
     <div className="section-title"><div><h2>JIB Manager</h2><p>لوحة المدير المعتمد — موافقة المتاجر والفروع والمنتجات والمندوبين.</p></div></div>
     <div className="stats-grid"><div className="stat-card"><span>المتاجر</span><strong>{stores.length}</strong></div><div className="stat-card"><span>المنتجات</span><strong>{products.length}</strong></div><div className="stat-card"><span>المندوبون</span><strong>{couriers.length}</strong></div></div>
@@ -1624,6 +1644,7 @@ function ManagerScreen({stores,products,branches,couriers,settlements,orders,cre
           {order.payment_status==="collected"&&<button className="primary small-button" disabled={busy} onClick={()=>reconcileCOD(order.id)}>تأكيد استلام COD من المندوب</button>}
         </div>
       </article>)}</div>}
+    <CatalogImportReview rows={catalogStaging} review={reviewCatalogProducts} busy={busy}/>
     <OptionDraftReview rows={optionDrafts} review={reviewOptionDrafts} busy={busy}/>
     <ReviewList title="متاجر تنتظر المراجعة" rows={stores} getName={x=>x.name} getExtra={x=>(CATEGORY_LABEL[x.category]||x.category)+" · "+x.city+" · "+(x.phone||"بدون هاتف")+(x.description?" · "+x.description:"")} review={(id,status)=>review("admin_review_store",id,status)} busy={busy}/>
     <ReviewList title="فروع تنتظر المراجعة" rows={branches} getName={x=>x.name} getExtra={x=>(x.store?.name||"متجر")+" · "+x.city+" · "+x.address+" · "+STATUS_LABEL[x.status]} review={(id,status)=>review("admin_review_branch",id,status)} busy={busy}/>
@@ -1637,6 +1658,72 @@ function ManagerScreen({stores,products,branches,couriers,settlements,orders,cre
     <div className="notice-box"><b>حساب المدير لا يُنشأ من شاشة التسجيل</b><p>إضافة أول مدير تتم يدوياً من SQL بعد التسجيل، ولا يستطيع المستخدم منح نفسه دور الإدارة أو التاجر أو المندوب.</p></div>
   </>;
 }
+function CatalogImportReview({rows,review,busy}){
+  const [statusFilter,setStatusFilter]=useState("pending");
+  const [storeFilter,setStoreFilter]=useState("all");
+  const [search,setSearch]=useState("");
+  const [selected,setSelected]=useState([]);
+  const [page,setPage]=useState(0);
+  const pageSize=25;
+  const stores=[...new Set((rows||[]).map(row=>row.store_name))].sort((a,b)=>a.localeCompare(b));
+  const filtered=(rows||[]).filter(row=>
+    (statusFilter==="all"||row.approval_status===statusFilter)&&
+    (storeFilter==="all"||row.store_name===storeFilter)&&
+    [row.store_name,row.product_name,row.category].join(" ").toLocaleLowerCase("ar").includes(search.trim().toLocaleLowerCase("ar"))
+  );
+  const pages=Math.max(1,Math.ceil(filtered.length/pageSize));
+  const visible=filtered.slice(page*pageSize,(page+1)*pageSize);
+  const pending=(rows||[]).filter(row=>row.approval_status==="pending").length;
+  const approved=(rows||[]).filter(row=>row.approval_status==="approved_for_import").length;
+  const allVisibleSelected=visible.length>0&&visible.every(row=>selected.includes(row.product_id));
+  function toggle(id){setSelected(current=>current.includes(id)?current.filter(x=>x!==id):[...current,id]);}
+  function togglePage(){
+    setSelected(current=>allVisibleSelected?current.filter(id=>!visible.some(row=>row.product_id===id)):[...new Set([...current,...visible.map(row=>row.product_id)])]);
+  }
+  function changeStatus(value){setStatusFilter(value);setPage(0);setSelected([]);}
+  return <section className="catalog-import-review">
+    <div className="section-title"><div><h3>مراجعة كتالوج Excel</h3><p>{rows.length} صفاً · {stores.length} علامة · {pending} منتجاً ينتظر المراجعة · {approved} معتمد للاستيراد فقط</p></div></div>
+    <div className="catalog-import-toolbar">
+      <input value={search} onChange={event=>{setSearch(event.target.value);setPage(0);}} placeholder="ابحث عن علامة أو منتج…"/>
+      <select value={storeFilter} onChange={event=>{setStoreFilter(event.target.value);setPage(0);setSelected([]);}}>
+        <option value="all">كل العلامات</option>
+        {stores.map(store=><option key={store} value={store}>{store}</option>)}
+      </select>
+      <select value={statusFilter} onChange={event=>changeStatus(event.target.value)}>
+        <option value="pending">ينتظر المراجعة</option>
+        <option value="approved_for_import">معتمد للاستيراد</option>
+        <option value="rejected">مرفوض</option>
+        <option value="all">كل الحالات</option>
+      </select>
+    </div>
+    <div className="option-draft-bulk">
+      <label><input type="checkbox" checked={allVisibleSelected} onChange={togglePage}/> تحديد الصفحة ({visible.length})</label>
+      <span>{selected.length} محدد</span>
+      <div className="row-actions">
+        <button className="secondary" disabled={busy||!selected.length} onClick={()=>review(selected,"approved_for_import")}>اعتماد للاستيراد فقط</button>
+        <button className="danger" disabled={busy||!selected.length} onClick={()=>review(selected,"rejected")}>رفض</button>
+      </div>
+    </div>
+    {!filtered.length?<EmptyState title="لا توجد منتجات بهذا الفلتر" body="غيّر العلامة أو حالة المراجعة."/>:
+      <div className="option-draft-list">{visible.map(row=><article className="option-draft-row" key={row.product_id}>
+        <label className="option-draft-check"><input type="checkbox" checked={selected.includes(row.product_id)} onChange={()=>toggle(row.product_id)}/></label>
+        <div className="option-draft-copy">
+          <div className="row-between"><b>{row.store_name} · {row.product_name}</b><span className={"status "+(row.approval_status==="approved_for_import"?"status-approved":row.approval_status==="rejected"?"status-rejected":"status-pending")}>{row.approval_status==="approved_for_import"?"معتمد للاستيراد":row.approval_status==="rejected"?"مرفوض":"قيد المراجعة"}</span></div>
+          <strong>{row.jib_price_text||"السعر غير ثابت"} DH</strong>
+          <small>{row.category||"بدون فئة"} · إضافة JIB {money(row.jib_addon_mad)} · {row.price_kind==="range"?"نطاق سعري":"سعر ثابت"}</small>
+          <small>اعتماد العلامة: {row.store_approval_status==="approved_for_import"?"معتمدة للاستيراد":"لم تعتمد بعد"} · الصور: {row.image_rights_status==="original_required"?"تحتاج إذن/صورة أصلية":row.image_rights_status}</small>
+          {row.import_note&&<p>{row.import_note}</p>}
+        </div>
+      </article>)}</div>}
+    <div className="option-draft-pagination">
+      <button className="secondary" disabled={page===0} onClick={()=>setPage(v=>Math.max(0,v-1))}>السابق</button>
+      <span>صفحة {page+1} من {pages} · {filtered.length} نتيجة</span>
+      <button className="secondary" disabled={page+1>=pages} onClick={()=>setPage(v=>Math.min(pages-1,v+1))}>التالي</button>
+    </div>
+    <p className="muted-note">موافقة المنتج في هذه القائمة تحفظه في staging فقط. لا يصبح قابلاً للطلب قبل اعتماد العلامة والفرع، وربط السعر المؤكد وصورة مرخصة.</p>
+  </section>;
+}
+
 function OptionDraftReview({rows,review,busy}){
   const [statusFilter,setStatusFilter]=useState("needs_price");
   const [search,setSearch]=useState("");
