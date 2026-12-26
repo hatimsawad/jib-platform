@@ -1421,3 +1421,53 @@ main{width:100%;max-width:100%;margin:0 auto;padding:0 9px 14px}
   border-radius: 8px;
   padding: 6px 8px;
 }
+
+
+.manager-customer-list {
+  display: grid;
+  gap: 10px;
+  margin: 22px 0;
+}
+.manager-customer-list > input {
+  width: 100%;
+  min-height: 46px;
+  border: 1px solid var(--line, #d6dbe1);
+  border-radius: 10px;
+  padding: 10px 12px;
+  font: inherit;
+}
+.manager-customer-items {
+  display: grid;
+  gap: 8px;
+}
+.manager-customer-items article {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) auto;
+  gap: 8px 12px;
+  padding: 12px;
+  border: 1px solid var(--line, #d6dbe1);
+  border-radius: 12px;
+  background: #fff;
+}
+.manager-customer-items article > div {
+  display: grid;
+  gap: 3px;
+}
+.manager-customer-items article > div:first-child {
+  min-width: 0;
+}
+.manager-customer-items small {
+  color: var(--muted, #64748b);
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+.manager-customer-items strong {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  align-self: center;
+}
+.manager-customer-items article > small {
+  grid-column: 1 / -1;
+}
+button:not(.icon-button) { min-height: 48px; }
+.glovo-add { min-width: 48px; min-height: 48px; }
