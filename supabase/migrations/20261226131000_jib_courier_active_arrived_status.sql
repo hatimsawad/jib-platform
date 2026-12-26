@@ -68,8 +68,7 @@ begin
 
   return p_order_id;
 end;
-$function$
-
+$function$;
 CREATE OR REPLACE FUNCTION private.auto_dispatch_city(p_city text)
  RETURNS integer
  LANGUAGE plpgsql
@@ -163,5 +162,4 @@ begin
 
   return v_count;
 end;
-$function$
-
+$function$;
