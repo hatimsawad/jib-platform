@@ -34,7 +34,7 @@ function extractGoogleMapsCoordinates(input) {
   return null;
 }
 
-function ManagerScreen({stores,products,branches,couriers,settlements,orders,auditEvents,updateOrderStatus,priceTemplates,branchPriceOverrides,savePriceTemplate,saveBranchPriceOverride,clearBranchPriceOverride,optionTemplates,saveOptionTemplate,applyOptionTemplate,createSettlement,markSettlementPaid,reconcileCOD,review,assignCourier,optionDrafts,reviewOptionDrafts,catalogStaging,reviewCatalogProducts,pendingImages,uploadCatalogImage,approveCatalogImage,saveBranchProfile,setBranchVisibility,busy,deliveryFee,setDeliveryFee,saveDeliverySettings,deliveryFeeEnabled,courierCompensationModel,setCourierCompensationModel,courierAcceptanceDeadline,setCourierAcceptanceDeadline}){
+function ManagerScreen({stores,products,branches,couriers,settlements,orders,auditEvents,updateOrderStatus,uploadBranchConsentEvidence,openBranchConsentEvidence,priceTemplates,branchPriceOverrides,savePriceTemplate,saveBranchPriceOverride,clearBranchPriceOverride,optionTemplates,saveOptionTemplate,applyOptionTemplate,createSettlement,markSettlementPaid,reconcileCOD,review,assignCourier,optionDrafts,reviewOptionDrafts,catalogStaging,reviewCatalogProducts,pendingImages,uploadCatalogImage,approveCatalogImage,saveBranchProfile,setBranchVisibility,busy,deliveryFee,setDeliveryFee,saveDeliverySettings,deliveryFeeEnabled,courierCompensationModel,setCourierCompensationModel,courierAcceptanceDeadline,setCourierAcceptanceDeadline}){
   const dayStart=new Date();dayStart.setHours(0,0,0,0);
   const todayOrders=(orders||[]).filter(order=>new Date(order.created_at).getTime()>=dayStart.getTime());
   const todaySales=todayOrders.filter(order=>order.status==="delivered").reduce((sum,order)=>sum+Number(order.total_mad||0),0);
@@ -83,7 +83,7 @@ function ManagerScreen({stores,products,branches,couriers,settlements,orders,aud
           {order.payment_status==="collected"&&<button className="primary small-button" disabled={busy} onClick={()=>reconcileCOD(order.id)}>تأكيد استلام COD من المندوب</button>}
         </div>
       </article>)}</div>}
-    <BranchPublicationManager branches={branches} save={saveBranchProfile} setVisibility={setBranchVisibility} busy={busy}/>
+    <BranchPublicationManager branches={branches} save={saveBranchProfile} setVisibility={setBranchVisibility} uploadConsentEvidence={uploadBranchConsentEvidence} openConsentEvidence={openBranchConsentEvidence} busy={busy}/>
     <CatalogImageReview rows={pendingImages} approve={approveCatalogImage} busy={busy}/>
     <CatalogImportReview rows={catalogStaging} review={reviewCatalogProducts} uploadImage={uploadCatalogImage} busy={busy}/>
     <OptionDraftReview rows={optionDrafts} review={reviewOptionDrafts} busy={busy}/>
@@ -283,14 +283,14 @@ function BranchPriceOverrideEditor({branch,productId,template,override,save,clea
   </article>;
 }
 
-function BranchPublicationManager({branches,save,setVisibility,busy}){
+function BranchPublicationManager({branches,save,setVisibility,uploadConsentEvidence,openConsentEvidence,busy}){
   return <section className="branch-publication-manager">
     <div className="section-title"><div><h3>الفروع والموافقة والنشر</h3><p>{branches.length} فرعاً · لا يظهر للزبائن إلا الفرع المنشور صراحة بعد استكمال التحقق.</p></div></div>
-    {!branches.length?<p className="muted-note">لا توجد فروع مسجلة.</p>:branches.map(branch=><BranchPublicationEditor key={branch.id} branch={branch} save={save} setVisibility={setVisibility} busy={busy}/>)}
+    {!branches.length?<p className="muted-note">لا توجد فروع مسجلة.</p>:branches.map(branch=><BranchPublicationEditor key={branch.id} branch={branch} save={save} setVisibility={setVisibility} uploadConsentEvidence={uploadConsentEvidence} openConsentEvidence={openConsentEvidence} busy={busy}/>)}
   </section>;
 }
 
-function BranchPublicationEditor({branch,save,setVisibility,busy}){
+function BranchPublicationEditor({branch,save,setVisibility,uploadConsentEvidence,openConsentEvidence,busy}){
   const week=[
     ["mon","الاثنين"],["tue","الثلاثاء"],["wed","الأربعاء"],["thu","الخميس"],
     ["fri","الجمعة"],["sat","السبت"],["sun","الأحد"]
@@ -361,7 +361,7 @@ function BranchPublicationEditor({branch,save,setVisibility,busy}){
     setVisibility(branch.id,!branch.customer_visible);
   }
   const consentReady=branch.consent_status==="test_fixture"||
-    (form.consent_contact_name.trim()&&form.consent_contact_role.trim()&&form.consent_method&&form.consent_recorded_at&&/^https:\/\//i.test(form.consent_evidence_url));
+    (form.consent_contact_name.trim()&&form.consent_contact_role.trim()&&form.consent_method&&form.consent_recorded_at&&(/^(https:\/\/|storage:\/\/jib-branch-consents\/)/i.test(form.consent_evidence_url)));
   return <article className="branch-publication-card">
     <div className="row-between">
       <div><b>{branch.store?.name||"علامة"} · {branch.name}</b><small>{branch.city} · {branch.status==="approved"?"معتمد داخلياً":"بانتظار الاعتماد"}</small></div>
@@ -426,10 +426,14 @@ function BranchPublicationEditor({branch,save,setVisibility,busy}){
       <label>تاريخ ووقت الموافقة
         <input type="datetime-local" value={form.consent_recorded_at} onChange={event=>field("consent_recorded_at",event.target.value)}/>
       </label>
-      <label>رابط دليل الموافقة (https)
-        <input value={form.consent_evidence_url} onChange={event=>field("consent_evidence_url",event.target.value)} placeholder="صورة/وثيقة/رسالة موافقة"/>
+      <label>رابط دليل الموافقة أو مسار الملف الخاص
+        <input value={form.consent_evidence_url} onChange={event=>field("consent_evidence_url",event.target.value)} placeholder="https://… أو ملف مرفوع"/>
       </label>
-      <small>{consentReady?"بيانات الموافقة مكتملة مبدئياً.":"النشر يتطلب اسم المسؤول وصفته والطريقة والتاريخ ورابط دليل https."} {dirty?"· توجد تغييرات غير محفوظة":""}</small>
+      <label>رفع صورة الموافقة من الكاميرا أو المعرض (JPG/PNG/WebP/PDF، حتى 5MB)
+        <input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" capture="environment" disabled={busy} onChange={async event=>{const file=event.target.files?.[0];const path=await uploadConsentEvidence?.(branch.id,file);if(path){field("consent_evidence_url",path);setNote("تم رفع دليل الموافقة الخاص. اضغط حفظ بيانات الفرع لتسجيله.");}}}/>
+      </label>
+      {form.consent_evidence_url.startsWith("storage://jib-branch-consents/")&&<button type="button" className="secondary small-button" disabled={busy} onClick={()=>openConsentEvidence?.(form.consent_evidence_url)}>عرض دليل الموافقة الخاص (رابط مؤقت)</button>}
+      <small>{consentReady?"بيانات الموافقة مكتملة مبدئياً.":"النشر يتطلب اسم المسؤول وصفته والطريقة والتاريخ ودليل موافقة."} {dirty?"· توجد تغييرات غير محفوظة":""}</small>
     </div>
     <div className="row-actions">
       <button type="button" className="secondary" disabled={busy} onClick={submit}>حفظ بيانات الفرع</button>
