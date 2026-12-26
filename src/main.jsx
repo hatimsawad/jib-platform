@@ -119,6 +119,7 @@ function App() {
   const [courierAcceptanceDeadline,setCourierAcceptanceDeadline] = useState("60");
   const [courierOnline,setCourierOnline] = useState(false);
   const [courierJobs,setCourierJobs] = useState([]);
+  const [availableCourierOrders,setAvailableCourierOrders] = useState([]);
   const [ledger,setLedger] = useState([]);
   const [walletSummary,setWalletSummary] = useState({delivery_balance_mad:0,cod_held_mad:0});
   const [locationWarning,setLocationWarning] = useState("");
@@ -833,25 +834,45 @@ function App() {
   }
   async function loadCourierWork(){
     if(!session)return;
-    let jobsQuery=await supabase.from("orders").select("id,status,total_mad,courier_fee_mad,delivery_address,customer_phone,created_at,store_id,store:stores(name,phone),branch:store_branches!orders_branch_store_match(name,address,city),order_items(id,product_name_snapshot,quantity,line_total_mad,cashier_unit_price_mad,customization_snapshot)").eq("courier_id",session.user.id).in("status",["assigned","picked_up","shopping","paid_at_cashier","en_route","awaiting_customer_decision"]).order("created_at");
+    let jobsQuery=await supabase.from("orders").select("id,status,total_mad,courier_fee_mad,delivery_address,customer_phone,created_at,store_id,courier_accepted_at,courier_acceptance_deadline_at,fulfillment_mode_snapshot,store:stores(name,phone),branch:store_branches!orders_branch_store_match(name,address,city),order_items(id,product_name_snapshot,quantity,line_total_mad,cashier_unit_price_mad,customization_snapshot)").eq("courier_id",session.user.id).in("status",["assigned","picked_up","shopping","paid_at_cashier","en_route","awaiting_customer_decision"]).order("created_at");
     if(jobsQuery.error){
-      jobsQuery=await supabase.from("orders").select("id,status,total_mad,courier_fee_mad,delivery_address,customer_phone,created_at,store_id,store:stores(name,phone),branch:store_branches!orders_branch_store_match(name,address,city),order_items(id,product_name_snapshot,quantity,line_total_mad,customization_snapshot)").eq("courier_id",session.user.id).in("status",["assigned","picked_up"]).order("created_at");
+      jobsQuery=await supabase.from("orders").select("id,status,total_mad,courier_fee_mad,delivery_address,customer_phone,created_at,store_id,courier_accepted_at,courier_acceptance_deadline_at,fulfillment_mode_snapshot,store:stores(name,phone),branch:store_branches!orders_branch_store_match(name,address,city),order_items(id,product_name_snapshot,quantity,line_total_mad,customization_snapshot)").eq("courier_id",session.user.id).in("status",["assigned","picked_up"]).order("created_at");
     }
-    const [wallet,summary]=await Promise.all([
+    const [wallet,summary,pool]=await Promise.all([
       supabase.from("courier_wallet_ledger").select("id,order_id,entry_type,amount_mad,note,created_at").eq("courier_id",session.user.id).order("created_at",{ascending:false}).limit(100),
-      supabase.rpc("courier_wallet_summary")
+      supabase.rpc("courier_wallet_summary"),
+      courierOnline&&courier?.is_approved?supabase.rpc("get_available_courier_orders"):Promise.resolve({data:[],error:null})
     ]);
     if(jobsQuery.error)toast(errorText(jobsQuery.error));else setCourierJobs(jobsQuery.data||[]);
     if(wallet.error)toast(errorText(wallet.error));else setLedger(wallet.data||[]);
     if(summary.error)toast(errorText(summary.error));else setWalletSummary(summary.data?.[0]||{delivery_balance_mad:0,cod_held_mad:0});
+    if(pool.error){setAvailableCourierOrders([]);if(courierOnline)toast(errorText(pool.error));}
+    else setAvailableCourierOrders(pool.data||[]);
   }
-  useEffect(()=>{if(role==="courier"&&session){loadCourierWork();const timer=setInterval(loadCourierWork,15000);return()=>clearInterval(timer);}},[role,session]);
+  useEffect(()=>{if(role==="courier"&&session){loadCourierWork();const timer=setInterval(loadCourierWork,15000);return()=>clearInterval(timer);}},[role,session,courierOnline,courier?.is_approved]);
 
   async function courierStep(orderId,nextStatus){
     if(guardWrite())return;
     setBusy(true);
-    try{const {error}=await supabase.rpc("courier_update_order_status",{p_order_id:orderId,p_next_status:nextStatus});if(error)throw error;
-      await loadCourierWork();toast(nextStatus==="picked_up"?"تم تسجيل استلام الطلب.":nextStatus==="en_route"?"تم تأكيد دفع الكاشير. يمكنك التوجه إلى الزبون.":"تم تسجيل التسليم والتحصيل النقدي وإضافة المستحقات.");
+    try{
+      const result=nextStatus==="accept"
+        ?await supabase.rpc("courier_accept_assigned_order",{p_order_id:orderId})
+        :await supabase.rpc("courier_update_order_status",{p_order_id:orderId,p_next_status:nextStatus});
+      if(result.error)throw result.error;
+      await loadCourierWork();
+      toast(nextStatus==="accept"?"تم قبول الطلب. ابدأ قائمة الشراء وتأكد من الخيارات.":nextStatus==="picked_up"?"تم تسجيل استلام الطلب.":nextStatus==="en_route"?"تم تأكيد دفع الكاشير. يمكنك التوجه إلى الزبون.":"تم تسجيل التسليم والتحصيل النقدي وإضافة المستحقات.");
+    }catch(error){toast(errorText(error));}
+    finally{setBusy(false);}
+  }
+
+  async function claimCourierOrder(orderId){
+    if(guardWrite())return;
+    setBusy(true);
+    try{
+      const {error}=await supabase.rpc("claim_available_courier_order",{p_order_id:orderId});
+      if(error)throw error;
+      await loadCourierWork();
+      toast("تم استلام الطلب من قائمة الانتظار. أكّد استلامه قبل انتهاء المهلة.");
     }catch(error){toast(errorText(error));}
     finally{setBusy(false);}
   }
@@ -969,7 +990,7 @@ function App() {
           role==="merchant"&&!merchantStores.length?<MerchantEntry session={session} auth={()=>setAuthOpen(true)} storeForm={newStore} setStoreForm={setNewStore} submitStore={requestStore} busy={busy}/>:
           role==="merchant"&&merchantStores.length?<MerchantScreen stores={merchantStores} selectedStoreId={merchantStoreId} setSelectedStoreId={setMerchantStoreId} orders={merchantOrders} products={pendingProducts} branches={pendingBranches.filter((b)=>b.store_id===merchantStoreId)} setBranchOpen={setMerchantBranchOpen} setProductAvailable={setMerchantProductAvailable} addProduct={addProduct} addBranch={addBranch} product={newProduct} setProduct={setNewProduct} branch={newBranch} setBranch={setNewBranch} accept={acceptMerchantOrder} busy={busy}/>:
           role==="courier"&&courier&&!courier.is_approved&&courier.kyc_status==="rejected"?<CourierApply courier={courier} form={courierForm} setForm={setCourierForm} kycFile={kycFile} setKycFile={setKycFile} submit={applyCourier} busy={busy}/>:
-          role==="courier"&&courier?<CourierScreen courier={courier} online={courierOnline} setOnline={setOnline} warning={locationWarning} jobs={courierJobs} ledger={ledger} walletSummary={walletSummary} step={courierStep} recordCashierPrice={recordCashierPrice} uploadPurchaseReceipt={uploadPurchaseReceipt} busy={busy}/>:
+          role==="courier"&&courier?<CourierScreen courier={courier} online={courierOnline} setOnline={setOnline} warning={locationWarning} jobs={courierJobs} availableOrders={availableCourierOrders} claim={claimCourierOrder} ledger={ledger} walletSummary={walletSummary} step={courierStep} recordCashierPrice={recordCashierPrice} uploadPurchaseReceipt={uploadPurchaseReceipt} busy={busy}/>:
           role==="courier"&&!session?<EmptyState title="بوابة المندوب" body="سجّل الدخول أو أنشئ حساباً قبل تقديم طلب الانضمام كمندوب." action={<button className="primary" onClick={()=>setAuthOpen(true)}>تسجيل الدخول أو إنشاء حساب</button>}/>:
           role==="courier"&&!courier?<CourierApply form={courierForm} setForm={setCourierForm} kycFile={kycFile} setKycFile={setKycFile} submit={applyCourier} busy={busy}/>:
           screen==="store"&&selectedStore?<StoreScreen store={selectedStore} preferredBranchId={selectedStore.nearestBranch?.id} branches={branches} products={products} cart={cart} add={addToCart} edit={editCartItem} remove={changeQuantity} clearCart={()=>setCart([])} address={deliveryAddress} setAddress={setDeliveryAddress} total={cartTotal} deliverySettings={customerDeliverySettings} submit={placeOrder} busy={busy} back={()=>setScreen("home")}/>:
@@ -1300,7 +1321,7 @@ function CourierApply({courier,form,setForm,kycFile,setKycFile,submit,busy}){
     <p className="muted-note">الوثيقة داخل مخزن خاص غير عام، بحد أقصى 5MB. يستطيع صاحب الحساب والمدير المعتمد فقط الوصول إليها. لن يبدأ تتبع الموقع أو توزيع الطلبات قبل الاعتماد.</p>
   </form>;
 }
-function CourierScreen({courier,online,setOnline,warning,jobs,ledger,walletSummary,step,recordCashierPrice,uploadPurchaseReceipt,busy}){
+function CourierScreen({courier,online,setOnline,warning,jobs,availableOrders,claim,ledger,walletSummary,step,recordCashierPrice,uploadPurchaseReceipt,busy}){
   const [cashierPrices,setCashierPrices]=useState({});
   const [receiptFiles,setReceiptFiles]=useState({});
   const [receiptTotals,setReceiptTotals]=useState({});
@@ -1322,6 +1343,15 @@ function CourierScreen({courier,online,setOnline,warning,jobs,ledger,walletSumma
     {warning&&<div className="warning-box">{warning}</div>}
     <section className="courier-earnings-panel" id="courier-wallet"><div className="earnings-heading">أرباحك ومستحقاتك</div><div className="earnings-values"><div><strong>{money(earned)}</strong><b>أجرة التوصيل المستحقة</b></div><i></i><div><strong>{jobs.length}</strong><b>الطلبات النشطة</b></div></div><div className="cod-note">COD المحصل بانتظار التسليم إلى JIB: {money(cod)}</div></section>
     <div className="courier-action-row"><button onClick={()=>jump("courier-jobs")}>⌖　خريطة الطلبات</button><button onClick={()=>jump("courier-jobs")}>◷　سجل الطلبات</button></div>
+    <section className="reference-panel" id="courier-pool"><div className="reference-panel-heading"><h3>طلبات متاحة للاستلام</h3><small>إسناد ذري لأول مندوب يستلم</small></div>
+      {!online?<p className="muted-note">اتصل أولاً لتظهر الطلبات المتاحة في نطاق مدينتك.</p>:!availableOrders.length?<p className="muted-note">لا توجد طلبات متاحة حالياً.</p>:<div className="order-list">{availableOrders.map(item=><article className="order-card" key={item.order_id}>
+        <div className="row-between"><b>{item.store_name}</b><span className="status status-pending">متاح</span></div>
+        <div className="pickup-details"><b>{item.branch_name}</b><span>{item.branch_address}</span></div>
+        <div className="order-details"><span>يبعد عنك {Number(item.distance_to_branch_km).toFixed(1)} كم · مسافة التوصيل {Number(item.estimated_distance_km).toFixed(1)} كم</span><strong>أجرتك {money(item.courier_fee_mad)}</strong></div>
+        <div className="order-details"><span>مبلغ الشراء التقديري</span><strong>{money(item.purchase_total_mad)}</strong></div>
+        <button className="primary full" disabled={busy} onClick={()=>claim(item.order_id)}>استلام هذا الطلب</button>
+      </article>)}</div>}
+    </section>
     <section className="reference-panel" id="courier-jobs"><div className="reference-panel-heading"><h3>الطلبات المسندة إليك</h3><small>الإسناد تلقائي</small></div>
       {!jobs.length?<EmptyState title="لا توجد طلبات مسندة" body="عندما يتوفر طلب مناسب أثناء اتصالك سيُسند إليك تلقائياً."/>:<div className="order-list">{jobs.map(job=><article className="order-card" key={job.id}><div className="row-between"><b>طلب #{job.id.slice(0,8).toUpperCase()}</b><span className={"status status-"+job.status}>{STATUS_LABEL[job.status]}</span></div><div className="pickup-details"><b>الاستلام من: {job.store?.name||"المتجر"}</b><span>{job.branch?.name||""} · {job.branch?.address||"عنوان الفرع غير متوفر"}</span></div><div className="order-details"><span>التوصيل إلى: {job.delivery_address}</span><strong>مستحقك: {money(job.courier_fee_mad)}</strong></div><p>هاتف الزبون: <a href={job.customer_phone?"tel:"+job.customer_phone:undefined}>{job.customer_phone||"غير متوفر"}</a></p><div className="item-snapshot">{(job.order_items||[]).map((item,i)=><div className="courier-item-price-row" key={item.id||i}>
           <span>{item.product_name_snapshot} × {item.quantity}</span>
@@ -1342,7 +1372,8 @@ function CourierScreen({courier,online,setOnline,warning,jobs,ledger,walletSumma
         </div>}
         {job.status==="paid_at_cashier"&&<button className="primary small-button" disabled={busy} onClick={()=>step(job.id,"en_route")}>بدء التوصيل إلى الزبون</button>}
         {job.status==="en_route"&&<button className="primary small-button" disabled={busy} onClick={()=>step(job.id,"delivered")}>تأكيد التسليم والتحصيل النقدي</button>}
-        {job.status==="assigned"&&<button className="primary small-button" disabled={busy} onClick={()=>step(job.id,"picked_up")}>تأكيد استلام الطلب</button>}
+        {job.status==="assigned"&&!job.courier_accepted_at&&<div className="courier-accept-panel"><p>أكّد قبول المهمة قبل: {job.courier_acceptance_deadline_at?new Date(job.courier_acceptance_deadline_at).toLocaleTimeString("ar-MA"):"نهاية المهلة المحددة"}</p><button className="primary full" disabled={busy} onClick={()=>step(job.id,"accept")}>قبول الطلب والبدء بالشراء</button></div>}
+        {job.status==="assigned"&&job.courier_accepted_at&&job.fulfillment_mode_snapshot==="merchant_accept"&&<button className="primary small-button" disabled={busy} onClick={()=>step(job.id,"picked_up")}>تأكيد استلام الطلب</button>}
         {job.status==="picked_up"&&<button className="primary small-button" disabled={busy} onClick={()=>step(job.id,"delivered")}>تأكيد التسليم والتحصيل النقدي</button>}</article>)}</div>}
     </section>
     <section className="reference-panel" id="courier-support"><h3>الدعم والمساعدة</h3><p className="muted-note">للمساعدة في الطلبات أو الحساب، تواصل مع إدارة JIB.</p></section>
