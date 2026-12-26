@@ -201,6 +201,7 @@ function App() {
   const [managerOptionTemplates,setManagerOptionTemplates] = useState([]);
   const [managerAuditEvents,setManagerAuditEvents] = useState([]);
   const [managerCustomers,setManagerCustomers] = useState([]);
+  const [managerImportBranches,setManagerImportBranches] = useState([]);
   const [managerCatalogStaging,setManagerCatalogStaging] = useState([]);
   const [managerPendingImages,setManagerPendingImages] = useState([]);
   const [managerPriceTemplates,setManagerPriceTemplates] = useState([]);
@@ -878,7 +879,7 @@ function App() {
   }
 
   async function loadManager(){
-    const [s,p,b,c,settings,settlements,allOrders,drafts,stagingPage1,stagingPage2,pendingImages,priceTemplates,priceOverrides,optionTemplates,auditEvents,customers]=await Promise.all([
+    const [s,p,b,c,settings,settlements,allOrders,drafts,stagingPage1,stagingPage2,pendingImages,priceTemplates,priceOverrides,optionTemplates,auditEvents,customers,importBranches]=await Promise.all([
       supabase.from("stores").select("id,name,category,city,phone,description,status,created_at").order("created_at",{ascending:false}).limit(200),
       supabase.from("products").select("id,name,store_id,status,price_mad,description,store:stores(name)").order("created_at",{ascending:false}).limit(200),
       supabase.from("store_branches").select("id,name,store_id,status,is_open,address,city,latitude,longitude,maps_url,location_source,hours_mode,opening_hours,timezone,availability_override,consent_status,consent_contact_name,consent_contact_role,consent_method,consent_recorded_at,consent_evidence_url,customer_visible,published_at,store:stores(name)").order("created_at",{ascending:false}).limit(200),
@@ -894,9 +895,10 @@ function App() {
       supabase.from("branch_price_overrides").select("id,product_id,branch_id,reference_price_mad,jib_addon_mad,verification_status,source,source_url,verification_note").order("updated_at",{ascending:false}).limit(1000),
       supabase.rpc("admin_list_product_option_templates",{p_limit:200}),
       supabase.rpc("admin_list_audit_events",{p_limit:100}),
-      supabase.rpc("admin_list_customers",{p_limit:500,p_offset:0,p_search:null})
+      supabase.rpc("admin_list_customers",{p_limit:500,p_offset:0,p_search:null}),
+      supabase.from("catalog_import_branches").select("id,branch_name,branch_type,address,city,latitude,longitude,maps_url,maps_url_type,hours_text,hours_status,source_url,source_type,location_status,approval_status,consent_status,is_ready_for_order,notes,import_store:catalog_import_stores(store_name)").eq("batch_id","472c0420-8074-4a13-ab0f-b13d77962e53").order("branch_name").limit(500)
     ]);
-    for(const e of [s.error,p.error,b.error,c.error,settings.error,settlements.error,allOrders.error,drafts.error,stagingPage1.error,stagingPage2.error,pendingImages.error,priceTemplates.error,priceOverrides.error,optionTemplates.error,auditEvents.error,customers.error])if(e)toast(errorText(e));
+    for(const e of [s.error,p.error,b.error,c.error,settings.error,settlements.error,allOrders.error,drafts.error,stagingPage1.error,stagingPage2.error,pendingImages.error,priceTemplates.error,priceOverrides.error,optionTemplates.error,auditEvents.error,customers.error,importBranches.error])if(e)toast(errorText(e));
     setManagerStores(s.data||[]);setManagerProducts(p.data||[]);
     const courierRows=await Promise.all((c.data||[]).map(async row=>{
       if(!row.identity_document_path)return row;
@@ -917,6 +919,7 @@ function App() {
     setManagerOptionTemplates(optionTemplates.data||[]);
     setManagerAuditEvents(auditEvents.data||[]);
     setManagerCustomers(customers.data||[]);
+    setManagerImportBranches(importBranches.data||[]);
     if(settings.data){
       setDeliveryFee(settings.data.delivery_fee_enabled?String(settings.data.customer_delivery_fee_mad??""):"");
       setDeliveryFeeEnabled(settings.data.delivery_fee_enabled);
@@ -1501,7 +1504,7 @@ function App() {
       <section className="content">
         {!supabaseConfigured?<SetupState/>:loading?<EmptyState title="جارٍ الاتصال" body="نجهز حسابك ونحمّل المتاجر الحقيقية المعتمدة."/>:
           role==="manager"&&!isAdmin?<EmptyState title="مساحة JIB Manager خاصة" body={session?"هذا الحساب لا يملك صلاحية إدارة JIB.":"سجّل الدخول بحساب المدير المعتمد للوصول إلى لوحة الإدارة."} action={!session?<button className="primary" onClick={()=>setAuthOpen(true)}>تسجيل الدخول</button>:null}/>:
-          role==="manager"&&isAdmin?<ManagerScreen stores={managerStores} products={managerProducts} branches={pendingBranches} couriers={managerCouriers} settlements={managerSettlements} orders={managerOrders} updateOrderStatus={updateOrderStatus} priceTemplates={managerPriceTemplates} branchPriceOverrides={managerBranchPriceOverrides} savePriceTemplate={saveProductPriceTemplate} auditEvents={managerAuditEvents} customers={managerCustomers} optionTemplates={managerOptionTemplates} saveOptionTemplate={saveProductOptionTemplate} applyOptionTemplate={applyProductOptionTemplate} saveBranchPriceOverride={saveBranchPriceOverride} clearBranchPriceOverride={clearBranchPriceOverride} createSettlement={createCourierSettlement} markSettlementPaid={markCourierSettlementPaid} reconcileCOD={reconcileCOD} review={reviewEntity} assignCourier={assignCourierToOrder} optionDrafts={managerOptionDrafts} reviewOptionDrafts={reviewOptionDrafts} catalogStaging={managerCatalogStaging} reviewCatalogProducts={reviewCatalogProducts} pendingImages={managerPendingImages} uploadCatalogImage={uploadCatalogPendingImage} approveCatalogImage={approveCatalogPendingImage} saveBranchProfile={saveManagedBranchProfile} uploadBranchConsentEvidence={uploadBranchConsentEvidence} openBranchConsentEvidence={openBranchConsentEvidence} setBranchVisibility={setManagedBranchVisibility} busy={busy} deliveryFee={deliveryFee} setDeliveryFee={setDeliveryFee} saveDeliverySettings={saveDeliverySettings} deliveryFeeEnabled={deliveryFeeEnabled} courierCompensationModel={courierCompensationModel} setCourierCompensationModel={setCourierCompensationModel} courierAcceptanceDeadline={courierAcceptanceDeadline} setCourierAcceptanceDeadline={setCourierAcceptanceDeadline}/>:
+          role==="manager"&&isAdmin?<ManagerScreen stores={managerStores} products={managerProducts} branches={pendingBranches} couriers={managerCouriers} settlements={managerSettlements} orders={managerOrders} updateOrderStatus={updateOrderStatus} priceTemplates={managerPriceTemplates} branchPriceOverrides={managerBranchPriceOverrides} savePriceTemplate={saveProductPriceTemplate} auditEvents={managerAuditEvents} customers={managerCustomers} importBranches={managerImportBranches} optionTemplates={managerOptionTemplates} saveOptionTemplate={saveProductOptionTemplate} applyOptionTemplate={applyProductOptionTemplate} saveBranchPriceOverride={saveBranchPriceOverride} clearBranchPriceOverride={clearBranchPriceOverride} createSettlement={createCourierSettlement} markSettlementPaid={markCourierSettlementPaid} reconcileCOD={reconcileCOD} review={reviewEntity} assignCourier={assignCourierToOrder} optionDrafts={managerOptionDrafts} reviewOptionDrafts={reviewOptionDrafts} catalogStaging={managerCatalogStaging} reviewCatalogProducts={reviewCatalogProducts} pendingImages={managerPendingImages} uploadCatalogImage={uploadCatalogPendingImage} approveCatalogImage={approveCatalogPendingImage} saveBranchProfile={saveManagedBranchProfile} uploadBranchConsentEvidence={uploadBranchConsentEvidence} openBranchConsentEvidence={openBranchConsentEvidence} setBranchVisibility={setManagedBranchVisibility} busy={busy} deliveryFee={deliveryFee} setDeliveryFee={setDeliveryFee} saveDeliverySettings={saveDeliverySettings} deliveryFeeEnabled={deliveryFeeEnabled} courierCompensationModel={courierCompensationModel} setCourierCompensationModel={setCourierCompensationModel} courierAcceptanceDeadline={courierAcceptanceDeadline} setCourierAcceptanceDeadline={setCourierAcceptanceDeadline}/>:
           role==="merchant"&&!merchantStores.length?<MerchantEntry session={session} auth={()=>setAuthOpen(true)} storeForm={newStore} setStoreForm={setNewStore} submitStore={requestStore} busy={busy}/>:
           role==="merchant"&&merchantStores.length?<MerchantScreen stores={merchantStores} selectedStoreId={merchantStoreId} setSelectedStoreId={setMerchantStoreId} orders={merchantOrders} products={pendingProducts} branches={pendingBranches.filter((b)=>b.store_id===merchantStoreId)} setBranchOpen={setMerchantBranchOpen} setProductAvailable={setMerchantProductAvailable} addProduct={addProduct} addBranch={addBranch} product={newProduct} setProduct={setNewProduct} branch={newBranch} setBranch={setNewBranch} accept={acceptMerchantOrder} busy={busy}/>:
           role==="courier"&&courier&&!courier.is_approved&&courier.kyc_status==="rejected"?<CourierApply courier={courier} form={courierForm} setForm={setCourierForm} kycFile={kycFile} setKycFile={setKycFile} submit={applyCourier} busy={busy}/>:
