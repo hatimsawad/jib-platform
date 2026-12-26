@@ -882,3 +882,29 @@ main{width:100%;max-width:100%;margin:0 auto;padding:0 9px 14px}
     align-items: center;
   }
 }
+
+
+.catalog-import-review {
+  display: grid;
+  gap: 12px;
+  margin: 18px 0;
+}
+.catalog-import-toolbar {
+  display: grid;
+  gap: 8px;
+}
+.catalog-import-toolbar input,
+.catalog-import-toolbar select {
+  width: 100%;
+  min-height: 46px;
+  border: 1px solid var(--line, #d6dbe1);
+  border-radius: 12px;
+  padding: 9px 11px;
+  background: #fff;
+  font: inherit;
+}
+@media (min-width: 760px) {
+  .catalog-import-toolbar {
+    grid-template-columns: 1.5fr 1fr 1fr;
+  }
+}
