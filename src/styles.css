@@ -528,3 +528,28 @@ main{width:100%;max-width:100%;margin:0 auto;padding:0 9px 14px}
   border-top: 1px solid var(--line, #e5e7eb);
   font-weight: 800;
 }
+
+
+.fee-settings-card {
+  display: grid;
+  gap: 12px;
+}
+.fee-settings-card > label {
+  display: grid;
+  gap: 6px;
+  font-weight: 700;
+}
+.fee-settings-card input,
+.fee-settings-card select {
+  width: 100%;
+  min-height: 48px;
+  border: 1px solid var(--line, #d6dbe1);
+  border-radius: 12px;
+  padding: 10px 12px;
+  background: #fff;
+  color: #17212b;
+  font: inherit;
+}
+.fee-settings-card .muted-note {
+  line-height: 1.7;
+}
