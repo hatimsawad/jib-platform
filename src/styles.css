@@ -1687,3 +1687,86 @@ button:not(.icon-button) { min-height: 48px; }
 @media(max-width:560px) {
   .catalog-branch-toolbar { grid-template-columns: 1fr; }
 }
+
+
+.catalog-branch-editor {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--line, #d6dbe1);
+  border-radius: 12px;
+  background: #f8fafc;
+}
+.catalog-branch-editor label {
+  display: grid;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 800;
+}
+.catalog-branch-editor input,
+.catalog-branch-editor select {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  border: 1px solid var(--line, #d6dbe1);
+  border-radius: 9px;
+  padding: 8px 10px;
+  background: #fff;
+  font: inherit;
+}
+.branch-coordinate-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.branch-hours-editor {
+  display: grid;
+  gap: 7px;
+  padding: 10px;
+  border: 1px solid var(--line, #d6dbe1);
+  border-radius: 10px;
+  background: #fff;
+}
+.branch-hours-row {
+  display: grid;
+  grid-template-columns: 52px minmax(0,1fr) minmax(0,1fr) auto;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 0;
+  border-top: 1px solid #e5e7eb;
+}
+.branch-hours-row strong { font-size: 11px; }
+.branch-hours-row label {
+  display: grid;
+  gap: 2px;
+  font-size: 10px;
+}
+.branch-hours-row input[type="time"] {
+  min-height: 38px;
+  padding: 4px;
+  font-size: 12px;
+}
+.branch-hours-row .branch-closed-check {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  white-space: nowrap;
+}
+.branch-hours-row .branch-closed-check input {
+  width: 16px;
+  min-height: 16px;
+  height: 16px;
+}
+.catalog-branch-editor-actions {
+  display: flex;
+  gap: 8px;
+}
+.catalog-branch-editor-actions > button { flex: 1; }
+@media(max-width:420px) {
+  .branch-hours-row {
+    grid-template-columns: 48px minmax(0,1fr) minmax(0,1fr);
+  }
+  .branch-hours-row .branch-closed-check {
+    grid-column: 2 / -1;
+  }
+}
