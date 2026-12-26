@@ -114,6 +114,7 @@ function App() {
   const [managerProducts,setManagerProducts] = useState([]);
   const [managerSettlements,setManagerSettlements] = useState([]);
   const [managerOrders,setManagerOrders] = useState([]);
+  const [managerOptionDrafts,setManagerOptionDrafts] = useState([]);
   const [deliveryFee,setDeliveryFee] = useState("0");
   const [deliveryFeeEnabled,setDeliveryFeeEnabled] = useState(false);
   const [courierCompensationModel,setCourierCompensationModel] = useState("B");
@@ -742,16 +743,17 @@ function App() {
   }
 
   async function loadManager(){
-    const [s,p,b,c,settings,settlements,allOrders]=await Promise.all([
+    const [s,p,b,c,settings,settlements,allOrders,drafts]=await Promise.all([
       supabase.from("stores").select("id,name,category,city,phone,description,status,created_at").order("created_at",{ascending:false}).limit(200),
       supabase.from("products").select("id,name,store_id,status,price_mad,description,store:stores(name)").order("created_at",{ascending:false}).limit(200),
       supabase.from("store_branches").select("id,name,store_id,status,is_open,address,city,store:stores(name)").order("created_at",{ascending:false}).limit(200),
       supabase.from("courier_profiles").select("user_id,legal_name,identity_document_path,kyc_status,kyc_review_note,city,vehicle_type,is_approved,is_online,last_seen_at").order("created_at",{ascending:false}).limit(200),
       supabase.from("delivery_settings").select("customer_delivery_fee_mad,delivery_fee_enabled,courier_compensation_model,courier_compensation_bands,courier_acceptance_deadline_seconds").eq("singleton",true).maybeSingle(),
       supabase.from("courier_settlements").select("id,courier_id,period_start,period_end,delivery_earnings_mad,status,created_at,paid_at").order("created_at",{ascending:false}).limit(100),
-      supabase.from("orders").select("id,status,total_mad,created_at,customer_phone,delivery_address,payment_status,courier_id,store:stores(name),branch:store_branches!orders_branch_store_match(name,address),order_items(product_name_snapshot,quantity,line_total_mad,customization_snapshot)").order("created_at",{ascending:false}).limit(200)
+      supabase.from("orders").select("id,status,total_mad,created_at,customer_phone,delivery_address,payment_status,courier_id,store:stores(name),branch:store_branches!orders_branch_store_match(name,address),order_items(product_name_snapshot,quantity,line_total_mad,customization_snapshot)").order("created_at",{ascending:false}).limit(200),
+      supabase.rpc("admin_list_catalog_option_drafts",{p_limit:500})
     ]);
-    for(const e of [s.error,p.error,b.error,c.error,settings.error,settlements.error,allOrders.error])if(e)toast(errorText(e));
+    for(const e of [s.error,p.error,b.error,c.error,settings.error,settlements.error,allOrders.error,drafts.error])if(e)toast(errorText(e));
     setManagerStores(s.data||[]);setManagerProducts(p.data||[]);
     const courierRows=await Promise.all((c.data||[]).map(async row=>{
       if(!row.identity_document_path)return row;
@@ -760,7 +762,7 @@ function App() {
       return {...row,identity_document_url:data?.signedUrl||null};
     }));
     setManagerCouriers(courierRows);
-    setPendingBranches(b.data||[]);setManagerSettlements(settlements.data||[]);setManagerOrders(allOrders.data||[]);
+    setPendingBranches(b.data||[]);setManagerSettlements(settlements.data||[]);setManagerOrders(allOrders.data||[]);setManagerOptionDrafts(drafts.data||[]);
     if(settings.data){
       setDeliveryFee(String(settings.data.customer_delivery_fee_mad));
       setDeliveryFeeEnabled(settings.data.delivery_fee_enabled);
@@ -831,6 +833,27 @@ function App() {
       if(error)throw error;
       await loadManager();
       toast("تم إسناد الطلب للمندوب. أرسلنا إليه إشعاراً ويجب أن يؤكد خلال المهلة.");
+    }catch(error){toast(errorText(error));}
+    finally{setBusy(false);}
+  }
+
+  async function reviewOptionDrafts(ids,status){
+    if(guardWrite())return;
+    if(!ids?.length){toast("حدد المسودات أولاً.");return;}
+    if(status==="approved"&&managerOptionDrafts.some(row=>ids.includes(row.id)&&row.price_delta_mad==null)){
+      toast("لا يمكن اعتماد خيار لا يملك فرق سعر محدداً. أبقه في «ينتظر السعر».");
+      return;
+    }
+    const actionLabel=status==="approved"?"اعتماد":status==="rejected"?"رفض":"إعادة إلى المراجعة";
+    if(!window.confirm("تأكيد "+actionLabel+" "+ids.length+" خياراً؟ لن يتم نشره للزبائن تلقائياً."))return;
+    setBusy(true);
+    try{
+      const {data,error}=await supabase.rpc("admin_review_catalog_option_drafts",{
+        p_draft_ids:ids,p_review_status:status
+      });
+      if(error)throw error;
+      await loadManager();
+      toast("تم تحديث "+Number(data||0)+" مسودة. الاعتماد هنا لا ينشر الخيار على الفرع مباشرة.");
     }catch(error){toast(errorText(error));}
     finally{setBusy(false);}
   }
@@ -1070,7 +1093,7 @@ function App() {
       <section className="content">
         {!supabaseConfigured?<SetupState/>:loading?<EmptyState title="جارٍ الاتصال" body="نجهز حسابك ونحمّل المتاجر الحقيقية المعتمدة."/>:
           role==="manager"&&!isAdmin?<EmptyState title="مساحة JIB Manager خاصة" body={session?"هذا الحساب لا يملك صلاحية إدارة JIB.":"سجّل الدخول بحساب المدير المعتمد للوصول إلى لوحة الإدارة."} action={!session?<button className="primary" onClick={()=>setAuthOpen(true)}>تسجيل الدخول</button>:null}/>:
-          role==="manager"&&isAdmin?<ManagerScreen stores={managerStores} products={managerProducts} branches={pendingBranches} couriers={managerCouriers} settlements={managerSettlements} orders={managerOrders} createSettlement={createCourierSettlement} markSettlementPaid={markCourierSettlementPaid} reconcileCOD={reconcileCOD} review={reviewEntity} assignCourier={assignCourierToOrder} busy={busy} deliveryFee={deliveryFee} setDeliveryFee={setDeliveryFee} saveDeliverySettings={saveDeliverySettings} deliveryFeeEnabled={deliveryFeeEnabled} courierCompensationModel={courierCompensationModel} setCourierCompensationModel={setCourierCompensationModel} courierAcceptanceDeadline={courierAcceptanceDeadline} setCourierAcceptanceDeadline={setCourierAcceptanceDeadline}/>:
+          role==="manager"&&isAdmin?<ManagerScreen stores={managerStores} products={managerProducts} branches={pendingBranches} couriers={managerCouriers} settlements={managerSettlements} orders={managerOrders} createSettlement={createCourierSettlement} markSettlementPaid={markCourierSettlementPaid} reconcileCOD={reconcileCOD} review={reviewEntity} assignCourier={assignCourierToOrder} optionDrafts={managerOptionDrafts} reviewOptionDrafts={reviewOptionDrafts} busy={busy} deliveryFee={deliveryFee} setDeliveryFee={setDeliveryFee} saveDeliverySettings={saveDeliverySettings} deliveryFeeEnabled={deliveryFeeEnabled} courierCompensationModel={courierCompensationModel} setCourierCompensationModel={setCourierCompensationModel} courierAcceptanceDeadline={courierAcceptanceDeadline} setCourierAcceptanceDeadline={setCourierAcceptanceDeadline}/>:
           role==="merchant"&&!merchantStores.length?<MerchantEntry session={session} auth={()=>setAuthOpen(true)} storeForm={newStore} setStoreForm={setNewStore} submitStore={requestStore} busy={busy}/>:
           role==="merchant"&&merchantStores.length?<MerchantScreen stores={merchantStores} selectedStoreId={merchantStoreId} setSelectedStoreId={setMerchantStoreId} orders={merchantOrders} products={pendingProducts} branches={pendingBranches.filter((b)=>b.store_id===merchantStoreId)} setBranchOpen={setMerchantBranchOpen} setProductAvailable={setMerchantProductAvailable} addProduct={addProduct} addBranch={addBranch} product={newProduct} setProduct={setNewProduct} branch={newBranch} setBranch={setNewBranch} accept={acceptMerchantOrder} busy={busy}/>:
           role==="courier"&&courier&&!courier.is_approved&&courier.kyc_status==="rejected"?<CourierApply courier={courier} form={courierForm} setForm={setCourierForm} kycFile={kycFile} setKycFile={setKycFile} submit={applyCourier} busy={busy}/>:
@@ -1567,7 +1590,7 @@ function CourierScreen({courier,online,setOnline,warning,jobs,availableOrders,cl
   </>;
 }
 
-function ManagerScreen({stores,products,branches,couriers,settlements,orders,createSettlement,markSettlementPaid,reconcileCOD,review,assignCourier,busy,deliveryFee,setDeliveryFee,saveDeliverySettings,deliveryFeeEnabled,courierCompensationModel,setCourierCompensationModel,courierAcceptanceDeadline,setCourierAcceptanceDeadline}){
+function ManagerScreen({stores,products,branches,couriers,settlements,orders,createSettlement,markSettlementPaid,reconcileCOD,review,assignCourier,optionDrafts,reviewOptionDrafts,busy,deliveryFee,setDeliveryFee,saveDeliverySettings,deliveryFeeEnabled,courierCompensationModel,setCourierCompensationModel,courierAcceptanceDeadline,setCourierAcceptanceDeadline}){
   return <>
     <div className="section-title"><div><h2>JIB Manager</h2><p>لوحة المدير المعتمد — موافقة المتاجر والفروع والمنتجات والمندوبين.</p></div></div>
     <div className="stats-grid"><div className="stat-card"><span>المتاجر</span><strong>{stores.length}</strong></div><div className="stat-card"><span>المنتجات</span><strong>{products.length}</strong></div><div className="stat-card"><span>المندوبون</span><strong>{couriers.length}</strong></div></div>
@@ -1601,6 +1624,7 @@ function ManagerScreen({stores,products,branches,couriers,settlements,orders,cre
           {order.payment_status==="collected"&&<button className="primary small-button" disabled={busy} onClick={()=>reconcileCOD(order.id)}>تأكيد استلام COD من المندوب</button>}
         </div>
       </article>)}</div>}
+    <OptionDraftReview rows={optionDrafts} review={reviewOptionDrafts} busy={busy}/>
     <ReviewList title="متاجر تنتظر المراجعة" rows={stores} getName={x=>x.name} getExtra={x=>(CATEGORY_LABEL[x.category]||x.category)+" · "+x.city+" · "+(x.phone||"بدون هاتف")+(x.description?" · "+x.description:"")} review={(id,status)=>review("admin_review_store",id,status)} busy={busy}/>
     <ReviewList title="فروع تنتظر المراجعة" rows={branches} getName={x=>x.name} getExtra={x=>(x.store?.name||"متجر")+" · "+x.city+" · "+x.address+" · "+STATUS_LABEL[x.status]} review={(id,status)=>review("admin_review_branch",id,status)} busy={busy}/>
     <ReviewList title="منتجات تنتظر المراجعة" rows={products} getName={x=>x.name} getExtra={x=>(x.store?.name||"متجر")+" · "+money(x.price_mad)+(x.description?" · "+x.description:"")} review={(id,status)=>review("admin_review_product",id,status)} busy={busy}/>
@@ -1613,6 +1637,77 @@ function ManagerScreen({stores,products,branches,couriers,settlements,orders,cre
     <div className="notice-box"><b>حساب المدير لا يُنشأ من شاشة التسجيل</b><p>إضافة أول مدير تتم يدوياً من SQL بعد التسجيل، ولا يستطيع المستخدم منح نفسه دور الإدارة أو التاجر أو المندوب.</p></div>
   </>;
 }
+function OptionDraftReview({rows,review,busy}){
+  const [statusFilter,setStatusFilter]=useState("needs_price");
+  const [search,setSearch]=useState("");
+  const [selected,setSelected]=useState([]);
+  const [page,setPage]=useState(0);
+  const pageSize=15;
+  const statusLabels={
+    needs_price:"ينتظر السعر",
+    needs_confirmation:"ينتظر تأكيد المتجر/الربط",
+    draft:"مسودة",
+    approved:"اعتمده المدير — غير منشور",
+    rejected:"مرفوض"
+  };
+  const filtered=(rows||[]).filter(row=>{
+    const matchesStatus=statusFilter==="all"||row.review_status===statusFilter;
+    const hay=[row.store_name,row.product_name,row.group_title,row.option_name,row.source_note].join(" ").toLocaleLowerCase("ar");
+    return matchesStatus&&hay.includes(search.trim().toLocaleLowerCase("ar"));
+  });
+  const pages=Math.max(1,Math.ceil(filtered.length/pageSize));
+  const visible=filtered.slice(page*pageSize,(page+1)*pageSize);
+  const allVisibleSelected=visible.length>0&&visible.every(row=>selected.includes(row.id));
+  function toggle(id){
+    setSelected(current=>current.includes(id)?current.filter(x=>x!==id):[...current,id]);
+  }
+  function togglePage(){
+    setSelected(current=>{
+      if(allVisibleSelected)return current.filter(id=>!visible.some(row=>row.id===id));
+      return [...new Set([...current,...visible.map(row=>row.id)])];
+    });
+  }
+  function setFilter(value){setStatusFilter(value);setPage(0);setSelected([]);}
+  return <section className="option-draft-review">
+    <div className="section-title"><div><h3>مسودات تخصيصات المنتجات</h3><p>{rows.length} خياراً مقترحاً من ملف الأسعار والمنيو. لا يظهر أي منها للزبون قبل ربطه ومراجعته.</p></div></div>
+    <div className="option-draft-toolbar">
+      <input value={search} onChange={event=>{setSearch(event.target.value);setPage(0);}} placeholder="ابحث عن العلامة أو المنتج أو الخيار…"/>
+      <select value={statusFilter} onChange={event=>setFilter(event.target.value)}>
+        <option value="needs_price">ينتظر السعر</option>
+        <option value="needs_confirmation">ينتظر التأكيد</option>
+        <option value="draft">مسودة</option>
+        <option value="approved">معتمد — غير منشور</option>
+        <option value="rejected">مرفوض</option>
+        <option value="all">كل الحالات</option>
+      </select>
+    </div>
+    <div className="option-draft-bulk">
+      <label><input type="checkbox" checked={allVisibleSelected} onChange={togglePage}/> تحديد عناصر الصفحة ({visible.length})</label>
+      <span>{selected.length} محدد</span>
+      <div className="row-actions">
+        <button className="secondary" disabled={busy||!selected.length||selected.some(id=>rows.find(r=>r.id===id)?.price_delta_mad==null)} onClick={()=>review(selected,"approved")}>اعتماد المسودات المحددة</button>
+        <button className="danger" disabled={busy||!selected.length} onClick={()=>review(selected,"rejected")}>رفض</button>
+      </div>
+    </div>
+    {!filtered.length?<EmptyState title="لا توجد مسودات بهذا الفلتر" body="غيّر حالة المراجعة أو عبارة البحث."/>:
+      <div className="option-draft-list">{visible.map(row=><article className="option-draft-row" key={row.id}>
+        <label className="option-draft-check"><input type="checkbox" checked={selected.includes(row.id)} onChange={()=>toggle(row.id)}/></label>
+        <div className="option-draft-copy">
+          <div className="row-between"><b>{row.store_name} · {row.product_name}</b><span className={"status "+(row.review_status==="approved"?"status-approved":row.review_status==="rejected"?"status-rejected":"status-pending")}>{statusLabels[row.review_status]||row.review_status}</span></div>
+          <strong>{row.group_title}: {row.option_name}</strong>
+          <small>{row.price_delta_mad==null?"فرق السعر غير محدد":("فرق السعر: "+money(row.price_delta_mad))} · {row.selection_type==="multiple"?"اختيارات متعددة":"اختيار واحد"} · {row.is_required?"إجباري":"اختياري"}</small>
+          {row.source_note&&<p>{row.source_note}</p>}
+        </div>
+      </article>)}</div>}
+    <div className="option-draft-pagination">
+      <button className="secondary" disabled={page===0} onClick={()=>setPage(v=>Math.max(0,v-1))}>السابق</button>
+      <span>صفحة {page+1} من {pages} · {filtered.length} نتيجة</span>
+      <button className="secondary" disabled={page+1>=pages} onClick={()=>setPage(v=>Math.min(pages-1,v+1))}>التالي</button>
+    </div>
+    <p className="muted-note">اعتماد المسودة يسجل قرار المراجعة فقط؛ لا يحولها إلى خيار تشغيلي ولا ينشر سعراً قبل ربطها بمنتج وفرع معتمد ومراجعة سعره.</p>
+  </section>;
+}
+
 function ManualCourierAssignment({order,couriers,assign,busy}){
   const [selected,setSelected]=useState("");
   const available=(couriers||[]).filter(c=>c.is_approved&&c.is_online);
