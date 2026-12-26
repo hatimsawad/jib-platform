@@ -467,6 +467,7 @@ function CatalogImageReview({rows,approve,busy}){
 function CatalogImportReview({rows,review,uploadImage,busy}){
   const [statusFilter,setStatusFilter]=useState("pending");
   const [storeFilter,setStoreFilter]=useState("all");
+  const [customizationFilter,setCustomizationFilter]=useState("all");
   const [search,setSearch]=useState("");
   const [selected,setSelected]=useState([]);
   const [page,setPage]=useState(0);
@@ -475,6 +476,7 @@ function CatalogImportReview({rows,review,uploadImage,busy}){
   const filtered=(rows||[]).filter(row=>
     (statusFilter==="all"||row.approval_status===statusFilter)&&
     (storeFilter==="all"||row.store_name===storeFilter)&&
+    (customizationFilter==="all"||row.customization_status===customizationFilter)&&
     [row.store_name,row.product_name,row.category].join(" ").toLocaleLowerCase("ar").includes(search.trim().toLocaleLowerCase("ar"))
   );
   const pages=Math.max(1,Math.ceil(filtered.length/pageSize));
@@ -488,7 +490,7 @@ function CatalogImportReview({rows,review,uploadImage,busy}){
   }
   function changeStatus(value){setStatusFilter(value);setPage(0);setSelected([]);}
   return <section className="catalog-import-review">
-    <div className="section-title"><div><h3>مراجعة كتالوج Excel</h3><p>{rows.length} صفاً · {stores.length} علامة · {pending} منتجاً ينتظر المراجعة · {approved} معتمد للاستيراد فقط</p></div></div>
+    <div className="section-title"><div><h3>مراجعة كتالوج Excel</h3><p>{rows.length} منتجاً · {stores.length} علامة · {pending} ينتظر المراجعة · {approved} معتمد للاستيراد فقط · {(rows||[]).filter(row=>row.customization_status!=="approved").length} يحتاج استكمال تخصيصات</p></div></div>
     <div className="catalog-import-toolbar">
       <input value={search} onChange={event=>{setSearch(event.target.value);setPage(0);}} placeholder="ابحث عن علامة أو منتج…"/>
       <select value={storeFilter} onChange={event=>{setStoreFilter(event.target.value);setPage(0);setSelected([]);}}>
@@ -500,6 +502,12 @@ function CatalogImportReview({rows,review,uploadImage,busy}){
         <option value="approved_for_import">معتمد للاستيراد</option>
         <option value="rejected">مرفوض</option>
         <option value="all">كل الحالات</option>
+      </select>
+      <select value={customizationFilter} onChange={event=>{setCustomizationFilter(event.target.value);setPage(0);setSelected([]);}}>
+        <option value="all">كل حالات التخصيص</option>
+        <option value="needs_review">لا توجد مسودات — يحتاج مراجعة</option>
+        <option value="drafts_present">لديه مسودات خيارات</option>
+        <option value="approved">تخصيصاته معتمدة</option>
       </select>
     </div>
     <div className="option-draft-bulk">
@@ -517,6 +525,7 @@ function CatalogImportReview({rows,review,uploadImage,busy}){
           <div className="row-between"><b>{row.store_name} · {row.product_name}</b><span className={"status "+(row.approval_status==="approved_for_import"?"status-approved":row.approval_status==="rejected"?"status-rejected":"status-pending")}>{row.approval_status==="approved_for_import"?"معتمد للاستيراد":row.approval_status==="rejected"?"مرفوض":"قيد المراجعة"}</span></div>
           <strong>{row.jib_price_text||"السعر غير ثابت"} DH</strong>
           <small>{row.category||"بدون فئة"} · إضافة JIB {money(row.jib_addon_mad)} · {row.price_kind==="range"?"نطاق سعري":"سعر ثابت"}</small>
+          <small>التخصيصات: {row.customization_status==="approved"?"معتمدة":row.customization_status==="drafts_present"?"توجد مسودات ("+row.option_draft_count+")":"لم تُسجّل بعد"} · أسعار خيارات تحتاج تأكيد: {row.needs_price_count||0}</small>
           <small>اعتماد العلامة: {row.store_approval_status==="approved_for_import"?"معتمدة للاستيراد":"لم تعتمد بعد"} · الصور: {row.image_rights_status==="original_required"?"تحتاج إذن/صورة أصلية":row.image_rights_status}</small>
           {row.import_note&&<p>{row.import_note}</p>}
           <label className="catalog-image-upload">رفع صورة أصلية بإذن صاحبها (كاميرا أو معرض)
