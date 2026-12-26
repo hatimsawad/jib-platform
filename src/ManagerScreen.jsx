@@ -34,7 +34,7 @@ function extractGoogleMapsCoordinates(input) {
   return null;
 }
 
-function ManagerScreen({stores,products,branches,couriers,settlements,orders,priceTemplates,branchPriceOverrides,savePriceTemplate,saveBranchPriceOverride,clearBranchPriceOverride,createSettlement,markSettlementPaid,reconcileCOD,review,assignCourier,optionDrafts,reviewOptionDrafts,catalogStaging,reviewCatalogProducts,pendingImages,uploadCatalogImage,approveCatalogImage,saveBranchProfile,setBranchVisibility,busy,deliveryFee,setDeliveryFee,saveDeliverySettings,deliveryFeeEnabled,courierCompensationModel,setCourierCompensationModel,courierAcceptanceDeadline,setCourierAcceptanceDeadline}){
+function ManagerScreen({stores,products,branches,couriers,settlements,orders,priceTemplates,branchPriceOverrides,savePriceTemplate,saveBranchPriceOverride,clearBranchPriceOverride,optionTemplates,saveOptionTemplate,applyOptionTemplate,createSettlement,markSettlementPaid,reconcileCOD,review,assignCourier,optionDrafts,reviewOptionDrafts,catalogStaging,reviewCatalogProducts,pendingImages,uploadCatalogImage,approveCatalogImage,saveBranchProfile,setBranchVisibility,busy,deliveryFee,setDeliveryFee,saveDeliverySettings,deliveryFeeEnabled,courierCompensationModel,setCourierCompensationModel,courierAcceptanceDeadline,setCourierAcceptanceDeadline}){
   const dayStart=new Date();dayStart.setHours(0,0,0,0);
   const todayOrders=(orders||[]).filter(order=>new Date(order.created_at).getTime()>=dayStart.getTime());
   const todaySales=todayOrders.filter(order=>order.status==="delivered").reduce((sum,order)=>sum+Number(order.total_mad||0),0);
@@ -52,6 +52,7 @@ function ManagerScreen({stores,products,branches,couriers,settlements,orders,pri
       <div className="stat-card"><span>نواقص المراجعة</span><strong>{missingCount}</strong></div>
     </div>
     <ProductPriceManager products={products} branches={branches} templates={priceTemplates||[]} overrides={branchPriceOverrides||[]} saveTemplate={savePriceTemplate} saveOverride={saveBranchPriceOverride} clearOverride={clearBranchPriceOverride} busy={busy}/>
+    <ProductOptionTemplateManager products={products} templates={optionTemplates||[]} save={saveOptionTemplate} apply={applyOptionTemplate} busy={busy}/>
     <form className="pricing-card fee-settings-card" onSubmit={saveDeliverySettings}>
       <div><b>رسوم التوصيل وأجرة المندوب</b><p>هذه الإعدادات محفوظة في قاعدة jib-test فقط. لا تغيّر إعدادات الإنتاج.</p></div>
       <label>رسوم التوصيل للزبون (DH)
@@ -98,6 +99,88 @@ function ManagerScreen({stores,products,branches,couriers,settlements,orders,pri
     <div className="notice-box"><b>حساب المدير لا يُنشأ من شاشة التسجيل</b><p>إضافة أول مدير تتم يدوياً من SQL بعد التسجيل، ولا يستطيع المستخدم منح نفسه دور الإدارة أو التاجر أو المندوب.</p></div>
   </>;
 }
+function ProductOptionTemplateManager({products,templates,save,apply,busy}){
+  const [templateId,setTemplateId]=useState("");
+  const selectedTemplate=templates.find(item=>item.id===templateId)||null;
+  const [name,setName]=useState("");
+  const [description,setDescription]=useState("");
+  const [groupTitle,setGroupTitle]=useState("");
+  const [selectionType,setSelectionType]=useState("single");
+  const [required,setRequired]=useState(true);
+  const [minSelect,setMinSelect]=useState("1");
+  const [maxSelect,setMaxSelect]=useState("1");
+  const [optionLines,setOptionLines]=useState("");
+  const [productSearch,setProductSearch]=useState("");
+  const [selectedProducts,setSelectedProducts]=useState([]);
+  useEffect(()=>{
+    const group=selectedTemplate?.group_definition;
+    setName(selectedTemplate?.name||"");
+    setDescription(selectedTemplate?.description||"");
+    setGroupTitle(group?.title||"");
+    setSelectionType(group?.selection_type||"single");
+    setRequired(group?.is_required??true);
+    setMinSelect(String(group?.min_select??1));
+    setMaxSelect(String(group?.max_select??1));
+    setOptionLines((group?.options||[]).map(option=>option.name+"|"+option.price_delta_mad).join("\n"));
+  },[templateId,selectedTemplate?.updated_at]);
+  const parsedOptions=optionLines.split(/\r?\n/).map(line=>line.trim()).filter(Boolean).map(line=>{
+    const split=line.lastIndexOf("|");
+    if(split<1)return null;
+    const optionName=line.slice(0,split).trim(),deltaText=line.slice(split+1).trim(),delta=Number(deltaText);
+    if(!optionName||!deltaText||!Number.isFinite(delta)||delta<0)return null;
+    return {name:optionName,price_delta_mad:delta,display_order:0,is_active:true};
+  });
+  const lineCount=optionLines.split(/\r?\n/).map(line=>line.trim()).filter(Boolean).length;
+  const min=Number(minSelect),max=Number(maxSelect);
+  const valid=Boolean(name.trim().length>=2&&groupTitle.trim().length>=2&&lineCount>0&&parsedOptions.length===lineCount&&
+    Number.isInteger(min)&&Number.isInteger(max)&&min>=0&&max>=1&&min<=max&&
+    (selectionType!=="single"||max===1)&&(!required||min>=1));
+  const filteredProducts=products.filter(item=>(item.name+" "+(item.store?.name||"")).toLowerCase().includes(productSearch.toLowerCase()));
+  function toggleProduct(id){
+    setSelectedProducts(current=>current.includes(id)?current.filter(value=>value!==id):[...current,id]);
+  }
+  async function submit(event){
+    event.preventDefault();
+    if(!valid)return;
+    await save({id:templateId||null,name:name.trim(),description:description.trim(),group_definition:{
+      title:groupTitle.trim(),selection_type:selectionType,is_required:required,
+      min_select:min,max_select:max,display_order:0,options:parsedOptions
+    }});
+  }
+  return <section className="option-template-manager">
+    <div className="section-title"><div><h3>قوالب التخصيص بالجملة</h3><p>أنشئ قالباً لمشروب أو صلصة أو حجم، ثم طبّقه على منتجات متعددة. لا تُدخل إلا فروق أسعار مؤكدة.</p></div></div>
+    <label>قالب محفوظ
+      <select value={templateId} onChange={event=>setTemplateId(event.target.value)}>
+        <option value="">إنشاء قالب جديد</option>
+        {templates.map(item=><option key={item.id} value={item.id}>{item.name} · طُبق على {item.applied_products} منتج</option>)}
+      </select>
+    </label>
+    <form className="option-template-form" onSubmit={submit}>
+      <label>اسم القالب<input required minLength={2} value={name} onChange={event=>setName(event.target.value)} placeholder="مثلاً: مشروب الوجبة"/></label>
+      <label>وصف مختصر<input value={description} onChange={event=>setDescription(event.target.value)} placeholder="اختيارات المشروب"/></label>
+      <div className="price-template-fields">
+        <label>اسم مجموعة الخيارات<input required value={groupTitle} onChange={event=>setGroupTitle(event.target.value)} placeholder="المشروب"/></label>
+        <label>نوع الاختيار<select value={selectionType} onChange={event=>{setSelectionType(event.target.value);if(event.target.value==="single")setMaxSelect("1");}}><option value="single">اختيار واحد</option><option value="multiple">عدة اختيارات</option></select></label>
+        <label>الحد الأدنى<input type="number" min="0" step="1" value={minSelect} onChange={event=>setMinSelect(event.target.value)}/></label>
+        <label>الحد الأقصى<input type="number" min="1" step="1" value={maxSelect} disabled={selectionType==="single"} onChange={event=>setMaxSelect(event.target.value)}/></label>
+      </div>
+      <label className="option-template-required"><input type="checkbox" checked={required} onChange={event=>{setRequired(event.target.checked);if(event.target.checked&&Number(minSelect)<1)setMinSelect("1");}}/> هذه المجموعة إجبارية</label>
+      <label>الخيارات — سطر لكل خيار بصيغة الاسم | فرق السعر بالدرهم
+        <textarea rows={5} value={optionLines} onChange={event=>setOptionLines(event.target.value)} placeholder={"كولا كبيرة|0\nعصير كبير|0\nميلك شيك|[سعر مؤكد فقط]"}/>
+      </label>
+      <small className="muted-note">لا تكتب نصاً مكان السعر. الخيار الذي لا تعرف فرق سعره يبقى في «مسودات التخصيص» ولا يُضاف إلى القالب المنشور.</small>
+      <button className="primary" disabled={busy||!valid}>{templateId?"تحديث القالب":"حفظ القالب"}</button>
+    </form>
+    <div className="option-template-apply">
+      <div className="row-between"><b>تطبيق القالب على المنتجات</b><small>{selectedProducts.length} محدد</small></div>
+      <input value={productSearch} onChange={event=>setProductSearch(event.target.value)} placeholder="ابحث عن منتج أو علامة"/>
+      <div className="row-actions"><button type="button" className="secondary" onClick={()=>setSelectedProducts(filteredProducts.map(item=>item.id))}>تحديد النتائج</button><button type="button" className="secondary" onClick={()=>setSelectedProducts([])}>إلغاء التحديد</button></div>
+      <div className="option-template-products">{filteredProducts.map(item=><label key={item.id}><input type="checkbox" checked={selectedProducts.includes(item.id)} onChange={()=>toggleProduct(item.id)}/><span>{item.store?.name||"علامة"} · {item.name}</span></label>)}</div>
+      <button type="button" className="primary full" disabled={busy||!templateId||!selectedProducts.length} onClick={()=>apply(templateId,selectedProducts)}>تطبيق القالب على {selectedProducts.length} منتج</button>
+    </div>
+  </section>;
+}
+
 function ProductPriceManager({products,branches,templates,overrides,saveTemplate,saveOverride,clearOverride,busy}){
   const [productId,setProductId]=useState(products[0]?.id||"");
   const product=products.find(item=>item.id===productId)||null;
