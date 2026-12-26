@@ -301,9 +301,11 @@ function ProductOptionsModal({product,initialOptionIds=[],initialNote="",onClose
           .sort((a,b)=>Number(a.display_order||0)-Number(b.display_order||0));
         const min=Math.max(Number(group.min_select||0),group.is_required?1:0);
         const max=group.selection_type==="single"?1:Math.max(1,Number(group.max_select||1));
+        const selectedCount=(selected[group.id]||[]).length;
         return <fieldset className="product-option-group" key={group.id}>
           <legend>{group.title} {group.is_required&&<span className="required-label">إجباري</span>}</legend>
           <small>اختر {min===max?(min===1?"خياراً واحداً":min+" خيارات"):"من "+min+" إلى "+max+" خيارات"}</small>
+          {selectedCount<min&&<small className="option-group-missing" role="status">ينقصك {min-selectedCount} {min-selectedCount===1?"اختيار إجباري":"اختيارات إجبارية"} لإكمال هذه المجموعة.</small>}
           {options.length===0?<p className="muted-note">لا توجد خيارات نشطة.</p>:options.map(option=>{
             const checked=(selected[group.id]||[]).includes(option.id);
             const single=group.selection_type==="single"||max===1;
