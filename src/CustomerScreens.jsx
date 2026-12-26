@@ -92,9 +92,9 @@ function CustomerHome({stores,homeProducts=[],category,setCategory,search,setSea
     </nav>
   </>;
 }
-function AccountScreen({profile,phone,setPhone,savePhone,signOut,busy}){
+function AccountScreen({profile,phone,setPhone,savePhone,signOut,busy,back}){
   return <section className="customer-account-screen">
-    <button className="back-button" onClick={()=>window.history.back()}>→ العودة</button>
+    <button className="back-button" onClick={back}>→ العودة</button>
     <div className="account-avatar">♙</div>
     <h2>حسابي</h2>
     <p>{profile?.full_name||"حساب JIB"}</p>
