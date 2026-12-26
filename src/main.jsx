@@ -68,6 +68,28 @@ const errorText = (error) => {
 const ROUTE_ROLE = resolveWorkspace(window.location.pathname);
 const PREVIEW_READ_ONLY = import.meta.env.VITE_JIB_PREVIEW_READ_ONLY === "true";
 
+async function compressCatalogImageToWebP(file){
+  if(!file||!String(file.type||"").startsWith("image/"))throw new Error("اختر صورة صحيحة من الكاميرا أو المعرض.");
+  let bitmap;
+  try{bitmap=await createImageBitmap(file);}
+  catch(_error){throw new Error("تعذر قراءة الصورة. جرّب JPG أو PNG.");}
+  try{
+    const maxDimension=1600;
+    const scale=Math.min(1,maxDimension/Math.max(bitmap.width,bitmap.height));
+    const width=Math.max(1,Math.round(bitmap.width*scale));
+    const height=Math.max(1,Math.round(bitmap.height*scale));
+    const canvas=document.createElement("canvas");
+    canvas.width=width;canvas.height=height;
+    const ctx=canvas.getContext("2d",{alpha:false});
+    if(!ctx)throw new Error("تعذر ضغط الصورة.");
+    ctx.drawImage(bitmap,0,0,width,height);
+    const blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/webp",0.82));
+    if(!blob||blob.type!=="image/webp")throw new Error("المتصفح لم يتمكن من تحويل الصورة إلى WebP.");
+    if(blob.size>5*1024*1024)throw new Error("الصورة أكبر من 5 MB بعد الضغط. اختر صورة أصغر.");
+    return blob;
+  }finally{bitmap.close?.();}
+}
+
 function App() {
   const [session,setSession] = useState(null);
   const [profile,setProfile] = useState(null);
@@ -116,6 +138,7 @@ function App() {
   const [managerOrders,setManagerOrders] = useState([]);
   const [managerOptionDrafts,setManagerOptionDrafts] = useState([]);
   const [managerCatalogStaging,setManagerCatalogStaging] = useState([]);
+  const [managerPendingImages,setManagerPendingImages] = useState([]);
   const [deliveryFee,setDeliveryFee] = useState("0");
   const [deliveryFeeEnabled,setDeliveryFeeEnabled] = useState(false);
   const [courierCompensationModel,setCourierCompensationModel] = useState("B");
@@ -744,7 +767,7 @@ function App() {
   }
 
   async function loadManager(){
-    const [s,p,b,c,settings,settlements,allOrders,drafts,stagingPage1,stagingPage2]=await Promise.all([
+    const [s,p,b,c,settings,settlements,allOrders,drafts,stagingPage1,stagingPage2,pendingImages]=await Promise.all([
       supabase.from("stores").select("id,name,category,city,phone,description,status,created_at").order("created_at",{ascending:false}).limit(200),
       supabase.from("products").select("id,name,store_id,status,price_mad,description,store:stores(name)").order("created_at",{ascending:false}).limit(200),
       supabase.from("store_branches").select("id,name,store_id,status,is_open,address,city,store:stores(name)").order("created_at",{ascending:false}).limit(200),
@@ -754,9 +777,10 @@ function App() {
       supabase.from("orders").select("id,status,total_mad,created_at,customer_phone,delivery_address,payment_status,courier_id,store:stores(name),branch:store_branches!orders_branch_store_match(name,address),order_items(product_name_snapshot,quantity,line_total_mad,customization_snapshot)").order("created_at",{ascending:false}).limit(200),
       supabase.rpc("admin_list_catalog_option_drafts",{p_limit:500}),
       supabase.rpc("admin_list_catalog_import_staging",{p_limit:500,p_offset:0,p_search:null}),
-      supabase.rpc("admin_list_catalog_import_staging",{p_limit:500,p_offset:500,p_search:null})
+      supabase.rpc("admin_list_catalog_import_staging",{p_limit:500,p_offset:500,p_search:null}),
+      supabase.rpc("admin_list_pending_catalog_images",{p_limit:200})
     ]);
-    for(const e of [s.error,p.error,b.error,c.error,settings.error,settlements.error,allOrders.error,drafts.error,stagingPage1.error,stagingPage2.error])if(e)toast(errorText(e));
+    for(const e of [s.error,p.error,b.error,c.error,settings.error,settlements.error,allOrders.error,drafts.error,stagingPage1.error,stagingPage2.error,pendingImages.error])if(e)toast(errorText(e));
     setManagerStores(s.data||[]);setManagerProducts(p.data||[]);
     const courierRows=await Promise.all((c.data||[]).map(async row=>{
       if(!row.identity_document_path)return row;
@@ -766,6 +790,12 @@ function App() {
     }));
     setManagerCouriers(courierRows);
     setPendingBranches(b.data||[]);setManagerSettlements(settlements.data||[]);setManagerOrders(allOrders.data||[]);setManagerOptionDrafts(drafts.data||[]);setManagerCatalogStaging([...(stagingPage1.data||[]),...(stagingPage2.data||[])]);
+    const pendingImageRows=await Promise.all((pendingImages.data||[]).map(async row=>{
+      const {data,error}=await supabase.storage.from("jib-catalog-pending").createSignedUrl(row.image_pending_path,300);
+      if(error)toast(errorText(error));
+      return {...row,image_preview_url:data?.signedUrl||null};
+    }));
+    setManagerPendingImages(pendingImageRows);
     if(settings.data){
       setDeliveryFee(String(settings.data.customer_delivery_fee_mad));
       setDeliveryFeeEnabled(settings.data.delivery_fee_enabled);
@@ -838,6 +868,68 @@ function App() {
       toast("تم إسناد الطلب للمندوب. أرسلنا إليه إشعاراً ويجب أن يؤكد خلال المهلة.");
     }catch(error){toast(errorText(error));}
     finally{setBusy(false);}
+  }
+
+  async function uploadCatalogPendingImage(productId,file){
+    if(guardWrite())return;
+    if(!session?.user?.id){toast("سجّل الدخول كمدير معتمد لرفع الصور.");return;}
+    setBusy(true);
+    let storagePath=null;
+    try{
+      const webp=await compressCatalogImageToWebP(file);
+      storagePath=productId+"/"+crypto.randomUUID()+".webp";
+      const {error:uploadError}=await supabase.storage.from("jib-catalog-pending").upload(storagePath,webp,{
+        upsert:false,contentType:"image/webp",cacheControl:"3600"
+      });
+      if(uploadError)throw uploadError;
+      const {error:updateError}=await supabase.from("catalog_import_products").update({
+        image_pending_path:storagePath,
+        image_pending_uploaded_at:new Date().toISOString(),
+        image_pending_uploaded_by:session.user.id
+      }).eq("id",productId);
+      if(updateError)throw updateError;
+      await loadManager();
+      toast("حُفظت الصورة بصيغة WebP في bucket المعلّق الخاص. لم تُنشر للزبائن.");
+    }catch(error){
+      if(storagePath)await supabase.storage.from("jib-catalog-pending").remove([storagePath]);
+      toast(errorText(error));
+    }finally{setBusy(false);}
+  }
+
+  async function approveCatalogPendingImage(row,evidenceUrl,note){
+    if(guardWrite())return;
+    if(!row?.image_pending_path){toast("لا توجد صورة معلّقة لهذا المنتج.");return;}
+    if(!/^https:\/\//i.test(String(evidenceUrl||"").trim())||String(note||"").trim().length<8){
+      toast("أدخل رابط دليل الإذن https وملاحظة توضح موافقة صاحب الصورة.");
+      return;
+    }
+    if(!window.confirm("تأكيد نشر هذه الصورة علناً؟ يجب أن يكون دليل الإذن صحيحاً ومخصّصاً لهذه الصورة."))return;
+    setBusy(true);
+    let publicPath=null;
+    try{
+      const {data:blob,error:downloadError}=await supabase.storage.from("jib-catalog-pending").download(row.image_pending_path);
+      if(downloadError)throw downloadError;
+      publicPath=row.product_id+"/"+crypto.randomUUID()+".webp";
+      const {error:uploadError}=await supabase.storage.from("jib-catalog-approved").upload(publicPath,blob,{
+        upsert:false,contentType:"image/webp",cacheControl:"31536000"
+      });
+      if(uploadError)throw uploadError;
+      const {data:publicData}=supabase.storage.from("jib-catalog-approved").getPublicUrl(publicPath);
+      const {error:approvalError}=await supabase.rpc("admin_approve_catalog_product_image",{
+        p_product_id:row.product_id,
+        p_public_image_url:publicData.publicUrl,
+        p_permission_evidence_url:evidenceUrl.trim(),
+        p_permission_note:note.trim()
+      });
+      if(approvalError)throw approvalError;
+      const {error:removeError}=await supabase.storage.from("jib-catalog-pending").remove([row.image_pending_path]);
+      if(removeError)toast("نُشرت الصورة، لكن تعذر حذف النسخة المعلّقة. راجع التخزين.");
+      await loadManager();
+      toast("تم اعتماد صورة WebP بعد ربط دليل الإذن. أصبحت الصورة في bucket العام.");
+    }catch(error){
+      if(publicPath)await supabase.storage.from("jib-catalog-approved").remove([publicPath]);
+      toast(errorText(error));
+    }finally{setBusy(false);}
   }
 
   async function reviewCatalogProducts(ids,status){
@@ -1113,7 +1205,7 @@ function App() {
       <section className="content">
         {!supabaseConfigured?<SetupState/>:loading?<EmptyState title="جارٍ الاتصال" body="نجهز حسابك ونحمّل المتاجر الحقيقية المعتمدة."/>:
           role==="manager"&&!isAdmin?<EmptyState title="مساحة JIB Manager خاصة" body={session?"هذا الحساب لا يملك صلاحية إدارة JIB.":"سجّل الدخول بحساب المدير المعتمد للوصول إلى لوحة الإدارة."} action={!session?<button className="primary" onClick={()=>setAuthOpen(true)}>تسجيل الدخول</button>:null}/>:
-          role==="manager"&&isAdmin?<ManagerScreen stores={managerStores} products={managerProducts} branches={pendingBranches} couriers={managerCouriers} settlements={managerSettlements} orders={managerOrders} createSettlement={createCourierSettlement} markSettlementPaid={markCourierSettlementPaid} reconcileCOD={reconcileCOD} review={reviewEntity} assignCourier={assignCourierToOrder} optionDrafts={managerOptionDrafts} reviewOptionDrafts={reviewOptionDrafts} catalogStaging={managerCatalogStaging} reviewCatalogProducts={reviewCatalogProducts} busy={busy} deliveryFee={deliveryFee} setDeliveryFee={setDeliveryFee} saveDeliverySettings={saveDeliverySettings} deliveryFeeEnabled={deliveryFeeEnabled} courierCompensationModel={courierCompensationModel} setCourierCompensationModel={setCourierCompensationModel} courierAcceptanceDeadline={courierAcceptanceDeadline} setCourierAcceptanceDeadline={setCourierAcceptanceDeadline}/>:
+          role==="manager"&&isAdmin?<ManagerScreen stores={managerStores} products={managerProducts} branches={pendingBranches} couriers={managerCouriers} settlements={managerSettlements} orders={managerOrders} createSettlement={createCourierSettlement} markSettlementPaid={markCourierSettlementPaid} reconcileCOD={reconcileCOD} review={reviewEntity} assignCourier={assignCourierToOrder} optionDrafts={managerOptionDrafts} reviewOptionDrafts={reviewOptionDrafts} catalogStaging={managerCatalogStaging} reviewCatalogProducts={reviewCatalogProducts} pendingImages={managerPendingImages} uploadCatalogImage={uploadCatalogPendingImage} approveCatalogImage={approveCatalogPendingImage} busy={busy} deliveryFee={deliveryFee} setDeliveryFee={setDeliveryFee} saveDeliverySettings={saveDeliverySettings} deliveryFeeEnabled={deliveryFeeEnabled} courierCompensationModel={courierCompensationModel} setCourierCompensationModel={setCourierCompensationModel} courierAcceptanceDeadline={courierAcceptanceDeadline} setCourierAcceptanceDeadline={setCourierAcceptanceDeadline}/>:
           role==="merchant"&&!merchantStores.length?<MerchantEntry session={session} auth={()=>setAuthOpen(true)} storeForm={newStore} setStoreForm={setNewStore} submitStore={requestStore} busy={busy}/>:
           role==="merchant"&&merchantStores.length?<MerchantScreen stores={merchantStores} selectedStoreId={merchantStoreId} setSelectedStoreId={setMerchantStoreId} orders={merchantOrders} products={pendingProducts} branches={pendingBranches.filter((b)=>b.store_id===merchantStoreId)} setBranchOpen={setMerchantBranchOpen} setProductAvailable={setMerchantProductAvailable} addProduct={addProduct} addBranch={addBranch} product={newProduct} setProduct={setNewProduct} branch={newBranch} setBranch={setNewBranch} accept={acceptMerchantOrder} busy={busy}/>:
           role==="courier"&&courier&&!courier.is_approved&&courier.kyc_status==="rejected"?<CourierApply courier={courier} form={courierForm} setForm={setCourierForm} kycFile={kycFile} setKycFile={setKycFile} submit={applyCourier} busy={busy}/>:
@@ -1610,7 +1702,7 @@ function CourierScreen({courier,online,setOnline,warning,jobs,availableOrders,cl
   </>;
 }
 
-function ManagerScreen({stores,products,branches,couriers,settlements,orders,createSettlement,markSettlementPaid,reconcileCOD,review,assignCourier,optionDrafts,reviewOptionDrafts,catalogStaging,reviewCatalogProducts,busy,deliveryFee,setDeliveryFee,saveDeliverySettings,deliveryFeeEnabled,courierCompensationModel,setCourierCompensationModel,courierAcceptanceDeadline,setCourierAcceptanceDeadline}){
+function ManagerScreen({stores,products,branches,couriers,settlements,orders,createSettlement,markSettlementPaid,reconcileCOD,review,assignCourier,optionDrafts,reviewOptionDrafts,catalogStaging,reviewCatalogProducts,pendingImages,uploadCatalogImage,approveCatalogImage,busy,deliveryFee,setDeliveryFee,saveDeliverySettings,deliveryFeeEnabled,courierCompensationModel,setCourierCompensationModel,courierAcceptanceDeadline,setCourierAcceptanceDeadline}){
   const dayStart=new Date();dayStart.setHours(0,0,0,0);
   const todayOrders=(orders||[]).filter(order=>new Date(order.created_at).getTime()>=dayStart.getTime());
   const todaySales=todayOrders.filter(order=>order.status==="delivered").reduce((sum,order)=>sum+Number(order.total_mad||0),0);
@@ -1657,7 +1749,8 @@ function ManagerScreen({stores,products,branches,couriers,settlements,orders,cre
           {order.payment_status==="collected"&&<button className="primary small-button" disabled={busy} onClick={()=>reconcileCOD(order.id)}>تأكيد استلام COD من المندوب</button>}
         </div>
       </article>)}</div>}
-    <CatalogImportReview rows={catalogStaging} review={reviewCatalogProducts} busy={busy}/>
+    <CatalogImageReview rows={pendingImages} approve={approveCatalogImage} busy={busy}/>
+    <CatalogImportReview rows={catalogStaging} review={reviewCatalogProducts} uploadImage={uploadCatalogImage} busy={busy}/>
     <OptionDraftReview rows={optionDrafts} review={reviewOptionDrafts} busy={busy}/>
     <ReviewList title="متاجر تنتظر المراجعة" rows={stores} getName={x=>x.name} getExtra={x=>(CATEGORY_LABEL[x.category]||x.category)+" · "+x.city+" · "+(x.phone||"بدون هاتف")+(x.description?" · "+x.description:"")} review={(id,status)=>review("admin_review_store",id,status)} busy={busy}/>
     <ReviewList title="فروع تنتظر المراجعة" rows={branches} getName={x=>x.name} getExtra={x=>(x.store?.name||"متجر")+" · "+x.city+" · "+x.address+" · "+STATUS_LABEL[x.status]} review={(id,status)=>review("admin_review_branch",id,status)} busy={busy}/>
@@ -1671,7 +1764,27 @@ function ManagerScreen({stores,products,branches,couriers,settlements,orders,cre
     <div className="notice-box"><b>حساب المدير لا يُنشأ من شاشة التسجيل</b><p>إضافة أول مدير تتم يدوياً من SQL بعد التسجيل، ولا يستطيع المستخدم منح نفسه دور الإدارة أو التاجر أو المندوب.</p></div>
   </>;
 }
-function CatalogImportReview({rows,review,busy}){
+function CatalogImageReview({rows,approve,busy}){
+  const [evidence,setEvidence]=useState({});
+  const [notes,setNotes]=useState({});
+  return <section className="catalog-image-review">
+    <div className="section-title"><div><h3>الصور المعلّقة</h3><p>{rows.length} صورة خاصة تنتظر دليل الإذن واعتماد المدير. لا يمكن للزبون رؤيتها.</p></div></div>
+    {!rows.length?<p className="muted-note">لا توجد صور معلّقة حالياً. ارفع صورة من قائمة منتجات Excel لتظهر هنا.</p>:
+      <div className="catalog-image-list">{rows.map(row=><article className="catalog-image-card" key={row.product_id}>
+        {row.image_preview_url?<img src={row.image_preview_url} alt={row.product_name} loading="lazy"/>:<div className="catalog-image-placeholder">تعذر تحميل المعاينة الخاصة</div>}
+        <div className="catalog-image-meta"><b>{row.store_name} · {row.product_name}</b><small>رُفعت: {row.image_pending_uploaded_at?new Date(row.image_pending_uploaded_at).toLocaleString("ar-MA"):"—"} · WebP / خاص</small></div>
+        <label>رابط دليل الإذن (https)
+          <input value={evidence[row.product_id]||""} onChange={event=>setEvidence(current=>({...current,[row.product_id]:event.target.value}))} placeholder="https://... رابط مستند الإذن"/>
+        </label>
+        <label>ملاحظة توثيق الإذن
+          <textarea value={notes[row.product_id]||""} onChange={event=>setNotes(current=>({...current,[row.product_id]:event.target.value}))} rows={2} maxLength={500} placeholder="من صاحب الصورة؟ وما طريقة الإذن وتاريخه؟"/>
+        </label>
+        <button type="button" className="primary full" disabled={busy||!evidence[row.product_id]||String(notes[row.product_id]||"").trim().length<8} onClick={()=>approve(row,evidence[row.product_id],notes[row.product_id])}>اعتماد الصورة ونقلها إلى العام</button>
+      </article>)}</div>}
+  </section>;
+}
+
+function CatalogImportReview({rows,review,uploadImage,busy}){
   const [statusFilter,setStatusFilter]=useState("pending");
   const [storeFilter,setStoreFilter]=useState("all");
   const [search,setSearch]=useState("");
@@ -1726,6 +1839,9 @@ function CatalogImportReview({rows,review,busy}){
           <small>{row.category||"بدون فئة"} · إضافة JIB {money(row.jib_addon_mad)} · {row.price_kind==="range"?"نطاق سعري":"سعر ثابت"}</small>
           <small>اعتماد العلامة: {row.store_approval_status==="approved_for_import"?"معتمدة للاستيراد":"لم تعتمد بعد"} · الصور: {row.image_rights_status==="original_required"?"تحتاج إذن/صورة أصلية":row.image_rights_status}</small>
           {row.import_note&&<p>{row.import_note}</p>}
+          <label className="catalog-image-upload">رفع صورة أصلية بإذن صاحبها (كاميرا أو معرض)
+            <input type="file" accept="image/*" capture="environment" disabled={busy} onChange={event=>{const file=event.target.files?.[0];if(file)uploadImage(row.product_id,file);event.target.value="";}}/>
+          </label>
         </div>
       </article>)}</div>}
     <div className="option-draft-pagination">
