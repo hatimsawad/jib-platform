@@ -1058,7 +1058,7 @@ function CustomerHome({stores,homeProducts=[],category,setCategory,search,setSea
     </nav>
   </>;
 }
-function StoreScreen({store,preferredBranchId,branches,products,cart,add,remove,clearCart,address,setAddress,total,deliverySettings,submit,busy,back}){
+function StoreScreen({store,preferredBranchId,branches,products,cart,add,edit,remove,clearCart,address,setAddress,total,deliverySettings,submit,busy,back}){
   const [branchId,setBranchId]=useState(preferredBranchId||"");
   useEffect(()=>{if(preferredBranchId)setBranchId(preferredBranchId);},[preferredBranchId]);
   const [activeCategory,setActiveCategory]=useState("الكل");
@@ -1114,7 +1114,7 @@ function StoreScreen({store,preferredBranchId,branches,products,cart,add,remove,
       {cart.length===0?<p className="muted-note">أضف المنتجات التي تريدها، وستظهر هنا مع إمكانية تعديل الكمية.</p>:<>
         <div className="cart-actions"><button className="danger" onClick={clearCart}>إفراغ السلة</button></div>
         {cart.map(item=><div className="glovo-cart-line" key={item.id}>
-          <div className="glovo-cart-item"><b>{item.name}</b><small>{money(item.price_mad)} للوحدة</small>{(item.option_names||[]).length>0&&<small>الاختيارات: {item.option_names.join("، ")}</small>}</div>
+          <div className="glovo-cart-item"><b>{item.name}</b><small>{money(item.price_mad)} للوحدة</small>{(item.option_names||[]).length>0&&<small>الاختيارات: {item.option_names.join("، ")}</small>}{item.note&&<small>ملاحظة: {item.note}</small>}<button type="button" className="text-action" onClick={()=>edit(item)}>تعديل الخيارات</button></div>
           <div className="glovo-quantity"><button onClick={()=>remove(item.id,-1)} aria-label="نقص الكمية">−</button><b>{item.quantity}</b><button onClick={()=>remove(item.id,1)} aria-label="زيادة الكمية">+</button></div>
           <strong>{money(item.price_mad*item.quantity)}</strong>
         </div>)}
@@ -1133,11 +1133,20 @@ function StoreScreen({store,preferredBranchId,branches,products,cart,add,remove,
     </section>
   </>;
 }
-function ProductOptionsModal({product,onClose,onAdd}){
+function ProductOptionsModal({product,initialOptionIds=[],initialNote="",onClose,onAdd}){
   const groups=(product.product_option_groups||[])
     .filter(group=>group.is_active)
     .sort((a,b)=>Number(a.display_order||0)-Number(b.display_order||0));
-  const [selected,setSelected]=useState({});
+  const [selected,setSelected]=useState(()=>{
+    const initial={};
+    for(const group of groups){
+      initial[group.id]=(group.product_options||[])
+        .filter(option=>initialOptionIds.includes(option.id))
+        .map(option=>option.id);
+    }
+    return initial;
+  });
+  const [note,setNote]=useState(initialNote||"");
   const selectedIds=groups.flatMap(group=>selected[group.id]||[]);
   const selectedOptions=groups.flatMap(group=>(group.product_options||[])
     .filter(option=>selected[group.id]?.includes(option.id))
@@ -1187,8 +1196,12 @@ function ProductOptionsModal({product,onClose,onAdd}){
           })}
         </fieldset>;
       })}
+      <label className="product-note-field">ملاحظة للمحل (اختيارية)
+        <textarea value={note} onChange={event=>setNote(event.target.value.slice(0,300))} maxLength={300} rows={3} placeholder="مثلاً: بدون بصل، الصلصة على الجانب…"/>
+      </label>
+      {!valid&&<p className="muted-note" role="status">أكمل الاختيارات الإجبارية وحدود كل مجموعة لإضافة المنتج.</p>}
       <div className="product-options-total"><span>السعر بعد الاختيارات</span><strong>{money(Number(product.price_mad)+customizationTotal)}</strong></div>
-      <div className="modal-actions"><button type="button" className="secondary" onClick={onClose}>إلغاء</button><button type="button" className="primary" disabled={!valid} onClick={()=>onAdd(selectedIds,selectedOptions.map(item=>item.option.name),customizationTotal)}>إضافة إلى السلة</button></div>
+      <div className="modal-actions"><button type="button" className="secondary" onClick={onClose}>إلغاء</button><button type="button" className="primary" disabled={!valid} onClick={()=>onAdd(selectedIds,selectedOptions.map(item=>item.option.name),customizationTotal,note)}>أضف · {money(Number(product.price_mad)+customizationTotal)}</button></div>
     </section>
   </div>;
 }
