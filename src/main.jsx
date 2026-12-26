@@ -508,7 +508,7 @@ function App() {
     let active = true;
     setBranches(selectedStore.approvedOpenBranches||[]);
     supabase.from("products")
-      .select("id,name,description,category,price_mad,image_url,is_available,price_snapshots(id,branch_id,reference_price_mad,jib_addon_mad,price_kind,verification_status,observed_at),product_option_groups(id,title,selection_type,is_required,min_select,max_select,display_order,product_options(id,name,price_delta_mad,is_active,display_order))")
+      .select("id,name,description,category,price_mad,image_url,is_available,price_snapshots(id,branch_id,reference_price_mad,jib_addon_mad,price_kind,verification_status,observed_at),product_price_templates(id,reference_price_mad,jib_addon_mad,verification_status,source,source_url,verification_note,updated_at),branch_price_overrides(id,branch_id,reference_price_mad,jib_addon_mad,verification_status,source,source_url,verification_note,updated_at),product_option_groups(id,title,selection_type,is_required,min_select,max_select,display_order,product_options(id,name,price_delta_mad,is_active,display_order))")
       .eq("store_id",selectedStore.id)
       .eq("status","approved")
       .eq("is_available",true)
@@ -652,20 +652,22 @@ function App() {
   async function repriceCartForBranch(nextBranchId,items=cart){
     if(!items?.length)return true;
     const productIds=[...new Set(items.map(item=>item.id))];
-    const {data,error}=await supabase.from("price_snapshots")
-      .select("product_id,reference_price_mad,jib_addon_mad,verification_status,price_kind")
-      .eq("branch_id",nextBranchId)
-      .eq("verification_status","verified")
-      .eq("price_kind","exact")
-      .in("product_id",productIds);
+    const [overrideResult,templateResult,snapshotResult]=await Promise.all([
+      supabase.from("branch_price_overrides").select("product_id,reference_price_mad,jib_addon_mad,verification_status").eq("branch_id",nextBranchId).eq("verification_status","verified").in("product_id",productIds),
+      supabase.from("product_price_templates").select("product_id,reference_price_mad,jib_addon_mad,verification_status,updated_at").eq("verification_status","verified").in("product_id",productIds),
+      supabase.from("price_snapshots").select("product_id,reference_price_mad,jib_addon_mad,verification_status,price_kind,observed_at").eq("branch_id",nextBranchId).eq("verification_status","verified").eq("price_kind","exact").in("product_id",productIds)
+    ]);
+    const error=overrideResult.error||templateResult.error||snapshotResult.error;
     if(error){toast(errorText(error));return false;}
-    const prices=new Map((data||[]).map(row=>[row.product_id,row]));
+    const overrides=new Map((overrideResult.data||[]).map(row=>[row.product_id,row]));
+    const templates=new Map((templateResult.data||[]).map(row=>[row.product_id,row]));
+    const snapshots=new Map((snapshotResult.data||[]).map(row=>[row.product_id,row]));
     let removed=0,changed=0;
     const nextItems=[];
     for(const item of items){
-      const snapshot=prices.get(item.id);
-      if(!snapshot){removed++;continue;}
-      const nextPrice=Number(snapshot.reference_price_mad)+Number(snapshot.jib_addon_mad)+Number(item.customization_total_mad||0);
+      const price=overrides.get(item.id)||templates.get(item.id)||snapshots.get(item.id);
+      if(!price){removed++;continue;}
+      const nextPrice=Number(price.reference_price_mad)+Number(price.jib_addon_mad)+Number(item.customization_total_mad||0);
       if(Math.abs(nextPrice-Number(item.price_mad||0))>0.001)changed++;
       nextItems.push({...item,branch_id:nextBranchId,price_mad:nextPrice});
     }
