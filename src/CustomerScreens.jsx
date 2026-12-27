@@ -29,7 +29,7 @@ function nextBranchOpeningLabel(branch){
 
 function CustomerHome({stores,homeProducts=[],category,setCategory,search,setSearch,openStore,session,accountReady,phone,setPhone,savePhone,busy,auth,requestLocation,locationReady,locationLabel,requestStore,orders,account,cartCount,cartOpen}){
   const categories=[["🍕","مطاعم","restaurant"],["🥤","مشروبات","cafe"],["🍰","حلويات","bakery"],["🛒","بقالة","grocery"],["▦","المزيد","all"]];
-  const featured=homeProducts.filter(product=>! /\\bTEST\\b/i.test(String(product.name||"")));
+  const featured=homeProducts.filter(product=>! /TEST/i.test(String(product.name||"")));
   return <>
     {!session?
       <section className="customer-location-gate">

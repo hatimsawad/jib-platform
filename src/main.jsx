@@ -416,8 +416,8 @@ function App() {
       }));
       branchError=nearby.error;
     }
-    const safeStores=(data || []).filter(store=>!/\\bTEST\\b/i.test(String(store.name||"")));
-    const safeProducts=(productRows || []).filter(product=>!/\\bTEST\\b/i.test(String(product.name||"")));
+    const safeStores=(data || []).filter(store=>!/TEST/i.test(String(store.name||"")));
+    const safeProducts=(productRows || []).filter(product=>!/TEST/i.test(String(product.name||"")));
     const mappedStores=safeStores.map(store => ({
       ...store,
       approvedOpenBranches: branchRows.filter(branch => branch.store_id === store.id),
