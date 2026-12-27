@@ -2,6 +2,7 @@ import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 
 const JibV2Review = lazy(()=>import("./JibV2Review.jsx"));
 const LegalPages = lazy(()=>import("./LegalPages.jsx"));
 const ManagerScreen = lazy(()=>import("./ManagerScreen.jsx"));
+const AdminMfaGate = lazy(()=>import("./AdminMfaGate.jsx"));
 const MerchantScreen = lazy(()=>import("./MerchantScreen.jsx"));
 const MerchantEntry = lazy(()=>import("./MerchantScreen.jsx").then(m=>({default:m.MerchantEntry})));
 const CourierScreen = lazy(()=>import("./CourierScreen.jsx"));
@@ -155,6 +156,7 @@ function App() {
   const [session,setSession] = useState(null);
   const [profile,setProfile] = useState(null);
   const [isAdmin,setIsAdmin] = useState(false);
+  const [adminMfaVerified,setAdminMfaVerified] = useState(false);
   const [merchantStores,setMerchantStores] = useState([]);
   const [courier,setCourier] = useState(null);
   const role = ROUTE_ROLE;
@@ -490,6 +492,10 @@ function App() {
     });
     return () => { active=false; subscription.unsubscribe(); if(noticeTimer.current) clearTimeout(noticeTimer.current); };
   },[loadBootstrap,toast]);
+
+  useEffect(()=>{
+    setAdminMfaVerified(false);
+  },[session?.user?.id,role,isAdmin]);
 
   useEffect(()=>{
     if(!session||role!=="customer"){setNotifications([]);setNotificationOpen(false);return undefined;}
@@ -930,11 +936,11 @@ function App() {
     }
   }
   useEffect(()=>{
-    if(role!=="manager"||!isAdmin)return;
+    if(role!=="manager"||!isAdmin||!adminMfaVerified)return;
     loadManager();
     const timer=setInterval(loadManager,15000);
     return ()=>clearInterval(timer);
-  },[role,isAdmin]);
+  },[role,isAdmin,adminMfaVerified]);
 
   async function saveProductOptionTemplate(input){
     if(guardWrite())return;
@@ -1519,7 +1525,8 @@ function App() {
       <section className="content">
         {!supabaseConfigured?<SetupState/>:loading?<EmptyState title="جارٍ الاتصال" body="نجهز حسابك ونحمّل المتاجر الحقيقية المعتمدة."/>:
           role==="manager"&&!isAdmin?<EmptyState title="مساحة JIB Manager خاصة" body={session?"هذا الحساب لا يملك صلاحية إدارة JIB.":"سجّل الدخول بحساب المدير المعتمد للوصول إلى لوحة الإدارة."} action={!session?<button className="primary" onClick={()=>setAuthOpen(true)}>تسجيل الدخول</button>:null}/>:
-          role==="manager"&&isAdmin?<ManagerScreen stores={managerStores} products={managerProducts} branches={pendingBranches} couriers={managerCouriers} settlements={managerSettlements} orders={managerOrders} updateOrderStatus={updateOrderStatus} priceTemplates={managerPriceTemplates} branchPriceOverrides={managerBranchPriceOverrides} savePriceTemplate={saveProductPriceTemplate} auditEvents={managerAuditEvents} customers={managerCustomers} importBranches={managerImportBranches} optionTemplates={managerOptionTemplates} saveOptionTemplate={saveProductOptionTemplate} applyOptionTemplate={applyProductOptionTemplate} saveBranchPriceOverride={saveBranchPriceOverride} clearBranchPriceOverride={clearBranchPriceOverride} createSettlement={createCourierSettlement} markSettlementPaid={markCourierSettlementPaid} reconcileCOD={reconcileCOD} review={reviewEntity} assignCourier={assignCourierToOrder} optionDrafts={managerOptionDrafts} reviewOptionDrafts={reviewOptionDrafts} catalogStaging={managerCatalogStaging} reviewCatalogProducts={reviewCatalogProducts} pendingImages={managerPendingImages} uploadCatalogImage={uploadCatalogPendingImage} approveCatalogImage={approveCatalogPendingImage} saveBranchProfile={saveManagedBranchProfile} saveImportBranch={saveImportBranch} uploadBranchConsentEvidence={uploadBranchConsentEvidence} openBranchConsentEvidence={openBranchConsentEvidence} setBranchVisibility={setManagedBranchVisibility} busy={busy} deliveryFee={deliveryFee} setDeliveryFee={setDeliveryFee} saveDeliverySettings={saveDeliverySettings} deliveryFeeEnabled={deliveryFeeEnabled} courierCompensationModel={courierCompensationModel} setCourierCompensationModel={setCourierCompensationModel} courierAcceptanceDeadline={courierAcceptanceDeadline} setCourierAcceptanceDeadline={setCourierAcceptanceDeadline}/>:
+          role==="manager"&&isAdmin&&!adminMfaVerified?<AdminMfaGate key={session?.user?.id||"admin"} onVerified={()=>setAdminMfaVerified(true)}/>:
+          role==="manager"&&isAdmin&&adminMfaVerified?<ManagerScreen stores={managerStores} products={managerProducts} branches={pendingBranches} couriers={managerCouriers} settlements={managerSettlements} orders={managerOrders} updateOrderStatus={updateOrderStatus} priceTemplates={managerPriceTemplates} branchPriceOverrides={managerBranchPriceOverrides} savePriceTemplate={saveProductPriceTemplate} auditEvents={managerAuditEvents} customers={managerCustomers} importBranches={managerImportBranches} optionTemplates={managerOptionTemplates} saveOptionTemplate={saveProductOptionTemplate} applyOptionTemplate={applyProductOptionTemplate} saveBranchPriceOverride={saveBranchPriceOverride} clearBranchPriceOverride={clearBranchPriceOverride} createSettlement={createCourierSettlement} markSettlementPaid={markCourierSettlementPaid} reconcileCOD={reconcileCOD} review={reviewEntity} assignCourier={assignCourierToOrder} optionDrafts={managerOptionDrafts} reviewOptionDrafts={reviewOptionDrafts} catalogStaging={managerCatalogStaging} reviewCatalogProducts={reviewCatalogProducts} pendingImages={managerPendingImages} uploadCatalogImage={uploadCatalogPendingImage} approveCatalogImage={approveCatalogPendingImage} saveBranchProfile={saveManagedBranchProfile} saveImportBranch={saveImportBranch} uploadBranchConsentEvidence={uploadBranchConsentEvidence} openBranchConsentEvidence={openBranchConsentEvidence} setBranchVisibility={setManagedBranchVisibility} busy={busy} deliveryFee={deliveryFee} setDeliveryFee={setDeliveryFee} saveDeliverySettings={saveDeliverySettings} deliveryFeeEnabled={deliveryFeeEnabled} courierCompensationModel={courierCompensationModel} setCourierCompensationModel={setCourierCompensationModel} courierAcceptanceDeadline={courierAcceptanceDeadline} setCourierAcceptanceDeadline={setCourierAcceptanceDeadline}/>:
           role==="merchant"&&!merchantStores.length?<MerchantEntry session={session} auth={()=>setAuthOpen(true)} storeForm={newStore} setStoreForm={setNewStore} submitStore={requestStore} busy={busy}/>:
           role==="merchant"&&merchantStores.length?<MerchantScreen stores={merchantStores} selectedStoreId={merchantStoreId} setSelectedStoreId={setMerchantStoreId} orders={merchantOrders} products={pendingProducts} branches={pendingBranches.filter((b)=>b.store_id===merchantStoreId)} setBranchOpen={setMerchantBranchOpen} setProductAvailable={setMerchantProductAvailable} addProduct={addProduct} addBranch={addBranch} product={newProduct} setProduct={setNewProduct} branch={newBranch} setBranch={setNewBranch} accept={acceptMerchantOrder} busy={busy}/>:
           role==="courier"&&courier&&!courier.is_approved&&courier.kyc_status==="rejected"?<CourierApply courier={courier} form={courierForm} setForm={setCourierForm} kycFile={kycFile} setKycFile={setKycFile} submit={applyCourier} busy={busy}/>:
