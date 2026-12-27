@@ -9,5 +9,38 @@
     <link rel="icon" type="image/svg+xml" href="/jib-mark.svg" />
     <title>JIB — جيب وتكايس</title>
   </head>
-  <body><div id="root"></div><script type="module" src="/src/main.jsx"></script></body>
+  <style>
+    #boot-fallback{min-height:100vh;display:grid;place-content:center;gap:12px;padding:24px;text-align:center;color:#212121;font-family:Arial,sans-serif}
+    #boot-fallback strong{color:#d32f2f;font-size:20px}
+    #boot-fallback small{color:#666;overflow-wrap:anywhere;max-width:34rem}
+  </style>
+  <body>
+    <div id="root"><div id="boot-fallback"><strong>JIB</strong><span>جارٍ تشغيل التطبيق…</span></div></div>
+    <script>
+      (function(){
+        var fallback=document.getElementById("boot-fallback");
+        function show(message){
+          var node=document.getElementById("boot-fallback");
+          if(!node)return;
+          node.innerHTML="";
+          var title=document.createElement("strong");title.textContent="تعذر تشغيل واجهة JIB";
+          var detail=document.createElement("small");detail.textContent=String(message||"خطأ غير معروف").slice(0,500);
+          node.append(title,detail);
+        }
+        window.addEventListener("error",function(event){
+          if(event&&event.message)show(event.message+" — "+(event.filename||"")+" :"+(event.lineno||""));
+          else if(event&&event.target&&event.target.src)show("تعذر تحميل ملف التطبيق: "+event.target.src);
+        },true);
+        window.addEventListener("unhandledrejection",function(event){
+          var reason=event&&event.reason;
+          show(reason&&reason.message?reason.message:String(reason||"Promise rejected"));
+        });
+        window.setTimeout(function(){
+          var node=document.getElementById("boot-fallback");
+          if(node)show("لم تبدأ واجهة React بعد 10 ثوانٍ. أرسل لقطة لهذه الرسالة لتحديد الملف أو الخطأ.");
+        },10000);
+      })();
+    </script>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
 </html>
