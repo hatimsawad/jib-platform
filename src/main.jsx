@@ -273,18 +273,23 @@ function App() {
       setCustomerLocationLabel(cleanLabel);
       if(selectedStore){
         const updated=nextStores?.find(store=>store.id===selectedStore.id);
-        const openBranches=(updated?.approvedOpenBranches||[]).filter(branch=>branch.is_open_now);
-        const nearest=openBranches.slice().sort((a,b)=>Number(a.distance_km)-Number(b.distance_km))[0]||null;
+        const eligibleBranches=(updated?.approvedOpenBranches||[])
+          .filter(branch=>branch.has_verified_products)
+          .sort((a,b)=>Number(a.distanceKm??a.distance_km)-Number(b.distanceKm??b.distance_km));
+        const nearestOpen=eligibleBranches.filter(branch=>branch.is_open_now)
+          .sort((a,b)=>Number(a.distanceKm??a.distance_km)-Number(b.distanceKm??b.distance_km))[0]||null;
+        const nearest=nearestOpen||eligibleBranches[0]||null;
         const previousBranchId=selectedStore.nearestBranch?.id;
         if(nearest?.id!==previousBranchId){
-          if(cart.length)setCart([]);
           toast(nearest
-            ?"تغيّر الفرع الأقرب. أفرغنا السلة القديمة حتى تُحمّل أسعار الفرع الجديد."
-            :"لا يوجد فرع مفتوح لهذا المتجر قرب موقعك الجديد. أُفرغت السلة.");
+            ?(cart.length
+              ?"تغيّر الفرع الأقرب إلى "+nearest.name+". سنعيد تسعير السلة تلقائياً، وراجع الأسعار الجديدة قبل التأكيد."
+              :"تم تحديث الموقع والفرع الأقرب إلى "+nearest.name+".")
+            :"لا يوجد فرع منشور لهذا المتجر قرب موقعك الجديد. احتفظنا بالسلة، لكن التأكيد سيبقى متوقفاً حتى يظهر فرع مناسب.");
         }else{
           toast("تم تحديث موقع التوصيل. الفرع الأقرب لم يتغير.");
         }
-        setSelectedStore(updated?{...updated,nearestBranch:nearest}:null);
+        setSelectedStore(updated?{...updated,approvedOpenBranches:eligibleBranches,nearestBranch:nearest}:null);
         if(!updated)setScreen("home");
       }else{
         toast("تم تحديد موقع التوصيل. رتبنا المتاجر حسب أقرب فرع مفتوح ومعتمد.");
@@ -732,12 +737,19 @@ function App() {
     if(!branches.some((branch)=>branch.is_open)){toast("لا يوجد فرع مفتوح ومعتمد لهذا المتجر.");return;}
     const branch=branches.find((item)=>item.id===branchId&&item.is_open);
     if(!branch){toast("اختر فرعاً مفتوحاً.");return;}
-    if(!navigator.geolocation){toast("يتطلب إتمام الطلب تحديد موقع التوصيل.");return;}
+    if(!Number.isFinite(Number(customerLocation.latitude))||!Number.isFinite(Number(customerLocation.longitude))){
+      toast("أعد تحديد دبوس موقع التوصيل قبل تأكيد الطلب.");
+      return;
+    }
+    const latitude=Number(customerLocation.latitude);
+    const longitude=Number(customerLocation.longitude);
+    if(cart.some(item=>item.branch_id&&item.branch_id!==branch.id)){
+      await repriceCartForBranch(branch.id,cart);
+      toast("تغيّر فرع الشراء. راجع الأسعار الجديدة في السلة ثم أعد تأكيد الطلب.");
+      return;
+    }
     setBusy(true);
     try{
-      const position=await new Promise((resolve,reject)=>navigator.geolocation.getCurrentPosition(resolve,reject,{enableHighAccuracy:true,timeout:20000,maximumAge:30000}));
-      const {latitude,longitude}=position.coords;
-      setCustomerLocation({latitude,longitude});
       const requestSignature=JSON.stringify({
         branch_id:branch.id,
         address:deliveryAddress.trim(),
