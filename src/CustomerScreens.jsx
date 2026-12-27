@@ -29,56 +29,71 @@ function nextBranchOpeningLabel(branch){
 
 function CustomerHome({stores,homeProducts=[],category,setCategory,search,setSearch,openStore,session,accountReady,phone,setPhone,savePhone,busy,auth,requestLocation,locationReady,locationLabel,requestStore,orders,account,cartCount,cartOpen}){
   const categories=[["🍕","مطاعم","restaurant"],["🥤","مشروبات","cafe"],["🍰","حلويات","bakery"],["🛒","بقالة","grocery"],["▦","المزيد","all"]];
+  const featured=homeProducts.filter(product=>! /\\bTEST\\b/i.test(String(product.name||"")));
   return <>
-    {!locationReady?
-      <section className="customer-location-gate">
-        <span className="customer-gate-icon">⌖</span>
-        <h2>حدد موقعك لعرض المتاجر القريبة</h2>
-        <p>نستخدم موقعك لعرض أقرب فرع مفتوح وحساب مسافة التوصيل. يمكنك اختيار الحي أو وضع دبوس بنفسك، ولا نعرض موقعك الدقيق للمتجر.</p>
-        <button className="primary" onClick={requestLocation}>{locationLabel}</button>
-      </section>
-      :!session?
+    {!session?
       <section className="customer-location-gate">
         <span className="customer-gate-icon">♙</span>
-        <h2>أنشئ حساباً للمتابعة</h2>
-        <p>بعد تحديد موقعك، سجّل الدخول وأدخل رقم هاتفك حتى نتمكن من تأكيد الطلب والتواصل معك عند الحاجة.</p>
+        <h2>مرحباً بك في JIB</h2>
+        <p>سجّل الدخول أو أنشئ حسابك أولاً. بعد إضافة هاتفك وتحديد موقع التوصيل سنعرض لك أقرب المتاجر.</p>
         <button className="primary" onClick={auth}>تسجيل الدخول أو إنشاء حساب</button>
       </section>
       :!accountReady?
       <section className="customer-location-gate">
         <span className="customer-gate-icon">☎</span>
-        <h2>أضف رقم هاتفك</h2>
-        <p>نحتاج رقم هاتف صالحاً لتأكيد الطلب والتواصل أثناء التوصيل.</p>
+        <h2>أضف رقم هاتفك المغربي</h2>
+        <p>أدخل رقم هاتف يبدأ بـ 06 أو 07 حتى نكمل إعداد حسابك قبل عرض المتاجر.</p>
         <form className="account-phone-form" onSubmit={savePhone}>
-          <label>رقم الهاتف<input type="tel" value={phone} onChange={event=>setPhone(event.target.value)} placeholder="+212 6XX XXX XXX" required/></label>
+          <label>رقم الهاتف<input type="tel" inputMode="tel" value={phone} onChange={event=>setPhone(event.target.value)} placeholder="06 أو 07XXXXXXXX" required/></label>
           <button className="primary" disabled={busy}>حفظ رقم الهاتف والمتابعة</button>
         </form>
       </section>
+      :!locationReady?
+      <section className="customer-location-gate">
+        <span className="customer-gate-icon">⌖</span>
+        <h2>حدد موقع التوصيل</h2>
+        <p>بعد تأكيد الهاتف، حدّد موقعك لعرض أقرب الفروع المؤهلة وحساب مسافة التوصيل.</p>
+        <button className="primary" onClick={requestLocation}>{locationLabel||"تحديد موقعي"}</button>
+      </section>
       :
       <>
+        <section className="jib-home-hero">
+          <img src="/jib-customer-hero-reference.png" alt="JIB — Jib وتكايس على jib، كل شيأ تحبه في مكان واحد" fetchPriority="high"/>
+        </section>
         <div className="customer-tools reference-search-row">
-          <label className="searchbar"><span>⌕</span><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="ابحث عن وجبتك المفضلة..." aria-label="البحث عن المتاجر"/></label>
-          <button className="filter-round" onClick={()=>setCategory("all")} aria-label="تصفية الفئات">☷</button>
+          <label className="searchbar"><span>⌕</span><input value={search} onChange={event=>setSearch(event.target.value)} placeholder="ابحث عن متجر أو منتج..." aria-label="البحث عن المتاجر والمنتجات"/></label>
+          <button className="filter-round" onClick={()=>setCategory("all")} aria-label="إظهار جميع الفئات">☷</button>
         </div>
-        <div className="reference-category-grid">{categories.map(([icon,label,id],i)=><button key={label} className={"reference-category "+(category===id?"active":"")} onClick={()=>setCategory(id)}><span>{icon}</span><b>{label}</b><small>{i===4?"قريباً":"متاح تدريجياً"}</small></button>)}</div>
-        <section className="reference-offers">
-          <div className="reference-offers-head"><h2>أفضل عروض JIB <span>♨</span></h2><button onClick={()=>document.querySelector(".reference-stores-section")?.scrollIntoView({behavior:"smooth"})}>عرض الكل ‹</button></div>
-          <div className="reference-offer-empty"><span>✦</span><b>لا توجد عروض موثقة حالياً</b><small>ستظهر التخفيضات بعد تسجيل السعر الأصلي وسعر العرض واعتمادهما من الإدارة.</small></div>
+        <section className="jib-home-section">
+          <div className="jib-home-section-head"><div><small>تصفّح حسب اختيارك</small><h2>الأقسام</h2></div></div>
+          <div className="reference-category-grid">{categories.map(([icon,label,id],index)=><button key={label} className={"reference-category "+(category===id?"active":"")} onClick={()=>setCategory(id)}><span>{icon}</span><b>{label}</b><small>{index===4?"قريباً":"حسب المتاح"}</small></button>)}</div>
+        </section>
+        <section className="jib-featured-section">
+          <div className="jib-home-section-head"><div><small>من الكتالوج المعتمد فقط</small><h2>أفضل اختيارات JIB</h2></div><span>JIB</span></div>
+          {featured.length?
+            <div className="jib-product-rail">{featured.slice(0,8).map(product=><article className="jib-feature-product" key={product.id}>
+              <div className="jib-feature-product-image">{product.image_url?<img src={product.image_url} alt={product.name} loading="lazy"/>:<span>🍽️</span>}</div>
+              <strong>{product.name}</strong>
+              <small>التوفر والسعر يُؤكَّدان عند الشراء المباشر من المتجر</small>
+            </article>)}</div>
+            :<div className="jib-catalog-empty"><span>✦</span><b>المنتجات المعتمدة ستظهر هنا</b><small>لا نعرض منتجات الاختبار أو الأسعار والصور غير الموثقة على أنها منتجات جاهزة للطلب.</small></div>}
         </section>
         <div className="reference-payment-strip">
-          <div><span className="payment-icon">▣</span><div><b>الدفع بالبطاقة</b><small>يفتح قريباً</small></div></div>
+          <div><span className="payment-icon">▣</span><div><b>الدفع بالبطاقة</b><small>يفتح لاحقاً</small></div></div>
           <i></i>
-          <div className="payment-cod-active"><span className="payment-icon">♧</span><div><b>الدفع عند الاستلام</b><small>متاح عند تهيئة رسوم التوصيل</small></div></div>
+          <div className="payment-cod-active"><span className="payment-icon">♧</span><div><b>الدفع عند الاستلام</b><small>COD — حسب جاهزية الفرع والرسوم</small></div></div>
         </div>
         <section className="reference-stores-section">
-          <div className="section-title"><div><h2>المتاجر القريبة منك</h2><p>{stores.length} علامة لها فرع منشور وسعر مؤكد</p></div></div>
-          {stores.length===0?<EmptyState title="لا توجد فروع مفتوحة قريبة حالياً" body="ستظهر هنا المتاجر الحقيقية بعد اعتماد فروعها وفتحها. لن نعرض فروعاً غير معتمدة أو مغلقة."/>:
+          <div className="jib-home-section-head"><div><small>مرتبة حسب أقرب فرع مؤهل</small><h2>المتاجر القريبة منك</h2><p>{stores.length} علامة لها فرع منشور وسعر مؤكد</p></div></div>
+          {stores.length===0?<EmptyState title="لا توجد فروع مؤهلة قريبة حالياً" body="بيانات الكتالوج موجودة في مرحلة المراجعة، لكننا لا نعرض فرعاً قبل التحقق من موقعه وسعره وتوفر منتجاته. لن نعرض بيانات اختبار على أنها متاجر حقيقية."/>:
             <div className="store-grid">{stores.map(store=><button className="store-card" key={store.id} onClick={()=>openStore(store)}>
               <div className="store-art store-product-art">
-                {store.productPreviews?.length>0?<><div className="store-art-products">{store.productPreviews.map(product=><img key={product.id} src={product.image_url} alt={product.name} loading="lazy" onError={event=>{event.currentTarget.style.display="none";}}/>)}</div><span className="store-art-name">{store.name}</span></>:
-                  store.logo_url?<img src={store.logo_url} alt={store.name}/>:<span className="store-monogram">{store.name.slice(0,1)}</span>}
+                {store.productPreviews?.length>0?
+                  <div className="store-art-products">{store.productPreviews.map(product=><div className="store-art-product" key={product.id}>{product.image_url?<img src={product.image_url} alt={product.name} loading="lazy" onError={event=>{event.currentTarget.style.display="none";}}/>:<span>🍽️</span>}</div>)}</div>
+                  :store.logo_url?<img src={store.logo_url} alt={store.name}/>:<span className="store-monogram">{store.name.slice(0,1)}</span>}
+                <span className="store-art-name">{store.name}</span>
               </div>
-              <div className="store-meta"><small>{store.nearestBranch?.name||CATEGORY_LABEL[store.category]||store.category} · {store.nearestBranch?.address||store.city}</small><span>{Number(store.nearestBranch?.distanceKm||0).toFixed(1)} كم · {store.nearestBranch?.is_open_now?"مفتوح الآن":nextBranchOpeningLabel(store.nearestBranch)} · الفرع الأقرب ←</span></div>
+              <div className="store-meta"><strong>{store.name}</strong><small>{CATEGORY_LABEL[store.category]||store.category||"متجر"}</small><span>{Number(store.nearestBranch?.distanceKm||0).toFixed(1)} كم · أقرب فرع مؤهل ←</span></div>
             </button>)}</div>}
         </section>
       </>
@@ -86,8 +101,9 @@ function CustomerHome({stores,homeProducts=[],category,setCategory,search,setSea
     {session&&<div className="merchant-cta"><div><b>هل تملك متجراً؟</b><p>انضم إلى شبكة JIB للتجار.</p></div><button className="primary" onClick={requestStore}>بوابة التاجر</button></div>}
     <nav className="reference-bottom-nav" aria-label="التنقل الرئيسي">
       <button className="active" onClick={()=>{setCategory("all");window.scrollTo({top:0,behavior:"smooth"});}}><span>⌂</span><b>الرئيسية</b></button>
-      <button onClick={()=>document.querySelector(".searchbar input")?.focus()}><span>⌕</span><b>بحث</b></button>
-      <button onClick={orders}><span>▤</span><b>طلباتي</b></button>
+      <button onClick={()=>document.querySelector(".jib-featured-section")?.scrollIntoView({behavior:"smooth"})}><span>✦</span><b>العروض</b></button>
+      <button onClick={()=>document.querySelector(".reference-category-grid")?.scrollIntoView({behavior:"smooth"})}><span>▦</span><b>الفئات</b></button>
+      <button onClick={cartOpen}><span>🛒</span><b>السلة {cartCount>0?"("+cartCount+")":""}</b></button>
       <button onClick={account||auth}><span>♙</span><b>حسابي</b></button>
     </nav>
   </>;

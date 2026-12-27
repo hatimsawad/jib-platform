@@ -245,6 +245,8 @@ function App() {
   },[cart,deliveryAddress]);
 
   function requestCustomerLocation(){
+    if(!session){setAuthOpen(true);toast("سجّل الدخول أولاً قبل تحديد موقع التوصيل.");return;}
+    if(!isValidContactPhone(profile?.phone)){setScreen("account");toast("أضف رقم هاتف مغربي صحيحاً أولاً.");return;}
     setLocationPickerOpen(true);
   }
 
@@ -414,13 +416,15 @@ function App() {
       }));
       branchError=nearby.error;
     }
-    const mappedStores=(data || []).map(store => ({
+    const safeStores=(data || []).filter(store=>!/\\bTEST\\b/i.test(String(store.name||"")));
+    const safeProducts=(productRows || []).filter(product=>!/\\bTEST\\b/i.test(String(product.name||"")));
+    const mappedStores=safeStores.map(store => ({
       ...store,
       approvedOpenBranches: branchRows.filter(branch => branch.store_id === store.id),
-      productPreviews: (productRows || []).filter(product => product.store_id === store.id).slice(0,3)
+      productPreviews: safeProducts.filter(product => product.store_id === store.id).slice(0,3)
     }));
     if (error) toast(errorText(error)); else setStores(mappedStores);
-    if (productError) toast(errorText(productError)); else setHomeProducts(productRows || []);
+    if (productError) toast(errorText(productError)); else setHomeProducts(safeProducts);
     if (branchError) toast(errorText(branchError));
     return mappedStores;
   },[toast]);
