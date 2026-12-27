@@ -1133,8 +1133,8 @@ function App() {
   async function approveCatalogPendingImage(row,evidenceUrl,note){
     if(guardWrite())return;
     if(!row?.image_pending_path){toast("لا توجد صورة معلّقة لهذا المنتج.");return;}
-    if(!/^https:\/\//i.test(String(evidenceUrl||"").trim())||String(note||"").trim().length<8){
-      toast("أدخل رابط دليل الإذن https وملاحظة توضح موافقة صاحب الصورة.");
+    if(!(/^(https:\/\/|storage:\/\/jib-branch-consents\/)/i.test(String(evidenceUrl||"").trim()))||String(note||"").trim().length<8){
+      toast("ارفع دليل الإذن الخاص أو أدخل رابط HTTPS، وأضف ملاحظة توثيقية.");
       return;
     }
     if(!window.confirm("تأكيد نشر هذه الصورة علناً؟ يجب أن يكون دليل الإذن صحيحاً ومخصّصاً لهذه الصورة."))return;
