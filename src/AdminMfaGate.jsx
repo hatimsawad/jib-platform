@@ -51,7 +51,7 @@ export default function AdminMfaGate({onVerified}){
 
   async function verify(event){
     event.preventDefault();
-    if(!/^\\d{6}$/.test(code)){setError("أدخل الرمز المكوّن من 6 أرقام.");return;}
+    if(!/^\d{6}$/.test(code)){setError("أدخل الرمز المكوّن من 6 أرقام.");return;}
     if(!factorId)return;
     setBusy(true);setError("");
     try{
@@ -92,7 +92,7 @@ export default function AdminMfaGate({onVerified}){
         <p>أدخل الرمز الحالي من تطبيق المصادقة المرتبط بحساب المدير.</p>
       </>}
       <label>رمز المصادقة المكوّن من 6 أرقام
-        <input inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} value={code} onChange={event=>setCode(event.target.value.replace(/\\D/g,"").slice(0,6))} placeholder="000000" required/>
+        <input inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} value={code} onChange={event=>setCode(event.target.value.replace(/\D/g,"").slice(0,6))} placeholder="000000" required/>
       </label>
       {error&&<div className="admin-mfa-error" role="alert">{error}</div>}
       <button className="primary" type="submit" disabled={busy||code.length!==6}>{busy?"جارٍ التحقق…":"تفعيل المصادقة وفتح اللوحة"}</button>
