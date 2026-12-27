@@ -335,6 +335,8 @@ function App() {
         const item=payload.new||{};
         if(role==="customer"){
           setNotifications(current=>[item,...current.filter(row=>row.id!==item.id)].slice(0,25));
+        }else if(role==="courier"){
+          loadCourierWork();
         }
         setNotificationOpen(true);
         toast(item.title||"لديك إشعار جديد من JIB");
