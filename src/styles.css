@@ -1770,3 +1770,75 @@ button:not(.icon-button) { min-height: 48px; }
     grid-column: 2 / -1;
   }
 }
+
+
+.admin-mfa-gate {
+  width: min(100%, 560px);
+  margin: 24px auto;
+  padding: 22px 16px;
+  display: grid;
+  gap: 14px;
+  border: 1px solid var(--line, #d6dbe1);
+  border-radius: 18px;
+  background: #fff;
+  text-align: center;
+  box-shadow: 0 12px 32px rgba(15,23,42,.07);
+}
+.admin-mfa-symbol {
+  width: 64px;
+  height: 64px;
+  display: grid;
+  place-items: center;
+  margin: 0 auto;
+  border-radius: 50%;
+  background: #f1f5f9;
+  font-size: 30px;
+}
+.admin-mfa-gate h2 { margin: 0; font-size: 21px; }
+.admin-mfa-gate p { margin: 0; color: var(--muted, #64748b); line-height: 1.7; }
+.admin-mfa-form { display: grid; gap: 12px; text-align: start; }
+.admin-mfa-form h3 { margin: 7px 0 0; font-size: 15px; }
+.admin-mfa-form label { display: grid; gap: 7px; font-weight: 800; }
+.admin-mfa-qr {
+  width: min(220px,70vw);
+  height: auto;
+  margin: 0 auto;
+  padding: 10px;
+  border: 1px solid var(--line, #d6dbe1);
+  border-radius: 12px;
+  background: #fff;
+}
+.admin-mfa-secret {
+  display: block;
+  direction: ltr;
+  text-align: center;
+  overflow-wrap: anywhere;
+  padding: 12px;
+  border-radius: 10px;
+  background: #f8fafc;
+  user-select: all;
+  font-size: 14px;
+}
+.admin-mfa-form input {
+  width: 100%;
+  min-height: 50px;
+  padding: 10px 14px;
+  border: 1px solid var(--line, #d6dbe1);
+  border-radius: 10px;
+  font-size: 22px;
+  letter-spacing: .28em;
+  text-align: center;
+  direction: ltr;
+}
+.admin-mfa-form button { min-height: 50px; }
+.admin-mfa-error {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #fff3f2;
+  color: #b42318;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+@media(max-width:560px) {
+  .admin-mfa-gate { margin: 12px auto; padding: 18px 13px; }
+}
