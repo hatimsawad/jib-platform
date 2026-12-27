@@ -43,7 +43,7 @@ function downloadCsv(filename,headers,rows){
   link.href=url;link.download=filename;document.body.appendChild(link);link.click();link.remove();
   setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
-function ManagerScreen({stores,products,branches,couriers,settlements,orders,auditEvents,customers,importBranches,saveImportBranch,updateOrderStatus,uploadBranchConsentEvidence,openBranchConsentEvidence,priceTemplates,branchPriceOverrides,savePriceTemplate,saveBranchPriceOverride,clearBranchPriceOverride,optionTemplates,saveOptionTemplate,applyOptionTemplate,createSettlement,markSettlementPaid,reconcileCOD,review,assignCourier,optionDrafts,reviewOptionDrafts,catalogStaging,reviewCatalogProducts,pendingImages,uploadCatalogImage,approveCatalogImage,saveBranchProfile,setBranchVisibility,busy,deliveryFee,setDeliveryFee,saveDeliverySettings,deliveryFeeEnabled,courierCompensationModel,setCourierCompensationModel,courierAcceptanceDeadline,setCourierAcceptanceDeadline}){
+function ManagerScreen({stores,products,branches,couriers,settlements,orders,auditEvents,customers,importBranches,saveImportBranch,updateOrderStatus,uploadBranchConsentEvidence,openBranchConsentEvidence,uploadCatalogEvidence,openCatalogEvidence,priceTemplates,branchPriceOverrides,savePriceTemplate,saveBranchPriceOverride,clearBranchPriceOverride,optionTemplates,saveOptionTemplate,applyOptionTemplate,createSettlement,markSettlementPaid,reconcileCOD,review,assignCourier,optionDrafts,reviewOptionDrafts,catalogStaging,reviewCatalogProducts,pendingImages,uploadCatalogImage,approveCatalogImage,saveBranchProfile,setBranchVisibility,busy,deliveryFee,setDeliveryFee,saveDeliverySettings,deliveryFeeEnabled,courierCompensationModel,setCourierCompensationModel,courierAcceptanceDeadline,setCourierAcceptanceDeadline}){
   const dayStart=new Date();dayStart.setHours(0,0,0,0);
   const todayOrders=(orders||[]).filter(order=>new Date(order.created_at).getTime()>=dayStart.getTime());
   const todaySales=todayOrders.filter(order=>order.status==="delivered").reduce((sum,order)=>sum+Number(order.total_mad||0),0);
@@ -93,7 +93,7 @@ function ManagerScreen({stores,products,branches,couriers,settlements,orders,aud
         </div>
       </article>)}</div>}
     <BranchPublicationManager branches={branches} save={saveBranchProfile} setVisibility={setBranchVisibility} uploadConsentEvidence={uploadBranchConsentEvidence} openConsentEvidence={openBranchConsentEvidence} busy={busy}/>
-    <CatalogImageReview rows={pendingImages} approve={approveCatalogImage} busy={busy}/>
+    <CatalogImageReview rows={pendingImages} approve={approveCatalogImage} uploadEvidence={uploadCatalogEvidence} openEvidence={openCatalogEvidence} busy={busy}/>
     <CatalogImportReview rows={catalogStaging} review={reviewCatalogProducts} uploadImage={uploadCatalogImage} busy={busy}/>
     <CatalogBranchReview rows={importBranches||[]} save={saveImportBranch} uploadConsentEvidence={uploadBranchConsentEvidence} openConsentEvidence={openBranchConsentEvidence} busy={busy}/>
     <OptionDraftReview rows={optionDrafts} review={reviewOptionDrafts} busy={busy}/>
@@ -477,7 +477,7 @@ function BranchPublicationEditor({branch,save,setVisibility,uploadConsentEvidenc
   </article>;
 }
 
-function CatalogImageReview({rows,approve,busy}){
+function CatalogImageReview({rows,approve,uploadEvidence,openEvidence,busy}){
   const [evidence,setEvidence]=useState({});
   const [notes,setNotes]=useState({});
   return <section className="catalog-image-review">
@@ -486,9 +486,13 @@ function CatalogImageReview({rows,approve,busy}){
       <div className="catalog-image-list">{rows.map(row=><article className="catalog-image-card" key={row.product_id}>
         {row.image_preview_url?<img src={row.image_preview_url} alt={row.product_name} loading="lazy"/>:<div className="catalog-image-placeholder">تعذر تحميل المعاينة الخاصة</div>}
         <div className="catalog-image-meta"><b>{row.store_name} · {row.product_name}</b><small>رُفعت: {row.image_pending_uploaded_at?new Date(row.image_pending_uploaded_at).toLocaleString("ar-MA"):"—"} · WebP / خاص</small></div>
-        <label>رابط دليل الإذن (https)
-          <input value={evidence[row.product_id]||""} onChange={event=>setEvidence(current=>({...current,[row.product_id]:event.target.value}))} placeholder="https://... رابط مستند الإذن"/>
+        <label>رابط دليل الإذن أو المسار الخاص
+          <input value={evidence[row.product_id]||""} onChange={event=>setEvidence(current=>({...current,[row.product_id]:event.target.value}))} placeholder="https://… أو مسار ملف خاص"/>
         </label>
+        <label>رفع دليل الإذن من الكاميرا أو المعرض (JPG/PNG/WebP/PDF، حتى 5MB)
+          <input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" capture="environment" disabled={busy} onChange={async event=>{const file=event.target.files?.[0];const path=await uploadEvidence?.(row.product_id,file);if(path)setEvidence(current=>({...current,[row.product_id]:path}));}}/>
+        </label>
+        {evidence[row.product_id]?.startsWith("storage://jib-branch-consents/")&&<button type="button" className="secondary small-button" disabled={busy} onClick={()=>openEvidence?.(evidence[row.product_id])}>عرض دليل الإذن الخاص (رابط مؤقت)</button>}
         <label>ملاحظة توثيق الإذن
           <textarea value={notes[row.product_id]||""} onChange={event=>setNotes(current=>({...current,[row.product_id]:event.target.value}))} rows={2} maxLength={500} placeholder="من صاحب الصورة؟ وما طريقة الإذن وتاريخه؟"/>
         </label>
