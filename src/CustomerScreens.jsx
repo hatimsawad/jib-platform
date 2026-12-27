@@ -300,7 +300,9 @@ function StoreScreen({store,preferredBranchId,branches,products,cart,add,edit,re
     let active=true;
     const refresh=async()=>{
       const previous=lastPreferredBranchId.current;
-      const ok=previous&&previous!==preferredBranchId?await repriceCart?.(preferredBranchId,cart):true;
+      const cartNeedsReprice=cart.some(item=>item.branch_id!==preferredBranchId);
+      const branchChanged=Boolean(previous&&previous!==preferredBranchId);
+      const ok=(branchChanged||cartNeedsReprice)?await repriceCart?.(preferredBranchId,cart):true;
       if(active&&ok!==false){lastPreferredBranchId.current=preferredBranchId;setBranchId(preferredBranchId);}
     };
     refresh();
@@ -378,7 +380,7 @@ function StoreScreen({store,preferredBranchId,branches,products,cart,add,edit,re
       <label className="address-label">عنوان التوصيل<textarea value={address} onChange={e=>setAddress(e.target.value)} placeholder="الحي، الشارع، رقم المنزل، أقرب معلم…" rows="2"/></label>
       <div className="checkout-branch">
         <b>التوصيل داخل الرباط</b>
-        {openBranches.length===0?<p className="muted-note">أقرب فرع منشور مغلق الآن ({nearestBranch?.name||"—"}). {nextBranchOpeningLabel(nearestBranch)}. يمكنك مراجعة المنتجات، لكن تأكيد الطلب يتاح عند فتح الفرع.</p>:<><label className="nearest-branch-picker">فرع الشراء<select value={activeBranch?.id||""} onChange={async event=>{const next=event.target.value;if(next===branchId)return;const ok=await repriceCart?.(next,cart);if(ok!==false){lastPreferredBranchId.current=next;setBranchId(next);}}}>{openBranches.map(branch=><option key={branch.id} value={branch.id}>{branch.name} · {branch.address||branch.city}</option>)}</select></label><p>الفرع القريب المفتوح: <strong>{activeBranch?.name||"—"}</strong>. يشتري المندوب منه مباشرة.</p><small className="muted-note">عند تغيير الفرع تُفرغ السلة لتحديث الأسعار المؤكدة.</small></>}
+        {openBranches.length===0?<p className="muted-note">أقرب فرع منشور مغلق الآن ({nearestBranch?.name||"—"}). {nextBranchOpeningLabel(nearestBranch)}. يمكنك مراجعة المنتجات، لكن تأكيد الطلب يتاح عند فتح الفرع.</p>:<><label className="nearest-branch-picker">فرع الشراء<select value={activeBranch?.id||""} onChange={async event=>{const next=event.target.value;if(next===branchId)return;const ok=await repriceCart?.(next,cart);if(ok!==false){lastPreferredBranchId.current=next;setBranchId(next);}}}>{openBranches.map(branch=><option key={branch.id} value={branch.id}>{branch.name} · {branch.address||branch.city}</option>)}</select></label><p>الفرع القريب المفتوح: <strong>{activeBranch?.name||"—"}</strong>. يشتري المندوب منه مباشرة.</p><small className="muted-note">عند تغيير الفرع يعاد تسعير عناصر السلة من أسعار الفرع المؤكدة. قد تُزال المنتجات التي لا تملك سعراً مؤكداً في الفرع الجديد، وستظهر رسالة بذلك.</small></>}
       </div>
       <p className="muted-note">الدفع نقداً عند الاستلام. سيُطلب إذن الموقع عند التأكيد لتحديد عنوان التوصيل.</p>
       <p className="minimum-order-note">{total<69?`باقي ${money(69-total)} للوصول إلى الحد الأدنى 69 DH.`:"تم بلوغ الحد الأدنى للطلب (69 DH)."}</p>
