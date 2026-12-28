@@ -1872,3 +1872,122 @@ button:not(.icon-button) { min-height: 48px; }
 .reference-bottom-nav{grid-template-columns:repeat(5,minmax(0,1fr))}
 .reference-bottom-nav button{min-width:0}
 @media(max-width:380px){.jib-feature-product{flex-basis:132px}.jib-home-section-head h2{font-size:16px}.reference-category{min-height:105px}}
+
+
+/* JIB interaction polish: clear touch feedback, consistent focus and refined cards */
+:root {
+  --jib-control-radius: 14px;
+  --jib-motion: 180ms cubic-bezier(.2,.75,.25,1);
+}
+button, .store-card, .product-card, .jib-feature-product {
+  -webkit-tap-highlight-color: transparent;
+}
+button {
+  transition: transform var(--jib-motion), box-shadow var(--jib-motion), background-color var(--jib-motion), border-color var(--jib-motion), filter var(--jib-motion);
+}
+button:hover:not(:disabled) {
+  filter: brightness(.985);
+}
+button:active:not(:disabled) {
+  transform: translateY(1px) scale(.985);
+}
+button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+  outline: 3px solid var(--jib-gold);
+  outline-offset: 3px;
+}
+.primary {
+  border-radius: var(--jib-control-radius);
+  background: linear-gradient(135deg, #D32F2F 0%, #B71C1C 100%);
+  box-shadow: 0 7px 17px rgba(211,47,47,.18);
+  font-weight: 900;
+}
+.primary:hover:not(:disabled) {
+  box-shadow: 0 9px 22px rgba(211,47,47,.24);
+  filter: brightness(1.035);
+}
+.secondary {
+  border-radius: var(--jib-control-radius);
+  border-color: #d5e6d9;
+  box-shadow: 0 3px 9px rgba(20,70,40,.055);
+}
+.danger {
+  border-radius: var(--jib-control-radius);
+}
+.searchbar {
+  transition: border-color var(--jib-motion), box-shadow var(--jib-motion), background-color var(--jib-motion);
+}
+.searchbar:focus-within {
+  border-color: rgba(46,125,50,.55);
+  background: #fff;
+  box-shadow: 0 0 0 4px rgba(46,125,50,.09), 0 5px 16px rgba(20,50,30,.06);
+}
+.form-grid input:focus, .form-grid select:focus, .form-grid textarea:focus,
+.form-card input:focus, .form-card select:focus, .form-card textarea:focus,
+.modal input:focus, .account-phone-form input:focus,
+.catalog-branch-toolbar input:focus, .catalog-branch-toolbar select:focus {
+  border-color: var(--jib-green);
+  box-shadow: 0 0 0 4px rgba(46,125,50,.09);
+}
+.app-role-customer .reference-category {
+  transition: transform var(--jib-motion), box-shadow var(--jib-motion), border-color var(--jib-motion), background-color var(--jib-motion);
+}
+.app-role-customer .reference-category:hover:not(:disabled) {
+  transform: translateY(-3px);
+  box-shadow: 0 9px 19px rgba(40,70,45,.10);
+}
+.app-role-customer .reference-category.active {
+  box-shadow: 0 0 0 3px rgba(211,47,47,.08), 0 5px 14px rgba(20,50,30,.07);
+}
+.app-role-customer .store-card, .app-role-customer .glovo-product-card,
+.app-role-customer .jib-feature-product {
+  border-radius: 17px;
+  box-shadow: 0 4px 13px rgba(25,55,35,.055);
+  transition: transform var(--jib-motion), box-shadow var(--jib-motion), border-color var(--jib-motion);
+}
+.app-role-customer .store-card:hover, .app-role-customer .glovo-product-card:hover,
+.app-role-customer .jib-feature-product:hover {
+  transform: translateY(-3px);
+  border-color: rgba(212,175,55,.75);
+  box-shadow: 0 11px 24px rgba(25,55,35,.11);
+}
+.app-role-customer .jib-feature-product {
+  scroll-snap-align: start;
+}
+.app-role-customer .filter-round {
+  transition: transform var(--jib-motion), box-shadow var(--jib-motion), filter var(--jib-motion);
+}
+.app-role-customer .filter-round:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 18px rgba(211,47,47,.20);
+}
+.reference-bottom-nav button {
+  border-radius: 12px;
+  transition: color var(--jib-motion), background-color var(--jib-motion), transform var(--jib-motion);
+}
+.reference-bottom-nav button:hover:not(:disabled) {
+  background: #f8faf8;
+}
+.reference-bottom-nav button.active {
+  color: var(--jib-red);
+}
+.option-draft-row, .order-card, .list-row, .catalog-branch-cards article {
+  transition: border-color var(--jib-motion), box-shadow var(--jib-motion), transform var(--jib-motion);
+}
+.option-draft-row:hover, .order-card:hover, .list-row:hover, .catalog-branch-cards article:hover {
+  border-color: #d9e8dc;
+  box-shadow: 0 6px 18px rgba(20,50,30,.055);
+}
+button.small-button, .row-actions button, .reference-bottom-nav button {
+  min-height: 40px;
+}
+@media (prefers-reduced-motion: reduce) {
+  button, .store-card, .product-card, .jib-feature-product, .option-draft-row,
+  .order-card, .list-row, .catalog-branch-cards article {
+    transition: none !important;
+  }
+  button:active:not(:disabled), .app-role-customer .reference-category:hover:not(:disabled),
+  .app-role-customer .store-card:hover, .app-role-customer .glovo-product-card:hover,
+  .app-role-customer .jib-feature-product:hover {
+    transform: none !important;
+  }
+}
