@@ -248,7 +248,7 @@ function App() {
 
   function requestCustomerLocation(){
     if(!session){setAuthOpen(true);toast("سجّل الدخول أولاً قبل تحديد موقع التوصيل.");return;}
-    if(!isValidContactPhone(profile?.phone)){setScreen("account");toast("أضف رقم هاتف مغربي صحيحاً أولاً.");return;}
+    if(profile?.id!==session.user.id||!isValidContactPhone(profile?.phone)){setScreen("account");toast("أضف رقم هاتف مغربي صحيحاً أولاً.");return;}
     setLocationPickerOpen(true);
   }
 
@@ -538,6 +538,10 @@ function App() {
     await Promise.all([loadStores(customerLocation),loadCustomerDeliverySettings()]);
   },[loadStores,loadCustomerDeliverySettings,toast,customerLocation]);
 
+  // Keep the auth subscription stable when bootstrap dependencies change.
+  const loadBootstrapRef=useRef(loadBootstrap);
+  loadBootstrapRef.current=loadBootstrap;
+
   async function refreshWorkspaceStatus(){
     if(!session||!supabaseConfigured)return;
     if(role==="merchant"){
@@ -569,19 +573,25 @@ function App() {
       if (error) toast(errorText(error));
       if (!active) return;
       setSession(data.session);
+      setProfile(null);
+      setProfilePhone("");
       setPhoneStepComplete(false);
-      await loadBootstrap(data.session?.user);
+      await loadBootstrapRef.current(data.session?.user);
       if (active) setLoading(false);
     }).catch((error)=>{if(active){toast(errorText(error));setLoading(false);}});
     const {data:{subscription}} = supabase.auth.onAuthStateChange((_event,nextSession) => {
       if (!active) return;
       if(_event==="PASSWORD_RECOVERY"){setAuthMode("newpassword");setEmail(nextSession?.user?.email||"");setPassword("");setAuthOpen(true);}
       setSession(nextSession);
-      if(_event==="SIGNED_IN"||_event==="SIGNED_OUT"||_event==="INITIAL_SESSION")setPhoneStepComplete(false);
-      queueMicrotask(()=>loadBootstrap(nextSession?.user));
+      if(_event==="SIGNED_IN"||_event==="SIGNED_OUT"||_event==="INITIAL_SESSION"){
+        setProfile(null);
+        setProfilePhone("");
+        setPhoneStepComplete(false);
+      }
+      queueMicrotask(()=>loadBootstrapRef.current(nextSession?.user));
     });
     return () => { active=false; subscription.unsubscribe(); if(noticeTimer.current) clearTimeout(noticeTimer.current); };
-  },[loadBootstrap,toast]);
+  },[toast]);
 
   useEffect(()=>{
     setAdminMfaVerified(false);
@@ -589,7 +599,7 @@ function App() {
 
   // Restore the phone step when a valid saved profile phone is loaded.
   useEffect(() => {
-    if (session && isValidContactPhone(profile?.phone)) {
+    if (session && profile?.id===session.user.id && isValidContactPhone(profile?.phone)) {
       setPhoneStepComplete(true);
     } else if (!session) {
       setPhoneStepComplete(false);
@@ -1664,7 +1674,7 @@ function App() {
           screen==="account"&&session?<AccountScreen profile={profile} phone={profilePhone} setPhone={setProfilePhone} savePhone={saveProfilePhone} signOut={signOut} busy={busy} back={()=>setScreen("home")}/>:
           screen==="orders"&&session?<OrdersScreen orders={orders} decide={decideOrderAdjustment} cancel={async(id)=>{if(guardWrite())return;const {error}=await supabase.rpc("customer_cancel_order",{p_order_id:id});if(error)toast(errorText(error));else toast("تم إلغاء الطلب.");}}/>:
           screen==="orders"&&!session?<EmptyState title="سجّل الدخول أولاً" body="تحتاج إلى حساب لمتابعة طلباتك." action={<button className="primary" onClick={()=>setAuthOpen(true)}>تسجيل الدخول</button>}/>:
-          <CustomerHome stores={visibleStores} homeProducts={customerLocation?homeProducts:[]} category={category} setCategory={setCategory} search={search} setSearch={setSearch} openStore={openStore} session={session} accountReady={Boolean(session&&phoneStepComplete&&isValidContactPhone(profile?.phone))} phone={profilePhone} setPhone={setProfilePhone} savePhone={saveProfilePhone} auth={()=>setAuthOpen(true)} requestLocation={requestCustomerLocation} locationReady={Boolean(customerLocation)} locationLabel={customerLocationLabel} requestStore={()=>window.location.assign("/merchant")} orders={()=>session?setScreen("orders"):setAuthOpen(true)} account={()=>session?setScreen("account"):setAuthOpen(true)} cartCount={cart.reduce((sum,item)=>sum+item.quantity,0)} cartOpen={()=>{if(selectedStore)setScreen("store");else toast("اختر متجراً أولاً لعرض السلة.");}} storeForm={newStore} setStoreForm={setNewStore} submitStore={requestStore} busy={busy}/>
+          <CustomerHome stores={visibleStores} homeProducts={customerLocation?homeProducts:[]} category={category} setCategory={setCategory} search={search} setSearch={setSearch} openStore={openStore} session={session} accountReady={Boolean(session&&profile?.id===session.user.id&&phoneStepComplete&&isValidContactPhone(profile?.phone))} phone={profilePhone} setPhone={setProfilePhone} savePhone={saveProfilePhone} auth={()=>setAuthOpen(true)} requestLocation={requestCustomerLocation} locationReady={Boolean(customerLocation)} locationLabel={customerLocationLabel} requestStore={()=>window.location.assign("/merchant")} orders={()=>session?setScreen("orders"):setAuthOpen(true)} account={()=>session?setScreen("account"):setAuthOpen(true)} cartCount={cart.reduce((sum,item)=>sum+item.quantity,0)} cartOpen={()=>{if(selectedStore)setScreen("store");else toast("اختر متجراً أولاً لعرض السلة.");}} storeForm={newStore} setStoreForm={setNewStore} submitStore={requestStore} busy={busy}/>
         }
       </section>
     </main>
