@@ -84,7 +84,7 @@ function CustomerHome({stores,homeProducts=[],category,setCategory,search,setSea
           <div className="payment-cod-active"><span className="payment-icon">♧</span><div><b>الدفع عند الاستلام</b><small>COD — حسب جاهزية الفرع والرسوم</small></div></div>
         </div>
         <section className="reference-stores-section">
-          <div className="jib-home-section-head"><div><small>مرتبة حسب أقرب فرع مؤهل</small><h2>المتاجر القريبة منك</h2><p>{stores.length} علامة لها فرع منشور وسعر مؤكد</p></div></div>
+          <div className="jib-home-section-head"><div><small>مرتبة حسب أقرب فرع مؤهل</small><h2>المتاجر القريبة منك</h2><p>{stores.filter(store=>store.catalog_only).length} علامة في الدليل · {stores.filter(store=>store.catalog_only).reduce((sum,store)=>sum+Number(store.branch_count??store.approvedOpenBranches?.length??0),0)} فرع مسجل · {stores.filter(store=>store.catalog_only).reduce((sum,store)=>sum+Number(store.product_count??0),0)} منتج في الكتالوج</p></div></div>
           {stores.length===0?<EmptyState title="لا توجد فروع مؤهلة قريبة حالياً" body="بيانات الكتالوج موجودة في مرحلة المراجعة، لكننا لا نعرض فرعاً قبل التحقق من موقعه وسعره وتوفر منتجاته. لن نعرض بيانات اختبار على أنها متاجر حقيقية."/>:
             <div className="store-grid">{stores.map(store=><button className="store-card" key={store.id} onClick={()=>openStore(store)}>
               <div className="store-art store-product-art">
@@ -93,7 +93,15 @@ function CustomerHome({stores,homeProducts=[],category,setCategory,search,setSea
                   :store.logo_url?<img src={store.logo_url} alt={store.name}/>:<span className="store-monogram">{store.name.slice(0,1)}</span>}
                 <span className="store-art-name">{store.name}</span>
               </div>
-              <div className="store-meta"><strong>{store.name}</strong><small>{CATEGORY_LABEL[store.category]||store.category||"متجر"}</small><span>{Number(store.nearestBranch?.distanceKm||0).toFixed(1)} كم · أقرب فرع مؤهل ←</span></div>
+              <div className="store-meta">
+                <strong>{store.name}</strong>
+                <small>{CATEGORY_LABEL[store.category]||store.category||"متجر"} · {store.catalog_only
+                  ? Number(store.branch_count??store.approvedOpenBranches?.length??0)+" فرع · "+Number(store.product_count??0)+" منتج"
+                  : "فرع تشغيلي"}</small>
+                <span>{store.nearestBranch?.distanceKm!=null && Number.isFinite(Number(store.nearestBranch.distanceKm))
+                  ? Number(store.nearestBranch.distanceKm).toFixed(1)+" كم · موقع بإحداثيات مؤكدة ←"
+                  : "المسافة غير مؤكدة · اختر الفرع داخل المتجر ←"}</span>
+              </div>
             </button>)}</div>}
         </section>
       </>
@@ -354,7 +362,7 @@ function StoreScreen({store,preferredBranchId,branches,products,cart,add,edit,re
     <button className="back-button" onClick={back}>→ العودة للمتاجر</button>
     <div className="glovo-store-hero">
       <div className="glovo-store-logo" aria-hidden="true">{String(store.name||"J").trim().slice(0,1).toUpperCase()}</div>
-      <div className="glovo-store-title"><h2>{store.name}</h2><p>{CATEGORY_LABEL[store.category]||"متجر"} · {store.city} · الطلب المباشر عبر JIB</p><span className="approved-tag">متجر معتمد</span></div>
+      <div className="glovo-store-title"><h2>{store.name}</h2><p>{CATEGORY_LABEL[store.category]||"متجر"} · {store.city} · الطلب المباشر عبر JIB</p><span className="approved-tag">{store.catalog_only?"دليل المتجر · طلب شراء مبدئي":"فرع تشغيلي معتمد"}</span></div>
     </div>
     <div className="store-purchase-tools">
       <label className="searchbar"><span>⌕</span><input value={productSearch} onChange={e=>setProductSearch(e.target.value)} placeholder="ابحث عن منتج داخل المتجر…" aria-label="البحث عن منتج"/></label>
