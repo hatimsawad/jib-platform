@@ -631,6 +631,10 @@ main{width:100%;max-width:100%;margin:0 auto;padding:0 9px 14px}
   background: rgba(15, 23, 42, .48);
 }
 .location-picker-sheet {
+  position: relative;
+  z-index: 1501;
+  pointer-events: auto;
+  touch-action: pan-y;
   width: min(100%, 680px);
   max-height: min(94dvh, 900px);
   overflow-y: auto;
@@ -696,10 +700,27 @@ main{width:100%;max-width:100%;margin:0 auto;padding:0 9px 14px}
   font-variant-numeric: tabular-nums;
 }
 .location-picker-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 20;
   display: grid;
   grid-template-columns: 1fr;
   gap: 9px;
-  margin-top: 12px;
+  margin: 12px -2px 0;
+  padding: 10px 2px calc(10px + env(safe-area-inset-bottom));
+  background: linear-gradient(to bottom, rgba(255,255,255,.94), #fff 22%);
+  pointer-events: auto;
+}
+.location-picker-actions button {
+  position: relative;
+  z-index: 21;
+  pointer-events: auto;
+  touch-action: manipulation;
+  cursor: pointer;
+}
+.location-picker-map { height: clamp(180px, 30dvh, 300px); }
+@media (min-width: 700px) {
+  .location-picker-map { height: 330px; }
 }
 .location-picker-actions button {
   min-height: 48px;
