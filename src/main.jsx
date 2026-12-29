@@ -170,6 +170,7 @@ function App() {
   const [fullName,setFullName] = useState("");
   const [phone,setPhone] = useState("");
   const [profilePhone,setProfilePhone] = useState("");
+  const [phoneStepComplete,setPhoneStepComplete] = useState(false);
   const [customerLocation,setCustomerLocation] = useState(null);
   const [customerLocationLabel,setCustomerLocationLabel] = useState("تحديد الموقع");
   const [locationPickerOpen,setLocationPickerOpen] = useState(false);
@@ -568,6 +569,7 @@ function App() {
       if (error) toast(errorText(error));
       if (!active) return;
       setSession(data.session);
+      setPhoneStepComplete(false);
       await loadBootstrap(data.session?.user);
       if (active) setLoading(false);
     }).catch((error)=>{if(active){toast(errorText(error));setLoading(false);}});
@@ -575,6 +577,7 @@ function App() {
       if (!active) return;
       if(_event==="PASSWORD_RECOVERY"){setAuthMode("newpassword");setEmail(nextSession?.user?.email||"");setPassword("");setAuthOpen(true);}
       setSession(nextSession);
+      setPhoneStepComplete(false);
       queueMicrotask(()=>loadBootstrap(nextSession?.user));
     });
     return () => { active=false; subscription.unsubscribe(); if(noticeTimer.current) clearTimeout(noticeTimer.current); };
@@ -730,7 +733,7 @@ function App() {
     try{
       const {data,error}=await supabase.from("profiles").update({phone:value}).eq("id",session.user.id).select("id,full_name,phone,avatar_url").single();
       if(error)throw error;
-      setProfile(data);toast("تم حفظ رقم الهاتف. يمكنك الآن إتمام الطلبات.");
+      setProfile(data);setPhoneStepComplete(true);toast("تم حفظ رقم الهاتف. يمكنك الآن إتمام الطلبات.");
     }catch(error){toast(errorText(error));}
     finally{setBusy(false);}
   }
@@ -1655,7 +1658,7 @@ function App() {
           screen==="account"&&session?<AccountScreen profile={profile} phone={profilePhone} setPhone={setProfilePhone} savePhone={saveProfilePhone} signOut={signOut} busy={busy} back={()=>setScreen("home")}/>:
           screen==="orders"&&session?<OrdersScreen orders={orders} decide={decideOrderAdjustment} cancel={async(id)=>{if(guardWrite())return;const {error}=await supabase.rpc("customer_cancel_order",{p_order_id:id});if(error)toast(errorText(error));else toast("تم إلغاء الطلب.");}}/>:
           screen==="orders"&&!session?<EmptyState title="سجّل الدخول أولاً" body="تحتاج إلى حساب لمتابعة طلباتك." action={<button className="primary" onClick={()=>setAuthOpen(true)}>تسجيل الدخول</button>}/>:
-          <CustomerHome stores={visibleStores} homeProducts={customerLocation?homeProducts:[]} category={category} setCategory={setCategory} search={search} setSearch={setSearch} openStore={openStore} session={session} accountReady={Boolean(session&&isValidContactPhone(profile?.phone))} phone={profilePhone} setPhone={setProfilePhone} savePhone={saveProfilePhone} auth={()=>setAuthOpen(true)} requestLocation={requestCustomerLocation} locationReady={Boolean(customerLocation)} locationLabel={customerLocationLabel} requestStore={()=>window.location.assign("/merchant")} orders={()=>session?setScreen("orders"):setAuthOpen(true)} account={()=>session?setScreen("account"):setAuthOpen(true)} cartCount={cart.reduce((sum,item)=>sum+item.quantity,0)} cartOpen={()=>{if(selectedStore)setScreen("store");else toast("اختر متجراً أولاً لعرض السلة.");}} storeForm={newStore} setStoreForm={setNewStore} submitStore={requestStore} busy={busy}/>
+          <CustomerHome stores={visibleStores} homeProducts={customerLocation?homeProducts:[]} category={category} setCategory={setCategory} search={search} setSearch={setSearch} openStore={openStore} session={session} accountReady={Boolean(session&&phoneStepComplete&&isValidContactPhone(profile?.phone))} phone={profilePhone} setPhone={setProfilePhone} savePhone={saveProfilePhone} auth={()=>setAuthOpen(true)} requestLocation={requestCustomerLocation} locationReady={Boolean(customerLocation)} locationLabel={customerLocationLabel} requestStore={()=>window.location.assign("/merchant")} orders={()=>session?setScreen("orders"):setAuthOpen(true)} account={()=>session?setScreen("account"):setAuthOpen(true)} cartCount={cart.reduce((sum,item)=>sum+item.quantity,0)} cartOpen={()=>{if(selectedStore)setScreen("store");else toast("اختر متجراً أولاً لعرض السلة.");}} storeForm={newStore} setStoreForm={setNewStore} submitStore={requestStore} busy={busy}/>
         }
       </section>
     </main>
