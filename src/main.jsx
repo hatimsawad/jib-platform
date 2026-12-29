@@ -577,7 +577,7 @@ function App() {
       if (!active) return;
       if(_event==="PASSWORD_RECOVERY"){setAuthMode("newpassword");setEmail(nextSession?.user?.email||"");setPassword("");setAuthOpen(true);}
       setSession(nextSession);
-      setPhoneStepComplete(false);
+      if(_event==="SIGNED_IN"||_event==="SIGNED_OUT"||_event==="INITIAL_SESSION")setPhoneStepComplete(false);
       queueMicrotask(()=>loadBootstrap(nextSession?.user));
     });
     return () => { active=false; subscription.unsubscribe(); if(noticeTimer.current) clearTimeout(noticeTimer.current); };
