@@ -1629,7 +1629,7 @@ function App() {
   if(window.location.pathname.startsWith("/legal/")) return <Suspense fallback={<div className="page-loading" role="status">جارٍ تحميل صفحة المعلومات…</div>}><LegalPages/></Suspense>;
 
   return <div className={"app-shell app-role-"+role}>
-    {PREVIEW_READ_ONLY&&<div className="preview-readonly-banner" role="status">معاينة JIB للقراءة فقط — تسجيل الدخول مسموح، أما إنشاء الطلبات وتعديل البيانات فموقوف مؤقتاً.</div>}
+    {PREVIEW_READ_ONLY&&role!=="customer"&&<div className="preview-readonly-banner" role="status">معاينة JIB للقراءة فقط — تسجيل الدخول مسموح، أما إنشاء الطلبات وتعديل البيانات فموقوف مؤقتاً.</div>}
     {role!=="courier"&&<header className={"topbar topbar-"+role}>
       {role==="customer"?<>
         <button className="header-menu" onClick={()=>setMenuOpen(value=>!value)} aria-label="فتح القائمة" aria-expanded={menuOpen}>☰</button>
@@ -1678,7 +1678,7 @@ function App() {
         }
       </section>
     </main>
-    <footer><span>JIB © {new Date().getFullYear()}</span><span>Jib وتكايس على jib · منصة مغربية</span><span>نسخة تجريبية — لا تمثل بعد خدمة تجارية مكتملة</span><nav className="legal-footer-links"><a href="/legal/terms">شروط الاستخدام</a><a href="/legal/privacy">الخصوصية</a><a href="/legal/refund">الاسترجاع</a><a href="/legal/cookies">الكوكيز</a><a href="/legal/delete-data">حذف البيانات</a></nav></footer>
+    <footer><span>JIB © {new Date().getFullYear()}</span><span>Jib وتكايس على jib</span>{role!=="customer"&&<span>نسخة تجريبية — لا تمثل بعد خدمة تجارية مكتملة</span>}<nav className="legal-footer-links"><a href="/legal/terms">شروط الاستخدام</a><a href="/legal/privacy">الخصوصية</a><a href="/legal/refund">الاسترجاع</a><a href="/legal/cookies">الكوكيز</a><a href="/legal/delete-data">حذف البيانات</a></nav></footer>
 
     {locationPickerOpen&&<LocationPicker initialLocation={customerLocation} initialLabel={customerLocationLabel==="تحديد الموقع"?"":customerLocationLabel} getCurrentLocation={getCurrentCustomerLocation} onClose={()=>setLocationPickerOpen(false)} onConfirm={applyCustomerLocation} busy={busy}/>}
     {customizingProduct&&<ProductOptionsModal product={customizingProduct.product} initialOptionIds={customizingProduct.initialOptionIds} initialNote={customizingProduct.initialNote} onClose={()=>setCustomizingProduct(null)} onAdd={(ids,names,total,note)=>{addConfiguredProduct(customizingProduct.product,ids,names,total,note,customizingProduct.editing);setCustomizingProduct(null);}}/>}
