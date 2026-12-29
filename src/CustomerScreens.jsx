@@ -27,7 +27,7 @@ function nextBranchOpeningLabel(branch){
   return "ساعات العمل غير محددة";
 }
 
-export function CustomerHome({stores,homeProducts=[],category,setCategory,search,setSearch,openStore,session,accountReady,phone,setPhone,savePhone,busy,auth,requestLocation,locationReady,locationLabel,requestStore,orders,account,cartCount,cartOpen}){
+function CustomerHome({stores,homeProducts=[],category,setCategory,search,setSearch,openStore,session,accountReady,phone,setPhone,savePhone,busy,auth,requestLocation,locationReady,locationLabel,requestStore,orders,account,cartCount,cartOpen}){
   const categories=[["🍕","مطاعم","restaurant"],["🥤","مشروبات","cafe"],["🍰","حلويات","bakery"],["🛒","بقالة","grocery"],["▦","كل المتاجر","all"]];
   const featured=homeProducts.filter(product=>!/TEST/i.test(String(product.name||"")));
   const catalogCount=stores.reduce((sum,store)=>sum+Number(store.product_count??0),0);
@@ -104,7 +104,7 @@ export function CustomerHome({stores,homeProducts=[],category,setCategory,search
   </>;
 }
 
-export function AccountScreen({profile,phone,setPhone,savePhone,signOut,busy,back}){
+function AccountScreen({profile,phone,setPhone,savePhone,signOut,busy,back}){
   return <section className="customer-account-screen">
     <button className="back-button" onClick={back}>→ العودة</button><div className="account-avatar">♙</div>
     <h2>حسابي</h2><p>{profile?.full_name||"حساب JIB"}</p>
