@@ -680,7 +680,6 @@ function App() {
 
   async function submitAuth(event) {
     event.preventDefault(); if(!supabaseConfigured)return;
-    if(PREVIEW_READ_ONLY && authMode!=="signin"){guardWrite();return;}
     setBusy(true);
     try {
       if(authMode==="reset"){
@@ -712,7 +711,6 @@ function App() {
   }
 
   async function signOut(){
-    if(guardWrite())return;
     setBusy(true);
     try{
       const {error}=await supabase.auth.signOut();
@@ -724,7 +722,6 @@ function App() {
   }
 
   async function saveProfilePhone(event){
-    if(guardWrite())return;
     event.preventDefault();
     if(!session)return;
     const value=profilePhone.trim();
