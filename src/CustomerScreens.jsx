@@ -85,6 +85,7 @@ function CustomerHome({stores,homeProducts=[],category,setCategory,search,setSea
           {featured.length?<div className="jib-product-rail">{featured.slice(0,8).map(product=><article className="jib-feature-product" key={product.id}>
             <div className="jib-feature-product-image">{product.image_url?<img src={product.image_url} alt={product.name} loading="lazy"/>:<span>🍽️</span>}</div>
             <strong>{product.name}</strong><strong className="jib-feature-price">{product.source_type==="catalog_import"?(product.jib_price_mad!=null?money(product.jib_price_mad):"السعر عند التأكيد"):product.price_mad!=null?money(product.price_mad):""}</strong>
+            <button type="button" className="primary small-button" onClick={()=>{const productStore=stores.find(store=>store.id===product.store_id);if(productStore)openStore(productStore);}}>اطلب الآن</button>
           </article>)}</div>:<div className="jib-catalog-empty"><span>✦</span><b>اكتشف المنتجات داخل المتاجر</b></div>}
         </section>
         
