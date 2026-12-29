@@ -63,11 +63,11 @@ function CustomerHome({stores,homeProducts=[],category,setCategory,search,setSea
           <button className="filter-round" onClick={()=>setCategory("all")} aria-label="إظهار جميع الفئات">☷</button>
         </div>
         <section className="jib-home-section">
-          <div className="jib-home-section-head"><div><small>الخطوة 4 · اختر نوع المتجر</small><h2>الأقسام</h2></div></div>
+          <div className="jib-home-section-head"><div><h2>الأقسام</h2></div></div>
           <div className="reference-category-grid">{categories.map(([icon,label,id])=><button key={label} className={"reference-category "+(category===id?"active":"")} onClick={()=>setCategory(id)}><span>{icon}</span><b>{label}</b><small>استكشف الآن</small></button>)}</div>
         </section>
         <section className="reference-stores-section">
-          <div className="jib-home-section-head"><div><small>الخطوة 5 · اختر المتجر والفرع</small><h2>المتاجر والفروع</h2><p>{stores.length} علامة · {branchCount} فرع مسجل · {catalogCount} منتج في الكتالوج</p></div></div>
+          <div className="jib-home-section-head"><div><h2>المتاجر والفروع</h2></div></div>
           {stores.length===0?<EmptyState title="لم تُحمّل المتاجر بعد" body="تحقق من اتصال قاعدة البيانات وموقع التوصيل. لا نعرض متاجر أو فروعاً وهمية."/>:
             <div className="store-grid">{stores.map(store=><button className="store-card" key={store.id} onClick={()=>openStore(store)}>
               <div className="store-art store-product-art">
@@ -75,25 +75,22 @@ function CustomerHome({stores,homeProducts=[],category,setCategory,search,setSea
                 <span className="store-art-name">{store.name}</span>
               </div>
               <div className="store-meta"><strong>{store.name}</strong>
-                <small>{CATEGORY_LABEL[store.category]||store.category||"متجر"} · {store.catalog_only?Number(store.branch_count??store.approvedOpenBranches?.length??0)+" فرع · "+Number(store.product_count??0)+" منتج":"فرع تشغيلي"}</small>
-                <span>{store.nearestBranch?.distanceKm!=null&&Number.isFinite(Number(store.nearestBranch.distanceKm))?Number(store.nearestBranch.distanceKm).toFixed(1)+" كم · موقع بإحداثيات مؤكدة ←":"المسافة غير مؤكدة · اختر الفرع داخل المتجر ←"}</span>
+                <small>{CATEGORY_LABEL[store.category]||store.category||"متجر"} · {store.catalog_only?"تسوّق الآن":"متجر قريب"}</small>
+                <span>{store.nearestBranch?.distanceKm!=null&&Number.isFinite(Number(store.nearestBranch.distanceKm))?Number(store.nearestBranch.distanceKm).toFixed(1)+" كم ←":""}</span>
               </div>
             </button>)}</div>}
         </section>
         <section className="jib-featured-section reference-offers">
-          <div className="jib-home-section-head"><div><small>الخطوة 6 · اختر المنتجات</small><h2>أفضل اختيارات JIB</h2></div><span>JIB</span></div>
+          <div className="jib-home-section-head"><div><h2>أفضل اختيارات JIB</h2></div><span>JIB</span></div>
           {featured.length?<div className="jib-product-rail">{featured.slice(0,8).map(product=><article className="jib-feature-product" key={product.id}>
             <div className="jib-feature-product-image">{product.image_url?<img src={product.image_url} alt={product.name} loading="lazy"/>:<span>🍽️</span>}</div>
-            <strong>{product.name}</strong><small>التوفر والسعر يُؤكَّدان عند الشراء المباشر من المتجر</small>
-          </article>)}</div>:<div className="jib-catalog-empty"><span>✦</span><b>افتح متجراً لاستعراض منتجاته</b><small>تظهر المنتجات داخل صفحة المتجر مع خياراتها وأسعارها المسجلة.</small></div>}
+            <strong>{product.name}</strong><strong className="jib-feature-price">{product.source_type==="catalog_import"?(product.jib_price_mad!=null?money(product.jib_price_mad):"السعر عند التأكيد"):product.price_mad!=null?money(product.price_mad):""}</strong>
+          </article>)}</div>:<div className="jib-catalog-empty"><span>✦</span><b>اكتشف المنتجات داخل المتاجر</b></div>}
         </section>
-        <section className="reference-payment-strip" aria-label="طرق الدفع">
-          <div><span className="payment-icon">▣</span><div><b>الدفع بالبطاقة</b><small>يفتح لاحقاً</small></div></div><i></i>
-          <div className="payment-cod-active"><span className="payment-icon">♧</span><div><b>الدفع عند الاستلام</b><small>متاح حسب جاهزية الفرع والرسوم</small></div></div>
-        </section>
+        
       </>
     }
-    {setupComplete&&<div className="merchant-cta"><div><b>هل تملك متجراً؟</b><p>انضم إلى شبكة JIB للتجار.</p></div><button className="primary" onClick={requestStore}>بوابة التاجر</button></div>}
+    
     {setupComplete&&<nav className="reference-bottom-nav" aria-label="التنقل الرئيسي">
       <button className="active" onClick={()=>{setCategory("all");window.scrollTo({top:0,behavior:"smooth"});}}><span>⌂</span><b>الرئيسية</b></button>
       <button onClick={()=>document.querySelector(".reference-offers")?.scrollIntoView({behavior:"smooth"})}><span>✦</span><b>العروض</b></button>
@@ -266,7 +263,7 @@ function StoreScreen({store,preferredBranchId,branches,products,cart,add,edit,re
     <button className="back-button" onClick={back}>→ العودة للمتاجر</button>
     <div className="glovo-store-hero">
       <div className="glovo-store-logo" aria-hidden="true">{String(store.name||"J").trim().slice(0,1).toUpperCase()}</div>
-      <div className="glovo-store-title"><h2>{store.name}</h2><p>{CATEGORY_LABEL[store.category]||"متجر"} · {store.city} · الطلب المباشر عبر JIB</p><span className="approved-tag">{store.catalog_only?"دليل المتجر · طلب شراء مبدئي":"فرع تشغيلي معتمد"}</span></div>
+      <div className="glovo-store-title"><h2>{store.name}</h2><p>{CATEGORY_LABEL[store.category]||"متجر"}{store.city?" · "+store.city:""}</p></div>
     </div>
     <div className="store-purchase-tools">
       <label className="searchbar"><span>⌕</span><input value={productSearch} onChange={e=>setProductSearch(e.target.value)} placeholder="ابحث عن منتج داخل المتجر…" aria-label="البحث عن منتج"/></label>
@@ -289,19 +286,19 @@ function StoreScreen({store,preferredBranchId,branches,products,cart,add,edit,re
         const selectedPrice=branchOverride||brandTemplate||snapshot;
         const isImported=product.source_type==="catalog_import";
         const verifiedPrice=isImported
-          ?(product.price_mad==null?null:Number(product.price_mad))
+          ?(product.jib_price_mad==null?null:Number(product.jib_price_mad))
           :(selectedPrice?Number(selectedPrice.reference_price_mad)+Number(selectedPrice.jib_addon_mad):null);
-        const priceSourceLabel=isImported?"سعر JIB المسجل":(branchOverride?"سعر خاص بهذا الفرع":brandTemplate?"سعر العلامة (يرثه الفرع)":"سعر الفرع المؤكد");
+        const priceSourceLabel=isImported?"سعر JIB":(branchOverride?"سعر الفرع":brandTemplate?"سعر العلامة":"سعر الفرع");
         const activeOptionGroups=(product.product_option_groups||[]).filter(group=>group.is_active);
         const changesStartingPrice=activeOptionGroups.some(group=>(group.product_options||[]).some(option=>option.is_active&&Number(option.price_delta_mad)>0));
         return <article className="glovo-product-card" key={product.id}>
           <div className="glovo-product-photo">{product.image_url?<img src={product.image_url} alt={product.name} loading="lazy" onError={event=>{event.currentTarget.style.display="none";}}/>:<span>{product.name.slice(0,1)}</span>}</div>
-          <div className="glovo-product-copy"><b>{product.name}</b>{product.description&&<small>{product.description}</small>}<span className={"customizable-badge "+(!activeOptionGroups.length?"customizable-badge-pending":"")}>{isImported?"متاح لإرسال طلب شراء":activeOptionGroups.length?"قابل للتخصيص":"التخصيصات قيد الإعداد"}</span><small className={verifiedPrice!==null?"availability-live":"availability-confirm"}>{verifiedPrice!==null?priceSourceLabel:(isImported?"السعر يؤكد قبل المبلغ النهائي":"السعر غير مؤكد لهذا الفرع")}</small>
+          <div className="glovo-product-copy"><b>{product.name}</b>{product.description&&<small>{product.description}</small>}{!isImported&&<span className={"customizable-badge "+(!activeOptionGroups.length?"customizable-badge-pending":"")}>{activeOptionGroups.length?"قابل للتخصيص":"التخصيصات قيد الإعداد"}</span>}
             <div className="glovo-product-buy"><strong>{verifiedPrice===null?"يؤكد السعر":(changesStartingPrice?"ابتداءً من ":"")+money(verifiedPrice)}</strong>
               {quantity===0?<button className="glovo-add" disabled={!isImported&&(verifiedPrice===null||activeOptionGroups.length===0)} onClick={()=>add({...product,price_mad:verifiedPrice,branch_id:activeBranch?.id,option_ids:[]})} aria-label={"إضافة "+product.name+" إلى السلة"}>+</button>:
                 <div className="glovo-quantity"><button onClick={()=>remove(product.id,-1)} aria-label="نقص الكمية">−</button><b>{quantity}</b><button onClick={()=>remove(product.id,1)} aria-label="زيادة الكمية">+</button></div>}
             </div>
-            <small className="availability-confirm">{isImported?"يمكن إضافته إلى طلب الشراء؛ تؤكد JIB السعر والفرع قبل اعتماد المبلغ النهائي.":activeOptionGroups.length?"اختر كل المجموعات قبل إضافة المنتج.":"التخصيصات قيد الإعداد؛ لا يمكن طلب المنتج حالياً."}</small>
+            
           </div>
         </article>;
       })}</div>}
