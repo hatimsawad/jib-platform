@@ -366,9 +366,7 @@ function App() {
 
   const loadCustomerDeliverySettings = useCallback(async () => {
     if (!supabaseConfigured) return;
-    const {data,error}=await supabase.from("delivery_settings")
-      .select("customer_delivery_fee_mad,delivery_fee_enabled,courier_compensation_model,courier_compensation_bands,courier_acceptance_deadline_seconds")
-      .eq("singleton",true).maybeSingle();
+    const {data,error}=await supabase.rpc("get_delivery_settings");
     if(error){toast(errorText(error));setCustomerDeliverySettings(null);}
     else{
       setCustomerDeliverySettings(data||null);
