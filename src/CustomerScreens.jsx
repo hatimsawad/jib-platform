@@ -124,6 +124,7 @@ function LocationPicker({initialLocation,initialLabel,getCurrentLocation,onClose
   const [pin,setPin]=useState(initialLocation||null);
   const [label,setLabel]=useState(initialLabel||"");
   const [hasPicked,setHasPicked]=useState(Boolean(initialLocation));
+  const [mapReady,setMapReady]=useState(false);
   const [mapError,setMapError]=useState("");
   const [locating,setLocating]=useState(false);
 
@@ -165,9 +166,10 @@ function LocationPicker({initialLocation,initialLabel,getCurrentLocation,onClose
           setHasPicked(true);
         });
         mapInstanceRef.current=map;
+        setMapReady(true);
         window.setTimeout(()=>map?.invalidateSize(),100);
       }catch(_error){
-        if(!cancelled)setMapError("تعذر تحميل خريطة OpenStreetMap. تحقق من الاتصال ثم أعد فتح النافذة.");
+        if(!cancelled){setMapError("تعذر تحميل الخريطة. يمكنك استخدام زر تحديد الموقع الحالي أو إعادة المحاولة.");setMapReady(false);}
       }
     };
     start();
@@ -208,6 +210,7 @@ function LocationPicker({initialLocation,initialLabel,getCurrentLocation,onClose
       <div className="location-picker-map-help">حرّك الدبوس الأحمر أو اضغط على الخريطة لتحديد مكانك. الخريطة من OpenStreetMap.</div>
       {pin&&<div className="location-coordinates" dir="ltr">{Number(pin.latitude).toFixed(5)}, {Number(pin.longitude).toFixed(5)}</div>}
       {mapError&&<p className="warning-box" role="status">{mapError}</p>}
+      {!mapReady&&!mapError&&<p className="muted-note" role="status">جارٍ تحميل الخريطة… يمكنك استعمال زر تحديد الموقع الحالي في الأسفل.</p>}
       <div className="location-picker-actions">
         <button type="button" className="secondary" disabled={locating||busy} onClick={useCurrentLocation}>{locating?"جارٍ تحديد الموقع…":"استخدم موقعي الحالي"}</button>
         <button type="button" className="primary" disabled={!hasPicked||label.trim().length<2||busy||locating} onClick={()=>onConfirm(pin,label.trim())}>{busy?"جارٍ تحديث الفروع…":"اعتماد موقع التوصيل"}</button>
