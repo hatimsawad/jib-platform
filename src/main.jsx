@@ -587,6 +587,15 @@ function App() {
     setAdminMfaVerified(false);
   },[session?.user?.id,role,isAdmin]);
 
+  // Restore the phone step when a valid saved profile phone is loaded.
+  useEffect(() => {
+    if (session && isValidContactPhone(profile?.phone)) {
+      setPhoneStepComplete(true);
+    } else if (!session) {
+      setPhoneStepComplete(false);
+    }
+  }, [session, profile?.phone]);
+
   useEffect(()=>{
     if(!session||role!=="customer"){setNotifications([]);setNotificationOpen(false);return undefined;}
     loadNotifications();
