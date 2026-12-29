@@ -1638,18 +1638,7 @@ function App() {
         </button>)}</div>}
     </section>}
     <main>
-      {role==="customer"&&<>
-      <section className="hero reference-customer-hero">
-        <div className="hero-copy">
-          <span className="eyebrow">JIB DELIVERY · RABAT</span>
-          <h1><em>Jib</em> وتكايس على Jib</h1>
-          <p>كل شيأ تحبه في مكان واحد</p>
-          <button className="hero-cta" onClick={()=>document.querySelector(".reference-offers")?.scrollIntoView({behavior:"smooth"})}>اكتشف العروض <span>‹</span></button>
-        </div>
-        <div className="hero-food-collage" aria-label="صور منتجات معتمدة من الكتالوج">{customerLocation&&homeProducts.slice(0,3).map(product=><img key={product.id} src={product.image_url} alt={product.name} loading="eager" onError={e=>{e.currentTarget.style.visibility="hidden";}}/>)}</div>
-        <div className="hero-green-swoosh" aria-hidden="true"></div>
-      </section>
-      </>}
+      
 
       <section className="content">
         {!supabaseConfigured?<SetupState/>:loading?<EmptyState title="جارٍ الاتصال" body="نجهز حسابك ونحمّل المتاجر الحقيقية المعتمدة."/>:

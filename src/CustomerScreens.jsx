@@ -28,21 +28,22 @@ function nextBranchOpeningLabel(branch){
 }
 
 function CustomerHome({stores,homeProducts=[],category,setCategory,search,setSearch,openStore,session,accountReady,phone,setPhone,savePhone,busy,auth,requestLocation,locationReady,locationLabel,requestStore,orders,account,cartCount,cartOpen}){
-  const categories=[["🍕","مطاعم","restaurant"],["🥤","مشروبات","cafe"],["🍰","حلويات","bakery"],["🛒","بقالة","grocery"],["▦","المزيد","all"]];
-  const featured=homeProducts.filter(product=>! /TEST/i.test(String(product.name||"")));
+  const categories=[["🍕","مطاعم","restaurant"],["🥤","مشروبات","cafe"],["🍰","حلويات","bakery"],["🛒","بقالة","grocery"],["▦","كل المتاجر","all"]];
+  const featured=homeProducts.filter(product=>!/TEST/i.test(String(product.name||"")));
+  const catalogCount=stores.reduce((sum,store)=>sum+Number(store.product_count??0),0);
+  const branchCount=stores.reduce((sum,store)=>sum+Number(store.branch_count??store.approvedOpenBranches?.length??0),0);
+  const setupComplete=Boolean(session&&accountReady&&locationReady);
   return <>
     {!session?
       <section className="customer-location-gate">
-        <span className="customer-gate-icon">♙</span>
-        <h2>مرحباً بك في JIB</h2>
-        <p>سجّل الدخول أو أنشئ حسابك أولاً. بعد إضافة هاتفك وتحديد موقع التوصيل سنعرض لك أقرب المتاجر.</p>
+        <span className="customer-gate-icon">♙</span><small className="eyebrow">الخطوة 1 · الحساب</small>
+        <h2>مرحباً بك في JIB</h2><p>سجّل الدخول أو أنشئ حسابك أولاً. بعد ذلك نكمل إعداد الهاتف وموقع التوصيل.</p>
         <button className="primary" onClick={auth}>تسجيل الدخول أو إنشاء حساب</button>
       </section>
       :!accountReady?
       <section className="customer-location-gate">
-        <span className="customer-gate-icon">☎</span>
-        <h2>أضف رقم هاتفك المغربي</h2>
-        <p>أدخل رقم هاتف يبدأ بـ 06 أو 07 حتى نكمل إعداد حسابك قبل عرض المتاجر.</p>
+        <span className="customer-gate-icon">☎</span><small className="eyebrow">الخطوة 2 · الهاتف</small>
+        <h2>أضف رقم هاتفك المغربي</h2><p>أدخل رقم هاتف يبدأ بـ 06 أو 07 حتى نكمل إعداد حسابك قبل عرض المتاجر.</p>
         <form className="account-phone-form" onSubmit={savePhone}>
           <label>رقم الهاتف<input type="tel" inputMode="tel" value={phone} onChange={event=>setPhone(event.target.value)} placeholder="06 أو 07XXXXXXXX" required/></label>
           <button className="primary" disabled={busy}>حفظ رقم الهاتف والمتابعة</button>
@@ -50,169 +51,69 @@ function CustomerHome({stores,homeProducts=[],category,setCategory,search,setSea
       </section>
       :!locationReady?
       <section className="customer-location-gate">
-        <span className="customer-gate-icon">⌖</span>
-        <h2>حدد موقع التوصيل</h2>
-        <p>بعد تأكيد الهاتف، حدّد موقعك لعرض أقرب الفروع المؤهلة وحساب مسافة التوصيل.</p>
+        <span className="customer-gate-icon">⌖</span><small className="eyebrow">الخطوة 3 · الموقع</small>
+        <h2>حدد موقع وعنوان التوصيل</h2><p>بعد حفظ الهاتف، حدّد موقعك وعنوانك حتى نرتّب الفروع القريبة دون اختلاق مسافات.</p>
         <button className="primary" onClick={requestLocation}>{locationLabel||"تحديد موقعي"}</button>
       </section>
       :
       <>
-        <section className="jib-home-hero">
-          <img src="/jib-customer-hero-reference.png" alt="JIB — Jib وتكايس على jib، كل شيأ تحبه في مكان واحد" fetchPriority="high"/>
-        </section>
+        <section className="jib-home-hero"><img src="/jib-customer-hero-reference.png" alt="JIB — Jib وتكايس على jib، كل شيأ تحبه في مكان واحد" fetchPriority="high"/></section>
         <div className="customer-tools reference-search-row">
           <label className="searchbar"><span>⌕</span><input value={search} onChange={event=>setSearch(event.target.value)} placeholder="ابحث عن متجر أو منتج..." aria-label="البحث عن المتاجر والمنتجات"/></label>
           <button className="filter-round" onClick={()=>setCategory("all")} aria-label="إظهار جميع الفئات">☷</button>
         </div>
         <section className="jib-home-section">
-          <div className="jib-home-section-head"><div><small>تصفّح حسب اختيارك</small><h2>الأقسام</h2></div></div>
-          <div className="reference-category-grid">{categories.map(([icon,label,id],index)=><button key={label} className={"reference-category "+(category===id?"active":"")} onClick={()=>setCategory(id)}><span>{icon}</span><b>{label}</b><small>{index===4?"قريباً":"حسب المتاح"}</small></button>)}</div>
+          <div className="jib-home-section-head"><div><small>الخطوة 4 · اختر نوع المتجر</small><h2>الأقسام</h2></div></div>
+          <div className="reference-category-grid">{categories.map(([icon,label,id])=><button key={label} className={"reference-category "+(category===id?"active":"")} onClick={()=>setCategory(id)}><span>{icon}</span><b>{label}</b><small>استكشف الآن</small></button>)}</div>
         </section>
-        <section className="jib-featured-section">
-          <div className="jib-home-section-head"><div><small>من الكتالوج المعتمد فقط</small><h2>أفضل اختيارات JIB</h2></div><span>JIB</span></div>
-          {featured.length?
-            <div className="jib-product-rail">{featured.slice(0,8).map(product=><article className="jib-feature-product" key={product.id}>
-              <div className="jib-feature-product-image">{product.image_url?<img src={product.image_url} alt={product.name} loading="lazy"/>:<span>🍽️</span>}</div>
-              <strong>{product.name}</strong>
-              <small>التوفر والسعر يُؤكَّدان عند الشراء المباشر من المتجر</small>
-            </article>)}</div>
-            :<div className="jib-catalog-empty"><span>✦</span><b>المنتجات المعتمدة ستظهر هنا</b><small>لا نعرض منتجات الاختبار أو الأسعار والصور غير الموثقة على أنها منتجات جاهزة للطلب.</small></div>}
-        </section>
-        <div className="reference-payment-strip">
-          <div><span className="payment-icon">▣</span><div><b>الدفع بالبطاقة</b><small>يفتح لاحقاً</small></div></div>
-          <i></i>
-          <div className="payment-cod-active"><span className="payment-icon">♧</span><div><b>الدفع عند الاستلام</b><small>COD — حسب جاهزية الفرع والرسوم</small></div></div>
-        </div>
         <section className="reference-stores-section">
-          <div className="jib-home-section-head"><div><small>مرتبة حسب أقرب فرع مؤهل</small><h2>المتاجر القريبة منك</h2><p>{stores.filter(store=>store.catalog_only).length} علامة في الدليل · {stores.filter(store=>store.catalog_only).reduce((sum,store)=>sum+Number(store.branch_count??store.approvedOpenBranches?.length??0),0)} فرع مسجل · {stores.filter(store=>store.catalog_only).reduce((sum,store)=>sum+Number(store.product_count??0),0)} منتج في الكتالوج</p></div></div>
-          {stores.length===0?<EmptyState title="لا توجد فروع مؤهلة قريبة حالياً" body="بيانات الكتالوج موجودة في مرحلة المراجعة، لكننا لا نعرض فرعاً قبل التحقق من موقعه وسعره وتوفر منتجاته. لن نعرض بيانات اختبار على أنها متاجر حقيقية."/>:
+          <div className="jib-home-section-head"><div><small>الخطوة 5 · اختر المتجر والفرع</small><h2>المتاجر والفروع</h2><p>{stores.length} علامة · {branchCount} فرع مسجل · {catalogCount} منتج في الكتالوج</p></div></div>
+          {stores.length===0?<EmptyState title="لم تُحمّل المتاجر بعد" body="تحقق من اتصال قاعدة البيانات وموقع التوصيل. لا نعرض متاجر أو فروعاً وهمية."/>:
             <div className="store-grid">{stores.map(store=><button className="store-card" key={store.id} onClick={()=>openStore(store)}>
               <div className="store-art store-product-art">
-                {store.productPreviews?.length>0?
-                  <div className="store-art-products">{store.productPreviews.map(product=><div className="store-art-product" key={product.id}>{product.image_url?<img src={product.image_url} alt={product.name} loading="lazy" onError={event=>{event.currentTarget.style.display="none";}}/>:<span>🍽️</span>}</div>)}</div>
-                  :store.logo_url?<img src={store.logo_url} alt={store.name}/>:<span className="store-monogram">{store.name.slice(0,1)}</span>}
+                {store.productPreviews?.length>0?<div className="store-art-products">{store.productPreviews.map(product=><div className="store-art-product" key={product.id}>{product.image_url?<img src={product.image_url} alt={product.name} loading="lazy" onError={event=>{event.currentTarget.style.display="none";}}/>:<span>🍽️</span>}</div>)}</div>:store.logo_url?<img src={store.logo_url} alt={store.name}/>:<span className="store-monogram">{store.name.slice(0,1)}</span>}
                 <span className="store-art-name">{store.name}</span>
               </div>
-              <div className="store-meta">
-                <strong>{store.name}</strong>
-                <small>{CATEGORY_LABEL[store.category]||store.category||"متجر"} · {store.catalog_only
-                  ? Number(store.branch_count??store.approvedOpenBranches?.length??0)+" فرع · "+Number(store.product_count??0)+" منتج"
-                  : "فرع تشغيلي"}</small>
-                <span>{store.nearestBranch?.distanceKm!=null && Number.isFinite(Number(store.nearestBranch.distanceKm))
-                  ? Number(store.nearestBranch.distanceKm).toFixed(1)+" كم · موقع بإحداثيات مؤكدة ←"
-                  : "المسافة غير مؤكدة · اختر الفرع داخل المتجر ←"}</span>
+              <div className="store-meta"><strong>{store.name}</strong>
+                <small>{CATEGORY_LABEL[store.category]||store.category||"متجر"} · {store.catalog_only?Number(store.branch_count??store.approvedOpenBranches?.length??0)+" فرع · "+Number(store.product_count??0)+" منتج":"فرع تشغيلي"}</small>
+                <span>{store.nearestBranch?.distanceKm!=null&&Number.isFinite(Number(store.nearestBranch.distanceKm))?Number(store.nearestBranch.distanceKm).toFixed(1)+" كم · موقع بإحداثيات مؤكدة ←":"المسافة غير مؤكدة · اختر الفرع داخل المتجر ←"}</span>
               </div>
             </button>)}</div>}
         </section>
+        <section className="jib-featured-section reference-offers">
+          <div className="jib-home-section-head"><div><small>الخطوة 6 · اختر المنتجات</small><h2>أفضل اختيارات JIB</h2></div><span>JIB</span></div>
+          {featured.length?<div className="jib-product-rail">{featured.slice(0,8).map(product=><article className="jib-feature-product" key={product.id}>
+            <div className="jib-feature-product-image">{product.image_url?<img src={product.image_url} alt={product.name} loading="lazy"/>:<span>🍽️</span>}</div>
+            <strong>{product.name}</strong><small>التوفر والسعر يُؤكَّدان عند الشراء المباشر من المتجر</small>
+          </article>)}</div>:<div className="jib-catalog-empty"><span>✦</span><b>افتح متجراً لاستعراض منتجاته</b><small>تظهر المنتجات داخل صفحة المتجر مع خياراتها وأسعارها المسجلة.</small></div>}
+        </section>
+        <section className="reference-payment-strip" aria-label="طرق الدفع">
+          <div><span className="payment-icon">▣</span><div><b>الدفع بالبطاقة</b><small>يفتح لاحقاً</small></div></div><i></i>
+          <div className="payment-cod-active"><span className="payment-icon">♧</span><div><b>الدفع عند الاستلام</b><small>متاح حسب جاهزية الفرع والرسوم</small></div></div>
+        </section>
       </>
     }
-    {session&&<div className="merchant-cta"><div><b>هل تملك متجراً؟</b><p>انضم إلى شبكة JIB للتجار.</p></div><button className="primary" onClick={requestStore}>بوابة التاجر</button></div>}
-    <nav className="reference-bottom-nav" aria-label="التنقل الرئيسي">
+    {setupComplete&&<div className="merchant-cta"><div><b>هل تملك متجراً؟</b><p>انضم إلى شبكة JIB للتجار.</p></div><button className="primary" onClick={requestStore}>بوابة التاجر</button></div>}
+    {setupComplete&&<nav className="reference-bottom-nav" aria-label="التنقل الرئيسي">
       <button className="active" onClick={()=>{setCategory("all");window.scrollTo({top:0,behavior:"smooth"});}}><span>⌂</span><b>الرئيسية</b></button>
-      <button onClick={()=>document.querySelector(".jib-featured-section")?.scrollIntoView({behavior:"smooth"})}><span>✦</span><b>العروض</b></button>
+      <button onClick={()=>document.querySelector(".reference-offers")?.scrollIntoView({behavior:"smooth"})}><span>✦</span><b>العروض</b></button>
       <button onClick={()=>document.querySelector(".reference-category-grid")?.scrollIntoView({behavior:"smooth"})}><span>▦</span><b>الفئات</b></button>
       <button onClick={cartOpen}><span>🛒</span><b>السلة {cartCount>0?"("+cartCount+")":""}</b></button>
       <button onClick={account||auth}><span>♙</span><b>حسابي</b></button>
-    </nav>
+    </nav>}
   </>;
 }
+
 function AccountScreen({profile,phone,setPhone,savePhone,signOut,busy,back}){
-  const [factors,setFactors]=useState([]);
-  const [factorId,setFactorId]=useState("");
-  const [qrCode,setQrCode]=useState("");
-  const [secret,setSecret]=useState("");
-  const [mfaCode,setMfaCode]=useState("");
-  const [adminToken,setAdminToken]=useState("");
-  const [mfaBusy,setMfaBusy]=useState(false);
-  const [adminClaimBusy,setAdminClaimBusy]=useState(false);
-  const verified=factors.some(factor=>factor.status==="verified");
-  const unfinished=factors.find(factor=>factor.status!=="verified");
-  async function refreshFactors(){
-    const {data,error}=await supabase.auth.mfa.listFactors();
-    if(!error)setFactors(data?.totp||data?.all||[]);
-  }
-  useEffect(()=>{refreshFactors();},[]);
-  async function beginMfa(){
-    setMfaBusy(true);
-    try{
-      if(unfinished?.id){
-        const {error}=await supabase.auth.mfa.unenroll({factorId:unfinished.id});
-        if(error)throw error;
-      }
-      const {data,error}=await supabase.auth.mfa.enroll({factorType:"totp",friendlyName:"JIB Manager"});
-      if(error)throw error;
-      setFactorId(data.id);
-      setQrCode(data.totp.qr_code);
-      setSecret(data.totp.secret);
-      setMfaCode("");
-      await refreshFactors();
-    }catch(error){alert(error.message||"تعذر بدء إعداد المصادقة الثنائية.");}
-    finally{setMfaBusy(false);}
-  }
-  async function claimAdminAccess(){
-    if(!/^[0-9a-f]{32}$/.test(adminToken.trim())){alert("أدخل رمز التفعيل المكوّن من 32 حرفاً/رقماً.");return;}
-    setAdminClaimBusy(true);
-    try{
-      const {error}=await supabase.rpc("claim_admin_bootstrap",{p_token:adminToken.trim()});
-      if(error)throw error;
-      setAdminToken("");
-      await supabase.auth.refreshSession();
-      alert("تم تفعيل حساب المدير في بيئة jib-test. أعد فتح لوحة /manager.");
-    }catch(error){alert(error.message||"تعذر تفعيل صلاحية المدير.");}
-    finally{setAdminClaimBusy(false);}
-  }
-  async function verifyMfa(event){
-    event.preventDefault();
-    if(!factorId||!/^[0-9]{6}$/.test(mfaCode.trim()))return;
-    setMfaBusy(true);
-    try{
-      const challenge=await supabase.auth.mfa.challenge({factorId});
-      if(challenge.error)throw challenge.error;
-      const verifiedResult=await supabase.auth.mfa.verify({factorId,challengeId:challenge.data.id,code:mfaCode.trim()});
-      if(verifiedResult.error)throw verifiedResult.error;
-      setQrCode("");setSecret("");setFactorId("");setMfaCode("");
-      await supabase.auth.refreshSession();
-      await refreshFactors();
-      alert("تم تفعيل المصادقة الثنائية. أصبح حساب المدير مؤهلاً للتحقق بمستوى AAL2.");
-    }catch(error){alert(error.message||"رمز التحقق غير صحيح أو انتهت صلاحيته.");}
-    finally{setMfaBusy(false);}
-  }
   return <section className="customer-account-screen">
-    <button className="back-button" onClick={back}>→ العودة</button>
-    <div className="account-avatar">♙</div>
-    <h2>حسابي</h2>
-    <p>{profile?.full_name||"حساب JIB"}</p>
+    <button className="back-button" onClick={back}>→ العودة</button><div className="account-avatar">♙</div>
+    <h2>حسابي</h2><p>{profile?.full_name||"حساب JIB"}</p>
     <div className="account-detail"><small>رقم الهاتف</small><b>{profile?.phone||"غير مسجل"}</b></div>
     <form className="account-phone-form" onSubmit={savePhone}>
-      <label>تحديث رقم الهاتف<input type="tel" value={phone} onChange={event=>setPhone(event.target.value)} placeholder="+212 6XX XXX XXX" required/></label>
+      <label>تحديث رقم الهاتف<input type="tel" inputMode="tel" value={phone} onChange={event=>setPhone(event.target.value)} placeholder="+212 6XX XXX XXX" required/></label>
       <button className="primary" disabled={busy}>حفظ رقم الهاتف</button>
     </form>
-    <section className="account-mfa-card">
-      <h3>المصادقة الثنائية لحساب المدير</h3>
-      {verified?<p className="mfa-verified">المصادقة الثنائية مفعّلة على هذا الحساب.</p>:
-        <>
-          <p>يلزم تطبيق Authenticator مجاني لتأمين صلاحية المدير. امسح رمز QR أو أدخل المفتاح اليدوي ثم أدخل الرمز المكوّن من 6 أرقام.</p>
-          {!qrCode?<button type="button" className="secondary" disabled={mfaBusy} onClick={beginMfa}>{unfinished?"إعادة بدء إعداد المصادقة":"إعداد المصادقة الثنائية"}</button>:
-            <>
-              <img className="mfa-qr" src={qrCode} alt="رمز إعداد المصادقة الثنائية"/>
-              <small>المفتاح اليدوي</small>
-              <code className="mfa-secret">{secret}</code>
-              <button type="button" className="secondary" onClick={()=>navigator.clipboard?.writeText(secret)}>نسخ المفتاح</button>
-              <form onSubmit={verifyMfa}>
-                <label>رمز التطبيق<input inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={mfaCode} onChange={event=>setMfaCode(event.target.value.replace(/\D/g,""))} placeholder="000000"/></label>
-                <button className="primary" disabled={mfaBusy||mfaCode.length!==6}>تحقق وفعّل MFA</button>
-              </form>
-            </>}
-        </>}
-    </section>
-    <section className="account-mfa-card">
-      <h3>تفعيل صلاحية مدير JIB للاختبار</h3>
-      <p>هذه الخطوة متاحة لأول حساب فقط، وتتطلب تفعيل MFA أولاً. رمز التفعيل لا يُستخدم إلا مرة واحدة وينتهي بعد 7 أيام.</p>
-      <label>رمز التفعيل<input type="password" autoComplete="off" value={adminToken} onChange={event=>setAdminToken(event.target.value.toLowerCase())} placeholder="32 حرفاً/رقماً"/></label>
-      <button type="button" className="primary" disabled={adminClaimBusy||!verified||adminToken.length!==32} onClick={claimAdminAccess}>تفعيل صلاحية المدير</button>
-      {!verified&&<small>فعّل المصادقة الثنائية أولاً، ثم أدخل رمز التفعيل.</small>}
-    </section>
-    <button className="danger" onClick={signOut} disabled={busy||mfaBusy}>تسجيل الخروج</button>
+    <button className="danger" onClick={signOut} disabled={busy}>تسجيل الخروج</button>
   </section>;
 }
 
