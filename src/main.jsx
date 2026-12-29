@@ -186,6 +186,7 @@ function App() {
   const [selectedStore,setSelectedStore] = useState(null);
   const [branches,setBranches] = useState([]);
   const [products,setProducts] = useState([]);
+  const [catalogProducts,setCatalogProducts] = useState([]);
   const [cart,setCart] = useState([]);
   const [customizingProduct,setCustomizingProduct] = useState(null);
   const [deliveryAddress,setDeliveryAddress] = useState("");
@@ -416,18 +417,95 @@ function App() {
       }));
       branchError=nearby.error;
     }
+
+    let importedCatalog={brands:[],branches:[],products:[]};
+    if(location?.latitude!=null && location?.longitude!=null && session){
+      const {data:catalogData,error:catalogError}=await supabase.rpc("get_customer_catalog");
+      if(catalogError){
+        toast("تعذر تحميل دليل المتاجر والمنتجات: "+errorText(catalogError));
+      }else if(catalogData){
+        importedCatalog={
+          brands:Array.isArray(catalogData.brands)?catalogData.brands:[],
+          branches:Array.isArray(catalogData.branches)?catalogData.branches:[],
+          products:Array.isArray(catalogData.products)?catalogData.products:[]
+        };
+      }
+    }
+
     const safeStores=(data || []).filter(store=>!/TEST/i.test(String(store.name||"")));
     const safeProducts=(productRows || []).filter(product=>!/TEST/i.test(String(product.name||"")));
-    const mappedStores=safeStores.map(store => ({
+    const operationalStores=safeStores.map(store => ({
       ...store,
+      catalog_only:false,
       approvedOpenBranches: branchRows.filter(branch => branch.store_id === store.id),
       productPreviews: safeProducts.filter(product => product.store_id === store.id).slice(0,3)
     }));
-    if (error) toast(errorText(error)); else setStores(mappedStores);
-    if (productError) toast(errorText(productError)); else setHomeProducts(safeProducts);
-    if (branchError) toast(errorText(branchError));
-    return mappedStores;
-  },[toast]);
+
+    const importedBranches=importedCatalog.branches.map(branch=>{
+      let distanceKm=null;
+      if(branch.latitude!=null && branch.longitude!=null && location){
+        const rad=value=>value*Math.PI/180;
+        const dLat=rad(Number(branch.latitude)-Number(location.latitude));
+        const dLon=rad(Number(branch.longitude)-Number(location.longitude));
+        const a=Math.sin(dLat/2)**2
+          +Math.cos(rad(Number(location.latitude)))*Math.cos(rad(Number(branch.latitude)))*Math.sin(dLon/2)**2;
+        distanceKm=6371*2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a));
+      }
+      return {
+        ...branch,
+        store_id:"catalog:"+branch.brand_id,
+        distanceKm,
+        is_open:null,
+        is_open_now:null,
+        has_verified_products:false,
+        requires_branch_confirmation:!branch.is_orderable
+      };
+    });
+    const importedProductRows=importedCatalog.products.map(product=>({
+      ...product,
+      store_id:"catalog:"+product.brand_id,
+      description:null,
+      source_type:"catalog_import",
+      price_mad:product.price_mad==null?null:Number(product.price_mad),
+      is_available:true,
+      product_option_groups:[]
+    }));
+    const importedStores=importedCatalog.brands.map(brand=>{
+      const brandBranches=importedBranches.filter(branch=>branch.brand_id===brand.id)
+        .sort((a,b)=>(a.distanceKm??Number.POSITIVE_INFINITY)-(b.distanceKm??Number.POSITIVE_INFINITY));
+      const brandProducts=importedProductRows.filter(product=>product.brand_id===brand.id);
+      const nearestBranch=brandBranches.find(branch=>branch.distanceKm!=null)||brandBranches[0]||null;
+      return {
+        id:"catalog:"+brand.id,
+        catalog_brand_id:brand.id,
+        catalog_only:true,
+        name:brand.name,
+        category:brand.category||"other",
+        city:brand.city||nearestBranch?.city||null,
+        description:null,
+        logo_url:null,
+        status:"catalog",
+        branch_count:Number(brand.branch_count||brandBranches.length),
+        product_count:Number(brand.product_count||brandProducts.length),
+        approvedOpenBranches:brandBranches,
+        nearestBranch,
+        hasOpenBranch:false,
+        productPreviews:brandProducts.slice(0,3).map(product=>({
+          id:product.id,name:product.name,image_url:product.image_url
+        }))
+      };
+    });
+    const allStores=[...operationalStores,...importedStores]
+      .filter(store=>!(/TEST/i.test(String(store.name||""))));
+    const allHomeProducts=[...safeProducts,...importedProductRows.slice(0,80)];
+    setCatalogProducts(importedProductRows);
+    setStores(allStores);
+    setHomeProducts(allHomeProducts);
+    if(error)toast(errorText(error));
+    if(productError)toast(errorText(productError));
+    if(branchError)toast(errorText(branchError));
+    return allStores;
+  },[toast,session]);
 
   const loadBootstrap = useCallback(async (user) => {
     if (!supabaseConfigured || !user) {
@@ -523,7 +601,17 @@ function App() {
   useEffect(() => {
     if (!selectedStore || !supabaseConfigured) { setBranches([]); setProducts([]); return; }
     let active = true;
-    setBranches(selectedStore.approvedOpenBranches||[]);
+    const selectedBranches=selectedStore.approvedOpenBranches||[];
+    setBranches(selectedBranches);
+    if(selectedStore.catalog_only){
+      const importedProducts=catalogProducts
+        .filter(product=>product.brand_id===selectedStore.catalog_brand_id)
+        .map(product=>({...product,store_id:selectedStore.id,source_type:"catalog_import"}))
+        .sort((a,b)=>String(a.name).localeCompare(String(b.name),"ar"));
+      setProducts(importedProducts);
+      setCart(current=>current.filter(item=>item.store_id===selectedStore.id));
+      return ()=>{active=false;};
+    }
     supabase.from("products")
       .select("id,name,description,category,price_mad,image_url,is_available,price_snapshots(id,branch_id,reference_price_mad,jib_addon_mad,price_kind,verification_status,observed_at),product_price_templates(id,reference_price_mad,jib_addon_mad,verification_status,source,source_url,verification_note,updated_at),branch_price_overrides(id,branch_id,reference_price_mad,jib_addon_mad,verification_status,source,source_url,verification_note,updated_at),product_option_groups(id,title,selection_type,is_required,min_select,max_select,display_order,product_options(id,name,price_delta_mad,is_active,display_order))")
       .eq("store_id",selectedStore.id)
@@ -536,7 +624,7 @@ function App() {
         setCart((current)=>current.filter((item)=>item.store_id===selectedStore.id));
       });
     return ()=>{active=false;};
-  },[selectedStore,toast]);
+  },[selectedStore,catalogProducts,toast]);
 
   useEffect(() => {
     if (screen !== "orders" || !session || !supabaseConfigured) return;
@@ -698,7 +786,7 @@ function App() {
       const sameStore=current.length===0 || current[0].store_id===selectedStore?.id;
       if(!sameStore){toast("السلة مخصصة لمتجر واحد. أفرغ السلة قبل اختيار متجر آخر.");return current;}
       const existing=current.find((item)=>item.id===product.id);
-      const nextPrice=Number(product.price_mad)+Number(customizationTotal||0);
+      const nextPrice=product.price_mad==null?null:Number(product.price_mad)+Number(customizationTotal||0);
       if(existing){
         const sameOptions=JSON.stringify([...(existing.option_ids||[])].sort())===JSON.stringify([...optionIds].sort());
         return current.map((item)=>item.id===product.id?{
@@ -716,6 +804,10 @@ function App() {
     toast(editing?"تم تعديل خيارات المنتج في السلة.":"تم تحديث المنتج واختياراته في السلة.");
   }
   function addToCart(product){
+    if(product.source_type==="catalog_import"){
+      addConfiguredProduct(product,[],[],0);
+      return;
+    }
     setCustomizingProduct({product,initialOptionIds:[],initialNote:"",editing:false});
   }
   function editCartItem(item){
@@ -738,8 +830,37 @@ function App() {
     if(!session){setAuthOpen(true);toast("سجّل الدخول أولاً لإتمام الطلب.");return;}
     if(!customerLocation){toast("حدّد موقعك من الشريط العلوي قبل إتمام الطلب.");return;}
     if(!selectedStore || cart.length===0){toast("السلة فارغة.");return;}
-    if(cartTotal<69){toast("الحد الأدنى للطلب هو 69 درهماً قبل رسوم التوصيل.");return;}
     if(deliveryAddress.trim().length<8){toast("أدخل عنوان التوصيل بالتفصيل.");return;}
+    if(selectedStore.catalog_only){
+      if(!Number.isFinite(Number(customerLocation.latitude))||!Number.isFinite(Number(customerLocation.longitude))){
+        toast("أعد تحديد دبوس موقع التوصيل قبل إرسال الطلب.");
+        return;
+      }
+      setBusy(true);
+      try{
+        const chosenBranch=branches.find(branch=>branch.id===branchId)||null;
+        const {data,error}=await supabase.rpc("create_customer_catalog_request",{
+          p_customer_phone:profile?.phone||profilePhone,
+          p_delivery_address:deliveryAddress.trim(),
+          p_delivery_city:chosenBranch?.city||selectedStore.city||"Rabat",
+          p_customer_latitude:Number(customerLocation.latitude),
+          p_customer_longitude:Number(customerLocation.longitude),
+          p_import_branch_id:chosenBranch?.id||null,
+          p_items:cart.map(item=>({product_id:item.id,quantity:item.quantity})),
+          p_customer_note:null
+        });
+        if(error)throw error;
+        setCart([]);
+        setDeliveryAddress("");
+        toast("تم تسجيل طلب الشراء للمراجعة. السعر والفرع يحتاجان التأكيد قبل اعتماد المبلغ النهائي. المرجع: "+String(data).slice(0,8));
+      }catch(error){
+        toast(errorText(error));
+      }finally{
+        setBusy(false);
+      }
+      return;
+    }
+    if(cartTotal<69){toast("الحد الأدنى للطلب هو 69 درهماً قبل رسوم التوصيل.");return;}
     if(!branches.some((branch)=>branch.is_open)){toast("لا يوجد فرع مفتوح ومعتمد لهذا المتجر.");return;}
     const branch=branches.find((item)=>item.id===branchId&&item.is_open);
     if(!branch){toast("اختر فرعاً مفتوحاً.");return;}
@@ -1470,20 +1591,23 @@ function App() {
   }
 
   const visibleStores=(!customerLocation)?[]:stores.map(store=>{
-    const branches=(store.approvedOpenBranches||[]).filter(branch=>branch.has_verified_products);
-    const openBranches=branches.filter(branch=>branch.is_open_now)
-      .sort((a,b)=>a.distanceKm-b.distanceKm);
-    const allBranches=branches.slice().sort((a,b)=>a.distanceKm-b.distanceKm);
+    const branches=(store.approvedOpenBranches||[]);
+    const distanceSort=(a,b)=>(a.distanceKm??Number.POSITIVE_INFINITY)-(b.distanceKm??Number.POSITIVE_INFINITY);
+    const openBranches=branches.filter(branch=>branch.is_open_now===true).sort(distanceSort);
+    const allBranches=branches.slice().sort(distanceSort);
     const nearest=openBranches[0]||allBranches[0]||null;
     return {...store,approvedOpenBranches:branches,nearestBranch:nearest,hasOpenBranch:openBranches.length>0};
-  }).filter(store=>store.nearestBranch)
+  }).filter(store=>store.catalog_only||store.nearestBranch)
     .filter(store=>(category==="all"||store.category===category)&&
       (String(store.name||"").toLocaleLowerCase("ar").includes(search.toLocaleLowerCase("ar"))||
        String(store.city||"").toLocaleLowerCase("ar").includes(search.toLocaleLowerCase("ar"))||
-       String(store.nearestBranch?.name||"").toLocaleLowerCase("ar").includes(search.toLocaleLowerCase("ar"))))
+       String(store.nearestBranch?.name||"").toLocaleLowerCase("ar").includes(search.toLocaleLowerCase("ar"))||
+       String(store.productPreviews?.map(product=>product.name).join(" ")||"").toLocaleLowerCase("ar").includes(search.toLocaleLowerCase("ar"))))
     .sort((a,b)=>{
       if(a.hasOpenBranch!==b.hasOpenBranch)return a.hasOpenBranch?-1:1;
-      return a.nearestBranch.distanceKm-b.nearestBranch.distanceKm;
+      const da=a.nearestBranch?.distanceKm??Number.POSITIVE_INFINITY;
+      const db=b.nearestBranch?.distanceKm??Number.POSITIVE_INFINITY;
+      return da-db;
     });
   if(window.location.pathname.startsWith("/legal/")) return <Suspense fallback={<div className="page-loading" role="status">جارٍ تحميل صفحة المعلومات…</div>}><LegalPages/></Suspense>;
 

@@ -313,6 +313,11 @@ function StoreScreen({store,preferredBranchId,branches,products,cart,add,edit,re
   const lastPreferredBranchId=useRef(preferredBranchId||"");
   useEffect(()=>{
     if(!preferredBranchId)return;
+    if(store.catalog_only){
+      lastPreferredBranchId.current=preferredBranchId;
+      setBranchId(preferredBranchId);
+      return;
+    }
     let active=true;
     const refresh=async()=>{
       const previous=lastPreferredBranchId.current;
@@ -323,14 +328,18 @@ function StoreScreen({store,preferredBranchId,branches,products,cart,add,edit,re
     };
     refresh();
     return ()=>{active=false;};
-  },[preferredBranchId]);
+  },[preferredBranchId,store.catalog_only]);
   const [activeCategory,setActiveCategory]=useState("الكل");
   const [productSearch,setProductSearch]=useState("");
   const openBranches=branches.filter(b=>b.is_open_now||b.is_open);
   const nearestBranch=branches.find(b=>b.id===preferredBranchId)||store.nearestBranch||branches[0]||null;
-  const activeBranch=openBranches.find(b=>b.id===branchId)||openBranches[0]||nearestBranch;
+  const activeBranch=store.catalog_only
+    ? branches.find(b=>b.id===branchId)||nearestBranch
+    : openBranches.find(b=>b.id===branchId)||openBranches[0]||nearestBranch;
+  const branchChoices=store.catalog_only?branches:openBranches;
   const categoryOrder=["الأكثر طلباً","Offres exclusives","Nouveautés","Menus","Burgers & Wraps","Happy Meal","P'tites Faims","À Partager","Glaces & Desserts","Frites","Boissons","Salades"];
-  const availableCategories=categoryOrder.filter(name=>name==="الأكثر طلباً" ? products.length>0 : products.some(p=>p.category===name));
+  const importedCategories=store.catalog_only?[...new Set(products.map(product=>product.category).filter(Boolean))]:[];
+  const availableCategories=store.catalog_only?importedCategories:categoryOrder.filter(name=>name==="الأكثر طلباً" ? products.length>0 : products.some(p=>p.category===name));
   const visibleProducts=products.filter(product=>{
     const matchesCategory=activeCategory==="الكل" || (activeCategory==="الأكثر طلباً"
       ? /big mac|big tasty|mccrispy|mcnuggets|menu duo/i.test(product.name)
@@ -339,6 +348,7 @@ function StoreScreen({store,preferredBranchId,branches,products,cart,add,edit,re
     const matchesSearch=!term || product.name.toLocaleLowerCase().includes(term) || String(product.description||"").toLocaleLowerCase().includes(term);
     return matchesCategory&&matchesSearch;
   });
+  const hasPendingPrice=cart.some(item=>item.price_mad==null);
   const quantityFor=(id)=>cart.find(item=>item.id===id)?.quantity||0;
   return <>
     <button className="back-button" onClick={back}>→ العودة للمتاجر</button>
@@ -365,18 +375,21 @@ function StoreScreen({store,preferredBranchId,branches,products,cart,add,edit,re
           .filter(price=>price.branch_id===activeBranch?.id&&price.verification_status==="verified"&&price.price_kind==="exact")
           .sort((a,b)=>new Date(b.observed_at)-new Date(a.observed_at))[0];
         const selectedPrice=branchOverride||brandTemplate||snapshot;
-        const verifiedPrice=selectedPrice?Number(selectedPrice.reference_price_mad)+Number(selectedPrice.jib_addon_mad):null;
-        const priceSourceLabel=branchOverride?"سعر خاص بهذا الفرع":brandTemplate?"سعر العلامة (يرثه الفرع)":"سعر الفرع المؤكد";
+        const isImported=product.source_type==="catalog_import";
+        const verifiedPrice=isImported
+          ?(product.price_mad==null?null:Number(product.price_mad))
+          :(selectedPrice?Number(selectedPrice.reference_price_mad)+Number(selectedPrice.jib_addon_mad):null);
+        const priceSourceLabel=isImported?"سعر JIB المسجل":(branchOverride?"سعر خاص بهذا الفرع":brandTemplate?"سعر العلامة (يرثه الفرع)":"سعر الفرع المؤكد");
         const activeOptionGroups=(product.product_option_groups||[]).filter(group=>group.is_active);
         const changesStartingPrice=activeOptionGroups.some(group=>(group.product_options||[]).some(option=>option.is_active&&Number(option.price_delta_mad)>0));
         return <article className="glovo-product-card" key={product.id}>
           <div className="glovo-product-photo">{product.image_url?<img src={product.image_url} alt={product.name} loading="lazy" onError={event=>{event.currentTarget.style.display="none";}}/>:<span>{product.name.slice(0,1)}</span>}</div>
-          <div className="glovo-product-copy"><b>{product.name}</b>{product.description&&<small>{product.description}</small>}<span className={"customizable-badge "+(!activeOptionGroups.length?"customizable-badge-pending":"")}>{activeOptionGroups.length?"قابل للتخصيص":"التخصيصات قيد الإعداد"}</span><small className={verifiedPrice!==null?"availability-live":"availability-confirm"}>{verifiedPrice!==null?priceSourceLabel:"السعر غير مؤكد لهذا الفرع"}</small>
-            <div className="glovo-product-buy"><strong>{verifiedPrice===null?"—":(changesStartingPrice?"ابتداءً من ":"")+money(verifiedPrice)}</strong>
-              {quantity===0?<button className="glovo-add" disabled={verifiedPrice===null||activeOptionGroups.length===0} onClick={()=>add({...product,price_mad:verifiedPrice,branch_id:activeBranch?.id,option_ids:[]})} aria-label={"تخصيص وإضافة "+product.name+" إلى السلة"}>+</button>:
+          <div className="glovo-product-copy"><b>{product.name}</b>{product.description&&<small>{product.description}</small>}<span className={"customizable-badge "+(!activeOptionGroups.length?"customizable-badge-pending":"")}>{isImported?"متاح لإرسال طلب شراء":activeOptionGroups.length?"قابل للتخصيص":"التخصيصات قيد الإعداد"}</span><small className={verifiedPrice!==null?"availability-live":"availability-confirm"}>{verifiedPrice!==null?priceSourceLabel:(isImported?"السعر يؤكد قبل المبلغ النهائي":"السعر غير مؤكد لهذا الفرع")}</small>
+            <div className="glovo-product-buy"><strong>{verifiedPrice===null?"يؤكد السعر":(changesStartingPrice?"ابتداءً من ":"")+money(verifiedPrice)}</strong>
+              {quantity===0?<button className="glovo-add" disabled={!isImported&&(verifiedPrice===null||activeOptionGroups.length===0)} onClick={()=>add({...product,price_mad:verifiedPrice,branch_id:activeBranch?.id,option_ids:[]})} aria-label={"إضافة "+product.name+" إلى السلة"}>+</button>:
                 <div className="glovo-quantity"><button onClick={()=>remove(product.id,-1)} aria-label="نقص الكمية">−</button><b>{quantity}</b><button onClick={()=>remove(product.id,1)} aria-label="زيادة الكمية">+</button></div>}
             </div>
-            <small className="availability-confirm">{activeOptionGroups.length?"اختر كل المجموعات قبل إضافة المنتج.":"التخصيصات قيد الإعداد؛ لا يمكن طلب المنتج حالياً."}</small>
+            <small className="availability-confirm">{isImported?"يمكن إضافته إلى طلب الشراء؛ تؤكد JIB السعر والفرع قبل اعتماد المبلغ النهائي.":activeOptionGroups.length?"اختر كل المجموعات قبل إضافة المنتج.":"التخصيصات قيد الإعداد؛ لا يمكن طلب المنتج حالياً."}</small>
           </div>
         </article>;
       })}</div>}
@@ -385,22 +398,26 @@ function StoreScreen({store,preferredBranchId,branches,products,cart,add,edit,re
       {cart.length===0?<p className="muted-note">أضف المنتجات التي تريدها، وستظهر هنا مع إمكانية تعديل الكمية.</p>:<>
         <div className="cart-actions"><button className="danger" onClick={clearCart}>إفراغ السلة</button></div>
         {cart.map(item=><div className="glovo-cart-line" key={item.id}>
-          <div className="glovo-cart-item"><b>{item.name}</b><small>{money(item.price_mad)} للوحدة</small>{(item.option_names||[]).length>0&&<small>الاختيارات: {item.option_names.join("، ")}</small>}{item.note&&<small>ملاحظة: {item.note}</small>}<button type="button" className="text-action" onClick={()=>edit(item)}>تعديل الخيارات</button></div>
+          <div className="glovo-cart-item"><b>{item.name}</b><small>{item.price_mad==null?"السعر بانتظار التأكيد":money(item.price_mad)+" للوحدة"}</small>{(item.option_names||[]).length>0&&<small>الاختيارات: {item.option_names.join("، ")}</small>}{item.note&&<small>ملاحظة: {item.note}</small>}{item.source_type==="catalog_import"?<small>يؤكد السعر والتخصيص عند مراجعة الطلب</small>:<button type="button" className="text-action" onClick={()=>edit(item)}>تعديل الخيارات</button>}</div>
           <div className="glovo-quantity"><button onClick={()=>remove(item.id,-1)} aria-label="نقص الكمية">−</button><b>{item.quantity}</b><button onClick={()=>remove(item.id,1)} aria-label="زيادة الكمية">+</button></div>
-          <strong>{money(item.price_mad*item.quantity)}</strong>
+          <strong>{item.price_mad==null?"—":money(item.price_mad*item.quantity)}</strong>
         </div>)}
       </>}
-      <div className="cart-total"><span>مجموع المنتجات</span><b>{money(total)}</b></div>
-      <div className="cart-total"><span>رسوم التوصيل</span><b>{deliverySettings?.delivery_fee_enabled?money(deliverySettings.customer_delivery_fee_mad):"لم يحددها المدير بعد"}</b></div>
-      <div className="cart-total total-due"><span>الإجمالي عند الاستلام</span><b>{deliverySettings?.delivery_fee_enabled?money(total+Number(deliverySettings.customer_delivery_fee_mad)):"غير متاح قبل تحديد الرسوم"}</b></div>
+      <div className="cart-total"><span>{hasPendingPrice?"المجموع المعروف مؤقتاً":"مجموع المنتجات"}</span><b>{money(total)}</b></div>
+      {hasPendingPrice&&<p className="muted-note">يوجد منتج بلا سعر رقمي مسجل؛ لا نضع سعراً تقديرياً، ويظل الإجمالي غير نهائي حتى تأكيد JIB.</p>}
+      <div className="cart-total"><span>رسوم التوصيل</span><b>{deliverySettings?.delivery_fee_enabled?money(deliverySettings.customer_delivery_fee_mad):"تُحدد قبل اعتماد الطلب النهائي"}</b></div>
+      <div className="cart-total total-due"><span>الإجمالي عند الاستلام</span><b>{hasPendingPrice||!deliverySettings?.delivery_fee_enabled?"يؤكد بعد المراجعة":money(total+Number(deliverySettings.customer_delivery_fee_mad))}</b></div>
       <label className="address-label">عنوان التوصيل<textarea value={address} onChange={e=>setAddress(e.target.value)} placeholder="الحي، الشارع، رقم المنزل، أقرب معلم…" rows="2"/></label>
       <div className="checkout-branch">
-        <b>التوصيل داخل الرباط</b>
-        {openBranches.length===0?<p className="muted-note">أقرب فرع منشور مغلق الآن ({nearestBranch?.name||"—"}). {nextBranchOpeningLabel(nearestBranch)}. يمكنك مراجعة المنتجات، لكن تأكيد الطلب يتاح عند فتح الفرع.</p>:<><label className="nearest-branch-picker">فرع الشراء<select value={activeBranch?.id||""} onChange={async event=>{const next=event.target.value;if(next===branchId)return;const ok=await repriceCart?.(next,cart);if(ok!==false){lastPreferredBranchId.current=next;setBranchId(next);}}}>{openBranches.map(branch=><option key={branch.id} value={branch.id}>{branch.name} · {branch.address||branch.city}</option>)}</select></label><p>الفرع القريب المفتوح: <strong>{activeBranch?.name||"—"}</strong>. يشتري المندوب منه مباشرة.</p><small className="muted-note">عند تغيير الفرع يعاد تسعير عناصر السلة من أسعار الفرع المؤكدة. قد تُزال المنتجات التي لا تملك سعراً مؤكداً في الفرع الجديد، وستظهر رسالة بذلك.</small></>}
+        <b>فرع الشراء</b>
+        {store.catalog_only
+          ?<><label className="nearest-branch-picker">الفرع المطلوب<select value={branchId} onChange={event=>{lastPreferredBranchId.current=event.target.value;setBranchId(event.target.value);}}><option value="">تحديد الفرع لاحقاً مع JIB</option>{branchChoices.map(branch=><option key={branch.id} value={branch.id}>{branch.name||"فرع مسجل"} · {branch.city||"المدينة غير محددة"}{branch.address?" · "+branch.address:""}</option>)}</select></label><p className="muted-note">{activeBranch?.name?("الفرع المختار: "+activeBranch.name):"لم يتم اختيار فرع محدد."} لا نعرض حالة الفتح أو المسافة إلا عند توفر بيانات موثقة. يؤكد فريق JIB الفرع قبل اعتماد الطلب.</p></>
+          :openBranches.length===0?<p className="muted-note">أقرب فرع منشور مغلق الآن ({nearestBranch?.name||"—"}). {nextBranchOpeningLabel(nearestBranch)}. يمكنك مراجعة المنتجات، لكن تأكيد الطلب يتاح عند فتح الفرع.</p>:<><label className="nearest-branch-picker">فرع الشراء<select value={activeBranch?.id||""} onChange={async event=>{const next=event.target.value;if(next===branchId)return;const ok=await repriceCart?.(next,cart);if(ok!==false){lastPreferredBranchId.current=next;setBranchId(next);}}}>{openBranches.map(branch=><option key={branch.id} value={branch.id}>{branch.name} · {branch.address||branch.city}</option>)}</select></label><p>الفرع القريب المفتوح: <strong>{activeBranch?.name||"—"}</strong>. يشتري المندوب منه مباشرة.</p><small className="muted-note">عند تغيير الفرع يعاد تسعير عناصر السلة من أسعار الفرع المؤكدة.</small></>}
       </div>
       <p className="muted-note">الدفع نقداً عند الاستلام. سيُطلب إذن الموقع عند التأكيد لتحديد عنوان التوصيل.</p>
-      <p className="minimum-order-note">{total<69?`باقي ${money(69-total)} للوصول إلى الحد الأدنى 69 DH.`:"تم بلوغ الحد الأدنى للطلب (69 DH)."}</p>
-      <button className="primary full" disabled={busy||!cart.length||total<69||!activeBranch||!(activeBranch.is_open_now||activeBranch.is_open)||!deliverySettings?.delivery_fee_enabled||address.trim().length<8} onClick={()=>submit(activeBranch?.id)}>{busy?"جارٍ إرسال الطلب…":"تأكيد الطلب — الدفع نقداً عند الاستلام"}</button>
+      {!store.catalog_only&&(<p className="minimum-order-note">{total<69?`باقي ${money(69-total)} للوصول إلى الحد الأدنى 69 DH.`:"تم بلوغ الحد الأدنى للطلب (69 DH)."}</p>)}
+
+      <button className="primary full" disabled={busy||!cart.length||address.trim().length<8||(!store.catalog_only&&(total<69||!activeBranch||!(activeBranch.is_open_now||activeBranch.is_open)||!deliverySettings?.delivery_fee_enabled))} onClick={()=>submit(activeBranch?.id||null)}>{busy?"جارٍ إرسال الطلب…":store.catalog_only?"إرسال طلب الشراء للتأكيد":"تأكيد الطلب — الدفع نقداً عند الاستلام"}</button>
     </section>
   </>;
 }
