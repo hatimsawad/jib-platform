@@ -387,16 +387,19 @@ function ProductOptionsModal({product,initialOptionIds=[],initialNote="",onClose
           <legend>{group.title} {group.is_required&&<span className="required-label">إجباري</span>}</legend>
           <small>اختر {min===max?(min===1?"خياراً واحداً":min+" خيارات"):"من "+min+" إلى "+max+" خيارات"}</small>
           {selectedCount<min&&<small className="option-group-missing" role="status">ينقصك {min-selectedCount} {min-selectedCount===1?"اختيار إجباري":"اختيارات إجبارية"} لإكمال هذه المجموعة.</small>}
-          {options.length===0?<p className="muted-note">لا توجد خيارات نشطة.</p>:options.map(option=>{
+          {group.group_key==="maxi_upgrade"&&<div className="product-option-choices">
+            <button type="button" className={"product-option-choice "+((selected[group.id]||[]).length===0?"is-selected":"")} aria-pressed={(selected[group.id]||[]).length===0} onClick={()=>setSelected(current=>({...current,[group.id]:[]}))}>
+              <span>البقاء على Best Of</span><strong>بدون زيادة</strong>
+            </button>
+          </div>}
+          {options.length===0?<p className="muted-note">لا توجد خيارات نشطة.</p>:<div className="product-option-choices">{options.map(option=>{
             const checked=(selected[group.id]||[]).includes(option.id);
-            const single=group.selection_type==="single"||max===1;
             const atLimit=(selected[group.id]||[]).length>=max;
-            return <label className="product-option-row" key={option.id}>
-              <input type={single?"radio":"checkbox"} name={"option-"+group.id} checked={checked} disabled={!checked&&!single&&atLimit} onChange={()=>toggle(group,option)}/>
+            return <button type="button" className={"product-option-choice "+(checked?"is-selected":"")} key={option.id} aria-pressed={checked} disabled={!checked&&atLimit} onClick={()=>toggle(group,option)}>
               <span>{option.name}</span>
               <strong>{Number(option.price_delta_mad)>0?"+"+money(option.price_delta_mad):"بدون زيادة"}</strong>
-            </label>;
-          })}
+            </button>;
+          })}</div>}
         </fieldset>;
       })}
       <label className="product-note-field">طلب إزالة مكوّن أو ملاحظة تجهيز (اختياري)
