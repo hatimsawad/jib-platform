@@ -299,7 +299,7 @@ function StoreScreen({store,preferredBranchId,branches,products,cart,add,edit,re
             <span className={"customizable-badge "+(!activeOptionGroups.length?"customizable-badge-pending":"")}>{activeOptionGroups.length?"تخصيصات معتمدة":"إزالة مكوّن أو ملاحظة متاحة"}</span>
             <div className="glovo-product-buy">
               <strong>{verifiedPrice!==null?(changesStartingPrice?"ابتداءً من ":"")+money(verifiedPrice):referencePrice!==null?"مرجعي "+money(referencePrice):"السعر يؤكد قبل الطلب"}</strong>
-              {quantity===0?<button className="glovo-add" disabled={!isImported&&(verifiedPrice===null||activeOptionGroups.length===0)} onClick={()=>add({...product,price_mad:verifiedPrice,branch_id:activeBranch?.id,option_ids:[]})} aria-label={"إضافة "+product.name+" إلى السلة"}>+</button>:
+              {quantity===0?<button className="glovo-add" disabled={!isImported&&(verifiedPrice===null||activeOptionGroups.length===0)} onClick={()=>add({...product,price_mad:verifiedPrice,branch_id:activeBranch?.id,option_ids:[]})} aria-label={"اطلب "+product.name}>اطلب الآن</button>:
                 <div className="glovo-quantity"><button onClick={()=>remove(product.id,-1)} aria-label="نقص الكمية">−</button><b>{quantity}</b><button onClick={()=>remove(product.id,1)} aria-label="زيادة الكمية">+</button></div>}
             </div>
             
