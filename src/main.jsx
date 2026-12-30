@@ -1641,7 +1641,7 @@ function App() {
     const allBranches=branches.slice().sort(distanceSort);
     const nearest=openBranches[0]||allBranches[0]||null;
     return {...store,approvedOpenBranches:branches,nearestBranch:nearest,hasOpenBranch:openBranches.length>0};
-  }).filter(store=>store.catalog_only||store.nearestBranch)
+  }).filter(store=>store.nearestBranch?.distanceKm!=null)
     .filter(store=>(category==="all"||store.category===category)&&
       (String(store.name||"").toLocaleLowerCase("ar").includes(search.toLocaleLowerCase("ar"))||
        String(store.city||"").toLocaleLowerCase("ar").includes(search.toLocaleLowerCase("ar"))||
