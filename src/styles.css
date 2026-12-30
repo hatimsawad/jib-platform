@@ -53,7 +53,7 @@ footer{border-top:1px solid var(--line);background:#fff;padding:15px max(18px,ca
 .glovo-product-copy>small{font-size:10px;color:#718077;line-height:1.45}
 .glovo-product-buy{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:auto}
 .glovo-product-buy>strong{font-size:13px;color:#173c2b}
-.glovo-add{width:34px;height:34px;border-radius:50%;border:0;background:#155d3b;color:#fff;font-size:24px;line-height:1}
+.glovo-add{min-width:82px;height:34px;padding:0 12px;border-radius:999px;border:0;background:#155d3b;color:#fff;font-size:11px;font-weight:800;line-height:1;white-space:nowrap;box-shadow:0 3px 9px #155d3b24}.glovo-add:disabled{background:#aab7ae;box-shadow:none;cursor:not-allowed}
 .glovo-quantity{display:flex;align-items:center;gap:10px;background:#eef5ef;padding:4px 7px;border-radius:999px}
 .glovo-quantity button{width:25px;height:25px;border:0;border-radius:50%;background:#fff;color:#155d3b;font-size:18px;font-weight:800}
 .glovo-quantity b{font-size:12px;min-width:10px;text-align:center}
