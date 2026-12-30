@@ -289,13 +289,16 @@ function StoreScreen({store,preferredBranchId,branches,products,cart,add,edit,re
         const verifiedPrice=isImported
           ?(product.jib_price_mad==null?null:Number(product.jib_price_mad))
           :(selectedPrice?Number(selectedPrice.reference_price_mad)+Number(selectedPrice.jib_addon_mad):null);
-        const priceSourceLabel=isImported?"سعر JIB":(branchOverride?"سعر الفرع":brandTemplate?"سعر العلامة":"سعر الفرع");
+        const referencePrice=isImported&&verifiedPrice===null
+          ?(product.reference_price_mad==null?null:Number(product.reference_price_mad)):null;
         const activeOptionGroups=(product.product_option_groups||[]).filter(group=>group.is_active);
         const changesStartingPrice=activeOptionGroups.some(group=>(group.product_options||[]).some(option=>option.is_active&&Number(option.price_delta_mad)>0));
         return <article className="glovo-product-card" key={product.id}>
           <div className="glovo-product-photo">{product.image_url?<img src={product.image_url} alt={product.name} loading="lazy" onError={event=>{event.currentTarget.style.display="none";}}/>:<span>{product.name.slice(0,1)}</span>}</div>
-          <div className="glovo-product-copy"><b>{product.name}</b>{product.description&&<small>{product.description}</small>}{!isImported&&<span className={"customizable-badge "+(!activeOptionGroups.length?"customizable-badge-pending":"")}>{activeOptionGroups.length?"قابل للتخصيص":"التخصيصات قيد الإعداد"}</span>}
-            <div className="glovo-product-buy"><strong>{verifiedPrice===null?"يؤكد السعر":(changesStartingPrice?"ابتداءً من ":"")+money(verifiedPrice)}</strong>
+          <div className="glovo-product-copy"><b>{product.name}</b>{product.description&&<small>{product.description}</small>}
+            <span className={"customizable-badge "+(!activeOptionGroups.length?"customizable-badge-pending":"")}>{activeOptionGroups.length?"تخصيصات معتمدة":"إزالة مكوّن أو ملاحظة متاحة"}</span>
+            <div className="glovo-product-buy">
+              <strong>{verifiedPrice!==null?(changesStartingPrice?"ابتداءً من ":"")+money(verifiedPrice):referencePrice!==null?"مرجعي "+money(referencePrice):"السعر يؤكد قبل الطلب"}</strong>
               {quantity===0?<button className="glovo-add" disabled={!isImported&&(verifiedPrice===null||activeOptionGroups.length===0)} onClick={()=>add({...product,price_mad:verifiedPrice,branch_id:activeBranch?.id,option_ids:[]})} aria-label={"إضافة "+product.name+" إلى السلة"}>+</button>:
                 <div className="glovo-quantity"><button onClick={()=>remove(product.id,-1)} aria-label="نقص الكمية">−</button><b>{quantity}</b><button onClick={()=>remove(product.id,1)} aria-label="زيادة الكمية">+</button></div>}
             </div>
@@ -308,7 +311,7 @@ function StoreScreen({store,preferredBranchId,branches,products,cart,add,edit,re
       {cart.length===0?<p className="muted-note">أضف المنتجات التي تريدها، وستظهر هنا مع إمكانية تعديل الكمية.</p>:<>
         <div className="cart-actions"><button className="danger" onClick={clearCart}>إفراغ السلة</button></div>
         {cart.map(item=><div className="glovo-cart-line" key={item.id}>
-          <div className="glovo-cart-item"><b>{item.name}</b><small>{item.price_mad==null?"السعر بانتظار التأكيد":money(item.price_mad)+" للوحدة"}</small>{(item.option_names||[]).length>0&&<small>الاختيارات: {item.option_names.join("، ")}</small>}{item.note&&<small>ملاحظة: {item.note}</small>}{item.source_type==="catalog_import"?<small>يؤكد السعر والتخصيص عند مراجعة الطلب</small>:<button type="button" className="text-action" onClick={()=>edit(item)}>تعديل الخيارات</button>}</div>
+          <div className="glovo-cart-item"><b>{item.name}</b><small>{item.price_mad==null?(item.reference_price_mad==null?"السعر بانتظار التأكيد":"سعر مرجعي "+money(item.reference_price_mad)):money(item.price_mad)+" للوحدة"}</small>{(item.option_names||[]).length>0&&<small>الاختيارات: {item.option_names.join("، ")}</small>}{item.note&&<small>طلب إزالة/ملاحظة: {item.note}</small>}<div className="cart-line-actions"><button type="button" className="text-action" onClick={()=>edit(item)}>تعديل التخصيصات</button><button type="button" className="text-action danger-text" onClick={()=>remove(item.id,-item.quantity)}>إزالة</button></div></div>
           <div className="glovo-quantity"><button onClick={()=>remove(item.id,-1)} aria-label="نقص الكمية">−</button><b>{item.quantity}</b><button onClick={()=>remove(item.id,1)} aria-label="زيادة الكمية">+</button></div>
           <strong>{item.price_mad==null?"—":money(item.price_mad*item.quantity)}</strong>
         </div>)}
@@ -350,7 +353,7 @@ function ProductOptionsModal({product,initialOptionIds=[],initialNote="",onClose
     .filter(option=>selected[group.id]?.includes(option.id))
     .map(option=>({group,option})));
   const customizationTotal=selectedOptions.reduce((sum,item)=>sum+Number(item.option.price_delta_mad||0),0);
-  const valid=groups.length>0&&groups.every(group=>{
+  const valid=groups.every(group=>{
     const count=(selected[group.id]||[]).length;
     const min=Math.max(Number(group.min_select||0),group.is_required?1:0);
     const max=group.selection_type==="single"?1:Math.max(1,Number(group.max_select||1));
@@ -374,7 +377,7 @@ function ProductOptionsModal({product,initialOptionIds=[],initialNote="",onClose
   return <div className="modal-backdrop product-options-backdrop" onMouseDown={event=>{if(event.target===event.currentTarget)onClose();}}>
     <section className="modal product-options-modal" role="dialog" aria-modal="true" aria-label={"تخصيص "+product.name}>
       <div className="row-between"><div><h2>تخصيص المنتج</h2><p>{product.name}</p></div><button type="button" className="icon-button" onClick={onClose} aria-label="إغلاق">×</button></div>
-      {groups.length===0?<p className="muted-note">لم تُعتمد تخصيصات هذا المنتج بعد. يبقى غير قابل للطلب حتى تكتمل مجموعاته وخياراته.</p>:groups.map(group=>{
+      {groups.length===0?<p className="muted-note">لا توجد اختيارات إضافية معتمدة لهذا المنتج حالياً. يمكنك طلب إزالة مكوّن أو كتابة ملاحظة تجهيز.</p>:groups.map(group=>{
         const options=(group.product_options||[]).filter(option=>option.is_active)
           .sort((a,b)=>Number(a.display_order||0)-Number(b.display_order||0));
         const min=Math.max(Number(group.min_select||0),group.is_required?1:0);
@@ -396,12 +399,13 @@ function ProductOptionsModal({product,initialOptionIds=[],initialNote="",onClose
           })}
         </fieldset>;
       })}
-      <label className="product-note-field">ملاحظة للمحل (اختيارية)
-        <textarea value={note} onChange={event=>setNote(event.target.value.slice(0,300))} maxLength={300} rows={3} placeholder="مثلاً: بدون بصل، الصلصة على الجانب…"/>
+      <label className="product-note-field">طلب إزالة مكوّن أو ملاحظة تجهيز (اختياري)
+        <textarea value={note} onChange={event=>setNote(event.target.value.slice(0,300))} maxLength={300} rows={3} placeholder="مثلاً: بدون بصل، بدون مخلل، الصلصة على الجانب…"/>
+        <small>يُرسل الطلب مع الصنف إلى مراجعة JIB؛ ولا يغيّر السعر تلقائياً.</small>
       </label>
       {!valid&&<p className="muted-note" role="status">أكمل الاختيارات الإجبارية وحدود كل مجموعة لإضافة المنتج.</p>}
-      <div className="product-options-total"><span>السعر بعد الاختيارات</span><strong>{money(Number(product.price_mad)+customizationTotal)}</strong></div>
-      <div className="modal-actions"><button type="button" className="secondary" onClick={onClose}>إلغاء</button><button type="button" className="primary" disabled={!valid} onClick={()=>onAdd(selectedIds,selectedOptions.map(item=>item.option.name),customizationTotal,note)}>أضف · {money(Number(product.price_mad)+customizationTotal)}</button></div>
+      <div className="product-options-total"><span>{product.price_mad==null?"السعر النهائي بعد التأكيد":"السعر بعد الاختيارات"}</span><strong>{product.price_mad==null?(product.reference_price_mad==null?"يؤكد قبل الطلب":"مرجعي "+money(Number(product.reference_price_mad))):money(Number(product.price_mad)+customizationTotal)}</strong></div>
+      <div className="modal-actions"><button type="button" className="secondary" onClick={onClose}>إلغاء</button><button type="button" className="primary" disabled={!valid} onClick={()=>onAdd(selectedIds,selectedOptions.map(item=>item.option.name),customizationTotal,note)}>{product.price_mad==null?"إضافة إلى الطلب المبدئي":"أضف إلى السلة"}</button></div>
     </section>
   </div>;
 }
