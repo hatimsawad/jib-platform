@@ -1,5 +1,4 @@
 import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
-const JibV2Review = lazy(()=>import("./JibV2Review.jsx"));
 const LegalPages = lazy(()=>import("./LegalPages.jsx"));
 const ManagerScreen = lazy(()=>import("./ManagerScreen.jsx"));
 const AdminMfaGate = lazy(()=>import("./AdminMfaGate.jsx"));
@@ -18,6 +17,12 @@ import { Bell } from "lucide-react";
 import { supabase, supabaseConfigured } from "./lib/supabase.js";
 import { canManageStoreCatalog, getWorkspaceRecoveryPath, isValidContactPhone, resolveWorkspace } from "./lib/workspaces.js";
 import "./styles.css";
+
+// Keep a single JIB application; legacy /v2 links resolve into the matching main route.
+if (/^\/v2(?:\/|$)/.test(window.location.pathname)) {
+  const unifiedPath = window.location.pathname.replace(/^\/v2(?=\/|$)/, "") || "/";
+  window.history.replaceState({}, "", unifiedPath + window.location.search + window.location.hash);
+}
 
 const CATEGORIES = [
   ["all","الكل"],["restaurant","مطاعم"],["cafe","مقاهي"],["grocery","بقالة"],["bakery","مخبزة"],
@@ -433,16 +438,23 @@ function App() {
 
     const safeStores=(data || []).filter(store=>!/TEST/i.test(String(store.name||"")));
     const safeProducts=(productRows || []).filter(product=>!/TEST/i.test(String(product.name||"")));
-    const operationalStores=safeStores.map(store => ({
-      ...store,
-      catalog_only:false,
-      approvedOpenBranches: branchRows.filter(branch => branch.store_id === store.id),
-      productPreviews: safeProducts.filter(product => product.store_id === store.id).slice(0,3)
-    }));
+    const operationalStores=safeStores.map(store => {
+      const storeBranches=branchRows.filter(branch=>branch.store_id===store.id)
+        .sort((a,b)=>(a.distanceKm??Number.POSITIVE_INFINITY)-(b.distanceKm??Number.POSITIVE_INFINITY));
+      const nearestBranch=storeBranches.find(branch=>branch.distanceKm!=null)||storeBranches[0]||null;
+      return {
+        ...store,
+        catalog_only:false,
+        approvedOpenBranches:storeBranches,
+        nearestBranch,
+        distanceKm:nearestBranch?.distanceKm??null,
+        productPreviews:safeProducts.filter(product=>product.store_id===store.id).slice(0,3)
+      };
+    });
 
     const importedBranches=importedCatalog.branches.map(branch=>{
       let distanceKm=null;
-      if(branch.latitude!=null && branch.longitude!=null && location){
+      if(branch.has_confirmed_location===true && branch.latitude!=null && branch.longitude!=null && location){
         const rad=value=>value*Math.PI/180;
         const dLat=rad(Number(branch.latitude)-Number(location.latitude));
         const dLon=rad(Number(branch.longitude)-Number(location.longitude));
@@ -460,15 +472,22 @@ function App() {
         requires_branch_confirmation:!branch.is_orderable
       };
     });
-    const importedProductRows=importedCatalog.products.map(product=>({
-      ...product,
-      store_id:"catalog:"+product.brand_id,
-      description:null,
-      source_type:"catalog_import",
-      price_mad:product.price_mad==null?null:Number(product.price_mad),
-      is_available:true,
-      product_option_groups:[]
-    }));
+    const importedProductRows=importedCatalog.products.map(product=>{
+      const jibPrice=product.jib_price_mad==null?null:Number(product.jib_price_mad);
+      const referencePrice=product.observed_price_mad==null?null:Number(product.observed_price_mad);
+      return {
+        ...product,
+        store_id:"catalog:"+product.brand_id,
+        description:null,
+        source_type:"catalog_import",
+        jib_price_mad:jibPrice,
+        reference_price_mad:referencePrice,
+        price_mad:jibPrice,
+        price_needs_confirmation:jibPrice===null,
+        is_available:true,
+        product_option_groups:Array.isArray(product.product_option_groups)?product.product_option_groups:[]
+      };
+    });
     const importedStores=importedCatalog.brands.map(brand=>{
       const brandBranches=importedBranches.filter(branch=>branch.brand_id===brand.id)
         .sort((a,b)=>(a.distanceKm??Number.POSITIVE_INFINITY)-(b.distanceKm??Number.POSITIVE_INFINITY));
@@ -482,12 +501,13 @@ function App() {
         category:brand.category||"other",
         city:brand.city||nearestBranch?.city||null,
         description:null,
-        logo_url:null,
+        logo_url:brand.logo_url||null,
         status:"catalog",
         branch_count:Number(brand.branch_count||brandBranches.length),
         product_count:Number(brand.product_count||brandProducts.length),
         approvedOpenBranches:brandBranches,
         nearestBranch,
+        distanceKm:nearestBranch?.distanceKm??null,
         hasOpenBranch:false,
         productPreviews:brandProducts.slice(0,3).map(product=>({
           id:product.id,name:product.name,image_url:product.image_url
@@ -495,7 +515,12 @@ function App() {
       };
     });
     const allStores=[...operationalStores,...importedStores]
-      .filter(store=>!(/TEST/i.test(String(store.name||""))));
+      .filter(store=>!(/TEST/i.test(String(store.name||""))))
+      .sort((a,b)=>{
+        const da=a.distanceKm==null?Number.POSITIVE_INFINITY:Number(a.distanceKm);
+        const db=b.distanceKm==null?Number.POSITIVE_INFINITY:Number(b.distanceKm);
+        return da===db?String(a.name||"").localeCompare(String(b.name||""), "ar"):da-db;
+      });
     const allHomeProducts=[...safeProducts,...importedProductRows.slice(0,80)];
     setCatalogProducts(importedProductRows);
     setStores(allStores);
@@ -821,10 +846,6 @@ function App() {
     toast(editing?"تم تعديل خيارات المنتج في السلة.":"تم تحديث المنتج واختياراته في السلة.");
   }
   function addToCart(product){
-    if(product.source_type==="catalog_import"){
-      addConfiguredProduct(product,[],[],0);
-      return;
-    }
     setCustomizingProduct({product,initialOptionIds:[],initialNote:"",editing:false});
   }
   function editCartItem(item){
@@ -863,7 +884,12 @@ function App() {
           p_customer_latitude:Number(customerLocation.latitude),
           p_customer_longitude:Number(customerLocation.longitude),
           p_import_branch_id:chosenBranch?.id||null,
-          p_items:cart.map(item=>({product_id:item.id,quantity:item.quantity})),
+          p_items:cart.map(item=>({
+            product_id:item.id,
+            quantity:item.quantity,
+            option_draft_ids:item.option_ids||[],
+            preparation_note:item.note||""
+          })),
           p_customer_note:null
         });
         if(error)throw error;
@@ -1700,11 +1726,10 @@ function App() {
 }
 
 function ProfilePhoneCard({value,setValue,save,busy}){return <form className="form-card narrow-form" onSubmit={save}><div className="section-title"><div><h3>أكمل بيانات حسابك</h3><p>نحتاج رقم هاتف صحيحاً لتأكيد الطلب والتواصل بشأن التوصيل.</p></div></div><label>رقم الهاتف<input type="tel" inputMode="tel" autoComplete="tel" required minLength="8" value={value} onChange={e=>setValue(e.target.value)} placeholder="+212 6…"/></label><button className="primary" disabled={busy}>{busy?"جارٍ الحفظ…":"حفظ رقم الهاتف"}</button></form>;}
-function SetupState(){return <EmptyState title="ربط قاعدة البيانات مطلوب" body="لم توضع بعد مفاتيح قاعدة بيانات JIB V2 في بيئة النشر. لا يتم عرض بيانات تجريبية أو متاجر وهمية."/>;}
+function SetupState(){return <EmptyState title="ربط قاعدة البيانات مطلوب" body="إعدادات قاعدة بيانات JIB غير مكتملة في بيئة النشر. لا يتم عرض بيانات تجريبية أو متاجر وهمية."/>;}
 function EmptyState({title,body,action}){return <div className="empty-state"><span className="empty-icon">⌖</span><h3>{title}</h3><p>{body}</p>{action}</div>;}
-const isJibV2ReviewPath = window.location.pathname === "/v2" || window.location.pathname.startsWith("/v2/");
 createRoot(document.getElementById("root")).render(
   <Suspense fallback={<div className="page-loading" role="status">جارٍ تحميل JIB…</div>}>
-    {isJibV2ReviewPath ? <JibV2Review/> : <App/>}
+    <App/>
   </Suspense>
 );
