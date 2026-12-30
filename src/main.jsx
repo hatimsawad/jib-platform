@@ -493,6 +493,7 @@ function App() {
         .sort((a,b)=>(a.distanceKm??Number.POSITIVE_INFINITY)-(b.distanceKm??Number.POSITIVE_INFINITY));
       const brandProducts=importedProductRows.filter(product=>product.brand_id===brand.id);
       const nearestBranch=brandBranches.find(branch=>branch.distanceKm!=null)||brandBranches[0]||null;
+      if(brandBranches.length===0 || brandProducts.length===0)return null;
       return {
         id:"catalog:"+brand.id,
         catalog_brand_id:brand.id,
@@ -513,7 +514,7 @@ function App() {
           id:product.id,name:product.name,image_url:product.image_url
         }))
       };
-    });
+    }).filter(Boolean);
     const allStores=[...operationalStores,...importedStores]
       .filter(store=>!(/TEST/i.test(String(store.name||""))))
       .sort((a,b)=>{
