@@ -407,7 +407,9 @@ function App() {
         p_customer_longitude:location.longitude,
         p_limit:300
       });
-      branchRows=(nearby.data||[]).map(branch=>({
+      branchRows=(nearby.data||[])
+        .filter(branch=>isRabatBranch({city:branch.branch_city}))
+        .map(branch=>({
         ...branch,
         id:branch.branch_id,
         name:branch.branch_name,

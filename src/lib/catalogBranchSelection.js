@@ -52,7 +52,8 @@ export function selectNearestCatalogBranch(branches) {
 
 export function selectNearestOperationalBranch(branches) {
   return nearestByDistance((branches || []).filter(branch =>
-    (branch?.is_open_now === true || branch?.is_open === true)
+    isRabatBranch(branch)
+    && (branch?.is_open_now === true || branch?.is_open === true)
     && branch?.has_verified_products === true
     && hasMeasuredDistance(branch)
   ));
