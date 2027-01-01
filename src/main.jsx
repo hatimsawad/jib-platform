@@ -421,6 +421,7 @@ function App() {
         timezone:branch.timezone,
         availability_override:branch.availability_override,
         has_verified_products:branch.has_verified_products,
+        has_confirmed_location:branch.has_confirmed_location,
         verified_product_count:branch.verified_product_count
       }));
       branchError=nearby.error;
@@ -428,7 +429,10 @@ function App() {
 
     let importedCatalog={brands:[],branches:[],products:[]};
     if(location?.latitude!=null && location?.longitude!=null && session){
-      const {data:catalogData,error:catalogError}=await supabase.rpc("get_customer_catalog_customer");
+      const {data:catalogData,error:catalogError}=await supabase.rpc("get_customer_catalog_customer",{
+        p_customer_latitude:Number(location.latitude),
+        p_customer_longitude:Number(location.longitude)
+      });
       if(catalogError){
         toast("تعذر تحميل دليل المتاجر والمنتجات: "+errorText(catalogError));
       }else if(catalogData){
@@ -461,15 +465,9 @@ function App() {
     const importedBranches=importedCatalog.branches
       .filter(branch=>branch.branch_type==="physical"&&isRabatBranch(branch))
       .map(branch=>{
-      let distanceKm=null;
-      if(branch.has_confirmed_location===true && branch.latitude!=null && branch.longitude!=null && location){
-        const rad=value=>value*Math.PI/180;
-        const dLat=rad(Number(branch.latitude)-Number(location.latitude));
-        const dLon=rad(Number(branch.longitude)-Number(location.longitude));
-        const a=Math.sin(dLat/2)**2
-          +Math.cos(rad(Number(location.latitude)))*Math.cos(rad(Number(branch.latitude)))*Math.sin(dLon/2)**2;
-        distanceKm=6371*2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a));
-      }
+      const rawDistance=branch.distance_km??branch.distanceKm;
+      const parsedDistance=rawDistance==null?null:Number(rawDistance);
+      const distanceKm=Number.isFinite(parsedDistance)&&parsedDistance>=0?parsedDistance:null;
       return {
         ...branch,
         store_id:"catalog:"+branch.brand_id,

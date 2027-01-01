@@ -11,8 +11,6 @@ const catalogBranch = (overrides = {}) => ({
   id: "branch-rabat",
   branch_type: "physical",
   city: "Rabat",
-  latitude: 34.01,
-  longitude: -6.84,
   has_confirmed_location: true,
   is_orderable: true,
   distanceKm: 2,
@@ -34,7 +32,8 @@ test("catalog branch must be physical, confirmed, ready, and in Rabat", () => {
   assert.equal(isEligibleCatalogBranch(catalogBranch({ branch_type: "online_only" })), false);
   assert.equal(isEligibleCatalogBranch(catalogBranch({ is_orderable: false })), false);
   assert.equal(isEligibleCatalogBranch(catalogBranch({ has_confirmed_location: false })), false);
-  assert.equal(isEligibleCatalogBranch(catalogBranch({ latitude: null })), false);
+  assert.equal(isEligibleCatalogBranch(catalogBranch({ has_confirmed_location: false })), false);
+  assert.equal(isEligibleCatalogBranch(catalogBranch({ distanceKm: null })), true);
 });
 
 test("nearest eligible catalog branch is chosen and no fallback is invented", () => {
@@ -47,12 +46,13 @@ test("nearest eligible catalog branch is chosen and no fallback is invented", ()
 });
 
 test("operational branch selection requires open status and verified products", () => {
-  const farOpen = { id: "far-open", city: "Rabat", latitude: 34, longitude: -6.8, is_open: true, has_verified_products: true, distanceKm: 4 };
-  const nearClosed = { id: "near-closed", city: "Rabat", latitude: 34, longitude: -6.8, is_open: false, has_verified_products: true, distanceKm: 0.4 };
-  const nearUnverified = { id: "near-unverified", city: "Rabat", latitude: 34, longitude: -6.8, is_open: true, has_verified_products: false, distanceKm: 0.2 };
-  const nearOpen = { id: "near-open", city: "Rabat", latitude: 34, longitude: -6.8, is_open_now: true, has_verified_products: true, distanceKm: 1 };
+  const farOpen = { id: "far-open", city: "Rabat", has_confirmed_location: true, is_open: true, has_verified_products: true, distanceKm: 4 };
+  const nearClosed = { id: "near-closed", city: "Rabat", has_confirmed_location: true, is_open: false, has_verified_products: true, distanceKm: 0.4 };
+  const nearUnverified = { id: "near-unverified", city: "Rabat", has_confirmed_location: true, is_open: true, has_verified_products: false, distanceKm: 0.2 };
+  const nearOpen = { id: "near-open", city: "Rabat", has_confirmed_location: true, is_open_now: true, has_verified_products: true, distanceKm: 1 };
   assert.equal(selectNearestOperationalBranch([farOpen, nearClosed, nearUnverified, nearOpen])?.id, "near-open");
   assert.equal(selectNearestOperationalBranch([nearClosed, nearUnverified]), null);
   assert.equal(selectNearestOperationalBranch([{ ...nearOpen, city: "Salé" }]), null);
   assert.equal(selectNearestOperationalBranch([{ ...nearOpen, distanceKm: null }]), null);
+  assert.equal(selectNearestOperationalBranch([{ ...nearOpen, has_confirmed_location: false }]), null);
 });
