@@ -14,8 +14,8 @@ function hasValidCoordinates(branch) {
 }
 
 export function isRabatCity(value) {
-  const city = String(value ?? "").normalize("NFKD").replace(/[\\u0300-\\u036f]/g, "")
-    .trim().toLocaleLowerCase().replace(/[\\s_-]+/g, "");
+  const city = String(value ?? "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "")
+    .trim().toLocaleLowerCase().replace(/[\s_-]+/g, "");
   return city === "rabat" || city === "الرباط";
 }
 
@@ -40,14 +40,20 @@ function nearestByDistance(branches) {
   })[0] || null;
 }
 
+function hasMeasuredDistance(branch) {
+  return Number.isFinite(distanceValue(branch));
+}
+
 export function selectNearestCatalogBranch(branches) {
-  return nearestByDistance((branches || []).filter(isEligibleCatalogBranch));
+  return nearestByDistance((branches || []).filter(branch =>
+    isEligibleCatalogBranch(branch) && hasMeasuredDistance(branch)
+  ));
 }
 
 export function selectNearestOperationalBranch(branches) {
   return nearestByDistance((branches || []).filter(branch =>
     (branch?.is_open_now === true || branch?.is_open === true)
     && branch?.has_verified_products === true
-    && hasValidCoordinates(branch)
+    && hasMeasuredDistance(branch)
   ));
 }

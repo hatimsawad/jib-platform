@@ -22,6 +22,8 @@ const catalogBranch = (overrides = {}) => ({
 test("Rabat is accepted but Salé and the regional label are not", () => {
   assert.equal(isRabatCity("Rabat"), true);
   assert.equal(isRabatCity("الرباط"), true);
+  assert.equal(isRabatCity("  RÁBAT  "), true);
+  assert.equal(isRabatCity("Rabat Centre"), false);
   assert.equal(isRabatCity("Salé"), false);
   assert.equal(isRabatCity("Rabat-Salé-Kénitra"), false);
 });
@@ -41,6 +43,7 @@ test("nearest eligible catalog branch is chosen and no fallback is invented", ()
   const notReady = catalogBranch({ id: "not-ready", distanceKm: 0.1, is_orderable: false });
   assert.equal(selectNearestCatalogBranch([farther, notReady, nearest])?.id, "near");
   assert.equal(selectNearestCatalogBranch([notReady]), null);
+  assert.equal(selectNearestCatalogBranch([catalogBranch({ distanceKm: null })]), null);
 });
 
 test("operational branch selection requires open status and verified products", () => {
@@ -50,4 +53,5 @@ test("operational branch selection requires open status and verified products", 
   const nearOpen = { id: "near-open", latitude: 34, longitude: -6.8, is_open_now: true, has_verified_products: true, distanceKm: 1 };
   assert.equal(selectNearestOperationalBranch([farOpen, nearClosed, nearUnverified, nearOpen])?.id, "near-open");
   assert.equal(selectNearestOperationalBranch([nearClosed, nearUnverified]), null);
+  assert.equal(selectNearestOperationalBranch([{ ...nearOpen, distanceKm: null }]), null);
 });
