@@ -408,12 +408,12 @@ function App() {
         p_limit:300
       });
       branchRows=(nearby.data||[])
-        .filter(branch=>isRabatBranch({city:branch.branch_city}))
+        .filter(branch=>isRabatBranch({city:branch.branch_city||branch.store_city}))
         .map(branch=>({
         ...branch,
         id:branch.branch_id,
         name:branch.branch_name,
-        city:branch.branch_city,
+        city:branch.branch_city||branch.store_city,
         address:branch.branch_address,
         distanceKm:Number(branch.distance_km),
         is_open:branch.is_open_now,
