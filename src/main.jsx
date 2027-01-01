@@ -16,6 +16,7 @@ import { createRoot } from "react-dom/client";
 import { Bell } from "lucide-react";
 import { supabase, supabaseConfigured } from "./lib/supabase.js";
 import { canManageStoreCatalog, getWorkspaceRecoveryPath, isValidContactPhone, resolveWorkspace } from "./lib/workspaces.js";
+import { isRabatBranch, isEligibleCatalogBranch, selectNearestCatalogBranch, selectNearestOperationalBranch } from "./lib/catalogBranchSelection.js";
 import "./styles.css";
 
 // Keep a single JIB application; legacy /v2 links resolve into the matching main route.
@@ -282,23 +283,27 @@ function App() {
       setCustomerLocationLabel(cleanLabel);
       if(selectedStore){
         const updated=nextStores?.find(store=>store.id===selectedStore.id);
-        const eligibleBranches=(updated?.approvedOpenBranches||[])
-          .filter(branch=>branch.has_verified_products)
-          .sort((a,b)=>Number(a.distanceKm??a.distance_km)-Number(b.distanceKm??b.distance_km));
-        const nearestOpen=eligibleBranches.filter(branch=>branch.is_open_now)
-          .sort((a,b)=>Number(a.distanceKm??a.distance_km)-Number(b.distanceKm??b.distance_km))[0]||null;
-        const nearest=nearestOpen||eligibleBranches[0]||null;
-        const previousBranchId=selectedStore.nearestBranch?.id;
+        const eligibleBranches=selectedStore.catalog_only
+          ?(updated?.approvedOpenBranches||[]).filter(isEligibleCatalogBranch)
+          :(updated?.approvedOpenBranches||[]).filter(branch=>branch.has_verified_products);
+        const nearest=selectedStore.catalog_only
+          ?selectNearestCatalogBranch(eligibleBranches)
+          :selectNearestOperationalBranch(eligibleBranches);
+        const displayNearest=nearest||updated?.nearestBranch||null;
+        const previousBranchId=selectedStore.autoOrderBranch?.id||selectedStore.nearestBranch?.id;
         if(nearest?.id!==previousBranchId){
           toast(nearest
-            ?(cart.length
-              ?"تغيّر الفرع الأقرب إلى "+nearest.name+". سنعيد تسعير السلة تلقائياً، وراجع الأسعار الجديدة قبل التأكيد."
-              :"تم تحديث الموقع والفرع الأقرب إلى "+nearest.name+".")
-            :"لا يوجد فرع منشور لهذا المتجر قرب موقعك الجديد. احتفظنا بالسلة، لكن التأكيد سيبقى متوقفاً حتى يظهر فرع مناسب.");
+            ?"تم تحديث موقع التوصيل، وسيُحدَّد الفرع المؤهل الأقرب تلقائياً."
+            :"لا يوجد حالياً فرع مؤهل وموثّق لهذه العلامة في الرباط. لن نرسل الطلب إلى فرع آخر عشوائياً.");
         }else{
-          toast("تم تحديث موقع التوصيل. الفرع الأقرب لم يتغير.");
+          toast("تم تحديث موقع التوصيل والفرع الأنسب تلقائياً.");
         }
-        setSelectedStore(updated?{...updated,approvedOpenBranches:eligibleBranches,nearestBranch:nearest}:null);
+        setSelectedStore(updated?{
+          ...updated,
+          approvedOpenBranches:selectedStore.catalog_only?eligibleBranches:(updated.approvedOpenBranches||[]),
+          nearestBranch:displayNearest,
+          autoOrderBranch:nearest
+        }:null);
         if(!updated)setScreen("home");
       }else{
         toast("تم تحديد موقع التوصيل. رتبنا المتاجر حسب أقرب فرع مفتوح ومعتمد.");
@@ -442,17 +447,21 @@ function App() {
       const storeBranches=branchRows.filter(branch=>branch.store_id===store.id)
         .sort((a,b)=>(a.distanceKm??Number.POSITIVE_INFINITY)-(b.distanceKm??Number.POSITIVE_INFINITY));
       const nearestBranch=storeBranches.find(branch=>branch.distanceKm!=null)||storeBranches[0]||null;
+      const autoOrderBranch=selectNearestOperationalBranch(storeBranches);
       return {
         ...store,
         catalog_only:false,
         approvedOpenBranches:storeBranches,
         nearestBranch,
+        autoOrderBranch,
         distanceKm:nearestBranch?.distanceKm??null,
         productPreviews:safeProducts.filter(product=>product.store_id===store.id).slice(0,3)
       };
     });
 
-    const importedBranches=importedCatalog.branches.map(branch=>{
+    const importedBranches=importedCatalog.branches
+      .filter(branch=>branch.branch_type==="physical"&&isRabatBranch(branch))
+      .map(branch=>{
       let distanceKm=null;
       if(branch.has_confirmed_location===true && branch.latitude!=null && branch.longitude!=null && location){
         const rad=value=>value*Math.PI/180;
@@ -492,7 +501,10 @@ function App() {
       const brandBranches=importedBranches.filter(branch=>branch.brand_id===brand.id)
         .sort((a,b)=>(a.distanceKm??Number.POSITIVE_INFINITY)-(b.distanceKm??Number.POSITIVE_INFINITY));
       const brandProducts=importedProductRows.filter(product=>product.brand_id===brand.id);
-      const nearestBranch=brandBranches.find(branch=>branch.distanceKm!=null)||brandBranches[0]||null;
+      const orderableBranches=brandBranches.filter(isEligibleCatalogBranch);
+      const autoOrderBranch=selectNearestCatalogBranch(orderableBranches);
+      const nearestLocatedBranch=brandBranches.find(branch=>branch.has_confirmed_location===true&&branch.distanceKm!=null)||null;
+      const nearestBranch=autoOrderBranch||nearestLocatedBranch;
       if(brandBranches.length===0 || brandProducts.length===0)return null;
       return {
         id:"catalog:"+brand.id,
@@ -500,16 +512,17 @@ function App() {
         catalog_only:true,
         name:brand.name,
         category:brand.category||"other",
-        city:brand.city||nearestBranch?.city||null,
+        city:"Rabat",
         description:null,
         logo_url:brand.logo_url||null,
         status:"catalog",
-        branch_count:Number(brand.branch_count||brandBranches.length),
+        branch_count:brandBranches.length,
         product_count:Number(brand.product_count||brandProducts.length),
-        approvedOpenBranches:brandBranches,
+        approvedOpenBranches:orderableBranches,
         nearestBranch,
+        autoOrderBranch,
         distanceKm:nearestBranch?.distanceKm??null,
-        hasOpenBranch:false,
+        hasOpenBranch:Boolean(autoOrderBranch),
         productPreviews:brandProducts.slice(0,3).map(product=>({
           id:product.id,name:product.name,image_url:product.image_url
         }))
@@ -864,7 +877,7 @@ function App() {
   }
   const cartTotal=cart.reduce((sum,item)=>sum+Number(item.price_mad)*item.quantity,0);
 
-  async function placeOrder(branchId){
+  async function placeOrder(_branchId){
     if(guardWrite())return;
     if(!session){setAuthOpen(true);toast("سجّل الدخول أولاً لإتمام الطلب.");return;}
     if(!customerLocation){toast("حدّد موقعك من الشريط العلوي قبل إتمام الطلب.");return;}
@@ -875,16 +888,20 @@ function App() {
         toast("أعد تحديد دبوس موقع التوصيل قبل إرسال الطلب.");
         return;
       }
+      const chosenBranch=selectNearestCatalogBranch(branches);
+      if(!chosenBranch){
+        toast("لا يوجد حالياً فرع مؤهل وموثّق لهذه العلامة في الرباط. لم يتم إرسال أي طلب.");
+        return;
+      }
       setBusy(true);
       try{
-        const chosenBranch=branches.find(branch=>branch.id===branchId)||null;
         const {data,error}=await supabase.rpc("create_customer_catalog_request",{
           p_customer_phone:profile?.phone||profilePhone,
           p_delivery_address:deliveryAddress.trim(),
-          p_delivery_city:chosenBranch?.city||selectedStore.city||"Rabat",
+          p_delivery_city:chosenBranch.city||"Rabat",
           p_customer_latitude:Number(customerLocation.latitude),
           p_customer_longitude:Number(customerLocation.longitude),
-          p_import_branch_id:chosenBranch?.id||null,
+          p_import_branch_id:chosenBranch.id,
           p_items:cart.map(item=>({
             product_id:item.id,
             quantity:item.quantity,
@@ -905,9 +922,8 @@ function App() {
       return;
     }
     if(cartTotal<69){toast("الحد الأدنى للطلب هو 69 درهماً قبل رسوم التوصيل.");return;}
-    if(!branches.some((branch)=>branch.is_open)){toast("لا يوجد فرع مفتوح ومعتمد لهذا المتجر.");return;}
-    const branch=branches.find((item)=>item.id===branchId&&item.is_open);
-    if(!branch){toast("اختر فرعاً مفتوحاً.");return;}
+    const branch=selectNearestOperationalBranch(branches);
+    if(!branch){toast("لا يوجد حالياً فرع مفتوح ومؤهل بأسعار مؤكدة لهذا المتجر.");return;}
     if(!Number.isFinite(Number(customerLocation.latitude))||!Number.isFinite(Number(customerLocation.longitude))){
       toast("أعد تحديد دبوس موقع التوصيل قبل تأكيد الطلب.");
       return;
@@ -1697,7 +1713,7 @@ function App() {
           role==="courier"&&courier?<CourierScreen courier={courier} online={courierOnline} setOnline={setOnline} warning={locationWarning} jobs={courierJobs} availableOrders={availableCourierOrders} claim={claimCourierOrder} ledger={ledger} walletSummary={walletSummary} step={courierStep} recordCashierPrice={recordCashierPrice} uploadPurchaseReceipt={uploadPurchaseReceipt} busy={busy}/>:
           role==="courier"&&!session?<EmptyState title="بوابة المندوب" body="سجّل الدخول أو أنشئ حساباً قبل تقديم طلب الانضمام كمندوب." action={<button className="primary" onClick={()=>setAuthOpen(true)}>تسجيل الدخول أو إنشاء حساب</button>}/>:
           role==="courier"&&!courier?<CourierApply form={courierForm} setForm={setCourierForm} kycFile={kycFile} setKycFile={setKycFile} submit={applyCourier} busy={busy}/>:
-          screen==="store"&&selectedStore?<StoreScreen store={selectedStore} preferredBranchId={selectedStore.nearestBranch?.id} branches={branches} products={products} cart={cart} add={addToCart} edit={editCartItem} remove={changeQuantity} clearCart={()=>setCart([])} address={deliveryAddress} setAddress={setDeliveryAddress} total={cartTotal} deliverySettings={customerDeliverySettings} submit={placeOrder} repriceCart={repriceCartForBranch} busy={busy} back={()=>setScreen("home")}/>:
+          screen==="store"&&selectedStore?<StoreScreen store={selectedStore} preferredBranchId={selectedStore.autoOrderBranch?.id||""} branches={branches} products={products} cart={cart} add={addToCart} edit={editCartItem} remove={changeQuantity} clearCart={()=>setCart([])} address={deliveryAddress} setAddress={setDeliveryAddress} total={cartTotal} deliverySettings={customerDeliverySettings} submit={placeOrder} repriceCart={repriceCartForBranch} busy={busy} back={()=>setScreen("home")}/>:
           screen==="account"&&session?<AccountScreen profile={profile} phone={profilePhone} setPhone={setProfilePhone} savePhone={saveProfilePhone} signOut={signOut} busy={busy} back={()=>setScreen("home")}/>:
           screen==="orders"&&session?<OrdersScreen orders={orders} decide={decideOrderAdjustment} cancel={async(id)=>{if(guardWrite())return;const {error}=await supabase.rpc("customer_cancel_order",{p_order_id:id});if(error)toast(errorText(error));else toast("تم إلغاء الطلب.");}}/>:
           screen==="orders"&&!session?<EmptyState title="سجّل الدخول أولاً" body="تحتاج إلى حساب لمتابعة طلباتك." action={<button className="primary" onClick={()=>setAuthOpen(true)}>تسجيل الدخول</button>}/>:
