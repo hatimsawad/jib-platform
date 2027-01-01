@@ -20,7 +20,8 @@ export function isEligibleCatalogBranch(branch) {
     && branch.branch_type === "physical"
     && isRabatBranch(branch)
     && branch.is_orderable === true
-    && branch.has_confirmed_location === true);
+    && branch.has_confirmed_location === true
+    && hasMeasuredDistance(branch));
 }
 
 function nearestByDistance(branches) {
