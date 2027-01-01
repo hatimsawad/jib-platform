@@ -401,8 +401,8 @@ function App() {
     ]);
     let branchRows=[];
     let branchError=null;
-    if(location?.latitude!=null && location?.longitude!=null){
-      const nearby=await supabase.rpc("get_nearby_branches",{
+    if(location?.latitude!=null && location?.longitude!=null && session){
+      const nearby=await supabase.rpc("get_nearby_branch_candidates",{
         p_customer_latitude:location.latitude,
         p_customer_longitude:location.longitude,
         p_limit:300
@@ -412,9 +412,7 @@ function App() {
         .map(branch=>({
         ...branch,
         id:branch.branch_id,
-        name:branch.branch_name,
         city:branch.branch_city||branch.store_city,
-        address:branch.branch_address,
         distanceKm:Number(branch.distance_km),
         is_open:branch.is_open_now,
         is_open_now:branch.is_open_now,
@@ -422,7 +420,6 @@ function App() {
         hours_mode:branch.hours_mode,
         timezone:branch.timezone,
         availability_override:branch.availability_override,
-        maps_url:branch.maps_url,
         has_verified_products:branch.has_verified_products,
         verified_product_count:branch.verified_product_count
       }));
@@ -431,7 +428,7 @@ function App() {
 
     let importedCatalog={brands:[],branches:[],products:[]};
     if(location?.latitude!=null && location?.longitude!=null && session){
-      const {data:catalogData,error:catalogError}=await supabase.rpc("get_customer_catalog");
+      const {data:catalogData,error:catalogError}=await supabase.rpc("get_customer_catalog_customer");
       if(catalogError){
         toast("تعذر تحميل دليل المتاجر والمنتجات: "+errorText(catalogError));
       }else if(catalogData){
