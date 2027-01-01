@@ -23,5 +23,7 @@ jobs:
           node-version: 22
       - name: Install dependencies
         run: npm install --no-audit --no-fund
+      - name: Run branch auto-selection tests
+        run: node --test tests/catalog-branch-selection.test.js
       - name: Build JIB Preview
         run: npm run build
