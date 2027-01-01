@@ -32,7 +32,6 @@ test("catalog branch must be physical, confirmed, ready, and in Rabat", () => {
   assert.equal(isEligibleCatalogBranch(catalogBranch({ branch_type: "online_only" })), false);
   assert.equal(isEligibleCatalogBranch(catalogBranch({ is_orderable: false })), false);
   assert.equal(isEligibleCatalogBranch(catalogBranch({ has_confirmed_location: false })), false);
-  assert.equal(isEligibleCatalogBranch(catalogBranch({ has_confirmed_location: false })), false);
   assert.equal(isEligibleCatalogBranch(catalogBranch({ distanceKm: null })), true);
 });
 
